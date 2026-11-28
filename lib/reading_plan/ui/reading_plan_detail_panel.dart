@@ -10,6 +10,7 @@ import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_view_model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -26,7 +27,12 @@ class ReadingPlanDetailPanel extends StatefulWidget {
     ReadingPlanDetailViewModel viewModel;
     try {
       viewModel = await ReadingPlanDetailViewModel.create(planId: planId);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load reading plan $planId',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!context.mounted) return;
 
       final l10n = AppLocalizations.of(context)!;

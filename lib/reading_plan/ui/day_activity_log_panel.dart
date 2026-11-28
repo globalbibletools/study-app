@@ -5,6 +5,7 @@ import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
 import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -37,7 +38,12 @@ class DayActivityLogPanel extends StatefulWidget {
         viewModel.dispose();
         return;
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load day activity for plan $readingPlanId',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!context.mounted) return;
 
       final l10n = AppLocalizations.of(context)!;
@@ -134,7 +140,12 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
         minutes: input.minutes,
         verses: input.verses,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to add manual reading session',
+        error: error,
+        stackTrace: stackTrace,
+      );
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }
@@ -146,7 +157,12 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
 
     try {
       await viewModel.deleteManualSession(sessionId);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to delete manual reading session $sessionId',
+        error: error,
+        stackTrace: stackTrace,
+      );
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }

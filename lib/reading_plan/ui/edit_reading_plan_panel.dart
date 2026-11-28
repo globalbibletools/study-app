@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
 import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -39,7 +40,12 @@ class EditReadingPlanPanel extends StatefulWidget {
     EditReadingPlanViewModel viewModel;
     try {
       viewModel = await viewModelFuture;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load reading plan for editing',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!context.mounted) return;
 
       final l10n = AppLocalizations.of(context)!;

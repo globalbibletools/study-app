@@ -71,53 +71,73 @@ class ReadingSessionViewModel extends ChangeNotifier
   Timer? _tickTimer;
   static Duration heartbeatInterval = const Duration(seconds: 60);
 
-  Future<void> startSession(int planId) {
-    return _commands.run(() async {
-      if (hasActiveSession) {
-        await _endActiveSession();
-      }
-
-      final sessionId = await _service.startSession(planId);
-
-      if (sessionId == null) {
-        throw StateError('Reading plan not found: $planId');
-      }
-
-      final summary = await _queries.getPlanSummary(planId);
-      final runtime = await _queries.getSessionRuntime(sessionId);
-
-      if (summary == null || runtime == null) {
-        throw StateError('Reading session not found: $sessionId');
-      }
-
-      final now = DateTime.now();
-      final progress = runtime.dayProgress;
-      final config = summary.config;
-
-      _sessionDay = runtime.sessionDay;
-      _sessionReadMilliseconds = runtime.sessionReadSeconds * 1000;
-      _dayReadMilliseconds = progress.seconds * 1000;
-      _lastTickAt = now;
-      _lastFlushAt = now;
-      _goalLatch = progress.goalReached;
-
-      _setState(() {
-        _config = config;
-        _runtime = runtime;
-        _resumePosition = null;
-        _hudVisible = true;
-      });
-      _secondsTodayNotifier.value = progress.seconds;
-      _sessionSecondsNotifier.value = _sessionReadSeconds;
-
-      _navigationViewModel.navigateTo(summary.resumeTarget);
-
-      _scheduleNextTick();
-    });
+  Future<void> startSession(int planId) async {
+    try {
+      await _commands.run(() => _startSession(planId));
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to start reading session for plan $planId',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
-  Future<void> endSession() {
-    return _commands.run(_endActiveSession);
+  Future<void> endSession() async {
+    try {
+      await _commands.run(_endActiveSession);
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to end reading session',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> _startSession(int planId) async {
+    if (hasActiveSession) {
+      await _endActiveSession();
+    }
+
+    final sessionId = await _service.startSession(planId);
+
+    if (sessionId == null) {
+      throw StateError('Reading plan not found: $planId');
+    }
+
+    final summary = await _queries.getPlanSummary(planId);
+    final runtime = await _queries.getSessionRuntime(sessionId);
+
+    if (summary == null || runtime == null) {
+      throw StateError('Reading session not found: $sessionId');
+    }
+
+    final now = DateTime.now();
+    final progress = runtime.dayProgress;
+    final config = summary.config;
+
+    _sessionDay = runtime.sessionDay;
+    _sessionReadMilliseconds = runtime.sessionReadSeconds * 1000;
+    _dayReadMilliseconds = progress.seconds * 1000;
+    _lastTickAt = now;
+    _lastFlushAt = now;
+    _goalLatch = progress.goalReached;
+
+    _setState(() {
+      _config = config;
+      _runtime = runtime;
+      _resumePosition = null;
+      _hudVisible = true;
+    });
+    _secondsTodayNotifier.value = progress.seconds;
+    _sessionSecondsNotifier.value = _sessionReadSeconds;
+
+    _navigationViewModel.navigateTo(summary.resumeTarget);
+
+    _scheduleNextTick();
   }
 
   /// Finalizes the active session.
@@ -149,39 +169,58 @@ class ReadingSessionViewModel extends ChangeNotifier
     required int chapter,
     required int verse,
     required bool read,
-  }) {
-    return _commands.run(() async {
-      final now = DateTime.now();
-      await _rolloverIfNeeded(now, timerActive: !_timerPaused);
-
-      if (!_timerPaused) {
-        _accumulateElapsed(now);
-      }
-
-      final sessionId = _runtime?.sessionId;
-      if (sessionId == null) return null;
-
-      final event = await _service.setVerseRead(
-        sessionId,
-        bookId: bookId,
-        chapter: chapter,
-        verse: verse,
-        read: read,
-        at: now,
+  }) async {
+    try {
+      return await _commands.run(
+        () => _setVerseRead(bookId, chapter, verse, read),
       );
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to set verse $bookId:$chapter:$verse '
+        '${read ? 'read' : 'unread'}',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
 
-      if (!await _refreshRuntime(sessionId, asOf: now)) return null;
+  Future<Map<int, VerseReadState>?> _setVerseRead(
+    int bookId,
+    int chapter,
+    int verse,
+    bool read,
+  ) async {
+    final now = DateTime.now();
+    await _rolloverIfNeeded(now, timerActive: !_timerPaused);
 
-      if (event != null) {
-        if (_runtime != null && event.resumePosition != _resumePosition) {
-          _setState(() => _resumePosition = event.resumePosition);
-        }
-        _bookCompletedController.add(event);
+    if (!_timerPaused) {
+      _accumulateElapsed(now);
+    }
+
+    final sessionId = _runtime?.sessionId;
+    if (sessionId == null) return null;
+
+    final event = await _service.setVerseRead(
+      sessionId,
+      bookId: bookId,
+      chapter: chapter,
+      verse: verse,
+      read: read,
+      at: now,
+    );
+
+    if (!await _refreshRuntime(sessionId, asOf: now)) return null;
+
+    if (event != null) {
+      if (_runtime != null && event.resumePosition != _resumePosition) {
+        _setState(() => _resumePosition = event.resumePosition);
       }
+      _bookCompletedController.add(event);
+    }
 
-      _checkGoalReached();
-      return await _queries.getVerseReadStates(sessionId, bookId, chapter);
-    });
+    _checkGoalReached();
+    return await _queries.getVerseReadStates(sessionId, bookId, chapter);
   }
 
   Future<Map<int, VerseReadState>> getVerseReadStates(
