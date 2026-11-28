@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
 import 'package:gbt/reading_plan/data_access/session_repository.dart';
 import 'package:gbt/reading_plan/model.dart' show dayString;
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class BookCompletedEvent {
@@ -82,6 +83,10 @@ class ReadingSessionService {
       final planId = session.readingPlanId;
       final plan = await _requireReadingPlan(uow.readingPlans, planId);
       if (!plan.bookIds.contains(bookId)) {
+        warn(
+          'Ignored verse $bookId:$chapter:$verse for session ${session.id} '
+          'because book $bookId is outside plan $planId',
+        );
         return null;
       }
 

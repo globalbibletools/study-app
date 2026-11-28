@@ -3,6 +3,7 @@ import 'package:gbt/reading_plan/data_access/reading_plan_repository.dart'
 import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/session_repository.dart';
 import 'package:gbt/reading_plan/model.dart';
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class ReadingPlanService {
@@ -51,10 +52,15 @@ class ReadingPlanService {
         preserveStoredGoalSnapshot: !isToday,
       );
     });
+
+    info(
+      'Added manual reading session to plan $readingPlanId on '
+      '${dayString(date)}: $readSeconds seconds, $verses verses',
+    );
   }
 
-  Future<void> deleteManualSession(int sessionId) {
-    return _database.unitOfWork((uow) async {
+  Future<void> deleteManualSession(int sessionId) async {
+    await _database.unitOfWork((uow) async {
       final session = await uow.session.getById(sessionId);
       if (session == null) {
         throw StateError('Session not found: $sessionId');
@@ -82,6 +88,8 @@ class ReadingPlanService {
         );
       }
     });
+
+    info('Deleted manual reading session $sessionId');
   }
 
   static bool _sameDay(DateTime a, DateTime b) {
@@ -108,8 +116,8 @@ class ReadingPlanService {
     required GoalType goalType,
     required int goalValue,
     required List<int> bookIds,
-  }) {
-    return _database.unitOfWork((uow) async {
+  }) async {
+    final committedPlanId = await _database.unitOfWork((uow) async {
       final existingPlan = planId == null
           ? null
           : await _requireReadingPlan(uow.readingPlans, planId);
@@ -142,20 +150,28 @@ class ReadingPlanService {
 
       return committedPlanId;
     });
+
+    info(
+      'Saved reading plan $committedPlanId "$planName" '
+      'with ${bookIds.length} books',
+    );
+    return committedPlanId;
   }
 
-  Future<void> setReadingPlanBookmark(int planId, bool isBookmarked) {
-    return _database.unitOfWork((uow) async {
+  Future<void> setReadingPlanBookmark(int planId, bool isBookmarked) async {
+    await _database.unitOfWork((uow) async {
       final savedPlan = await _requireReadingPlan(uow.readingPlans, planId);
 
       await uow.readingPlans.commit(
         savedPlan.copyWith(isBookmarked: isBookmarked),
       );
     });
+
+    info('Set reading plan $planId bookmark to $isBookmarked');
   }
 
-  Future<void> deleteReadingPlan(int planId) {
-    return _database.unitOfWork((uow) async {
+  Future<void> deleteReadingPlan(int planId) async {
+    await _database.unitOfWork((uow) async {
       await _requireReadingPlan(uow.readingPlans, planId);
 
       await uow.sessionLog.deleteForPlanId(planId);
@@ -164,5 +180,7 @@ class ReadingPlanService {
       await uow.verseState.deleteForPlanId(planId);
       await uow.readingPlans.delete(planId);
     });
+
+    info('Deleted reading plan $planId');
   }
 }

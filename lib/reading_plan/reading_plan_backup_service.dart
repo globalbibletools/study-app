@@ -8,6 +8,7 @@ import 'package:gbt/reading_plan/data_access/reading_plan_repository.dart'
 import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/unit_of_work.dart';
 import 'package:gbt/reading_plan/model.dart' show GoalType, dayString;
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -62,7 +63,9 @@ class ReadingPlanBackupService {
       '$_backupFilePrefix$timestamp.json',
     );
 
-    return exportBackup(backupPath);
+    final path = await exportBackup(backupPath);
+    info('Created reading session backup at $path');
+    return path;
   }
 
   Future<String> exportBackup(String backupPath) async {
