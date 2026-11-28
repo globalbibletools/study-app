@@ -127,10 +127,16 @@ void main() {
       await waitFor(tester, () => find.byType(ListTile).evaluate().isNotEmpty);
 
       expect(find.text('Backups'), findsOneWidget);
+      expect(find.text('Saved backups'), findsNothing);
+      expect(find.byIcon(Icons.file_upload), findsOneWidget);
+      expect(find.byIcon(Icons.file_download), findsOneWidget);
       expect(find.text('2026-01-02 09:05'), findsOneWidget);
       expect(find.text('2.0 KB'), findsOneWidget);
       expect(find.textContaining('reading_session_'), findsNothing);
       expect(find.textContaining(backupFile.path), findsNothing);
+
+      final card = tester.widget<Card>(find.byType(Card));
+      expect(card.elevation, 0);
 
       final restoreButton = tester.widget<IconButton>(
         find.byKey(ValueKey('restoreBackup-${backupFile.path}')),
@@ -246,6 +252,41 @@ void main() {
         await tester.runAsync(() => database.readingPlans.getById(originalId)),
         isNotNull,
       );
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  group('delete', () {
+    testWidgets('removes a backup from the list', (tester) async {
+      late File backupFile;
+      await tester.runAsync(() async {
+        await backupService.createBackup();
+        final backups = await backupService.listBackups();
+        backupFile = File(backups.single.path);
+      });
+
+      await pumpPanel(tester);
+      await waitFor(
+        tester,
+        () => find.byIcon(Icons.delete_outline).evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(ValueKey('deleteBackup-${backupFile.path}')));
+      await tester.pump();
+
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+      await waitFor(
+        tester,
+        () => messenger.messages.any(
+          (message) => message.text == 'Backup deleted',
+        ),
+      );
+
+      expect(await tester.runAsync(backupFile.exists), isFalse);
 
       await tester.pump(const Duration(seconds: 8));
     });

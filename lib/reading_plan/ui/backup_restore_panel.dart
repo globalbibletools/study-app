@@ -21,7 +21,7 @@ typedef SaveBackupFile =
       required Uint8List bytes,
     });
 
-enum _BackupAction { create, import, export, restore }
+enum _BackupAction { create, import, export, restore, delete }
 
 class BackupRestorePanel extends StatefulWidget {
   const BackupRestorePanel({
@@ -59,7 +59,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   List<ReadingSessionBackupInfo> _backups = [];
   bool _operationInFlight = false;
   _BackupAction? _pendingAction;
-  String? _pendingRestorePath;
+  String? _pendingBackupPath;
 
   bool get _isBusy => _operationInFlight;
 
@@ -96,11 +96,11 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     });
   }
 
-  void _startAction(_BackupAction action, {String? restorePath}) {
+  void _startAction(_BackupAction action, {String? backupPath}) {
     setState(() {
       _operationInFlight = true;
       _pendingAction = action;
-      _pendingRestorePath = restorePath;
+      _pendingBackupPath = backupPath;
     });
   }
 
@@ -109,7 +109,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     setState(() {
       _operationInFlight = false;
       _pendingAction = null;
-      _pendingRestorePath = null;
+      _pendingBackupPath = null;
     });
   }
 
@@ -212,12 +212,30 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     );
     if (confirmed != true || !mounted) return;
 
-    _startAction(_BackupAction.restore, restorePath: backup.path);
+    _startAction(_BackupAction.restore, backupPath: backup.path);
 
     try {
       await _restoreDatabase(() => _backupService.restoreBackup(backup.path));
       await _loadBackups();
       _messenger.showSuccess(l10n.backupRestored);
+    } catch (error) {
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+    } finally {
+      _finishAction();
+    }
+  }
+
+  Future<void> _deleteBackup(ReadingSessionBackupInfo backup) async {
+    if (_isBusy) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    _startAction(_BackupAction.delete, backupPath: backup.path);
+
+    try {
+      await _backupService.deleteBackup(backup.path);
+      await _loadBackups();
+      _messenger.showSuccess(l10n.backupDeleted);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
@@ -312,7 +330,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               key: const ValueKey('importBackupButton'),
               icon: _pendingAction == _BackupAction.import
                   ? _loadingIndicator(color: IconTheme.of(context).color)
-                  : const Icon(Icons.download_for_offline_outlined),
+                  : const Icon(Icons.file_upload),
               tooltip: l10n.importBackup,
               onPressed: _isBusy ? null : _importBackup,
             ),
@@ -320,7 +338,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               key: const ValueKey('exportBackupButton'),
               icon: _pendingAction == _BackupAction.export
                   ? _loadingIndicator(color: IconTheme.of(context).color)
-                  : const Icon(Icons.upload_file),
+                  : const Icon(Icons.file_download),
               tooltip: l10n.exportBackup,
               onPressed: _isBusy ? null : _exportBackup,
             ),
@@ -333,10 +351,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
               children: [
-                Text(
-                  l10n.savedBackups,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
                 Expanded(child: _backupList(l10n)),
                 _addBackupButton(l10n),
               ],
@@ -383,13 +397,32 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       children: _backups
           .map(
             (backup) => Card(
+              elevation: 0,
               child: ListTile(
                 contentPadding: const EdgeInsetsDirectional.only(start: 16),
                 title: Text(_formatDateTime(backup.modifiedAt)),
                 subtitle: Text(
                   l10n.backupSizeKb(_formatKilobytes(backup.sizeBytes)),
                 ),
-                trailing: _restoreAction(backup, l10n),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _backupAction(
+                      backup: backup,
+                      action: _BackupAction.restore,
+                      icon: Icons.restore,
+                      tooltip: l10n.restore,
+                      onPressed: () => _restoreBackup(backup),
+                    ),
+                    _backupAction(
+                      backup: backup,
+                      action: _BackupAction.delete,
+                      icon: Icons.delete_outline,
+                      tooltip: l10n.delete,
+                      onPressed: () => _deleteBackup(backup),
+                    ),
+                  ],
+                ),
               ),
             ),
           )
@@ -397,27 +430,29 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     );
   }
 
-  Widget _restoreAction(
-    ReadingSessionBackupInfo backup,
-    AppLocalizations l10n,
-  ) {
-    final restoring =
-        _pendingAction == _BackupAction.restore &&
-        _pendingRestorePath == backup.path;
+  Widget _backupAction({
+    required ReadingSessionBackupInfo backup,
+    required _BackupAction action,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    final pending =
+        _pendingAction == action && _pendingBackupPath == backup.path;
 
     return SizedBox(
       width: 40,
       height: 40,
-      child: restoring
+      child: pending
           ? Center(child: _loadingIndicator(color: IconTheme.of(context).color))
           : IconButton(
-              key: ValueKey('restoreBackup-${backup.path}'),
+              key: ValueKey('${action.name}Backup-${backup.path}'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 40, height: 40),
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.restore),
-              tooltip: l10n.restore,
-              onPressed: _isBusy ? null : () => _restoreBackup(backup),
+              icon: Icon(icon),
+              tooltip: tooltip,
+              onPressed: _isBusy ? null : onPressed,
             ),
     );
   }

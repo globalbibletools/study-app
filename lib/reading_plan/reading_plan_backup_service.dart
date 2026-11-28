@@ -127,6 +127,13 @@ class ReadingPlanBackupService {
     return File(backupPath).readAsBytes();
   }
 
+  Future<void> deleteBackup(String backupPath) async {
+    final file = File(backupPath);
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+
   Future<void> restoreBackup(String backupPath) async {
     final file = File(backupPath);
     await restoreBackupJson(await file.readAsString());

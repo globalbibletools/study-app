@@ -46,7 +46,7 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
               actions: [
                 IconButton(
                   key: const ValueKey('openBackupRestoreButton'),
-                  icon: const Icon(Icons.backup_outlined),
+                  icon: const Icon(Icons.save_alt),
                   tooltip: l10n.backupRestore,
                   onPressed: _openBackupRestore,
                 ),

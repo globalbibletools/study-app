@@ -293,6 +293,10 @@
   "@backupCreated": {
     "description": "Snackbar shown after creating a backup"
   },
+  "backupDeleted": "Backup deleted",
+  "@backupDeleted": {
+    "description": "Snackbar shown after deleting a backup"
+  },
   "chooseBackupLocation": "Choose backup location",
   "@chooseBackupLocation": {
     "description": "Dialog title for choosing where to save a backup"
@@ -344,10 +348,6 @@
   "restore": "Restore",
   "@restore": {
     "description": "Label for restore buttons"
-  },
-  "savedBackups": "Saved backups",
-  "@savedBackups": {
-    "description": "Section header for the list of locally saved backups"
   },
   "noBackupsCreatedYet": "No backups created yet.",
   "@noBackupsCreatedYet": {

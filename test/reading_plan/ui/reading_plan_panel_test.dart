@@ -172,7 +172,7 @@ void main() {
     testWidgets('shows the backup/restore action', (tester) async {
       await pumpPanel(tester);
 
-      expect(find.byIcon(Icons.backup_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.save_alt), findsOneWidget);
       expect(find.byTooltip('Backup/restore'), findsOneWidget);
     });
 
