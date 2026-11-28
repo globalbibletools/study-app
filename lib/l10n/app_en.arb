@@ -279,29 +279,15 @@
   },
   "backupRestore": "Backup/restore",
   "@backupRestore": {
-    "description": "Drawer menu item for the backup and restore screen"
-  },
-  "backupCreated": "Backup created: {path}",
-  "@backupCreated": {
-    "description": "Snackbar shown after creating a backup",
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
+    "description": "Title for the backup and restore panel"
   },
   "chooseBackupLocation": "Choose backup location",
   "@chooseBackupLocation": {
     "description": "Dialog title for choosing where to save a backup"
   },
-  "backupExported": "Backup exported to {path}",
+  "backupExported": "Backup exported",
   "@backupExported": {
-    "description": "Snackbar shown after exporting a backup",
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
+    "description": "Snackbar shown after exporting a backup"
   },
   "selectBackupFile": "Select backup file",
   "@selectBackupFile": {
@@ -311,68 +297,41 @@
   "@couldNotReadSelectedBackupFile": {
     "description": "Error message when an imported backup file cannot be read"
   },
-  "backupImported": "Imported {name}",
+  "backupImported": "Backup imported",
   "@backupImported": {
-    "description": "Snackbar shown after importing a backup",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
+    "description": "Snackbar shown after importing a backup"
+  },
+  "backupRestored": "Backup restored",
+  "@backupRestored": {
+    "description": "Snackbar shown after restoring a saved backup"
+  },
+  "importBackup": "Import backup",
+  "@importBackup": {
+    "description": "Tooltip for the import backup app bar button"
+  },
+  "exportBackup": "Export backup",
+  "@exportBackup": {
+    "description": "Tooltip for the export backup app bar button"
+  },
+  "importBackupQuestion": "Import backup?",
+  "@importBackupQuestion": {
+    "description": "Title for the import backup confirmation dialog"
+  },
+  "importBackupConfirmation": "This will replace the current reading plan data with the selected backup.",
+  "@importBackupConfirmation": {
+    "description": "Content for the import backup confirmation dialog"
   },
   "restoreBackupQuestion": "Restore backup?",
   "@restoreBackupQuestion": {
     "description": "Title for the restore backup confirmation dialog"
   },
-  "restoreBackupConfirmation": "This will replace the current reading session data with {name}.",
+  "restoreBackupConfirmation": "This will replace the current reading plan data with the selected backup.",
   "@restoreBackupConfirmation": {
-    "description": "Content for the restore backup confirmation dialog",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
+    "description": "Content for the restore backup confirmation dialog"
   },
   "restore": "Restore",
   "@restore": {
     "description": "Label for restore buttons"
-  },
-  "backupRestored": "Restored {name}",
-  "@backupRestored": {
-    "description": "Snackbar shown after restoring a saved backup",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "appVersion": "App version {version} ({buildNumber})",
-  "@appVersion": {
-    "description": "Label showing the installed app version and build number",
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "buildNumber": {
-        "type": "String"
-      }
-    }
-  },
-  "createReadingSessionBackup": "Create reading session backup",
-  "@createReadingSessionBackup": {
-    "description": "Button label for creating an internal reading session backup"
-  },
-  "exportToFilesDrive": "Export to Files / Drive",
-  "@exportToFilesDrive": {
-    "description": "Button label for exporting a backup to a file provider"
-  },
-  "importFromFilesDrive": "Import from Files / Drive",
-  "@importFromFilesDrive": {
-    "description": "Button label for importing a backup from a file provider"
-  },
-  "backupSystemPickerHelp": "Use the system picker to save to or restore from locations like iCloud Drive or Google Drive.",
-  "@backupSystemPickerHelp": {
-    "description": "Help text explaining backup import/export file pickers"
   },
   "savedBackups": "Saved backups",
   "@savedBackups": {
@@ -382,12 +341,12 @@
   "@noBackupsCreatedYet": {
     "description": "Empty state text when there are no saved backups"
   },
-  "bytesCount": "{count} bytes",
-  "@bytesCount": {
-    "description": "File size label in bytes",
+  "backupSizeKb": "{size} KB",
+  "@backupSizeKb": {
+    "description": "Backup file size shown in kilobytes",
     "placeholders": {
-      "count": {
-        "type": "int"
+      "size": {
+        "type": "String"
       }
     }
   },

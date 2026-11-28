@@ -1,0 +1,296 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
+import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/l10n/localizations.dart';
+import 'package:gbt/reading_plan/data_access/rs_database.dart';
+import 'package:gbt/reading_plan/model.dart';
+import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
+import 'package:gbt/reading_plan/reading_plan_service.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
+import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../fixtures/fake_messenger_view_model.dart';
+import '../fixtures/reading_plan_test_stack.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late ReadingPlanTestStack stack;
+  late ReadingSessionDatabase database;
+  late ReadingPlanService planService;
+  late FakeMessengerViewModel messenger;
+  late Directory tempDir;
+  late Directory backupDir;
+  late ReadingPlanBackupService backupService;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    stack = await ReadingPlanTestStack.create();
+    database = stack.database;
+    planService = stack.planService;
+    messenger = stack.messenger;
+
+    tempDir = await Directory.systemTemp.createTemp(
+      'backup_restore_panel_test_',
+    );
+    backupDir = Directory(p.join(tempDir.path, 'backups'));
+    backupService = ReadingPlanBackupService(backupDirectory: backupDir);
+  });
+
+  tearDown(() async {
+    await stack.dispose();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  Future<int> createPlan(String name) {
+    return planService.saveReadingPlan(
+      planName: name,
+      goalType: GoalType.verses,
+      goalValue: 10,
+      bookIds: const [8],
+    );
+  }
+
+  Widget buildApp(Widget child) {
+    return MaterialApp(
+      locale: const Locale('en'),
+      theme: lightTheme,
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: MessengerHost(
+          messenger: messenger,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+      home: Scaffold(body: child),
+    );
+  }
+
+  Future<void> waitFor(WidgetTester tester, bool Function() condition) async {
+    for (var attempt = 0; attempt < 300; attempt++) {
+      if (condition()) return;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    fail('Timed out waiting for the widget to update.');
+  }
+
+  Future<void> pumpPanel(
+    WidgetTester tester, {
+    PickBackupFile? pickBackupFile,
+    SaveBackupFile? saveBackupFile,
+  }) async {
+    await tester.pumpWidget(
+      buildApp(
+        BackupRestorePanel(
+          backupService: backupService,
+          messenger: messenger,
+          pickBackupFile: pickBackupFile,
+          saveBackupFile: saveBackupFile,
+        ),
+      ),
+    );
+  }
+
+  group('rendering', () {
+    testWidgets('shows the backup time and size without the filename', (
+      tester,
+    ) async {
+      late File backupFile;
+      await tester.runAsync(() async {
+        await backupDir.create(recursive: true);
+        backupFile = File(
+          p.join(backupDir.path, 'reading_session_secret_20260102.json'),
+        );
+        await backupFile.writeAsBytes(Uint8List(2048));
+        await backupFile.setLastModified(DateTime(2026, 1, 2, 9, 5));
+      });
+
+      await pumpPanel(tester);
+      await waitFor(tester, () => find.byType(ListTile).evaluate().isNotEmpty);
+
+      expect(find.text('2026-01-02 09:05'), findsOneWidget);
+      expect(find.text('2.0 KB'), findsOneWidget);
+      expect(find.textContaining('reading_session_'), findsNothing);
+      expect(find.textContaining(backupFile.path), findsNothing);
+    });
+  });
+
+  group('restore', () {
+    testWidgets('asks for confirmation before restoring', (tester) async {
+      late int originalId;
+      late int extraId;
+      await tester.runAsync(() async {
+        originalId = await createPlan('Original');
+        await backupService.createBackup();
+        extraId = await createPlan('Extra');
+      });
+
+      await pumpPanel(tester);
+      await waitFor(
+        tester,
+        () => find.byIcon(Icons.restore).evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byIcon(Icons.restore));
+      await tester.pumpAndSettle();
+      expect(find.text('Restore backup?'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(
+        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        isNotNull,
+      );
+      expect(
+        messenger.messages.where(
+          (message) => message.text == 'Backup restored',
+        ),
+        isEmpty,
+      );
+
+      await tester.tap(find.byIcon(Icons.restore));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Restore'));
+      await tester.pump();
+
+      await waitFor(
+        tester,
+        () => messenger.messages.any(
+          (message) => message.text == 'Backup restored',
+        ),
+      );
+
+      expect(
+        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        isNull,
+      );
+      expect(
+        await tester.runAsync(() => database.readingPlans.getById(originalId)),
+        isNotNull,
+      );
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  group('import', () {
+    testWidgets('asks for confirmation before importing', (tester) async {
+      late int originalId;
+      late Uint8List bytes;
+      late int extraId;
+      await tester.runAsync(() async {
+        originalId = await createPlan('Original');
+        bytes = await backupService.buildBackupBytes();
+        extraId = await createPlan('Extra');
+      });
+
+      await pumpPanel(
+        tester,
+        pickBackupFile: ({required dialogTitle}) async {
+          return (path: null, bytes: bytes);
+        },
+      );
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('importBackupButton')));
+      await tester.pumpAndSettle();
+      expect(find.text('Import backup?'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(
+        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        isNotNull,
+      );
+      expect(
+        messenger.messages.where(
+          (message) => message.text == 'Backup imported',
+        ),
+        isEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('importBackupButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import backup'));
+      await tester.pump();
+
+      await waitFor(
+        tester,
+        () => messenger.messages.any(
+          (message) => message.text == 'Backup imported',
+        ),
+      );
+
+      expect(
+        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        isNull,
+      );
+      expect(
+        await tester.runAsync(() => database.readingPlans.getById(originalId)),
+        isNotNull,
+      );
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  group('export', () {
+    testWidgets('creates a local backup and refreshes the list', (
+      tester,
+    ) async {
+      Uint8List? exportedBytes;
+
+      await pumpPanel(
+        tester,
+        saveBackupFile:
+            ({required dialogTitle, required fileName, required bytes}) async {
+              exportedBytes = bytes;
+              return Uri.file(p.join(tempDir.path, fileName));
+            },
+      );
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('exportBackupButton')));
+      await waitFor(
+        tester,
+        () =>
+            exportedBytes != null &&
+            find.byType(ListTile).evaluate().isNotEmpty,
+      );
+
+      expect(exportedBytes, isNotNull);
+      expect(await tester.runAsync(backupService.listBackups), hasLength(1));
+      expect(
+        messenger.messages.any((message) => message.text == 'Backup exported'),
+        isTrue,
+      );
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+}

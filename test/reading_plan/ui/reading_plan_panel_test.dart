@@ -169,6 +169,13 @@ void main() {
       expect(find.byType(ReadingPlanCard), findsNothing);
     });
 
+    testWidgets('shows the backup/restore action', (tester) async {
+      await pumpPanel(tester);
+
+      expect(find.byIcon(Icons.backup_outlined), findsOneWidget);
+      expect(find.byTooltip('Backup/restore'), findsOneWidget);
+    });
+
     testWidgets('shows one card per plan', (tester) async {
       await tester.runAsync(() async {
         await createPlan(name: 'Ruth');
