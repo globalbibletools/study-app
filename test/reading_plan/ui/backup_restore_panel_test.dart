@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -125,10 +126,69 @@ void main() {
       await pumpPanel(tester);
       await waitFor(tester, () => find.byType(ListTile).evaluate().isNotEmpty);
 
+      expect(find.text('Backups'), findsOneWidget);
       expect(find.text('2026-01-02 09:05'), findsOneWidget);
       expect(find.text('2.0 KB'), findsOneWidget);
       expect(find.textContaining('reading_session_'), findsNothing);
       expect(find.textContaining(backupFile.path), findsNothing);
+
+      final restoreButton = tester.widget<IconButton>(
+        find.byKey(ValueKey('restoreBackup-${backupFile.path}')),
+      );
+      expect(restoreButton.padding, EdgeInsets.zero);
+    });
+
+    testWidgets('adds a backup from the bottom button', (tester) async {
+      await pumpPanel(tester);
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      expect(find.byKey(const ValueKey('addBackupButton')), findsOneWidget);
+      expect(find.text('Add Backup'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('addBackupButton')));
+      await tester.pump();
+
+      await waitFor(tester, () => find.byType(ListTile).evaluate().isNotEmpty);
+      await waitFor(
+        tester,
+        () => find.text('Add Backup').evaluate().isNotEmpty,
+      );
+
+      expect(find.text('Add Backup'), findsOneWidget);
+      expect(await tester.runAsync(backupService.listBackups), hasLength(1));
+      expect(
+        messenger.messages.any((message) => message.text == 'Backup created'),
+        isTrue,
+      );
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
+
+  group('import', () {
+    testWidgets('does not show a spinner while the picker is open', (
+      tester,
+    ) async {
+      final picker = Completer<PickedBackupFile?>();
+      await pumpPanel(
+        tester,
+        pickBackupFile: ({required dialogTitle}) => picker.future,
+      );
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('importBackupButton')));
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      picker.complete(null);
+      await tester.pumpAndSettle();
     });
   });
 
@@ -214,11 +274,19 @@ void main() {
       );
 
       await tester.tap(find.byKey(const ValueKey('importBackupButton')));
-      await tester.pumpAndSettle();
-      expect(find.text('Import backup?'), findsOneWidget);
+      await waitFor(
+        tester,
+        () => find.text('Import backup?').evaluate().isNotEmpty,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await waitFor(
+        tester,
+        () =>
+            find.text('Import backup?').evaluate().isEmpty &&
+            find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
 
       expect(
         await tester.runAsync(() => database.readingPlans.getById(extraId)),
@@ -232,7 +300,10 @@ void main() {
       );
 
       await tester.tap(find.byKey(const ValueKey('importBackupButton')));
-      await tester.pumpAndSettle();
+      await waitFor(
+        tester,
+        () => find.text('Import backup?').evaluate().isNotEmpty,
+      );
       await tester.tap(find.text('Import backup'));
       await tester.pump();
 
@@ -280,7 +351,10 @@ void main() {
         tester,
         () =>
             exportedBytes != null &&
-            find.byType(ListTile).evaluate().isNotEmpty,
+            find.byType(ListTile).evaluate().isNotEmpty &&
+            messenger.messages.any(
+              (message) => message.text == 'Backup exported',
+            ),
       );
 
       expect(exportedBytes, isNotNull);

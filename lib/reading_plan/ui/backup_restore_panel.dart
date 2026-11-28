@@ -21,6 +21,8 @@ typedef SaveBackupFile =
       required Uint8List bytes,
     });
 
+enum _BackupAction { create, import, export, restore }
+
 class BackupRestorePanel extends StatefulWidget {
   const BackupRestorePanel({
     super.key,
@@ -55,7 +57,11 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   late final SaveBackupFile _saveBackupFile;
 
   List<ReadingSessionBackupInfo> _backups = [];
-  bool _busy = false;
+  bool _operationInFlight = false;
+  _BackupAction? _pendingAction;
+  String? _pendingRestorePath;
+
+  bool get _isBusy => _operationInFlight;
 
   @override
   void initState() {
@@ -84,11 +90,52 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     }
   }
 
-  Future<void> _exportBackup() async {
-    final l10n = AppLocalizations.of(context)!;
+  void _beginOperation() {
     setState(() {
-      _busy = true;
+      _operationInFlight = true;
     });
+  }
+
+  void _startAction(_BackupAction action, {String? restorePath}) {
+    setState(() {
+      _operationInFlight = true;
+      _pendingAction = action;
+      _pendingRestorePath = restorePath;
+    });
+  }
+
+  void _finishAction() {
+    if (!mounted) return;
+    setState(() {
+      _operationInFlight = false;
+      _pendingAction = null;
+      _pendingRestorePath = null;
+    });
+  }
+
+  Future<void> _createBackup() async {
+    if (_isBusy) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    _startAction(_BackupAction.create);
+
+    try {
+      await _backupService.createBackup();
+      await _loadBackups();
+      _messenger.showSuccess(l10n.backupCreated);
+    } catch (error) {
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+    } finally {
+      _finishAction();
+    }
+  }
+
+  Future<void> _exportBackup() async {
+    if (_isBusy) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    _beginOperation();
 
     try {
       final backupPath = await _backupService.createBackup();
@@ -100,64 +147,48 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
         bytes: bytes,
       );
 
-      await _loadBackups();
-      if (targetUri == null) return;
+      if (targetUri == null) {
+        await _loadBackups();
+        return;
+      }
 
+      if (!mounted) return;
+      _startAction(_BackupAction.export);
+      await _loadBackups();
       _messenger.showSuccess(l10n.backupExported);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      _finishAction();
     }
   }
 
   Future<void> _importBackup() async {
+    if (_isBusy) return;
+
     final l10n = AppLocalizations.of(context)!;
-    setState(() {
-      _busy = true;
-    });
-
-    PickedBackupFile? file;
-    try {
-      file = await _pickBackupFile(dialogTitle: l10n.selectBackupFile);
-    } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(l10n.errorMessage(error.toString()));
-      return;
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
-    }
-
-    final pickedFile = file;
-    if (pickedFile == null || !mounted) return;
-
-    final confirmed = await _confirmReplacement(
-      title: l10n.importBackupQuestion,
-      content: l10n.importBackupConfirmation,
-      actionLabel: l10n.importBackup,
-    );
-    if (confirmed != true) return;
-
-    setState(() {
-      _busy = true;
-    });
+    _beginOperation();
 
     try {
+      final file = await _pickBackupFile(dialogTitle: l10n.selectBackupFile);
+      if (file == null || !mounted) return;
+
+      _startAction(_BackupAction.import);
+
+      final confirmed = await _confirmReplacement(
+        title: l10n.importBackupQuestion,
+        content: l10n.importBackupConfirmation,
+        actionLabel: l10n.importBackup,
+      );
+      if (confirmed != true) return;
+
       await _restoreDatabase(() {
-        final path = pickedFile.path;
+        final path = file.path;
         if (path != null) {
           return _backupService.restoreBackup(path);
         }
-        return _backupService.restoreBackupBytes(pickedFile.bytes!);
+        return _backupService.restoreBackupBytes(file.bytes!);
       });
 
       await _loadBackups();
@@ -166,26 +197,22 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      _finishAction();
     }
   }
 
   Future<void> _restoreBackup(ReadingSessionBackupInfo backup) async {
+    if (_isBusy) return;
+
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await _confirmReplacement(
       title: l10n.restoreBackupQuestion,
       content: l10n.restoreBackupConfirmation,
       actionLabel: l10n.restore,
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
-    setState(() {
-      _busy = true;
-    });
+    _startAction(_BackupAction.restore, restorePath: backup.path);
 
     try {
       await _restoreDatabase(() => _backupService.restoreBackup(backup.path));
@@ -195,11 +222,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      _finishAction();
     }
   }
 
@@ -282,20 +305,24 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     return Column(
       children: [
         ReadingPlanAppBar(
-          title: Text(l10n.backupRestore),
+          title: Text(l10n.backups),
           onBack: () => Navigator.of(context).maybePop(),
           actions: [
             IconButton(
               key: const ValueKey('importBackupButton'),
-              icon: const Icon(Icons.download_for_offline_outlined),
+              icon: _pendingAction == _BackupAction.import
+                  ? _loadingIndicator(color: IconTheme.of(context).color)
+                  : const Icon(Icons.download_for_offline_outlined),
               tooltip: l10n.importBackup,
-              onPressed: _busy ? null : _importBackup,
+              onPressed: _isBusy ? null : _importBackup,
             ),
             IconButton(
               key: const ValueKey('exportBackupButton'),
-              icon: const Icon(Icons.upload_file),
+              icon: _pendingAction == _BackupAction.export
+                  ? _loadingIndicator(color: IconTheme.of(context).color)
+                  : const Icon(Icons.upload_file),
               tooltip: l10n.exportBackup,
-              onPressed: _busy ? null : _exportBackup,
+              onPressed: _isBusy ? null : _exportBackup,
             ),
           ],
         ),
@@ -306,17 +333,42 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
               children: [
-                if (_busy) const LinearProgressIndicator(),
                 Text(
                   l10n.savedBackups,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Expanded(child: _backupList(l10n)),
+                _addBackupButton(l10n),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _addBackupButton(AppLocalizations l10n) {
+    final creating = _pendingAction == _BackupAction.create;
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        key: const ValueKey('addBackupButton'),
+        onPressed: creating || !_isBusy ? _createBackup : null,
+        child: creating
+            ? _loadingIndicator(color: Theme.of(context).colorScheme.onPrimary)
+            : Text(
+                l10n.addBackup,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+      ),
+    );
+  }
+
+  Widget _loadingIndicator({Color? color}) {
+    return SizedBox(
+      width: 20,
+      height: 20,
+      child: CircularProgressIndicator(strokeWidth: 2, color: color),
     );
   }
 
@@ -332,20 +384,41 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
           .map(
             (backup) => Card(
               child: ListTile(
+                contentPadding: const EdgeInsetsDirectional.only(start: 16),
                 title: Text(_formatDateTime(backup.modifiedAt)),
                 subtitle: Text(
                   l10n.backupSizeKb(_formatKilobytes(backup.sizeBytes)),
                 ),
-                trailing: IconButton(
-                  key: ValueKey('restoreBackup-${backup.path}'),
-                  icon: const Icon(Icons.restore),
-                  tooltip: l10n.restore,
-                  onPressed: _busy ? null : () => _restoreBackup(backup),
-                ),
+                trailing: _restoreAction(backup, l10n),
               ),
             ),
           )
           .toList(),
+    );
+  }
+
+  Widget _restoreAction(
+    ReadingSessionBackupInfo backup,
+    AppLocalizations l10n,
+  ) {
+    final restoring =
+        _pendingAction == _BackupAction.restore &&
+        _pendingRestorePath == backup.path;
+
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: restoring
+          ? Center(child: _loadingIndicator(color: IconTheme.of(context).color))
+          : IconButton(
+              key: ValueKey('restoreBackup-${backup.path}'),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.restore),
+              tooltip: l10n.restore,
+              onPressed: _isBusy ? null : () => _restoreBackup(backup),
+            ),
     );
   }
 }

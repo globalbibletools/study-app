@@ -279,7 +279,19 @@
   },
   "backupRestore": "Backup/restore",
   "@backupRestore": {
-    "description": "Title for the backup and restore panel"
+    "description": "Tooltip for opening the backup and restore panel"
+  },
+  "backups": "Backups",
+  "@backups": {
+    "description": "Title for the backups panel"
+  },
+  "addBackup": "Add Backup",
+  "@addBackup": {
+    "description": "Button label for creating a backup"
+  },
+  "backupCreated": "Backup created",
+  "@backupCreated": {
+    "description": "Snackbar shown after creating a backup"
   },
   "chooseBackupLocation": "Choose backup location",
   "@chooseBackupLocation": {
