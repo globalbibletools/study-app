@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
@@ -42,6 +43,14 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
             ReadingPlanAppBar(
               title: Text(l10n.readingPlans),
               onBack: () => Navigator.of(context).maybePop(),
+              actions: [
+                IconButton(
+                  key: const ValueKey('openBackupRestoreButton'),
+                  icon: const Icon(Icons.save_alt),
+                  tooltip: l10n.backupRestore,
+                  onPressed: _openBackupRestore,
+                ),
+              ],
             ),
             Expanded(
               child: Padding(
@@ -134,5 +143,12 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
 
     if (!mounted) return;
     Navigator.of(context).pop();
+  }
+
+  Future<void> _openBackupRestore() async {
+    await BackupRestorePanel.navigateTo(context);
+
+    if (!mounted) return;
+    await viewModel.refresh();
   }
 }

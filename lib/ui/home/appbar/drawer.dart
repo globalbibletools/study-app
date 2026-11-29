@@ -4,7 +4,6 @@ import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/reading_plan/ui/backup_restore_page.dart';
 import 'package:gbt/ui/download/download_manager_page.dart';
 import 'package:gbt/ui/search/search.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
@@ -100,19 +99,6 @@ class AppDrawer extends StatelessWidget {
                 final pageContext = Scaffold.of(context).context;
                 Navigator.pop(context);
                 ChangelogView.navigateTo(pageContext);
-              },
-            ),
-            ListTile(
-              title: Text(AppLocalizations.of(context)!.backupRestore),
-              leading: Icon(Icons.cloud_upload),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const BackupRestorePage(),
-                  ),
-                );
               },
             ),
           ],

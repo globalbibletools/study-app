@@ -54,6 +54,41 @@ void main() {
     });
   });
 
+  group('runDeferred', () {
+    test('holds the queue until the command is completed', () async {
+      final queue = SerialQueue();
+      final events = <String>[];
+
+      final first = queue.runDeferred(() async {
+        events.add('first');
+        return 1;
+      });
+      final second = queue.run(() async {
+        events.add('second');
+        return 2;
+      });
+
+      expect(await first, 1);
+      expect(events, ['first']);
+
+      queue.completeDeferred();
+      expect(await second, 2);
+      expect(events, ['first', 'second']);
+    });
+
+    test('a failed action releases the queue automatically', () async {
+      final queue = SerialQueue();
+
+      final failed = queue.runDeferred<int>(() async {
+        throw StateError('boom');
+      });
+      final after = queue.run(() async => 42);
+
+      await expectLater(failed, throwsStateError);
+      expect(await after, 42);
+    });
+  });
+
   group('runCoalesced', () {
     test('shares one queued task per key', () async {
       final queue = SerialQueue();

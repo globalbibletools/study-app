@@ -43,6 +43,24 @@ class SerialQueue {
     return task.result;
   }
 
+  /// Queue an [action] that keeps the queue busy after it settles until
+  /// [completeDeferred] is called.
+  Future<T> runDeferred<T>(Future<T> Function() action) {
+    if (_closed) return Future<T>.error(const SerialQueueClosed());
+
+    final task = _DeferredQueueCommand<T>(action);
+    _enqueue(task);
+    return task.result;
+  }
+
+  /// Completes the deferred task currently holding the queue.
+  void completeDeferred() {
+    final current = _current;
+    if (current is _DeferredQueueCommand) {
+      current.complete();
+    }
+  }
+
   /// Queue an [action] that must be run only once per [key] while enqueued.
   /// Repeated calls with the same key will all share the same future and outcome.
   Future<T> runCoalesced<T>(Object key, Future<T> Function() action) {
@@ -136,6 +154,41 @@ abstract class _QueueEntry {
   Future<void> execute();
 
   void cancel(Object error);
+}
+
+class _DeferredQueueCommand<T> implements _QueueEntry {
+  _DeferredQueueCommand(this._action);
+
+  final Future<T> Function() _action;
+  final _result = Completer<T>();
+  final _release = Completer<void>();
+
+  Future<T> get result => _result.future;
+
+  void complete() {
+    if (!_release.isCompleted) {
+      _release.complete();
+    }
+  }
+
+  @override
+  Future<void> execute() async {
+    try {
+      final value = await _action();
+      if (!_result.isCompleted) _result.complete(value);
+    } catch (error, stackTrace) {
+      if (!_result.isCompleted) _result.completeError(error, stackTrace);
+      complete();
+    }
+
+    await _release.future;
+  }
+
+  @override
+  void cancel(Object error) {
+    if (!_result.isCompleted) _result.completeError(error);
+    complete();
+  }
 }
 
 class _QueueTask<T> implements _QueueEntry {
