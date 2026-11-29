@@ -25,9 +25,12 @@ individuals' heads and was not available to agents working in parallel.
 
 # Decisions
 
-**Versions are calendar versions: `YY.MM.C` or `YY.MM.C-betaN`.** `YY.MM`
-always comes from the current date; a new release never chains off an older
-month. Only tags in the current `YY.MM` line participate in the calculation.
+**Versions are calendar versions: `YY.MM.C` or `YY.MM.C-betaN`.** `YY` is
+zero-padded to two digits and `MM` is the month number from `1` to `12`
+without a leading zero, so September is `26.9.0` and October is `26.10.0`.
+`YY.MM` always comes from the current date; a new release never chains off an
+older month. Only tags in the current `YY.MM` line participate in the
+calculation.
 `C` is the patch counter and resets to `0` each month. `N` starts at `1`,
 increments within a beta base, and a public tag outranks a beta with the same
 base. The exact algorithm, with the `Pm`/`Bm`/`activeBeta` definitions, is
@@ -82,9 +85,9 @@ specific agent harness.
 # Implementation Notes
 
 - `next` reads local tags; fetch tags first so the calculation is current.
-  Historical tags such as `26.9.0` predate the zero-padded month scheme and
-  are ignored by comparison. Every new or verified tag must match the strict
-  pattern.
+  Canonical tags use unpadded months, including tags such as `26.9.0`, and
+  only tags in the current year and month participate. Every new or verified
+  tag must match the strict pattern.
 - `prepare` validates the requested version against the exact next version
   for the kind and date, validates every locale changelog and the whole note
   input before writing, and treats an identical existing entry as already
