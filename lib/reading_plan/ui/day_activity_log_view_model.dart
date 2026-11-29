@@ -5,7 +5,6 @@ import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 
 class DayActivityLogViewModel extends ChangeNotifier {
@@ -52,38 +51,20 @@ class DayActivityLogViewModel extends ChangeNotifier {
     required int verses,
   }) {
     return _commands.run(() async {
-      try {
-        await _planService.addManualSession(
-          readingPlanId: readingPlanId,
-          date: date,
-          minutes: minutes,
-          verses: verses,
-        );
-        await _refresh();
-      } catch (error, stackTrace) {
-        log.error(
-          'Failed to add manual reading session to plan $readingPlanId',
-          error: error,
-          stackTrace: stackTrace,
-        );
-        rethrow;
-      }
+      await _planService.addManualSession(
+        readingPlanId: readingPlanId,
+        date: date,
+        minutes: minutes,
+        verses: verses,
+      );
+      await _refresh();
     });
   }
 
   Future<void> deleteManualSession(int sessionId) {
     return _commands.runCoalesced('deleteSession:$sessionId', () async {
-      try {
-        await _planService.deleteManualSession(sessionId);
-        await _refresh();
-      } catch (error, stackTrace) {
-        log.error(
-          'Failed to delete manual reading session $sessionId',
-          error: error,
-          stackTrace: stackTrace,
-        );
-        rethrow;
-      }
+      await _planService.deleteManualSession(sessionId);
+      await _refresh();
     });
   }
 

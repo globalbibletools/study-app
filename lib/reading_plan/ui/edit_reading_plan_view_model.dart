@@ -8,7 +8,6 @@ import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
 import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 
 class EditReadingPlanViewModel extends ChangeNotifier {
@@ -181,13 +180,6 @@ class EditReadingPlanViewModel extends ChangeNotifier {
     } on InFlightError {
       // A save is already running; that call owns the outcome.
       return false;
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to save reading plan "$_name"',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
     }
   }
 
@@ -203,13 +195,6 @@ class EditReadingPlanViewModel extends ChangeNotifier {
         if (!error.message.toString().startsWith('Reading plan not found')) {
           rethrow;
         }
-      } catch (error, stackTrace) {
-        log.error(
-          'Failed to delete reading plan $planId',
-          error: error,
-          stackTrace: stackTrace,
-        );
-        rethrow;
       }
     });
   }

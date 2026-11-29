@@ -63,6 +63,7 @@ class ReadingPlanDetailPanel extends StatefulWidget {
 
 class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
   late final ReadingPlanDetailViewModel viewModel;
+  final _messenger = getIt<MessengerViewModel>();
   bool _openingActivityLog = false;
 
   @override
@@ -137,12 +138,26 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
           icon: Icon(
             viewModel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
           ),
-          onPressed: () {
-            viewModel.toggleBookmark();
-          },
+          onPressed: _toggleBookmark,
         ),
       ],
     );
+  }
+
+  Future<void> _toggleBookmark() async {
+    final l10n = AppLocalizations.of(context)!;
+
+    try {
+      await viewModel.toggleBookmark();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to set reading plan ${viewModel.planId} bookmark',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+    }
   }
 
   Future<void> _editPlan() async {

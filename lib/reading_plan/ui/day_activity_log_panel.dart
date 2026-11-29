@@ -140,7 +140,13 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
         minutes: input.minutes,
         verses: input.verses,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to add manual reading session to plan '
+        '${viewModel.readingPlanId}',
+        error: error,
+        stackTrace: stackTrace,
+      );
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }
@@ -152,7 +158,13 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
 
     try {
       await viewModel.deleteManualSession(sessionId);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to delete manual reading session $sessionId from plan '
+        '${viewModel.readingPlanId}',
+        error: error,
+        stackTrace: stackTrace,
+      );
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }

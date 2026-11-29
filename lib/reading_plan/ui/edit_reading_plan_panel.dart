@@ -80,6 +80,7 @@ class EditReadingPlanPanel extends StatefulWidget {
 
 class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   late final EditReadingPlanViewModel viewModel;
+  final _messenger = getIt<MessengerViewModel>();
 
   @override
   void initState() {
@@ -414,20 +415,45 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Future<void> _confirmDelete() async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => DeleteReadingPlanConfirmDialog(planName: viewModel.name),
     );
     if (confirmed != true) return;
 
-    await viewModel.delete();
+    try {
+      await viewModel.delete();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to delete reading plan "${viewModel.name}"',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+      return;
+    }
+
     if (!mounted) return;
     Navigator.of(context).pop();
   }
 
   Future<void> _handleAddPlan() async {
-    final success = await viewModel.submit();
-    if (!success || !mounted) return;
-    Navigator.of(context).pop();
+    final l10n = AppLocalizations.of(context)!;
+
+    try {
+      final success = await viewModel.submit();
+      if (!success || !mounted) return;
+      Navigator.of(context).pop();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to save reading plan "${viewModel.name}"',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+    }
   }
 }
