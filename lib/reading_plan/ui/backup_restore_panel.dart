@@ -324,6 +324,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       children: [
         ReadingPlanAppBar(
           title: Text(l10n.backups),
+          centerTitle: false,
           onBack: () => Navigator.of(context).maybePop(),
           actions: [
             IconButton(
@@ -411,6 +412,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                       backup: backup,
                       action: _BackupAction.restore,
                       icon: Icons.restore,
+                      color: Theme.of(context).colorScheme.primary,
                       tooltip: l10n.restore,
                       onPressed: () => _restoreBackup(backup),
                     ),
@@ -418,6 +420,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                       backup: backup,
                       action: _BackupAction.delete,
                       icon: Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.error,
                       tooltip: l10n.delete,
                       onPressed: () => _deleteBackup(backup),
                     ),
@@ -434,6 +437,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     required ReadingSessionBackupInfo backup,
     required _BackupAction action,
     required IconData icon,
+    required Color color,
     required String tooltip,
     required VoidCallback onPressed,
   }) {
@@ -444,12 +448,13 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       width: 40,
       height: 40,
       child: pending
-          ? Center(child: _loadingIndicator(color: IconTheme.of(context).color))
+          ? Center(child: _loadingIndicator(color: color))
           : IconButton(
               key: ValueKey('${action.name}Backup-${backup.path}'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 40, height: 40),
               visualDensity: VisualDensity.compact,
+              color: color,
               icon: Icon(icon),
               tooltip: tooltip,
               onPressed: _isBusy ? null : onPressed,

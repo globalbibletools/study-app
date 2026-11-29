@@ -11,6 +11,7 @@ import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -135,13 +136,23 @@ void main() {
       expect(find.textContaining('reading_session_'), findsNothing);
       expect(find.textContaining(backupFile.path), findsNothing);
 
+      final appBar = tester.widget<ReadingPlanAppBar>(
+        find.byType(ReadingPlanAppBar),
+      );
+      expect(appBar.centerTitle, isFalse);
+
       final card = tester.widget<Card>(find.byType(Card));
       expect(card.elevation, 0);
 
       final restoreButton = tester.widget<IconButton>(
         find.byKey(ValueKey('restoreBackup-${backupFile.path}')),
       );
+      final deleteButton = tester.widget<IconButton>(
+        find.byKey(ValueKey('deleteBackup-${backupFile.path}')),
+      );
       expect(restoreButton.padding, EdgeInsets.zero);
+      expect(restoreButton.color, lightTheme.colorScheme.primary);
+      expect(deleteButton.color, lightTheme.colorScheme.error);
     });
 
     testWidgets('adds a backup from the bottom button', (tester) async {
