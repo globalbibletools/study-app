@@ -269,7 +269,7 @@ void main() {
   });
 
   group('delete', () {
-    testWidgets('removes a backup from the list', (tester) async {
+    testWidgets('confirms before removing a backup', (tester) async {
       late File backupFile;
       await tester.runAsync(() async {
         await backupService.createBackup();
@@ -284,22 +284,28 @@ void main() {
       );
 
       await tester.tap(find.byKey(ValueKey('deleteBackup-${backupFile.path}')));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete backup?'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(await tester.runAsync(backupFile.exists), isTrue);
+      expect(find.byType(ListTile), findsOneWidget);
+      expect(messenger.messages, isEmpty);
+
+      await tester.tap(find.byKey(ValueKey('deleteBackup-${backupFile.path}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
       await tester.pump();
 
       await waitFor(
         tester,
         () => find.text('No backups created yet.').evaluate().isNotEmpty,
       );
-      await waitFor(
-        tester,
-        () => messenger.messages.any(
-          (message) => message.text == 'Backup deleted',
-        ),
-      );
 
       expect(await tester.runAsync(backupFile.exists), isFalse);
-
-      await tester.pump(const Duration(seconds: 8));
+      expect(messenger.messages, isEmpty);
     });
   });
 

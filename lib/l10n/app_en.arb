@@ -293,9 +293,13 @@
   "@backupCreated": {
     "description": "Snackbar shown after creating a backup"
   },
-  "backupDeleted": "Backup deleted",
-  "@backupDeleted": {
-    "description": "Snackbar shown after deleting a backup"
+  "deleteBackupQuestion": "Delete backup?",
+  "@deleteBackupQuestion": {
+    "description": "Title for the delete backup confirmation dialog"
+  },
+  "deleteBackupConfirmation": "This will permanently delete the selected backup.",
+  "@deleteBackupConfirmation": {
+    "description": "Content for the delete backup confirmation dialog"
   },
   "chooseBackupLocation": "Choose backup location",
   "@chooseBackupLocation": {

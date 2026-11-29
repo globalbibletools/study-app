@@ -230,12 +230,18 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     if (_isBusy) return;
 
     final l10n = AppLocalizations.of(context)!;
+    final confirmed = await _confirmReplacement(
+      title: l10n.deleteBackupQuestion,
+      content: l10n.deleteBackupConfirmation,
+      actionLabel: l10n.delete,
+    );
+    if (confirmed != true || !mounted) return;
+
     _startAction(_BackupAction.delete, backupPath: backup.path);
 
     try {
       await _backupService.deleteBackup(backup.path);
       await _loadBackups();
-      _messenger.showSuccess(l10n.backupDeleted);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
