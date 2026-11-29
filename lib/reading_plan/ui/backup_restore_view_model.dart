@@ -3,24 +3,24 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
-import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 typedef BackupExport = ({String fileName, Uint8List bytes});
 typedef PendingBackupAction = ({
   BackupRestoreAction action,
   String? backupPath,
 });
+typedef BackupMessage = ({BackupMessageKey key, Object? error});
 
 enum BackupRestoreAction { create, import, export, restore, delete }
+
+enum BackupMessageKey { created, exported, imported, restored, failed }
 
 class BackupRestoreViewModel extends ChangeNotifier {
   final _backupService = getIt<ReadingPlanBackupService>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
-  final _messenger = getIt<MessengerViewModel>();
 
   BackupRestoreViewModel._();
 
@@ -38,6 +38,8 @@ class BackupRestoreViewModel extends ChangeNotifier {
   }
 
   final _commands = SerialQueue();
+  final _messages = StreamController<BackupMessage>.broadcast();
+  Stream<BackupMessage> get messages => _messages.stream;
 
   List<ReadingSessionBackupInfo> _backups = const [];
   List<ReadingSessionBackupInfo> get backups => UnmodifiableListView(_backups);
@@ -47,11 +49,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
   PendingBackupAction? _pendingAction;
   PendingBackupAction? get pendingAction => _pendingAction;
 
-  AppLocalizations? _localizations;
-  void setLocalizations(AppLocalizations localizations) {
-    _localizations = localizations;
-  }
-
   Future<void> createBackup() {
     return _commands.run(() async {
       _setPending(BackupRestoreAction.create);
@@ -59,8 +56,7 @@ class BackupRestoreViewModel extends ChangeNotifier {
       try {
         await _backupService.createBackup();
         await _loadBackups();
-        final l10n = _localizations;
-        if (l10n != null) _messenger.showSuccess(l10n.backupCreated);
+        _sendMessage(BackupMessageKey.created);
       } catch (error) {
         _showError(error);
       } finally {
@@ -96,9 +92,8 @@ class BackupRestoreViewModel extends ChangeNotifier {
       return;
     }
 
-    final l10n = _localizations;
-    if (saved && l10n != null) {
-      _messenger.showSuccess(l10n.backupExported);
+    if (saved) {
+      _sendMessage(BackupMessageKey.exported);
     }
   }
 
@@ -110,8 +105,7 @@ class BackupRestoreViewModel extends ChangeNotifier {
         await _sessionViewModel.resetForDatabaseRestore();
         await _backupService.restoreBackupBytes(bytes);
         await _loadBackups();
-        final l10n = _localizations;
-        if (l10n != null) _messenger.showSuccess(l10n.backupImported);
+        _sendMessage(BackupMessageKey.imported);
       } catch (error) {
         _showError(error);
       } finally {
@@ -128,8 +122,7 @@ class BackupRestoreViewModel extends ChangeNotifier {
         await _sessionViewModel.resetForDatabaseRestore();
         await _backupService.restoreBackup(backup.path);
         await _loadBackups();
-        final l10n = _localizations;
-        if (l10n != null) _messenger.showSuccess(l10n.backupRestored);
+        _sendMessage(BackupMessageKey.restored);
       } catch (error) {
         _showError(error);
       } finally {
@@ -176,11 +169,12 @@ class BackupRestoreViewModel extends ChangeNotifier {
     });
   }
 
+  void _sendMessage(BackupMessageKey key) {
+    _messages.add((key: key, error: null));
+  }
+
   void _showError(Object error) {
-    final l10n = _localizations;
-    _messenger.showError(
-      l10n == null ? error.toString() : l10n.errorMessage(error.toString()),
-    );
+    _messages.add((key: BackupMessageKey.failed, error: error));
   }
 
   bool _disposed = false;
@@ -196,6 +190,7 @@ class BackupRestoreViewModel extends ChangeNotifier {
     _disposed = true;
     unawaited(() async {
       await _commands.close();
+      await _messages.close();
 
       super.dispose();
     }());

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -70,17 +71,42 @@ class BackupRestorePanel extends StatefulWidget {
 
 class _BackupRestorePanelState extends State<BackupRestorePanel> {
   late final BackupRestoreViewModel viewModel;
+  late final StreamSubscription<BackupMessage> _messageSubscription;
+  final _messenger = getIt<MessengerViewModel>();
 
   @override
   void initState() {
     super.initState();
     viewModel = widget.viewModel;
+    _messageSubscription = viewModel.messages.listen(_showMessage);
   }
 
   @override
   void dispose() {
+    _messageSubscription.cancel();
     viewModel.dispose();
     super.dispose();
+  }
+
+  void _showMessage(BackupMessage message) {
+    if (!mounted) return;
+
+    final l10n = AppLocalizations.of(context);
+    if (l10n == null) return;
+
+    final text = switch (message.key) {
+      BackupMessageKey.created => l10n.backupCreated,
+      BackupMessageKey.exported => l10n.backupExported,
+      BackupMessageKey.imported => l10n.backupImported,
+      BackupMessageKey.restored => l10n.backupRestored,
+      BackupMessageKey.failed => l10n.errorMessage(message.error.toString()),
+    };
+
+    if (message.key == BackupMessageKey.failed) {
+      _messenger.showError(text);
+    } else {
+      _messenger.showSuccess(text);
+    }
   }
 
   Future<void> _createBackup() async {
@@ -211,7 +237,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    viewModel.setLocalizations(l10n);
 
     return ListenableBuilder(
       listenable: viewModel,
