@@ -258,6 +258,8 @@ class ResourceService {
         cancelToken: cancelToken,
       );
 
+      if (cancelToken.isCancelled) throw DownloadCanceledException();
+
       await _resourceDatabase.setInstallState(id, InstallState.installed);
 
       info('Gloss download successful.');
