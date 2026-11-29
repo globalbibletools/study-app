@@ -11,7 +11,9 @@ import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -47,6 +49,7 @@ void main() {
     );
     backupDir = Directory(p.join(tempDir.path, 'backups'));
     backupService = ReadingPlanBackupService(backupDirectory: backupDir);
+    getIt.registerSingleton<ReadingPlanBackupService>(backupService);
   });
 
   tearDown(() async {
@@ -98,16 +101,18 @@ void main() {
     PickBackupFile? pickBackupFile,
     SaveBackupFile? saveBackupFile,
   }) async {
-    await tester.pumpWidget(
-      buildApp(
-        BackupRestorePanel(
-          backupService: backupService,
-          messenger: messenger,
-          pickBackupFile: pickBackupFile,
-          saveBackupFile: saveBackupFile,
-        ),
+    final viewModel = (await tester.runAsync(
+      () => BackupRestoreViewModel.create(
+        pickBackupFile:
+            pickBackupFile ?? ({required dialogTitle}) async => null,
+        saveBackupFile:
+            saveBackupFile ??
+            ({required dialogTitle, required fileName, required bytes}) async =>
+                null,
       ),
-    );
+    ))!;
+
+    await tester.pumpWidget(buildApp(BackupRestorePanel(viewModel: viewModel)));
   }
 
   group('rendering', () {

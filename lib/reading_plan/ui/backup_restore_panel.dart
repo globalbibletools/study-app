@@ -4,45 +4,46 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
-typedef PickedBackupFile = ({String? path, Uint8List? bytes});
-
-typedef PickBackupFile =
-    Future<PickedBackupFile?> Function({required String dialogTitle});
-
-typedef SaveBackupFile =
-    Future<Uri?> Function({
-      required String dialogTitle,
-      required String fileName,
-      required Uint8List bytes,
-    });
-
-enum _BackupAction { create, import, restore, delete }
-
 class BackupRestorePanel extends StatefulWidget {
-  const BackupRestorePanel({
-    super.key,
-    this.backupService,
-    this.sessionViewModel,
-    this.messenger,
-    this.pickBackupFile,
-    this.saveBackupFile,
-  });
+  const BackupRestorePanel({super.key, required this.viewModel});
 
-  final ReadingPlanBackupService? backupService;
-  final ReadingSessionViewModel? sessionViewModel;
-  final MessengerViewModel? messenger;
-  final PickBackupFile? pickBackupFile;
-  final SaveBackupFile? saveBackupFile;
+  final BackupRestoreViewModel viewModel;
 
-  static Future<void> navigateTo(BuildContext context) {
-    return Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const BackupRestorePanel()));
+  static Future<void> navigateTo(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = getIt<MessengerViewModel>();
+    BackupRestoreViewModel viewModel;
+    try {
+      viewModel = await BackupRestoreViewModel.create(
+        pickBackupFile: _pickBackupFile,
+        saveBackupFile: _saveBackupFile,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.showError(l10n.errorLoadingContent);
+      return;
+    }
+
+    if (!context.mounted) {
+      viewModel.dispose();
+      return;
+    }
+
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => BackupRestorePanel(viewModel: viewModel),
+        ),
+      );
+    } catch (_) {
+      viewModel.dispose();
+      rethrow;
+    }
   }
 
   @override
@@ -50,153 +51,73 @@ class BackupRestorePanel extends StatefulWidget {
 }
 
 class _BackupRestorePanelState extends State<BackupRestorePanel> {
-  late final ReadingPlanBackupService _backupService;
-  late final ReadingSessionViewModel _sessionViewModel;
-  late final MessengerViewModel _messenger;
-  late final PickBackupFile _pickBackupFile;
-  late final SaveBackupFile _saveBackupFile;
-
-  List<ReadingSessionBackupInfo> _backups = [];
-  bool _operationInFlight = false;
-  _BackupAction? _pendingAction;
-  String? _pendingBackupPath;
-
-  bool get _isBusy => _operationInFlight;
+  late final BackupRestoreViewModel viewModel;
+  final _messenger = getIt<MessengerViewModel>();
 
   @override
   void initState() {
     super.initState();
-    _backupService = widget.backupService ?? getIt<ReadingPlanBackupService>();
-    _sessionViewModel =
-        widget.sessionViewModel ?? getIt<ReadingSessionViewModel>();
-    _messenger = widget.messenger ?? getIt<MessengerViewModel>();
-    _pickBackupFile = widget.pickBackupFile ?? _defaultPickBackupFile;
-    _saveBackupFile = widget.saveBackupFile ?? _defaultSaveBackupFile;
-    _loadBackups();
+    viewModel = widget.viewModel;
   }
 
-  Future<void> _loadBackups() async {
-    try {
-      final backups = await _backupService.listBackups();
-      if (!mounted) return;
-      setState(() {
-        _backups = backups;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(
-        AppLocalizations.of(context)!.errorMessage(error.toString()),
-      );
-    }
-  }
-
-  void _beginOperation() {
-    setState(() {
-      _operationInFlight = true;
-    });
-  }
-
-  void _startAction(_BackupAction action, {String? backupPath}) {
-    setState(() {
-      _operationInFlight = true;
-      _pendingAction = action;
-      _pendingBackupPath = backupPath;
-    });
-  }
-
-  void _finishAction() {
-    if (!mounted) return;
-    setState(() {
-      _operationInFlight = false;
-      _pendingAction = null;
-      _pendingBackupPath = null;
-    });
+  @override
+  void dispose() {
+    viewModel.dispose();
+    super.dispose();
   }
 
   Future<void> _createBackup() async {
-    if (_isBusy) return;
-
     final l10n = AppLocalizations.of(context)!;
-    _startAction(_BackupAction.create);
 
     try {
-      await _backupService.createBackup();
-      await _loadBackups();
+      await viewModel.createBackup();
+      if (!mounted) return;
       _messenger.showSuccess(l10n.backupCreated);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
-    } finally {
-      _finishAction();
     }
   }
 
   Future<void> _exportBackup() async {
-    if (_isBusy) return;
-
     final l10n = AppLocalizations.of(context)!;
-    _beginOperation();
 
     try {
-      final bytes = await _backupService.buildBackupBytes();
-      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-      final targetUri = await _saveBackupFile(
+      final exported = await viewModel.exportBackup(
         dialogTitle: l10n.chooseBackupLocation,
-        fileName: 'reading_session_$timestamp.json',
-        bytes: bytes,
       );
-
-      if (targetUri == null || !mounted) return;
-
+      if (!exported || !mounted) return;
       _messenger.showSuccess(l10n.backupExported);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
-    } finally {
-      _finishAction();
     }
   }
 
   Future<void> _importBackup() async {
-    if (_isBusy) return;
-
     final l10n = AppLocalizations.of(context)!;
-    _beginOperation();
 
     try {
-      final file = await _pickBackupFile(dialogTitle: l10n.selectBackupFile);
-      if (file == null || !mounted) return;
-
-      _startAction(_BackupAction.import);
-
-      final confirmed = await _confirmReplacement(
-        title: l10n.importBackupQuestion,
-        content: l10n.importBackupConfirmation,
-        actionLabel: l10n.importBackup,
+      final imported = await viewModel.importBackup(
+        dialogTitle: l10n.selectBackupFile,
+        confirm: () async {
+          final confirmed = await _confirmReplacement(
+            title: l10n.importBackupQuestion,
+            content: l10n.importBackupConfirmation,
+            actionLabel: l10n.importBackup,
+          );
+          return confirmed == true;
+        },
       );
-      if (confirmed != true) return;
-
-      await _restoreDatabase(() {
-        final path = file.path;
-        if (path != null) {
-          return _backupService.restoreBackup(path);
-        }
-        return _backupService.restoreBackupBytes(file.bytes!);
-      });
-
-      await _loadBackups();
+      if (!imported || !mounted) return;
       _messenger.showSuccess(l10n.backupImported);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
-    } finally {
-      _finishAction();
     }
   }
 
   Future<void> _restoreBackup(ReadingSessionBackupInfo backup) async {
-    if (_isBusy) return;
-
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await _confirmReplacement(
       title: l10n.restoreBackupQuestion,
@@ -205,23 +126,17 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     );
     if (confirmed != true || !mounted) return;
 
-    _startAction(_BackupAction.restore, backupPath: backup.path);
-
     try {
-      await _restoreDatabase(() => _backupService.restoreBackup(backup.path));
-      await _loadBackups();
+      await viewModel.restoreBackup(backup);
+      if (!mounted) return;
       _messenger.showSuccess(l10n.backupRestored);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
-    } finally {
-      _finishAction();
     }
   }
 
   Future<void> _deleteBackup(ReadingSessionBackupInfo backup) async {
-    if (_isBusy) return;
-
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await _confirmReplacement(
       title: l10n.deleteBackupQuestion,
@@ -230,16 +145,11 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     );
     if (confirmed != true || !mounted) return;
 
-    _startAction(_BackupAction.delete, backupPath: backup.path);
-
     try {
-      await _backupService.deleteBackup(backup.path);
-      await _loadBackups();
+      await viewModel.deleteBackup(backup);
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
-    } finally {
-      _finishAction();
     }
   }
 
@@ -268,42 +178,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     );
   }
 
-  Future<void> _restoreDatabase(Future<void> Function() restore) async {
-    await _sessionViewModel.resetForDatabaseRestore();
-    await restore();
-  }
-
-  Future<PickedBackupFile?> _defaultPickBackupFile({
-    required String dialogTitle,
-  }) async {
-    final files = await FilePicker.pickFiles(
-      dialogTitle: dialogTitle,
-      type: FileType.custom,
-      allowedExtensions: ['json'],
-    );
-    if (files.isEmpty) return null;
-
-    final file = files.single;
-    final path = file.path;
-    if (path != null) {
-      return (path: path, bytes: null);
-    }
-    return (path: null, bytes: await file.readAsBytes());
-  }
-
-  Future<Uri?> _defaultSaveBackupFile({
-    required String dialogTitle,
-    required String fileName,
-    required Uint8List bytes,
-  }) {
-    return FilePicker.saveFile(
-      dialogTitle: dialogTitle,
-      fileName: fileName,
-      bytes: bytes,
-      mimeType: 'application/json',
-    );
-  }
-
   String _formatDateTime(DateTime dateTime) {
     final month = dateTime.month.toString().padLeft(2, '0');
     final day = dateTime.day.toString().padLeft(2, '0');
@@ -318,54 +192,59 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Column(
-      children: [
-        ReadingPlanAppBar(
-          title: Text(l10n.backups),
-          centerTitle: false,
-          onBack: () => Navigator.of(context).maybePop(),
-          actions: [
-            IconButton(
-              key: const ValueKey('importBackupButton'),
-              icon: _pendingAction == _BackupAction.import
-                  ? _loadingIndicator(color: IconTheme.of(context).color)
-                  : const Icon(Icons.file_upload),
-              tooltip: l10n.importBackup,
-              onPressed: _isBusy ? null : _importBackup,
-            ),
-            IconButton(
-              key: const ValueKey('exportBackupButton'),
-              icon: const Icon(Icons.file_download),
-              tooltip: l10n.exportBackup,
-              onPressed: _isBusy ? null : _exportBackup,
-            ),
-          ],
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
-              children: [
-                Expanded(child: _backupList(l10n)),
-                _addBackupButton(l10n),
+    return ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) {
+        final l10n = AppLocalizations.of(context)!;
+        return Column(
+          children: [
+            ReadingPlanAppBar(
+              title: Text(l10n.backups),
+              centerTitle: false,
+              onBack: () => Navigator.of(context).maybePop(),
+              actions: [
+                IconButton(
+                  key: const ValueKey('importBackupButton'),
+                  icon: viewModel.pendingAction == BackupRestoreAction.import
+                      ? _loadingIndicator(color: IconTheme.of(context).color)
+                      : const Icon(Icons.file_upload),
+                  tooltip: l10n.importBackup,
+                  onPressed: viewModel.isBusy ? null : _importBackup,
+                ),
+                IconButton(
+                  key: const ValueKey('exportBackupButton'),
+                  icon: const Icon(Icons.file_download),
+                  tooltip: l10n.exportBackup,
+                  onPressed: viewModel.isBusy ? null : _exportBackup,
+                ),
               ],
             ),
-          ),
-        ),
-      ],
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: [
+                    Expanded(child: _backupList(l10n)),
+                    _addBackupButton(l10n),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   Widget _addBackupButton(AppLocalizations l10n) {
-    final creating = _pendingAction == _BackupAction.create;
+    final creating = viewModel.pendingAction == BackupRestoreAction.create;
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
         key: const ValueKey('addBackupButton'),
-        onPressed: creating || !_isBusy ? _createBackup : null,
+        onPressed: creating || !viewModel.isBusy ? _createBackup : null,
         child: creating
             ? _loadingIndicator(color: Theme.of(context).colorScheme.onPrimary)
             : Text(
@@ -385,14 +264,14 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   }
 
   Widget _backupList(AppLocalizations l10n) {
-    if (_backups.isEmpty) {
+    if (viewModel.backups.isEmpty) {
       return Center(
         child: Text(l10n.noBackupsCreatedYet, textAlign: TextAlign.center),
       );
     }
 
     return ListView(
-      children: _backups
+      children: viewModel.backups
           .map(
             (backup) => Card(
               elevation: 0,
@@ -407,7 +286,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                   children: [
                     _backupAction(
                       backup: backup,
-                      action: _BackupAction.restore,
+                      action: BackupRestoreAction.restore,
                       icon: Icons.restore,
                       color: Theme.of(context).colorScheme.primary,
                       tooltip: l10n.restore,
@@ -415,7 +294,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                     ),
                     _backupAction(
                       backup: backup,
-                      action: _BackupAction.delete,
+                      action: BackupRestoreAction.delete,
                       icon: Icons.delete_outline,
                       color: Theme.of(context).colorScheme.error,
                       tooltip: l10n.delete,
@@ -432,14 +311,15 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
   Widget _backupAction({
     required ReadingSessionBackupInfo backup,
-    required _BackupAction action,
+    required BackupRestoreAction action,
     required IconData icon,
     required Color color,
     required String tooltip,
     required VoidCallback onPressed,
   }) {
     final pending =
-        _pendingAction == action && _pendingBackupPath == backup.path;
+        viewModel.pendingAction == action &&
+        viewModel.pendingBackupPath == backup.path;
 
     return SizedBox(
       width: 40,
@@ -454,8 +334,37 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               color: color,
               icon: Icon(icon),
               tooltip: tooltip,
-              onPressed: _isBusy ? null : onPressed,
+              onPressed: viewModel.isBusy ? null : onPressed,
             ),
     );
   }
+}
+
+Future<PickedBackupFile?> _pickBackupFile({required String dialogTitle}) async {
+  final files = await FilePicker.pickFiles(
+    dialogTitle: dialogTitle,
+    type: FileType.custom,
+    allowedExtensions: ['json'],
+  );
+  if (files.isEmpty) return null;
+
+  final file = files.single;
+  final path = file.path;
+  if (path != null) {
+    return (path: path, bytes: null);
+  }
+  return (path: null, bytes: await file.readAsBytes());
+}
+
+Future<Uri?> _saveBackupFile({
+  required String dialogTitle,
+  required String fileName,
+  required Uint8List bytes,
+}) {
+  return FilePicker.saveFile(
+    dialogTitle: dialogTitle,
+    fileName: fileName,
+    bytes: bytes,
+    mimeType: 'application/json',
+  );
 }
