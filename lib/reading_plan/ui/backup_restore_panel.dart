@@ -10,7 +10,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 typedef PickBackupFileDialog =
-    Future<PickedBackupFile?> Function({required String dialogTitle});
+    Future<Uint8List?> Function({required String dialogTitle});
 
 typedef SaveBackupFileDialog =
     Future<Uri?> Function({
@@ -101,7 +101,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     final l10n = AppLocalizations.of(context)!;
 
     try {
-      final export = await viewModel.buildExport();
+      final export = await viewModel.prepareExport();
       if (!mounted) return;
 
       final targetUri = await widget.saveBackupFile(
@@ -115,16 +115,18 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     } catch (error) {
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
+    } finally {
+      viewModel.completeExport();
     }
   }
 
   Future<void> _importBackup() async {
     final l10n = AppLocalizations.of(context)!;
 
-    final file = await widget.pickBackupFile(
+    final bytes = await widget.pickBackupFile(
       dialogTitle: l10n.selectBackupFile,
     );
-    if (file == null || !mounted) return;
+    if (bytes == null || !mounted) return;
 
     final confirmed = await _confirmReplacement(
       title: l10n.importBackupQuestion,
@@ -134,7 +136,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     if (confirmed != true || !mounted) return;
 
     try {
-      await viewModel.importBackup(file);
+      await viewModel.importBackup(bytes);
       if (!mounted) return;
       _messenger.showSuccess(l10n.backupImported);
     } catch (error) {
@@ -239,7 +241,9 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                 ),
                 IconButton(
                   key: const ValueKey('exportBackupButton'),
-                  icon: const Icon(Icons.file_download),
+                  icon: viewModel.pendingAction == BackupRestoreAction.export
+                      ? _loadingIndicator(color: IconTheme.of(context).color)
+                      : const Icon(Icons.file_download),
                   tooltip: l10n.exportBackup,
                   onPressed: viewModel.isBusy ? null : _exportBackup,
                 ),
@@ -366,7 +370,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   }
 }
 
-Future<PickedBackupFile?> _pickBackupFile({required String dialogTitle}) async {
+Future<Uint8List?> _pickBackupFile({required String dialogTitle}) async {
   final files = await FilePicker.pickFiles(
     dialogTitle: dialogTitle,
     type: FileType.custom,
@@ -374,12 +378,7 @@ Future<PickedBackupFile?> _pickBackupFile({required String dialogTitle}) async {
   );
   if (files.isEmpty) return null;
 
-  final file = files.single;
-  final path = file.path;
-  if (path != null) {
-    return (path: path, bytes: null);
-  }
-  return (path: null, bytes: await file.readAsBytes());
+  return files.single.readAsBytes();
 }
 
 Future<Uri?> _saveBackupFile({

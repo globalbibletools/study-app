@@ -96,7 +96,7 @@ void main() {
     fail('Timed out waiting for the widget to update.');
   }
 
-  Future<void> pumpPanel(
+  Future<BackupRestoreViewModel> pumpPanel(
     WidgetTester tester, {
     PickBackupFileDialog? pickBackupFile,
     SaveBackupFileDialog? saveBackupFile,
@@ -119,6 +119,8 @@ void main() {
         ),
       ),
     );
+
+    return viewModel;
   }
 
   group('rendering', () {
@@ -200,7 +202,7 @@ void main() {
     testWidgets('does not show a spinner while the picker is open', (
       tester,
     ) async {
-      final picker = Completer<PickedBackupFile?>();
+      final picker = Completer<Uint8List?>();
       await pumpPanel(
         tester,
         pickBackupFile: ({required dialogTitle}) => picker.future,
@@ -334,7 +336,7 @@ void main() {
       await pumpPanel(
         tester,
         pickBackupFile: ({required dialogTitle}) async {
-          return (path: null, bytes: bytes);
+          return bytes;
         },
       );
       await waitFor(
@@ -398,7 +400,7 @@ void main() {
     testWidgets('exports without creating a local backup', (tester) async {
       Uint8List? exportedBytes;
 
-      await pumpPanel(
+      final viewModel = await pumpPanel(
         tester,
         saveBackupFile:
             ({required dialogTitle, required fileName, required bytes}) async {
@@ -428,6 +430,8 @@ void main() {
         messenger.messages.any((message) => message.text == 'Backup exported'),
         isTrue,
       );
+      expect(viewModel.isBusy, isFalse);
+      expect(viewModel.pendingAction, isNull);
 
       await tester.pump(const Duration(seconds: 8));
     });

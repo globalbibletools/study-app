@@ -7,10 +7,13 @@ import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 
-typedef PickedBackupFile = ({String? path, Uint8List? bytes});
 typedef BackupExport = ({String fileName, Uint8List bytes});
+typedef PendingBackupAction = ({
+  BackupRestoreAction action,
+  String? backupPath,
+});
 
-enum BackupRestoreAction { create, import, restore, delete }
+enum BackupRestoreAction { create, import, export, restore, delete }
 
 class BackupRestoreViewModel extends ChangeNotifier {
   final _backupService = getIt<ReadingPlanBackupService>();
@@ -36,83 +39,82 @@ class BackupRestoreViewModel extends ChangeNotifier {
   List<ReadingSessionBackupInfo> _backups = const [];
   List<ReadingSessionBackupInfo> get backups => UnmodifiableListView(_backups);
 
-  bool _operationInFlight = false;
-  bool get isBusy => _operationInFlight;
+  bool get isBusy => _pendingAction != null;
 
-  BackupRestoreAction? _pendingAction;
-  BackupRestoreAction? get pendingAction => _pendingAction;
-
-  String? _pendingBackupPath;
-  String? get pendingBackupPath => _pendingBackupPath;
+  PendingBackupAction? _pendingAction;
+  BackupRestoreAction? get pendingAction => _pendingAction?.action;
+  String? get pendingBackupPath => _pendingAction?.backupPath;
 
   Future<void> createBackup() {
     return _commands.run(() async {
-      _startAction(BackupRestoreAction.create);
+      _setPending(BackupRestoreAction.create);
 
       try {
         await _backupService.createBackup();
         await _loadBackups();
       } finally {
-        _finishAction();
+        _clearPending();
       }
     });
   }
 
-  Future<BackupExport> buildExport() {
+  Future<BackupExport> prepareExport() {
     return _commands.run(() async {
-      _beginOperation();
+      _setPending(BackupRestoreAction.export);
 
       try {
         final bytes = await _backupService.buildBackupBytes();
         final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
         return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
-      } finally {
-        _finishAction();
+      } catch (_) {
+        _clearPending();
+        rethrow;
       }
     });
   }
 
-  Future<void> importBackup(PickedBackupFile file) {
+  void completeExport() {
+    if (_pendingAction?.action != BackupRestoreAction.export) return;
+    _clearPending();
+  }
+
+  Future<void> importBackup(Uint8List bytes) {
     return _commands.run(() async {
-      _startAction(BackupRestoreAction.import);
+      _setPending(BackupRestoreAction.import);
 
       try {
-        await _restoreDatabase(() {
-          final path = file.path;
-          if (path != null) {
-            return _backupService.restoreBackup(path);
-          }
-          return _backupService.restoreBackupBytes(file.bytes!);
-        });
+        await _sessionViewModel.resetForDatabaseRestore();
+        await _backupService.restoreBackupBytes(bytes);
         await _loadBackups();
       } finally {
-        _finishAction();
+        _clearPending();
       }
     });
   }
 
   Future<void> restoreBackup(ReadingSessionBackupInfo backup) {
     return _commands.run(() async {
-      _startAction(BackupRestoreAction.restore, backupPath: backup.path);
+      _setPending(BackupRestoreAction.restore, backupPath: backup.path);
 
       try {
-        await _restoreDatabase(() => _backupService.restoreBackup(backup.path));
+        await _sessionViewModel.resetForDatabaseRestore();
+        await _backupService.restoreBackup(backup.path);
         await _loadBackups();
       } finally {
-        _finishAction();
+        _clearPending();
       }
     });
   }
 
   Future<void> deleteBackup(ReadingSessionBackupInfo backup) {
     return _commands.run(() async {
-      _startAction(BackupRestoreAction.delete, backupPath: backup.path);
+      _setPending(BackupRestoreAction.delete, backupPath: backup.path);
 
       try {
         await _backupService.deleteBackup(backup.path);
         await _loadBackups();
       } finally {
-        _finishAction();
+        _clearPending();
       }
     });
   }
@@ -124,30 +126,15 @@ class BackupRestoreViewModel extends ChangeNotifier {
     });
   }
 
-  Future<void> _restoreDatabase(Future<void> Function() restore) async {
-    await _sessionViewModel.resetForDatabaseRestore();
-    await restore();
-  }
-
-  void _beginOperation() {
+  void _setPending(BackupRestoreAction action, {String? backupPath}) {
     _setState(() {
-      _operationInFlight = true;
+      _pendingAction = (action: action, backupPath: backupPath);
     });
   }
 
-  void _startAction(BackupRestoreAction action, {String? backupPath}) {
+  void _clearPending() {
     _setState(() {
-      _operationInFlight = true;
-      _pendingAction = action;
-      _pendingBackupPath = backupPath;
-    });
-  }
-
-  void _finishAction() {
-    _setState(() {
-      _operationInFlight = false;
       _pendingAction = null;
-      _pendingBackupPath = null;
     });
   }
 
