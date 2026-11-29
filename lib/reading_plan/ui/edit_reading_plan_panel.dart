@@ -22,18 +22,20 @@ class EditReadingPlanPanel extends StatefulWidget {
   const EditReadingPlanPanel({super.key, required this.viewModel});
 
   static Future<void> navigateToNew(BuildContext context, String name) {
-    return _navigateTo(context, EditReadingPlanViewModel.createNew(name));
+    return _navigateTo(context, null, EditReadingPlanViewModel.createNew(name));
   }
 
   static Future<void> navigateToExisting(BuildContext context, int planId) {
     return _navigateTo(
       context,
+      planId,
       EditReadingPlanViewModel.createExisting(planId),
     );
   }
 
   static Future<void> _navigateTo(
     BuildContext context,
+    int? planId,
     Future<EditReadingPlanViewModel> viewModelFuture,
   ) async {
     final messengerViewModel = getIt<MessengerViewModel>();
@@ -42,7 +44,9 @@ class EditReadingPlanPanel extends StatefulWidget {
       viewModel = await viewModelFuture;
     } catch (error, stackTrace) {
       log.error(
-        'Failed to load reading plan for editing',
+        planId == null
+            ? 'Failed to open editor for a new reading plan'
+            : 'Failed to load reading plan $planId for editing',
         error: error,
         stackTrace: stackTrace,
       );

@@ -8,6 +8,7 @@ import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 
 class ReadingPlanDetailViewModel extends ChangeNotifier {
@@ -68,13 +69,22 @@ class ReadingPlanDetailViewModel extends ChangeNotifier {
 
   Future<void> toggleBookmark() {
     return _commands.runCoalesced('bookmark', () async {
-      final isBookmarked = !_summary.isBookmarked;
-      await _planService.setReadingPlanBookmark(_planId, isBookmarked);
-      _setState(() {
-        _summary = _summary.copyWith(
-          config: _summary.config.copyWith(isBookmarked: isBookmarked),
+      try {
+        final isBookmarked = !_summary.isBookmarked;
+        await _planService.setReadingPlanBookmark(_planId, isBookmarked);
+        _setState(() {
+          _summary = _summary.copyWith(
+            config: _summary.config.copyWith(isBookmarked: isBookmarked),
+          );
+        });
+      } catch (error, stackTrace) {
+        log.error(
+          'Failed to set reading plan $_planId bookmark',
+          error: error,
+          stackTrace: stackTrace,
         );
-      });
+        rethrow;
+      }
     });
   }
 

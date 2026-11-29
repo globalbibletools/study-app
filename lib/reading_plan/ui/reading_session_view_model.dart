@@ -89,7 +89,7 @@ class ReadingSessionViewModel extends ChangeNotifier
       await _commands.run(_endActiveSession);
     } catch (error, stackTrace) {
       log.error(
-        'Failed to end reading session',
+        'Failed to end reading session ${_runtime?.sessionId}',
         error: error,
         stackTrace: stackTrace,
       );
@@ -138,8 +138,6 @@ class ReadingSessionViewModel extends ChangeNotifier
     _navigationViewModel.navigateTo(summary.resumeTarget);
 
     _scheduleNextTick();
-
-    log.info('Started reading session $sessionId for plan $planId');
   }
 
   /// Finalizes the active session.
@@ -160,10 +158,6 @@ class ReadingSessionViewModel extends ChangeNotifier
         sessionId,
         readSeconds: _sessionReadSeconds,
         at: now,
-      );
-      log.info(
-        'Ended reading session $sessionId with $_sessionReadSeconds '
-        'read seconds',
       );
     }
 
@@ -527,7 +521,6 @@ class ReadingSessionViewModel extends ChangeNotifier
     );
     if (newSessionId == null) return;
 
-    log.info('Rolled reading session $sessionId over to session $newSessionId');
     await _refreshRuntime(newSessionId, asOf: now);
   }
 
