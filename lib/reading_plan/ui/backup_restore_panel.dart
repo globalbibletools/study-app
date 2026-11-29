@@ -70,7 +70,6 @@ class BackupRestorePanel extends StatefulWidget {
 
 class _BackupRestorePanelState extends State<BackupRestorePanel> {
   late final BackupRestoreViewModel viewModel;
-  final _messenger = getIt<MessengerViewModel>();
 
   @override
   void initState() {
@@ -85,47 +84,45 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   }
 
   Future<void> _createBackup() async {
-    final l10n = AppLocalizations.of(context)!;
-
     try {
       await viewModel.createBackup();
-      if (!mounted) return;
-      _messenger.showSuccess(l10n.backupCreated);
     } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      viewModel.reportError(error);
     }
   }
 
   Future<void> _exportBackup() async {
     final l10n = AppLocalizations.of(context)!;
+    var saved = false;
+    Object? error;
 
     try {
       final export = await viewModel.prepareExport();
-      if (!mounted) return;
+      if (export == null || !mounted) return;
 
       final targetUri = await widget.saveBackupFile(
         dialogTitle: l10n.chooseBackupLocation,
         fileName: export.fileName,
         bytes: export.bytes,
       );
-      if (targetUri == null || !mounted) return;
-
-      _messenger.showSuccess(l10n.backupExported);
-    } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      saved = targetUri != null;
+    } catch (caught) {
+      error = caught;
     } finally {
-      viewModel.completeExport();
+      viewModel.completeExport(saved: saved, error: error);
     }
   }
 
   Future<void> _importBackup() async {
     final l10n = AppLocalizations.of(context)!;
 
-    final bytes = await widget.pickBackupFile(
-      dialogTitle: l10n.selectBackupFile,
-    );
+    Uint8List? bytes;
+    try {
+      bytes = await widget.pickBackupFile(dialogTitle: l10n.selectBackupFile);
+    } catch (error) {
+      viewModel.reportError(error);
+      return;
+    }
     if (bytes == null || !mounted) return;
 
     final confirmed = await _confirmReplacement(
@@ -137,11 +134,8 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
     try {
       await viewModel.importBackup(bytes);
-      if (!mounted) return;
-      _messenger.showSuccess(l10n.backupImported);
     } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      viewModel.reportError(error);
     }
   }
 
@@ -156,11 +150,8 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
     try {
       await viewModel.restoreBackup(backup);
-      if (!mounted) return;
-      _messenger.showSuccess(l10n.backupRestored);
     } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      viewModel.reportError(error);
     }
   }
 
@@ -176,8 +167,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     try {
       await viewModel.deleteBackup(backup);
     } catch (error) {
-      if (!mounted) return;
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      viewModel.reportError(error);
     }
   }
 
@@ -220,10 +210,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    viewModel.setLocalizations(l10n);
+
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
-        final l10n = AppLocalizations.of(context)!;
         return Column(
           children: [
             ReadingPlanAppBar(
@@ -233,7 +225,9 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               actions: [
                 IconButton(
                   key: const ValueKey('importBackupButton'),
-                  icon: viewModel.pendingAction == BackupRestoreAction.import
+                  icon:
+                      viewModel.pendingAction?.action ==
+                          BackupRestoreAction.import
                       ? _loadingIndicator(color: IconTheme.of(context).color)
                       : const Icon(Icons.file_upload),
                   tooltip: l10n.importBackup,
@@ -241,7 +235,9 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                 ),
                 IconButton(
                   key: const ValueKey('exportBackupButton'),
-                  icon: viewModel.pendingAction == BackupRestoreAction.export
+                  icon:
+                      viewModel.pendingAction?.action ==
+                          BackupRestoreAction.export
                       ? _loadingIndicator(color: IconTheme.of(context).color)
                       : const Icon(Icons.file_download),
                   tooltip: l10n.exportBackup,
@@ -269,7 +265,8 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   }
 
   Widget _addBackupButton(AppLocalizations l10n) {
-    final creating = viewModel.pendingAction == BackupRestoreAction.create;
+    final creating =
+        viewModel.pendingAction?.action == BackupRestoreAction.create;
     return SizedBox(
       width: double.infinity,
       child: FilledButton(
@@ -347,14 +344,14 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     required String tooltip,
     required VoidCallback onPressed,
   }) {
-    final pending =
-        viewModel.pendingAction == action &&
-        viewModel.pendingBackupPath == backup.path;
+    final pending = viewModel.pendingAction;
+    final active =
+        pending?.action == action && pending?.backupPath == backup.path;
 
     return SizedBox(
       width: 40,
       height: 40,
-      child: pending
+      child: active
           ? Center(child: _loadingIndicator(color: color))
           : IconButton(
               key: ValueKey('${action.name}Backup-${backup.path}'),

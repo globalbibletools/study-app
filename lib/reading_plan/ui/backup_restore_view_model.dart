@@ -3,9 +3,11 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
+import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 typedef BackupExport = ({String fileName, Uint8List bytes});
 typedef PendingBackupAction = ({
@@ -18,6 +20,7 @@ enum BackupRestoreAction { create, import, export, restore, delete }
 class BackupRestoreViewModel extends ChangeNotifier {
   final _backupService = getIt<ReadingPlanBackupService>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
+  final _messenger = getIt<MessengerViewModel>();
 
   BackupRestoreViewModel._();
 
@@ -42,8 +45,14 @@ class BackupRestoreViewModel extends ChangeNotifier {
   bool get isBusy => _pendingAction != null;
 
   PendingBackupAction? _pendingAction;
-  BackupRestoreAction? get pendingAction => _pendingAction?.action;
-  String? get pendingBackupPath => _pendingAction?.backupPath;
+  PendingBackupAction? get pendingAction => _pendingAction;
+
+  DeferredQueueCommand<BackupExport>? _exportCommand;
+
+  AppLocalizations? _localizations;
+  void setLocalizations(AppLocalizations localizations) {
+    _localizations = localizations;
+  }
 
   Future<void> createBackup() {
     return _commands.run(() async {
@@ -52,30 +61,53 @@ class BackupRestoreViewModel extends ChangeNotifier {
       try {
         await _backupService.createBackup();
         await _loadBackups();
+        final l10n = _localizations;
+        if (l10n != null) _messenger.showSuccess(l10n.backupCreated);
+      } catch (error) {
+        _showError(error);
       } finally {
         _clearPending();
       }
     });
   }
 
-  Future<BackupExport> prepareExport() {
-    return _commands.run(() async {
+  Future<BackupExport?> prepareExport() async {
+    final command = _commands.runDeferred(() async {
       _setPending(BackupRestoreAction.export);
 
-      try {
-        final bytes = await _backupService.buildBackupBytes();
-        final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-        return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
-      } catch (_) {
-        _clearPending();
-        rethrow;
-      }
+      final bytes = await _backupService.buildBackupBytes();
+      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+      return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
     });
+    _exportCommand = command;
+
+    try {
+      return await command.result;
+    } catch (error) {
+      _exportCommand = null;
+      _clearPending();
+      _showError(error);
+      return null;
+    }
   }
 
-  void completeExport() {
-    if (_pendingAction?.action != BackupRestoreAction.export) return;
+  void completeExport({required bool saved, Object? error}) {
+    final command = _exportCommand;
+    if (command == null) return;
+
+    _exportCommand = null;
+    command.complete();
     _clearPending();
+
+    if (error != null) {
+      _showError(error);
+      return;
+    }
+
+    final l10n = _localizations;
+    if (saved && l10n != null) {
+      _messenger.showSuccess(l10n.backupExported);
+    }
   }
 
   Future<void> importBackup(Uint8List bytes) {
@@ -86,6 +118,10 @@ class BackupRestoreViewModel extends ChangeNotifier {
         await _sessionViewModel.resetForDatabaseRestore();
         await _backupService.restoreBackupBytes(bytes);
         await _loadBackups();
+        final l10n = _localizations;
+        if (l10n != null) _messenger.showSuccess(l10n.backupImported);
+      } catch (error) {
+        _showError(error);
       } finally {
         _clearPending();
       }
@@ -100,6 +136,10 @@ class BackupRestoreViewModel extends ChangeNotifier {
         await _sessionViewModel.resetForDatabaseRestore();
         await _backupService.restoreBackup(backup.path);
         await _loadBackups();
+        final l10n = _localizations;
+        if (l10n != null) _messenger.showSuccess(l10n.backupRestored);
+      } catch (error) {
+        _showError(error);
       } finally {
         _clearPending();
       }
@@ -113,10 +153,16 @@ class BackupRestoreViewModel extends ChangeNotifier {
       try {
         await _backupService.deleteBackup(backup.path);
         await _loadBackups();
+      } catch (error) {
+        _showError(error);
       } finally {
         _clearPending();
       }
     });
+  }
+
+  void reportError(Object error) {
+    _showError(error);
   }
 
   Future<void> _loadBackups() async {
@@ -136,6 +182,13 @@ class BackupRestoreViewModel extends ChangeNotifier {
     _setState(() {
       _pendingAction = null;
     });
+  }
+
+  void _showError(Object error) {
+    final l10n = _localizations;
+    _messenger.showError(
+      l10n == null ? error.toString() : l10n.errorMessage(error.toString()),
+    );
   }
 
   bool _disposed = false;
