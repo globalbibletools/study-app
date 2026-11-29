@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:gbt/changelog/changelog_entry.dart';
+import 'package:gbt/changelog/changelog_messages.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -26,8 +27,7 @@ class ChangelogView extends StatefulWidget {
     } catch (_) {
       if (!context.mounted) return;
 
-      final l10n = AppLocalizations.of(context)!;
-      messengerViewModel.showError(l10n.errorLoadingContent);
+      messengerViewModel.showErrorMessage(const ChangelogLoadFailed());
       return;
     }
 

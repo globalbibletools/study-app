@@ -11,6 +11,7 @@ import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_panel.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_message_resolver.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
@@ -124,6 +125,7 @@ void main() {
         color: Theme.of(context).colorScheme.surface,
         child: MessengerHost(
           messenger: messenger,
+          resolvers: [readingPlanMessageResolver],
           child: child ?? const SizedBox.shrink(),
         ),
       ),

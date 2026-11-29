@@ -4,6 +4,7 @@ import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/download_progress_dialog.dart';
+import 'package:gbt/ui/download/download_messages.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 class ResourceUIHelper {
@@ -43,7 +44,6 @@ class ResourceUIHelper {
     }
 
     if (!context.mounted) return false;
-    final l10n = AppLocalizations.of(context)!;
 
     // 1. Show Prompt
     final shouldDownload = await ResourceDownloadPromptDialog.show(context);
@@ -70,7 +70,7 @@ class ResourceUIHelper {
       return true;
     } catch (e) {
       if (e is! DownloadCanceledException) {
-        _messenger.showError("${l10n.downloadFailed}: $e");
+        _messenger.showErrorMessage(DownloadFailed(e));
       }
       return false;
     }

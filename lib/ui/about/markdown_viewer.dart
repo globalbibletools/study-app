@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/about/about_messages.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -97,15 +98,13 @@ class LocalizedMarkdownViewer extends StatelessWidget {
       onTapLink: (text, href, title) async {
         if (href == null) return;
 
-        final l10n = AppLocalizations.of(context)!;
-
         // CASE 1: Specific "Copy Email" action
         if (href.startsWith('copy-email:')) {
           final email = href.replaceFirst('copy-email:', '');
 
           await Clipboard.setData(ClipboardData(text: email));
 
-          _messenger.showSuccess(l10n.emailCopied);
+          _messenger.showSuccessMessage(const EmailCopied());
         }
         // CASE 2: Standard Links (Web, etc)
         else {

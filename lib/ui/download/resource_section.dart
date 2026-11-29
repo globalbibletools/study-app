@@ -4,6 +4,7 @@ import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/download_progress_dialog.dart';
+import 'package:gbt/ui/download/download_messages.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 class ResourceSection extends StatefulWidget {
@@ -193,7 +194,7 @@ class _DownloadTileState extends State<_DownloadTile> {
       );
     } catch (e) {
       if (mounted && e is! DownloadCanceledException) {
-        _messenger.showError('Error: $e');
+        _messenger.showErrorMessage(DownloadError(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -209,7 +210,7 @@ class _DownloadTileState extends State<_DownloadTile> {
       );
     } catch (e) {
       if (mounted) {
-        _messenger.showError('Error: $e');
+        _messenger.showErrorMessage(DownloadError(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/hebrew_greek_messages.dart';
 import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_ui_helper.dart';
@@ -386,7 +386,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
 
     Clipboard.setData(ClipboardData(text: text));
 
-    final l10n = AppLocalizations.of(context)!;
-    _messenger.showSuccess(l10n.verseCopied);
+    _messenger.showSuccessMessage(const VerseCopied());
   }
 }

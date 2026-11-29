@@ -5,6 +5,7 @@ import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
 import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_messages.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -40,8 +41,7 @@ class DayActivityLogPanel extends StatefulWidget {
     } catch (_) {
       if (!context.mounted) return;
 
-      final l10n = AppLocalizations.of(context)!;
-      messengerViewModel.showError(l10n.errorLoadingContent);
+      messengerViewModel.showErrorMessage(const ReadingPlanLoadFailed());
       return;
     }
 
@@ -122,7 +122,6 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
   }
 
   Future<void> _showAddManualSessionDialog() async {
-    final l10n = AppLocalizations.of(context)!;
     final input = await showDialog<_ManualSessionInput>(
       context: context,
       builder: (context) => const _AddManualSessionDialog(),
@@ -135,19 +134,17 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
         verses: input.verses,
       );
     } catch (error) {
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      _messenger.showErrorMessage(ReadingPlanError(error));
     }
   }
 
   Future<void> _deleteManualSession(SessionActivity session) async {
     final sessionId = session.sessionId;
 
-    final l10n = AppLocalizations.of(context)!;
-
     try {
       await viewModel.deleteManualSession(sessionId);
     } catch (error) {
-      _messenger.showError(l10n.errorMessage(error.toString()));
+      _messenger.showErrorMessage(ReadingPlanError(error));
     }
   }
 

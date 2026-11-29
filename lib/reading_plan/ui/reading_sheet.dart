@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_messages.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -14,13 +14,12 @@ class ReadingSheet extends StatelessWidget {
   const ReadingSheet({super.key, required this.child});
 
   static Future<void> navigateTo(BuildContext context) async {
-    final l10n = AppLocalizations.of(context)!;
     final messengerViewModel = getIt<MessengerViewModel>();
     ReadingPlanPanelViewModel viewModel;
     try {
       viewModel = await ReadingPlanPanelViewModel.create();
     } catch (_) {
-      messengerViewModel.showError(l10n.errorLoadingContent);
+      messengerViewModel.showErrorMessage(const ReadingPlanLoadFailed());
       return;
     }
 

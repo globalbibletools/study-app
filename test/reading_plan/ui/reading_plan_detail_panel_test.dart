@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/l10n/app_localizations_en.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reading_plan/data_access/day_summary_repository.dart';
@@ -13,14 +14,19 @@ import 'package:gbt/reading_plan/ui/day_activity_log_panel.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_message_resolver.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:gbt/ui/messaging/user_message.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../fixtures/reading_plan_test_stack.dart';
+
+String? _resolvedMessage(UserMessage message) =>
+    readingPlanMessageResolver(AppLocalizationsEn(), message);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -175,6 +181,7 @@ void main() {
         color: Theme.of(context).colorScheme.surface,
         child: MessengerHost(
           messenger: messenger,
+          resolvers: [readingPlanMessageResolver],
           child: child ?? const SizedBox.shrink(),
         ),
       ),
@@ -921,7 +928,10 @@ void main() {
         tester.element(find.text('Open detail')),
       )!;
       expect(find.text(l10n.errorLoadingContent), findsOneWidget);
-      expect(messenger.messages.single.text, l10n.errorLoadingContent);
+      expect(
+        _resolvedMessage(messenger.messages.single.message),
+        l10n.errorLoadingContent,
+      );
 
       await tester.pump(const Duration(seconds: 8));
       await tester.pumpAndSettle();
@@ -947,7 +957,10 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.text('Open detail')),
         )!;
-        expect(messenger.messages.single.text, l10n.errorLoadingContent);
+        expect(
+          _resolvedMessage(messenger.messages.single.message),
+          l10n.errorLoadingContent,
+        );
 
         await tester.pump(const Duration(seconds: 8));
         await tester.pumpAndSettle();

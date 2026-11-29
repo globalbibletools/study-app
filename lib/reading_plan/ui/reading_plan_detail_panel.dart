@@ -10,6 +10,7 @@ import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_messages.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -29,8 +30,7 @@ class ReadingPlanDetailPanel extends StatefulWidget {
     } catch (_) {
       if (!context.mounted) return;
 
-      final l10n = AppLocalizations.of(context)!;
-      messengerViewModel.showError(l10n.errorLoadingContent);
+      messengerViewModel.showErrorMessage(const ReadingPlanLoadFailed());
       return;
     }
 

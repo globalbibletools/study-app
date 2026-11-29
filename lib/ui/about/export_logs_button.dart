@@ -5,6 +5,7 @@ import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/logging/log_exporter.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/about/log_export_messages.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 class ExportLogsButton extends StatelessWidget {
@@ -36,7 +37,7 @@ class ExportLogsButton extends StatelessWidget {
 
       final bytes = await exporter.getExportAsBytes(now: now);
       if (bytes.isEmpty) {
-        _messenger.showWarning(l10n.noLogsToExport);
+        _messenger.showWarningMessage(const NoLogsToExport());
         return;
       }
 
@@ -51,10 +52,10 @@ class ExportLogsButton extends StatelessWidget {
         return;
       }
 
-      _messenger.showSuccess(l10n.logsExported);
+      _messenger.showSuccessMessage(const LogsExported());
     } catch (e, stackTrace) {
       error('Failed to export logs', error: e, stackTrace: stackTrace);
-      _messenger.showError(l10n.logExportFailed);
+      _messenger.showErrorMessage(const LogExportFailed());
     }
   }
 }

@@ -1,13 +1,19 @@
+import 'dart:developer' as developer;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/severity_colors.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
+import 'package:gbt/ui/messaging/message_resolver.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:gbt/ui/messaging/raw_text_message.dart';
+import 'package:gbt/ui/messaging/user_message.dart';
 
 class MessengerHost extends StatelessWidget {
   const MessengerHost({
     super.key,
     required this.messenger,
+    required this.resolvers,
     required this.child,
   });
 
@@ -16,6 +22,7 @@ class MessengerHost extends StatelessWidget {
   static const dismissButtonKey = Key('ephemeralMessageDismiss');
 
   final MessengerViewModel messenger;
+  final List<MessageResolver> resolvers;
   final Widget child;
 
   @override
@@ -60,6 +67,7 @@ class MessengerHost extends StatelessWidget {
                           : _MessageCard(
                               key: ValueKey(message.id),
                               message: message,
+                              resolvers: resolvers,
                               onDismiss: messenger.dismissVisible,
                             ),
                     ),
@@ -78,16 +86,19 @@ class _MessageCard extends StatelessWidget {
   const _MessageCard({
     super.key,
     required this.message,
+    required this.resolvers,
     required this.onDismiss,
   });
 
   final EphemeralMessage message;
+  final List<MessageResolver> resolvers;
   final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final text = _resolveText(l10n, message.message);
     final severity = context.severityColors;
     final (background, icon) = switch (message.severity) {
       MessageSeverity.info ||
@@ -122,7 +133,7 @@ class _MessageCard extends StatelessWidget {
                   child: Semantics(
                     liveRegion: true,
                     child: Text(
-                      message.text,
+                      text,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: foreground,
                       ),
@@ -150,6 +161,22 @@ class _MessageCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _resolveText(AppLocalizations l10n, UserMessage message) {
+    if (message is RawTextMessage) return message.text;
+
+    for (final resolver in resolvers) {
+      final text = resolver(l10n, message);
+      if (text != null) return text;
+    }
+
+    assert(false, 'No MessageResolver handled "${message.semanticId}".');
+    developer.log(
+      'No MessageResolver handled "${message.semanticId}".',
+      name: 'MessengerHost',
+    );
+    return message.semanticId;
   }
 }
 

@@ -2,17 +2,23 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/changelog/changelog_message_resolver.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/changelog/changelog_view.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/l10n/app_localizations_en.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:gbt/ui/messaging/user_message.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_messenger_view_model.dart';
+
+String? _resolvedChangelogMessage(UserMessage message) =>
+    changelogMessageResolver(AppLocalizationsEn(), message);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -184,7 +190,10 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.text('Open changelog')),
     )!;
-    expect(messenger.messages.single.text, l10n.errorLoadingContent);
+    expect(
+      _resolvedChangelogMessage(messenger.messages.single.message),
+      l10n.errorLoadingContent,
+    );
 
     await tester.pump(const Duration(seconds: 8));
     await tester.pumpAndSettle();

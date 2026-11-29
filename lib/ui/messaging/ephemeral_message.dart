@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:gbt/ui/messaging/user_message.dart';
 
 enum MessageSeverity {
   info(0),
@@ -18,22 +18,23 @@ enum MessageSeverity {
   };
 }
 
-@immutable
 class EphemeralMessage {
   const EphemeralMessage({
     required this.id,
     required this.severity,
-    required this.text,
+    required this.message,
   });
 
   final String id;
   final MessageSeverity severity;
-  final String text;
+  final UserMessage message;
+
+  String get semanticId => message.semanticId;
 
   @override
-  String toString() => 'EphemeralMessage($id, ${severity.name}, "$text")';
+  String toString() => 'EphemeralMessage($id, ${severity.name}, "$semanticId")';
 
-  bool matches(MessageSeverity severity, String text) {
-    return this.severity == severity && this.text == text;
+  bool matches(MessageSeverity severity, String semanticId) {
+    return this.severity == severity && this.semanticId == semanticId;
   }
 }

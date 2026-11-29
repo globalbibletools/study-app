@@ -3,8 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
+import 'package:gbt/ui/messaging/message_resolver.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:gbt/ui/messaging/user_message.dart';
+
+final class _TestMessage extends UserMessage {
+  const _TestMessage();
+
+  @override
+  String get semanticId => 'test.message';
+}
+
+final MessageResolver _testResolver = resolverFor<_TestMessage>(
+  (l10n, message) => 'Resolved typed message',
+);
 
 void main() {
   MessengerViewModel newViewModel() {
@@ -13,7 +26,11 @@ void main() {
     return viewModel;
   }
 
-  Widget buildApp(MessengerViewModel messenger, {Widget? home}) {
+  Widget buildApp(
+    MessengerViewModel messenger, {
+    Widget? home,
+    List<MessageResolver> resolvers = const [],
+  }) {
     return MaterialApp(
       locale: const Locale('en'),
       theme: lightTheme,
@@ -21,6 +38,7 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MessengerHost(
         messenger: messenger,
+        resolvers: resolvers,
         child: child ?? const SizedBox.shrink(),
       ),
       home: home ?? const Scaffold(body: SizedBox.expand()),
@@ -223,6 +241,30 @@ void main() {
 
     expect(find.text('Above the sheet'), findsNothing);
     expect(find.text('Sheet content'), findsOneWidget);
+  });
+
+  testWidgets('resolves typed messages through the supplied resolvers', (
+    tester,
+  ) async {
+    final messenger = newViewModel();
+    await tester.pumpWidget(buildApp(messenger, resolvers: [_testResolver]));
+
+    messenger.showSuccessMessage(const _TestMessage());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Resolved typed message'), findsOneWidget);
+  });
+
+  testWidgets('renders raw string messages without a resolver', (tester) async {
+    final messenger = newViewModel();
+    await tester.pumpWidget(buildApp(messenger));
+
+    messenger.showInfo('Unresolved raw text');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('Unresolved raw text'), findsOneWidget);
   });
 
   testWidgets('an empty host does not block taps', (tester) async {

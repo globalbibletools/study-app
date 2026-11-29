@@ -3,6 +3,8 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
+import 'package:gbt/ui/messaging/raw_text_message.dart';
+import 'package:gbt/ui/messaging/user_message.dart';
 
 class MessengerViewModel extends ChangeNotifier {
   Timer? _timer;
@@ -16,38 +18,54 @@ class MessengerViewModel extends ChangeNotifier {
       UnmodifiableListView(_pending);
   bool get hasPendingMessages => _pending.isNotEmpty;
 
-  String showInfo(String text) => _show(MessageSeverity.info, text);
-  String showSuccess(String text) => _show(MessageSeverity.success, text);
-  String showWarning(String text) => _show(MessageSeverity.warning, text);
-  String showError(String text) => _show(MessageSeverity.error, text);
+  String showInfo(String text) =>
+      _show(MessageSeverity.info, RawTextMessage(text));
+  String showSuccess(String text) =>
+      _show(MessageSeverity.success, RawTextMessage(text));
+  String showWarning(String text) =>
+      _show(MessageSeverity.warning, RawTextMessage(text));
+  String showError(String text) =>
+      _show(MessageSeverity.error, RawTextMessage(text));
 
-  String _show(MessageSeverity severity, String text) {
-    final visibleId = _refreshVisibleDuplicate(severity, text);
+  String showInfoMessage(UserMessage message) =>
+      _show(MessageSeverity.info, message);
+  String showSuccessMessage(UserMessage message) =>
+      _show(MessageSeverity.success, message);
+  String showWarningMessage(UserMessage message) =>
+      _show(MessageSeverity.warning, message);
+  String showErrorMessage(UserMessage message) =>
+      _show(MessageSeverity.error, message);
+
+  String _show(MessageSeverity severity, UserMessage message) {
+    final visibleId = _refreshVisibleDuplicate(severity, message.semanticId);
     if (visibleId != null) return visibleId;
 
-    final queuedDuplicate = _findQueuedDuplicate(severity, text);
+    final queuedDuplicate = _findQueuedDuplicate(severity, message.semanticId);
     if (queuedDuplicate != null) return queuedDuplicate.id;
 
-    final message = EphemeralMessage(
+    final ephemeralMessage = EphemeralMessage(
       id: 'message-${++_nextId}',
       severity: severity,
-      text: text,
+      message: message,
     );
 
     if (_visible == null) {
-      _visible = message;
+      _visible = ephemeralMessage;
       _startTimer();
       notifyListeners();
     } else {
-      _pending.add(message);
+      _pending.add(ephemeralMessage);
     }
 
-    return message.id;
+    return ephemeralMessage.id;
   }
 
-  String? _refreshVisibleDuplicate(MessageSeverity severity, String text) {
+  String? _refreshVisibleDuplicate(
+    MessageSeverity severity,
+    String semanticId,
+  ) {
     final visible = _visible;
-    if (visible == null || !visible.matches(severity, text)) return null;
+    if (visible == null || !visible.matches(severity, semanticId)) return null;
 
     _startTimer();
     return visible.id;
@@ -55,10 +73,10 @@ class MessengerViewModel extends ChangeNotifier {
 
   EphemeralMessage? _findQueuedDuplicate(
     MessageSeverity severity,
-    String text,
+    String semanticId,
   ) {
     for (final message in _pending) {
-      if (message.matches(severity, text)) return message;
+      if (message.matches(severity, semanticId)) return message;
     }
     return null;
   }

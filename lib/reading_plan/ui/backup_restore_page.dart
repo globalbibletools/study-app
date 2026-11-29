@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_messages.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -39,7 +40,6 @@ class _BackupRestoreState extends State<BackupRestorePage> {
   }
 
   Future<void> _createBackup() async {
-    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _busy = true;
     });
@@ -47,7 +47,7 @@ class _BackupRestoreState extends State<BackupRestorePage> {
     try {
       final path = await _backupService.createBackup();
       await _loadPageData();
-      _messenger.showSuccess(l10n.backupCreated(path));
+      _messenger.showSuccessMessage(BackupCreated(path));
     } finally {
       if (mounted) {
         setState(() {
@@ -77,7 +77,7 @@ class _BackupRestoreState extends State<BackupRestorePage> {
         return;
       }
 
-      _messenger.showSuccess(l10n.backupExported(targetUri.path));
+      _messenger.showSuccessMessage(BackupExported(targetUri.path));
     } finally {
       if (mounted) {
         setState(() {
@@ -115,7 +115,7 @@ class _BackupRestoreState extends State<BackupRestorePage> {
       }
 
       await _loadPageData();
-      _messenger.showSuccess(l10n.backupImported(label));
+      _messenger.showSuccessMessage(BackupImported(label));
     } finally {
       if (mounted) {
         setState(() {
@@ -161,7 +161,7 @@ class _BackupRestoreState extends State<BackupRestorePage> {
     try {
       await _restoreDatabase(() => _backupService.restoreBackup(backup.path));
       await _loadPageData();
-      _messenger.showSuccess(l10n.backupRestored(backup.name));
+      _messenger.showSuccessMessage(BackupRestored(backup.name));
     } finally {
       if (mounted) {
         setState(() {

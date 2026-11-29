@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-11-28 [Typed Ephemeral Messages](2026-11-28-typed-ephemeral-messages.md) [In Review]
 * 2026-11-27 [Design Token Mechanism](2026-11-27-design-token-mechanism.md) [In Review]
 * 2026-11-27 [Shared Design Foundation](2026-11-27-shared-design-foundation.md) [In Review]
 * 2026-11-27 [Single-Constructor Dependency Resolution](2026-11-27-single-constructor-resolution.md) [In Review]
