@@ -9,20 +9,34 @@ import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
+typedef PickBackupFileDialog =
+    Future<PickedBackupFile?> Function({required String dialogTitle});
+
+typedef SaveBackupFileDialog =
+    Future<Uri?> Function({
+      required String dialogTitle,
+      required String fileName,
+      required Uint8List bytes,
+    });
+
 class BackupRestorePanel extends StatefulWidget {
-  const BackupRestorePanel({super.key, required this.viewModel});
+  const BackupRestorePanel({
+    super.key,
+    required this.viewModel,
+    required this.pickBackupFile,
+    required this.saveBackupFile,
+  });
 
   final BackupRestoreViewModel viewModel;
+  final PickBackupFileDialog pickBackupFile;
+  final SaveBackupFileDialog saveBackupFile;
 
   static Future<void> navigateTo(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final messenger = getIt<MessengerViewModel>();
     BackupRestoreViewModel viewModel;
     try {
-      viewModel = await BackupRestoreViewModel.create(
-        pickBackupFile: _pickBackupFile,
-        saveBackupFile: _saveBackupFile,
-      );
+      viewModel = await BackupRestoreViewModel.create();
     } catch (_) {
       if (!context.mounted) return;
       messenger.showError(l10n.errorLoadingContent);
@@ -37,7 +51,11 @@ class BackupRestorePanel extends StatefulWidget {
     try {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => BackupRestorePanel(viewModel: viewModel),
+          builder: (_) => BackupRestorePanel(
+            viewModel: viewModel,
+            pickBackupFile: _pickBackupFile,
+            saveBackupFile: _saveBackupFile,
+          ),
         ),
       );
     } catch (_) {
@@ -83,10 +101,16 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     final l10n = AppLocalizations.of(context)!;
 
     try {
-      final exported = await viewModel.exportBackup(
+      final export = await viewModel.buildExport();
+      if (!mounted) return;
+
+      final targetUri = await widget.saveBackupFile(
         dialogTitle: l10n.chooseBackupLocation,
+        fileName: export.fileName,
+        bytes: export.bytes,
       );
-      if (!exported || !mounted) return;
+      if (targetUri == null || !mounted) return;
+
       _messenger.showSuccess(l10n.backupExported);
     } catch (error) {
       if (!mounted) return;
@@ -97,19 +121,21 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   Future<void> _importBackup() async {
     final l10n = AppLocalizations.of(context)!;
 
+    final file = await widget.pickBackupFile(
+      dialogTitle: l10n.selectBackupFile,
+    );
+    if (file == null || !mounted) return;
+
+    final confirmed = await _confirmReplacement(
+      title: l10n.importBackupQuestion,
+      content: l10n.importBackupConfirmation,
+      actionLabel: l10n.importBackup,
+    );
+    if (confirmed != true || !mounted) return;
+
     try {
-      final imported = await viewModel.importBackup(
-        dialogTitle: l10n.selectBackupFile,
-        confirm: () async {
-          final confirmed = await _confirmReplacement(
-            title: l10n.importBackupQuestion,
-            content: l10n.importBackupConfirmation,
-            actionLabel: l10n.importBackup,
-          );
-          return confirmed == true;
-        },
-      );
-      if (!imported || !mounted) return;
+      await viewModel.importBackup(file);
+      if (!mounted) return;
       _messenger.showSuccess(l10n.backupImported);
     } catch (error) {
       if (!mounted) return;

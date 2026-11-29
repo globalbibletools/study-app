@@ -98,21 +98,27 @@ void main() {
 
   Future<void> pumpPanel(
     WidgetTester tester, {
-    PickBackupFile? pickBackupFile,
-    SaveBackupFile? saveBackupFile,
+    PickBackupFileDialog? pickBackupFile,
+    SaveBackupFileDialog? saveBackupFile,
   }) async {
-    final viewModel = (await tester.runAsync(
-      () => BackupRestoreViewModel.create(
-        pickBackupFile:
-            pickBackupFile ?? ({required dialogTitle}) async => null,
-        saveBackupFile:
-            saveBackupFile ??
-            ({required dialogTitle, required fileName, required bytes}) async =>
-                null,
-      ),
-    ))!;
+    final viewModel = (await tester.runAsync(BackupRestoreViewModel.create))!;
 
-    await tester.pumpWidget(buildApp(BackupRestorePanel(viewModel: viewModel)));
+    await tester.pumpWidget(
+      buildApp(
+        BackupRestorePanel(
+          viewModel: viewModel,
+          pickBackupFile:
+              pickBackupFile ?? ({required dialogTitle}) async => null,
+          saveBackupFile:
+              saveBackupFile ??
+              ({
+                required dialogTitle,
+                required fileName,
+                required bytes,
+              }) async => null,
+        ),
+      ),
+    );
   }
 
   group('rendering', () {
@@ -341,14 +347,12 @@ void main() {
         tester,
         () => find.text('Import backup?').evaluate().isNotEmpty,
       );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
       await tester.tap(find.text('Cancel'));
       await waitFor(
         tester,
-        () =>
-            find.text('Import backup?').evaluate().isEmpty &&
-            find.byType(CircularProgressIndicator).evaluate().isEmpty,
+        () => find.text('Import backup?').evaluate().isEmpty,
       );
 
       expect(

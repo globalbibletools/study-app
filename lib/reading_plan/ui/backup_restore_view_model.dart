@@ -8,16 +8,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 
 typedef PickedBackupFile = ({String? path, Uint8List? bytes});
-
-typedef PickBackupFile =
-    Future<PickedBackupFile?> Function({required String dialogTitle});
-
-typedef SaveBackupFile =
-    Future<Uri?> Function({
-      required String dialogTitle,
-      required String fileName,
-      required Uint8List bytes,
-    });
+typedef BackupExport = ({String fileName, Uint8List bytes});
 
 enum BackupRestoreAction { create, import, restore, delete }
 
@@ -25,20 +16,10 @@ class BackupRestoreViewModel extends ChangeNotifier {
   final _backupService = getIt<ReadingPlanBackupService>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 
-  BackupRestoreViewModel._({
-    required PickBackupFile pickBackupFile,
-    required SaveBackupFile saveBackupFile,
-  }) : _pickBackupFile = pickBackupFile,
-       _saveBackupFile = saveBackupFile;
+  BackupRestoreViewModel._();
 
-  static Future<BackupRestoreViewModel> create({
-    required PickBackupFile pickBackupFile,
-    required SaveBackupFile saveBackupFile,
-  }) async {
-    final viewModel = BackupRestoreViewModel._(
-      pickBackupFile: pickBackupFile,
-      saveBackupFile: saveBackupFile,
-    );
+  static Future<BackupRestoreViewModel> create() async {
+    final viewModel = BackupRestoreViewModel._();
 
     try {
       await viewModel._loadBackups();
@@ -50,8 +31,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
     return viewModel;
   }
 
-  final PickBackupFile _pickBackupFile;
-  final SaveBackupFile _saveBackupFile;
   final _commands = SerialQueue();
 
   List<ReadingSessionBackupInfo> _backups = const [];
@@ -79,39 +58,25 @@ class BackupRestoreViewModel extends ChangeNotifier {
     });
   }
 
-  Future<bool> exportBackup({required String dialogTitle}) {
+  Future<BackupExport> buildExport() {
     return _commands.run(() async {
       _beginOperation();
 
       try {
         final bytes = await _backupService.buildBackupBytes();
         final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-        final targetUri = await _saveBackupFile(
-          dialogTitle: dialogTitle,
-          fileName: 'reading_session_$timestamp.json',
-          bytes: bytes,
-        );
-        return targetUri != null;
+        return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
       } finally {
         _finishAction();
       }
     });
   }
 
-  Future<bool> importBackup({
-    required String dialogTitle,
-    required Future<bool> Function() confirm,
-  }) {
+  Future<void> importBackup(PickedBackupFile file) {
     return _commands.run(() async {
-      _beginOperation();
+      _startAction(BackupRestoreAction.import);
 
       try {
-        final file = await _pickBackupFile(dialogTitle: dialogTitle);
-        if (file == null) return false;
-
-        _startAction(BackupRestoreAction.import);
-        if (!await confirm()) return false;
-
         await _restoreDatabase(() {
           final path = file.path;
           if (path != null) {
@@ -120,7 +85,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
           return _backupService.restoreBackupBytes(file.bytes!);
         });
         await _loadBackups();
-        return true;
       } finally {
         _finishAction();
       }
