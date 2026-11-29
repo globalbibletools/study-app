@@ -202,7 +202,16 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
       width: double.infinity,
       child: FilledButton(
         onPressed: () async {
-          await viewModel.startReadingSession();
+          try {
+            await viewModel.startReadingSession();
+          } catch (error, stackTrace) {
+            log.error(
+              'Failed to start reading session for plan ${viewModel.planId}',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return;
+          }
 
           if (!mounted) return;
 

@@ -8,6 +8,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -240,12 +241,24 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                     }
 
                     final state = checkedVerses[verse];
-                    await manager.setVerseRead(
-                      bookId: widget.bookId,
-                      chapter: widget.chapter,
-                      verse: verse,
-                      read: !(state?.readThisSession ?? false),
-                    );
+                    final read = !(state?.readThisSession ?? false);
+
+                    try {
+                      await manager.setVerseRead(
+                        bookId: widget.bookId,
+                        chapter: widget.chapter,
+                        verse: verse,
+                        read: read,
+                      );
+                    } catch (error, stackTrace) {
+                      log.error(
+                        'Failed to mark verse ${widget.bookId}:'
+                        '${widget.chapter}:$verse '
+                        '${read ? 'read' : 'unread'}',
+                        error: error,
+                        stackTrace: stackTrace,
+                      );
+                    }
                   },
                   onVerseNumberLongPress: (verse) {
                     _copyVerseToClipboard(context, verse);

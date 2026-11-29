@@ -71,30 +71,12 @@ class ReadingSessionViewModel extends ChangeNotifier
   Timer? _tickTimer;
   static Duration heartbeatInterval = const Duration(seconds: 60);
 
-  Future<void> startSession(int planId) async {
-    try {
-      await _commands.run(() => _startSession(planId));
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to start reading session for plan $planId',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
+  Future<void> startSession(int planId) {
+    return _commands.run(() => _startSession(planId));
   }
 
-  Future<void> endSession() async {
-    try {
-      await _commands.run(_endActiveSession);
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to end reading session ${_runtime?.sessionId}',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
+  Future<void> endSession() {
+    return _commands.run(_endActiveSession);
   }
 
   Future<void> _startSession(int planId) async {
@@ -169,20 +151,8 @@ class ReadingSessionViewModel extends ChangeNotifier
     required int chapter,
     required int verse,
     required bool read,
-  }) async {
-    try {
-      return await _commands.run(
-        () => _setVerseRead(bookId, chapter, verse, read),
-      );
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to set verse $bookId:$chapter:$verse '
-        '${read ? 'read' : 'unread'}',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      rethrow;
-    }
+  }) {
+    return _commands.run(() => _setVerseRead(bookId, chapter, verse, read));
   }
 
   Future<Map<int, VerseReadState>?> _setVerseRead(
