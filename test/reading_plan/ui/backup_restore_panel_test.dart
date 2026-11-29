@@ -386,9 +386,7 @@ void main() {
   });
 
   group('export', () {
-    testWidgets('creates a local backup and refreshes the list', (
-      tester,
-    ) async {
+    testWidgets('exports without creating a local backup', (tester) async {
       Uint8List? exportedBytes;
 
       await pumpPanel(
@@ -409,14 +407,14 @@ void main() {
         tester,
         () =>
             exportedBytes != null &&
-            find.byType(ListTile).evaluate().isNotEmpty &&
             messenger.messages.any(
               (message) => message.text == 'Backup exported',
             ),
       );
 
       expect(exportedBytes, isNotNull);
-      expect(await tester.runAsync(backupService.listBackups), hasLength(1));
+      expect(await tester.runAsync(backupService.listBackups), isEmpty);
+      expect(find.text('No backups created yet.'), findsOneWidget);
       expect(
         messenger.messages.any((message) => message.text == 'Backup exported'),
         isTrue,

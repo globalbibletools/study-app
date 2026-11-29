@@ -123,10 +123,6 @@ class ReadingPlanBackupService {
     return backups;
   }
 
-  Future<Uint8List> readBackupBytes(String backupPath) {
-    return File(backupPath).readAsBytes();
-  }
-
   Future<void> deleteBackup(String backupPath) async {
     final file = File(backupPath);
     if (await file.exists()) {

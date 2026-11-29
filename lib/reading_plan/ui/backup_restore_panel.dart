@@ -21,7 +21,7 @@ typedef SaveBackupFile =
       required Uint8List bytes,
     });
 
-enum _BackupAction { create, import, export, restore, delete }
+enum _BackupAction { create, import, restore, delete }
 
 class BackupRestorePanel extends StatefulWidget {
   const BackupRestorePanel({
@@ -138,8 +138,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     _beginOperation();
 
     try {
-      final backupPath = await _backupService.createBackup();
-      final bytes = await _backupService.readBackupBytes(backupPath);
+      final bytes = await _backupService.buildBackupBytes();
       final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
       final targetUri = await _saveBackupFile(
         dialogTitle: l10n.chooseBackupLocation,
@@ -147,14 +146,8 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
         bytes: bytes,
       );
 
-      if (targetUri == null) {
-        await _loadBackups();
-        return;
-      }
+      if (targetUri == null || !mounted) return;
 
-      if (!mounted) return;
-      _startAction(_BackupAction.export);
-      await _loadBackups();
       _messenger.showSuccess(l10n.backupExported);
     } catch (error) {
       if (!mounted) return;
@@ -343,9 +336,7 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
             ),
             IconButton(
               key: const ValueKey('exportBackupButton'),
-              icon: _pendingAction == _BackupAction.export
-                  ? _loadingIndicator(color: IconTheme.of(context).color)
-                  : const Icon(Icons.file_download),
+              icon: const Icon(Icons.file_download),
               tooltip: l10n.exportBackup,
               onPressed: _isBusy ? null : _exportBackup,
             ),
