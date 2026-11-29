@@ -19,10 +19,12 @@ shared queue or priority. The existing ReadingSheet had to nest a second
 `ScaffoldMessenger` just to get a snackbar to appear inside a modal sheet — a
 workaround that reveals the placement problem rather than solving it.
 
-We also have two kinds of emitters. Widgets emit directly from gestures, and
-view models emit after async work completes. Both need the same behavior and the
-same single visible notice, without passing a `BuildContext` or a `GlobalKey`
-below the widget layer.
+Emitters are widgets: directly from gestures, and after async work completes at
+the catch site or command result. View models surface failures as typed
+exceptions rather than emitting; see [User Messages via Semantic
+Exceptions](2026-11-28-user-messages-via-semantic-exceptions.md). Emitters need
+the same behavior and the same single visible notice, without passing a
+`BuildContext` or a `GlobalKey` below the widget layer.
 
 # Decisions
 
@@ -44,8 +46,8 @@ modal bottom sheets, and nested navigators. The host uses a
 
 **A global view model, not widget-tree state.** `MessengerViewModel` is a
 `ChangeNotifier` registered as a lazy singleton in the service locator. Widgets
-and view models emit through its `showInfo` / `showSuccess` / `showWarning` /
-`showError` methods. No `InheritedWidget`/scope is introduced: the state is
+emit through its `showInfo` / `showSuccess` / `showWarning` / `showError`
+methods with already-localized strings. No `InheritedWidget`/scope is introduced: the state is
 process-wide by design, not scoped to a subtree. `MessengerHost` receives the
 view model through its constructor and never resolves it itself.
 
@@ -90,7 +92,7 @@ region and the dismiss control is labeled from existing localization strings.
   over the banner area when nothing is visible, so the empty host is
   transparent to taps.
 - Do not resolve services from this slice's widgets. Emitting is allowed from
-  widgets and view models only through the registered global view model.
+  widgets only, through the registered global view model.
 - The nested `ScaffoldMessenger` in `ReadingSheet` was only there to make
   snackbars appear above the sheet; the app-level host makes it obsolete.
 

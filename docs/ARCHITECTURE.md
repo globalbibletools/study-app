@@ -67,8 +67,11 @@ Services can expose queries of persisted state, but they should otherwise be
 stateless except in cases where caching can improve preformance.
 This is invisible to callers; they ask and the service figures out how to answer.
 
-Services talk to view models only through return values and streams. A
-service never receives a view model.
+Services talk to view models only through return values, streams, and typed
+exceptions. Expected outcomes — including validation failures and empty states
+— are return values, not exceptions. A service throws a semantic exception
+(with a cause) only when something failed, and that exception is part of its
+public contract. A service never receives a view model.
 
 ### ViewModel
 
@@ -114,6 +117,13 @@ construct is a layering violation. Widgets subscribe with
 `ListenableBuilder` / `ValueListenableBuilder`, scoped as narrowly as
 possible, and never use `setState` to propagate data changes upward or
 sideways.
+
+Widgets send ephemeral messages through the global `MessengerViewModel` using
+already-localized strings. When a view model or service reports failure as a
+typed exception, the widget's catch site logs the cause and maps the exception
+to a localized string inline; success and info confirmations are sent inline
+after a command completes. See [User Messages via Semantic
+Exceptions](decisions/2026-11-28-user-messages-via-semantic-exceptions.md).
 
 ## Vertical slices
 
