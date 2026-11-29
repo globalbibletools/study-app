@@ -68,10 +68,10 @@ void main() {
         return 2;
       });
 
-      expect(await first.result, 1);
+      expect(await first, 1);
       expect(events, ['first']);
 
-      first.complete();
+      queue.completeDeferred();
       expect(await second, 2);
       expect(events, ['first', 'second']);
     });
@@ -84,7 +84,7 @@ void main() {
       });
       final after = queue.run(() async => 42);
 
-      await expectLater(failed.result, throwsStateError);
+      await expectLater(failed, throwsStateError);
       expect(await after, 42);
     });
   });

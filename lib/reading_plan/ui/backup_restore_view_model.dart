@@ -47,8 +47,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
   PendingBackupAction? _pendingAction;
   PendingBackupAction? get pendingAction => _pendingAction;
 
-  DeferredQueueCommand<BackupExport>? _exportCommand;
-
   AppLocalizations? _localizations;
   void setLocalizations(AppLocalizations localizations) {
     _localizations = localizations;
@@ -72,19 +70,15 @@ class BackupRestoreViewModel extends ChangeNotifier {
   }
 
   Future<BackupExport?> prepareExport() async {
-    final command = _commands.runDeferred(() async {
-      _setPending(BackupRestoreAction.export);
-
-      final bytes = await _backupService.buildBackupBytes();
-      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-      return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
-    });
-    _exportCommand = command;
-
     try {
-      return await command.result;
+      return await _commands.runDeferred(() async {
+        _setPending(BackupRestoreAction.export);
+
+        final bytes = await _backupService.buildBackupBytes();
+        final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+        return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
+      });
     } catch (error) {
-      _exportCommand = null;
       _clearPending();
       _showError(error);
       return null;
@@ -92,11 +86,9 @@ class BackupRestoreViewModel extends ChangeNotifier {
   }
 
   void completeExport({required bool saved, Object? error}) {
-    final command = _exportCommand;
-    if (command == null) return;
+    if (_pendingAction?.action != BackupRestoreAction.export) return;
 
-    _exportCommand = null;
-    command.complete();
+    _commands.completeDeferred();
     _clearPending();
 
     if (error != null) {
