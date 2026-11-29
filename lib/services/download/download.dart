@@ -136,6 +136,8 @@ class DownloadService {
         await inputStream.close();
       }
 
+      if (cancelToken?.isCancelled ?? false) throw DownloadCanceledException();
+
       final zipfile = File(zipPath);
       if (await zipfile.exists()) {
         await zipfile.delete();
@@ -150,6 +152,8 @@ class DownloadService {
       }
 
       final extractedEntity = extracted.first;
+
+      if (cancelToken?.isCancelled ?? false) throw DownloadCanceledException();
 
       final destFile = File(localPath);
       final destDir = Directory(localPath);

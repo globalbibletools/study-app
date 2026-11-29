@@ -57,7 +57,13 @@ class DownloadProgressDialog extends StatelessWidget {
 
     // 4. Wait for the task result
     // This will throw if the task failed or was canceled, passing the error to the caller.
-    await taskFuture;
+    try {
+      await taskFuture;
+    } catch (_) {
+      if (cancelToken.isCancelled) throw DownloadCanceledException();
+      rethrow;
+    }
+    if (cancelToken.isCancelled) throw DownloadCanceledException();
   }
 
   @override
