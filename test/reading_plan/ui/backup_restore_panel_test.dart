@@ -436,4 +436,86 @@ void main() {
       await tester.pump(const Duration(seconds: 8));
     });
   });
+
+  group('errors', () {
+    testWidgets('shows create errors from the panel', (tester) async {
+      final blockedPath = p.join(tempDir.path, 'blocked');
+      await tester.runAsync(() async {
+        await File(blockedPath).writeAsString('not a directory');
+        await getIt.unregister<ReadingPlanBackupService>();
+        getIt.registerSingleton<ReadingPlanBackupService>(
+          ReadingPlanBackupService(backupDirectory: Directory(blockedPath)),
+        );
+      });
+
+      await pumpPanel(tester);
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('addBackupButton')));
+      await tester.pump();
+
+      await waitFor(tester, () => messenger.messages.isNotEmpty);
+
+      expect(messenger.messages.single.severity.name, 'error');
+      expect(messenger.messages.single.text, startsWith('Error: '));
+      expect(find.text('No backups created yet.'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+
+    testWidgets('shows picker errors from the panel', (tester) async {
+      await pumpPanel(
+        tester,
+        pickBackupFile: ({required dialogTitle}) async {
+          throw StateError('picker failed');
+        },
+      );
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('importBackupButton')));
+      await tester.pump();
+
+      await waitFor(tester, () => messenger.messages.isNotEmpty);
+
+      expect(messenger.messages.single.severity.name, 'error');
+      expect(messenger.messages.single.text, startsWith('Error: '));
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+
+    testWidgets('shows export errors and releases the queue', (tester) async {
+      var saveAttempts = 0;
+      final viewModel = await pumpPanel(
+        tester,
+        saveBackupFile:
+            ({required dialogTitle, required fileName, required bytes}) async {
+              saveAttempts++;
+              throw StateError('save failed');
+            },
+      );
+      await waitFor(
+        tester,
+        () => find.text('No backups created yet.').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('exportBackupButton')));
+      await waitFor(tester, () => messenger.messages.isNotEmpty);
+
+      expect(messenger.messages.single.severity.name, 'error');
+      expect(messenger.messages.single.text, startsWith('Error: '));
+      expect(viewModel.isBusy, isFalse);
+      expect(viewModel.pendingAction, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('exportBackupButton')));
+      await waitFor(tester, () => saveAttempts == 2);
+
+      await tester.pump(const Duration(seconds: 8));
+    });
+  });
 }

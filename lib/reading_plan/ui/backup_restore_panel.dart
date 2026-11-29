@@ -71,71 +71,53 @@ class BackupRestorePanel extends StatefulWidget {
 
 class _BackupRestorePanelState extends State<BackupRestorePanel> {
   late final BackupRestoreViewModel viewModel;
-  late final StreamSubscription<BackupMessage> _messageSubscription;
   final _messenger = getIt<MessengerViewModel>();
 
   @override
   void initState() {
     super.initState();
     viewModel = widget.viewModel;
-    _messageSubscription = viewModel.messages.listen(_showMessage);
   }
 
   @override
   void dispose() {
-    _messageSubscription.cancel();
     viewModel.dispose();
     super.dispose();
   }
 
-  void _showMessage(BackupMessage message) {
-    if (!mounted) return;
-
-    final l10n = AppLocalizations.of(context);
-    if (l10n == null) return;
-
-    final text = switch (message.key) {
-      BackupMessageKey.created => l10n.backupCreated,
-      BackupMessageKey.exported => l10n.backupExported,
-      BackupMessageKey.imported => l10n.backupImported,
-      BackupMessageKey.restored => l10n.backupRestored,
-      BackupMessageKey.failed => l10n.errorMessage(message.error.toString()),
-    };
-
-    if (message.key == BackupMessageKey.failed) {
-      _messenger.showError(text);
-    } else {
-      _messenger.showSuccess(text);
-    }
-  }
-
   Future<void> _createBackup() async {
+    final l10n = AppLocalizations.of(context)!;
+
     try {
       await viewModel.createBackup();
+      if (!mounted) return;
+      _messenger.showSuccess(l10n.backupCreated);
     } catch (error) {
-      viewModel.reportError(error);
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }
 
   Future<void> _exportBackup() async {
     final l10n = AppLocalizations.of(context)!;
-    var saved = false;
-    Object? error;
 
     try {
       final export = await viewModel.prepareExport();
-      if (export == null || !mounted) return;
+      if (!mounted) return;
 
       final targetUri = await widget.saveBackupFile(
         dialogTitle: l10n.chooseBackupLocation,
         fileName: export.fileName,
         bytes: export.bytes,
       );
-      saved = targetUri != null;
-    } catch (caught) {
-      error = caught;
+      if (targetUri == null || !mounted) return;
+
+      _messenger.showSuccess(l10n.backupExported);
+    } catch (error) {
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
     } finally {
-      viewModel.completeExport(saved: saved, error: error);
+      viewModel.completeExport();
     }
   }
 
@@ -146,7 +128,8 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     try {
       bytes = await widget.pickBackupFile(dialogTitle: l10n.selectBackupFile);
     } catch (error) {
-      viewModel.reportError(error);
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
       return;
     }
     if (bytes == null || !mounted) return;
@@ -160,8 +143,11 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
     try {
       await viewModel.importBackup(bytes);
+      if (!mounted) return;
+      _messenger.showSuccess(l10n.backupImported);
     } catch (error) {
-      viewModel.reportError(error);
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }
 
@@ -176,8 +162,11 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
     try {
       await viewModel.restoreBackup(backup);
+      if (!mounted) return;
+      _messenger.showSuccess(l10n.backupRestored);
     } catch (error) {
-      viewModel.reportError(error);
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }
 
@@ -193,7 +182,8 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     try {
       await viewModel.deleteBackup(backup);
     } catch (error) {
-      viewModel.reportError(error);
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
     }
   }
 

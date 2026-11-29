@@ -12,11 +12,8 @@ typedef PendingBackupAction = ({
   BackupRestoreAction action,
   String? backupPath,
 });
-typedef BackupMessage = ({BackupMessageKey key, Object? error});
 
 enum BackupRestoreAction { create, import, export, restore, delete }
-
-enum BackupMessageKey { created, exported, imported, restored, failed }
 
 class BackupRestoreViewModel extends ChangeNotifier {
   final _backupService = getIt<ReadingPlanBackupService>();
@@ -38,8 +35,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
   }
 
   final _commands = SerialQueue();
-  final _messages = StreamController<BackupMessage>.broadcast();
-  Stream<BackupMessage> get messages => _messages.stream;
 
   List<ReadingSessionBackupInfo> _backups = const [];
   List<ReadingSessionBackupInfo> get backups => UnmodifiableListView(_backups);
@@ -56,16 +51,13 @@ class BackupRestoreViewModel extends ChangeNotifier {
       try {
         await _backupService.createBackup();
         await _loadBackups();
-        _sendMessage(BackupMessageKey.created);
-      } catch (error) {
-        _showError(error);
       } finally {
         _clearPending();
       }
     });
   }
 
-  Future<BackupExport?> prepareExport() async {
+  Future<BackupExport> prepareExport() async {
     try {
       return await _commands.runDeferred(() async {
         _setPending(BackupRestoreAction.export);
@@ -74,27 +66,17 @@ class BackupRestoreViewModel extends ChangeNotifier {
         final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
         return (fileName: 'reading_session_$timestamp.json', bytes: bytes);
       });
-    } catch (error) {
+    } catch (_) {
       _clearPending();
-      _showError(error);
-      return null;
+      rethrow;
     }
   }
 
-  void completeExport({required bool saved, Object? error}) {
+  void completeExport() {
     if (_pendingAction?.action != BackupRestoreAction.export) return;
 
     _commands.completeDeferred();
     _clearPending();
-
-    if (error != null) {
-      _showError(error);
-      return;
-    }
-
-    if (saved) {
-      _sendMessage(BackupMessageKey.exported);
-    }
   }
 
   Future<void> importBackup(Uint8List bytes) {
@@ -105,9 +87,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
         await _sessionViewModel.resetForDatabaseRestore();
         await _backupService.restoreBackupBytes(bytes);
         await _loadBackups();
-        _sendMessage(BackupMessageKey.imported);
-      } catch (error) {
-        _showError(error);
       } finally {
         _clearPending();
       }
@@ -122,9 +101,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
         await _sessionViewModel.resetForDatabaseRestore();
         await _backupService.restoreBackup(backup.path);
         await _loadBackups();
-        _sendMessage(BackupMessageKey.restored);
-      } catch (error) {
-        _showError(error);
       } finally {
         _clearPending();
       }
@@ -138,16 +114,10 @@ class BackupRestoreViewModel extends ChangeNotifier {
       try {
         await _backupService.deleteBackup(backup.path);
         await _loadBackups();
-      } catch (error) {
-        _showError(error);
       } finally {
         _clearPending();
       }
     });
-  }
-
-  void reportError(Object error) {
-    _showError(error);
   }
 
   Future<void> _loadBackups() async {
@@ -169,14 +139,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
     });
   }
 
-  void _sendMessage(BackupMessageKey key) {
-    _messages.add((key: key, error: null));
-  }
-
-  void _showError(Object error) {
-    _messages.add((key: BackupMessageKey.failed, error: error));
-  }
-
   bool _disposed = false;
 
   void _setState(VoidCallback fn) {
@@ -190,7 +152,6 @@ class BackupRestoreViewModel extends ChangeNotifier {
     _disposed = true;
     unawaited(() async {
       await _commands.close();
-      await _messages.close();
 
       super.dispose();
     }());
