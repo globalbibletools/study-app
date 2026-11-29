@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel_view_model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -19,7 +20,12 @@ class ReadingSheet extends StatelessWidget {
     ReadingPlanPanelViewModel viewModel;
     try {
       viewModel = await ReadingPlanPanelViewModel.create();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load reading plans',
+        error: error,
+        stackTrace: stackTrace,
+      );
       messengerViewModel.showError(l10n.errorLoadingContent);
       return;
     }

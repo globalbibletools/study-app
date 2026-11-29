@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
 import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -21,25 +22,34 @@ class EditReadingPlanPanel extends StatefulWidget {
   const EditReadingPlanPanel({super.key, required this.viewModel});
 
   static Future<void> navigateToNew(BuildContext context, String name) {
-    return _navigateTo(context, EditReadingPlanViewModel.createNew(name));
+    return _navigateTo(context, null, EditReadingPlanViewModel.createNew(name));
   }
 
   static Future<void> navigateToExisting(BuildContext context, int planId) {
     return _navigateTo(
       context,
+      planId,
       EditReadingPlanViewModel.createExisting(planId),
     );
   }
 
   static Future<void> _navigateTo(
     BuildContext context,
+    int? planId,
     Future<EditReadingPlanViewModel> viewModelFuture,
   ) async {
     final messengerViewModel = getIt<MessengerViewModel>();
     EditReadingPlanViewModel viewModel;
     try {
       viewModel = await viewModelFuture;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        planId == null
+            ? 'Failed to open editor for a new reading plan'
+            : 'Failed to load reading plan $planId for editing',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!context.mounted) return;
 
       final l10n = AppLocalizations.of(context)!;
@@ -70,6 +80,7 @@ class EditReadingPlanPanel extends StatefulWidget {
 
 class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   late final EditReadingPlanViewModel viewModel;
+  final _messenger = getIt<MessengerViewModel>();
 
   @override
   void initState() {
@@ -404,20 +415,45 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Future<void> _confirmDelete() async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => DeleteReadingPlanConfirmDialog(planName: viewModel.name),
     );
     if (confirmed != true) return;
 
-    await viewModel.delete();
+    try {
+      await viewModel.delete();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to delete reading plan "${viewModel.name}"',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+      return;
+    }
+
     if (!mounted) return;
     Navigator.of(context).pop();
   }
 
   Future<void> _handleAddPlan() async {
-    final success = await viewModel.submit();
-    if (!success || !mounted) return;
-    Navigator.of(context).pop();
+    final l10n = AppLocalizations.of(context)!;
+
+    try {
+      final success = await viewModel.submit();
+      if (!success || !mounted) return;
+      Navigator.of(context).pop();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to save reading plan "${viewModel.name}"',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+    }
   }
 }

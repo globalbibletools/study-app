@@ -11,6 +11,7 @@ import 'package:gbt/ui/home/panel_area/panel_area.dart';
 import 'package:gbt/ui/home/keypad/keypad_layer.dart';
 import 'package:gbt/reading_plan/ui/reading_sheet.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'appbar/appbar.dart';
@@ -276,9 +277,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void toggleReadingSession(BuildContext context) {
+  Future<void> toggleReadingSession(BuildContext context) async {
     if (manager.readingSessionViewModel.hasActiveSession) {
-      manager.readingSessionViewModel.endSession();
+      try {
+        await manager.readingSessionViewModel.endSession();
+      } catch (error, stackTrace) {
+        log.error(
+          'Failed to end reading session '
+          '${manager.readingSessionViewModel.sessionId}',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
     } else {
       _openSheet(context);
     }

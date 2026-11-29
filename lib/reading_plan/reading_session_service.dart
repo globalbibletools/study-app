@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
 import 'package:gbt/reading_plan/data_access/session_repository.dart';
 import 'package:gbt/reading_plan/model.dart' show dayString;
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class BookCompletedEvent {
@@ -24,8 +25,8 @@ class BookCompletedEvent {
 class ReadingSessionService {
   final _database = getIt<ReadingSessionDatabase>();
 
-  Future<int?> startSession(int planId) {
-    return _database.unitOfWork((uow) async {
+  Future<int?> startSession(int planId) async {
+    final sessionId = await _database.unitOfWork((uow) async {
       await _requireReadingPlan(uow.readingPlans, planId);
 
       final now = DateTime.now();
@@ -42,14 +43,19 @@ class ReadingSessionService {
 
       return session.id;
     });
+
+    if (sessionId != null) {
+      info('Started reading session $sessionId for plan $planId');
+    }
+    return sessionId;
   }
 
   Future<void> endSession(
     int sessionId, {
     required int readSeconds,
     DateTime? at,
-  }) {
-    return _database.unitOfWork((uow) async {
+  }) async {
+    await _database.unitOfWork((uow) async {
       final session = await _requireSession(uow.session, sessionId);
 
       final now = at ?? DateTime.now();
@@ -63,6 +69,8 @@ class ReadingSessionService {
       await uow.session.commit(closed);
       await uow.daySummary.upsert(session.readingPlanId, session.rsDate);
     });
+
+    info('Ended reading session $sessionId with $readSeconds read seconds');
   }
 
   Future<BookCompletedEvent?> setVerseRead(
@@ -82,6 +90,10 @@ class ReadingSessionService {
       final planId = session.readingPlanId;
       final plan = await _requireReadingPlan(uow.readingPlans, planId);
       if (!plan.bookIds.contains(bookId)) {
+        warn(
+          'Ignored verse $bookId:$chapter:$verse for session ${session.id} '
+          'because book $bookId is outside plan $planId',
+        );
         return null;
       }
 
@@ -182,8 +194,8 @@ class ReadingSessionService {
     required DateTime at,
     required int oldReadSeconds,
     required int newReadSeconds,
-  }) {
-    return _database.unitOfWork((uow) async {
+  }) async {
+    final newSessionId = await _database.unitOfWork((uow) async {
       final session = await _requireSession(uow.session, sessionId);
 
       final today = _day(at);
@@ -233,6 +245,11 @@ class ReadingSessionService {
       }
       return inserted.id;
     });
+
+    if (newSessionId != null) {
+      info('Rolled reading session $sessionId over to session $newSessionId');
+    }
+    return newSessionId;
   }
 
   void _ensureSessionIsCurrent(Session session, DateTime at) {

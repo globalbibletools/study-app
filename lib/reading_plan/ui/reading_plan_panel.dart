@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_panel_view_model.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 
 class ReadingPlanPanel extends StatefulWidget {
   const ReadingPlanPanel({super.key, required this.viewModel});
@@ -139,7 +140,16 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
   }
 
   Future<void> _startReadingSession(ReadingPlanSummary plan) async {
-    await viewModel.startReadingSession(plan);
+    try {
+      await viewModel.startReadingSession(plan);
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to start reading session for plan ${plan.planId}',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
 
     if (!mounted) return;
     Navigator.of(context).pop();

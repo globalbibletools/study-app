@@ -10,6 +10,7 @@ import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_view_model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -26,7 +27,12 @@ class ReadingPlanDetailPanel extends StatefulWidget {
     ReadingPlanDetailViewModel viewModel;
     try {
       viewModel = await ReadingPlanDetailViewModel.create(planId: planId);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load reading plan $planId',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!context.mounted) return;
 
       final l10n = AppLocalizations.of(context)!;
@@ -57,6 +63,7 @@ class ReadingPlanDetailPanel extends StatefulWidget {
 
 class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
   late final ReadingPlanDetailViewModel viewModel;
+  final _messenger = getIt<MessengerViewModel>();
   bool _openingActivityLog = false;
 
   @override
@@ -131,12 +138,26 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
           icon: Icon(
             viewModel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
           ),
-          onPressed: () {
-            viewModel.toggleBookmark();
-          },
+          onPressed: _toggleBookmark,
         ),
       ],
     );
+  }
+
+  Future<void> _toggleBookmark() async {
+    final l10n = AppLocalizations.of(context)!;
+
+    try {
+      await viewModel.toggleBookmark();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to set reading plan ${viewModel.planId} bookmark',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      _messenger.showError(l10n.errorMessage(error.toString()));
+    }
   }
 
   Future<void> _editPlan() async {
@@ -181,7 +202,16 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
       width: double.infinity,
       child: FilledButton(
         onPressed: () async {
-          await viewModel.startReadingSession();
+          try {
+            await viewModel.startReadingSession();
+          } catch (error, stackTrace) {
+            log.error(
+              'Failed to start reading session for plan ${viewModel.planId}',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return;
+          }
 
           if (!mounted) return;
 

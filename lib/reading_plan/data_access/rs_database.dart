@@ -56,8 +56,13 @@ class ReadingSessionDatabase {
     _initFuture = _initDatabase(_databasePath ?? _defaultDatabaseName);
     try {
       await _initFuture;
-    } catch (_) {
+    } catch (err, stackTrace) {
       _initFuture = null;
+      error(
+        'Failed to initialize reading session database',
+        error: err,
+        stackTrace: stackTrace,
+      );
       rethrow;
     }
     return _initFuture;

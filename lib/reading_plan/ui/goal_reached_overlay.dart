@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/ui/confetti_view.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/common/stream_dialog_host.dart';
 
 class GoalReachedOverlay extends StatelessWidget {
@@ -18,7 +19,18 @@ class GoalReachedOverlay extends StatelessWidget {
       builder: (context, _, dismiss) {
         return _GoalReachedDialog(
           onDismiss: dismiss,
-          onEndSession: viewModel.endSession,
+          onEndSession: () async {
+            try {
+              await viewModel.endSession();
+            } catch (error, stackTrace) {
+              log.error(
+                'Failed to end reading session ${viewModel.sessionId} from '
+                'the goal-reached prompt',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
+          },
         );
       },
     );
