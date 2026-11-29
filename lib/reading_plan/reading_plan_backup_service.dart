@@ -131,15 +131,18 @@ class ReadingPlanBackupService {
     if (await file.exists()) {
       await file.delete();
     }
+    info('Deleted reading session backup at $backupPath');
   }
 
   Future<void> restoreBackup(String backupPath) async {
     final file = File(backupPath);
     await restoreBackupJson(await file.readAsString());
+    info('Restored reading session backup from $backupPath');
   }
 
   Future<void> restoreBackupBytes(Uint8List bytes) async {
     await restoreBackupJson(utf8.decode(bytes));
+    info('Restored reading session backup from imported file');
   }
 
   Future<void> restoreBackupJson(String content) async {

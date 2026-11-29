@@ -7,6 +7,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -38,7 +39,12 @@ class BackupRestorePanel extends StatefulWidget {
     BackupRestoreViewModel viewModel;
     try {
       viewModel = await BackupRestoreViewModel.create();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load reading session backups',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!context.mounted) return;
       messenger.showError(l10n.errorLoadingContent);
       return;
@@ -92,7 +98,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       await viewModel.createBackup();
       if (!mounted) return;
       _messenger.showSuccess(l10n.backupCreated);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to create reading session backup',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
@@ -112,8 +123,14 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       );
       if (targetUri == null || !mounted) return;
 
+      log.info('Exported reading session backup to ${targetUri.path}');
       _messenger.showSuccess(l10n.backupExported);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to export reading session backup',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     } finally {
@@ -127,7 +144,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     Uint8List? bytes;
     try {
       bytes = await widget.pickBackupFile(dialogTitle: l10n.selectBackupFile);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to pick reading session backup file',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
       return;
@@ -145,7 +167,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       await viewModel.importBackup(bytes);
       if (!mounted) return;
       _messenger.showSuccess(l10n.backupImported);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to import reading session backup',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
@@ -164,7 +191,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
       await viewModel.restoreBackup(backup);
       if (!mounted) return;
       _messenger.showSuccess(l10n.backupRestored);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to restore reading session backup ${backup.name}',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
@@ -181,7 +213,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
 
     try {
       await viewModel.deleteBackup(backup);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to delete reading session backup ${backup.name}',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       _messenger.showError(l10n.errorMessage(error.toString()));
     }
