@@ -11,7 +11,8 @@ void main() {
       ('26.11.0', '26.11.0', false),
       ('26.11.0-beta3', '26.11.0-beta3', true),
       ('26.11.0-beta10', '26.11.0-beta10', true),
-      ('26.01.12', '26.01.12', false),
+      ('26.9.12', '26.9.12', false),
+      ('26.12.0', '26.12.0', false),
     ];
     for (final (input, expected, isBeta) in parseCases) {
       test('parses $input', () {
@@ -34,6 +35,9 @@ void main() {
       '26.11.0-BETA1',
       '26.13.0',
       '26.00.0',
+      '26.01.12',
+      '26.09.0',
+      '26.010.0',
     ];
     for (final input in invalidVersions) {
       test('rejects "$input"', () {
@@ -50,6 +54,8 @@ void main() {
       ('26.11.0-beta10', '26.11.0-beta9', 1),
       ('26.11.1-beta1', '26.11.0', 1),
       ('26.12.0', '26.11.99', 1),
+      ('26.9.0', '26.10.0', -1),
+      ('26.10.0', '26.11.0', -1),
       ('26.11.0', '26.11.0', 0),
     ];
     for (final (left, right, expected) in comparisonCases) {
@@ -60,6 +66,17 @@ void main() {
         );
       });
     }
+
+    test('parses canonical tags with unpadded months', () {
+      expect(
+        parseReleaseTags([
+          '26.9.0',
+          '26.10.0',
+          'v26.11.0',
+        ]).map((version) => version.name),
+        ['26.9.0', '26.10.0'],
+      );
+    });
   });
 
   group('computeNextRelease', () {
@@ -152,8 +169,8 @@ void main() {
           (
             date: DateTime(2026, 1, 5),
             tags: ['25.12.7'],
-            beta: '26.01.0-beta1',
-            public: '26.01.0',
+            beta: '26.1.0-beta1',
+            public: '26.1.0',
             activeBeta: false,
           ),
         ];
@@ -169,13 +186,22 @@ void main() {
       });
     }
 
-    test('ignores historical tags outside the canonical pattern', () {
+    test('ignores canonical tags from another month', () {
       final plan = computeNextRelease(
         date: DateTime(2026, 11, 27),
-        tags: ['26.9.0', '26.9.3', '26.10.0', '26.11.0-beta3'],
+        tags: ['26.7.0', '26.9.3', '26.10.0', '26.11.0-beta3'],
       );
       expect(plan.nextBeta.name, '26.11.0-beta4');
       expect(plan.nextPublic.name, '26.11.0');
+    });
+
+    test('counts unpadded month tags in their own month', () {
+      final plan = computeNextRelease(
+        date: DateTime(2026, 9, 15),
+        tags: ['26.9.0', '26.9.1', '26.9.2', '26.9.3'],
+      );
+      expect(plan.nextBeta.name, '26.9.4-beta1');
+      expect(plan.nextPublic.name, '26.9.4');
     });
 
     test('current repository state gives beta4 and 26.11.0', () {
@@ -203,6 +229,15 @@ void main() {
         'nextBeta': '26.11.0-beta4',
         'nextPublic': '26.11.0',
       });
+    });
+
+    test('serializes an unpadded month in the plan', () {
+      final plan = computeNextRelease(
+        date: DateTime(2026, 1, 5),
+        tags: const [],
+      );
+      expect(plan.toJson(ReleaseKind.public)['month'], '26.1');
+      expect(plan.toJson(ReleaseKind.public)['version'], '26.1.0');
     });
   });
 
@@ -347,6 +382,70 @@ void main() {
         );
       });
     }
+  });
+
+  group('changelog entry versions', () {
+    test('accepts unpadded month versions and orders them', () {
+      final entries = parseChangelog(
+        _json([
+          _entry('26.9.0', '2026-09-15', 'minor', ['September']),
+          _entry('26.10.0', '2026-10-29', 'minor', ['October']),
+          _entry('26.11.0', '2026-11-27', 'minor', ['November']),
+        ]),
+        source: 'test.json',
+      );
+
+      expect(entries.map((entry) => entry.version.name), [
+        '26.9.0',
+        '26.10.0',
+        '26.11.0',
+      ]);
+      expect(entries[0].version.compareTo(entries[1].version), lessThan(0));
+      expect(entries[0].version.compareTo(entries[2].version), lessThan(0));
+      expect(entries[1].version.compareTo(entries[2].version), lessThan(0));
+    });
+
+    test('rejects zero-padded month versions', () {
+      for (final version in ['26.09.0', '26.01.12']) {
+        expect(
+          () => parseChangelog(
+            _json([
+              _entry(version, '2026-09-15', 'minor', ['Padded']),
+            ]),
+            source: 'test.json',
+          ),
+          throwsA(isA<ReleaseException>()),
+        );
+      }
+    });
+
+    test('rejects beta changelog entries', () {
+      for (final version in ['26.11.0-beta1', '26.9.0-beta1']) {
+        expect(
+          () => parseChangelog(
+            _json([
+              _entry(version, '2026-09-15', 'minor', ['Beta']),
+            ]),
+            source: 'test.json',
+          ),
+          throwsA(isA<ReleaseException>()),
+        );
+      }
+    });
+
+    test('rejects a bad month in a changelog entry', () {
+      for (final version in ['26.13.0', '26.0.0']) {
+        expect(
+          () => parseChangelog(
+            _json([
+              _entry(version, '2026-09-15', 'minor', ['Bad month']),
+            ]),
+            source: 'test.json',
+          ),
+          throwsA(isA<ReleaseException>()),
+        );
+      }
+    });
   });
 
   group('locales', () {
@@ -1053,15 +1152,17 @@ void main() {
 
     test('rejects an invalid tag', () {
       final root = _makeWorkspace();
-      expect(
-        () => verifyRelease(
-          root: root,
-          tag: 'v26.10.0',
-          localTags: const [],
-          remoteTags: const [],
-        ),
-        throwsA(isA<ReleaseException>()),
-      );
+      for (final tag in ['v26.10.0', '26.09.0', '26.13.0']) {
+        expect(
+          () => verifyRelease(
+            root: root,
+            tag: tag,
+            localTags: const [],
+            remoteTags: const [],
+          ),
+          throwsA(isA<ReleaseException>()),
+        );
+      }
     });
 
     test('rejects inconsistent locale changelogs', () {

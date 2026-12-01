@@ -9,21 +9,22 @@ the project toolchain (`dart run ...` or `fvm dart run ...`).
 New tags match exactly:
 
 ```
-^(\d{2})\.(\d{2})\.(\d+)(?:-beta([1-9]\d*))?$
+^(\d{2})\.([1-9]\d?)\.(\d+)(?:-beta([1-9]\d*))?$
 ```
 
-Examples: `26.10.0`, `26.11.0-beta3`, `26.11.0-beta10`.
+Examples: `26.9.0`, `26.10.0`, `26.11.0-beta3`, `26.11.0-beta10`.
 
-- `YY` and `MM` are two digits. `MM` must be `01` through `12`.
+- `YY` is two zero-padded digits. `MM` is the month number from `1` to `12`
+  without a leading zero.
 - `C` is a non-negative integer.
 - `-betaN` starts at `1`; leading zeroes and `beta0` are invalid.
 - A tag without a suffix is public. A tag with `-betaN` is a beta
   prerelease.
 - Build metadata (`+44`) is never part of a version or tag.
 
-Historical tags such as `26.9.0` predate the zero-padded month scheme and do
-not match the pattern. The comparison logic ignores non-matching historical
-tags; every tag created or verified by the tool must match the pattern.
+Months are never zero-padded: write `26.9.0`, not `26.09.0`. The same rule
+applies to tags, `pubspec.yaml`, and changelog entry versions. Changelog
+entries remain public releases only.
 
 ## Calculation
 

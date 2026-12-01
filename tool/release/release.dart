@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 final RegExp _versionPattern = RegExp(
-  r'^(\d{2})\.(\d{2})\.(\d+)(?:-beta([1-9]\d*))?$',
+  r'^(\d{2})\.([1-9]\d?)\.(\d+)(?:-beta([1-9]\d*))?$',
 );
 final RegExp _datePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 final RegExp _arbFilePattern = RegExp(
@@ -85,7 +85,7 @@ class ReleaseVersion implements Comparable<ReleaseVersion> {
     final month = int.parse(match.group(2)!);
     if (month < 1 || month > 12) {
       throw ReleaseException(
-        'Invalid version "$value": month must be between 01 and 12.',
+        'Invalid version "$value": month must be between 1 and 12.',
       );
     }
     final beta = match.group(4);
@@ -99,7 +99,7 @@ class ReleaseVersion implements Comparable<ReleaseVersion> {
 
   bool get isBeta => beta != null;
 
-  String get baseName => '${_twoDigits(year)}.${_twoDigits(month)}.$patch';
+  String get baseName => '${_twoDigits(year)}.$month.$patch';
 
   String get name => isBeta ? '$baseName-beta$beta' : baseName;
 
@@ -202,7 +202,7 @@ class ReleasePlan {
     'kind': kind.cliName,
     'version': nextFor(kind).name,
     'date': formatReleaseDate(date),
-    'month': '${_twoDigits(date.year % 100)}.${_twoDigits(date.month)}',
+    'month': '${_twoDigits(date.year % 100)}.${date.month}',
     'activeBeta': activeBeta,
     'publicBase': publicBase.name,
     'nextBeta': nextBeta.name,

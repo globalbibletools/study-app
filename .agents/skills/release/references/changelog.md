@@ -66,9 +66,10 @@ A `minor` entry has the same shape without the `summary` key:
 
 Rules:
 
-- `version` is a public release (`YY.MM.C`). It never has a `-betaN` suffix
-  and never has build metadata. A beta tag does not get its own entry; the
-  eventual public release carries the notes.
+- `version` is a public release (`YY.MM.C`) whose month is not zero-padded,
+  such as `26.9.0` or `26.10.0`. It never has a `-betaN` suffix and never
+  has build metadata. A beta tag does not get its own entry; the eventual
+  public release carries the notes.
 - `date` is an ISO calendar date, `YYYY-MM-DD`, and is the release date.
 - `type` is `major` or `minor`.
 - `summary` is required on `major` entries and is a non-empty string. It must

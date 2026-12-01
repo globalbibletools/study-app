@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepare, verify, and tag a Global Bible Tools Study App release (YY.MM.C or YY.MM.C-betaN), including optional localized in-app changelog notes, using the tested CLI at tool/release/release.dart. Use when starting a beta or public release, writing release notes, or tagging an already-merged release PR.
+description: Prepare, verify, and tag a Global Bible Tools Study App release (YY.MM.C or YY.MM.C-betaN, with an unpadded month), including optional localized in-app changelog notes, using the tested CLI at tool/release/release.dart. Use when starting a beta or public release, writing release notes, or tagging an already-merged release PR.
 ---
 
 # Release
@@ -25,6 +25,7 @@ with the commands in `docs/DEVELOPMENT.md`.
   `tool/release/release.dart`; it is the source of truth.
 - Always use the current date for `YY.MM`. Never continue an older month's
   line.
+- Write the month without a leading zero: `26.9.0`, not `26.09.0`.
 - `pubspec.yaml` must carry the version without a `+build` suffix. CI owns the
   store build number.
 - Changelog entries are optional and apply only to public releases. A public
