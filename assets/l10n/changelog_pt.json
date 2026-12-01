@@ -50,5 +50,22 @@
       "Exporte registros para solucionar problemas no aplicativo.",
       "Corrige problemas de reprodução de áudio ao trocar de capítulo ou de fonte de áudio."
     ]
+  },
+  {
+    "version": "26.11.0",
+    "date": "2026-11-30",
+    "type": "major",
+    "summary": "Foram adicionados múltiplos planos de leitura e sessões de leitura manuais, junto com uma simplificação geral dos planos de leitura.",
+    "changes": [
+      "Adicionar e remover múltiplos planos de leitura.",
+      "Adicionar e remover sessões de leitura manuais.",
+      "Acompanhar quais versículos foram lidos no plano e na sessão atual.",
+      "Simplificar os fluxos de trabalho dos planos de leitura.",
+      "Melhorias no estudo de palavras.",
+      "Retornar ao versículo que você leu por último, não apenas ao capítulo.",
+      "Mostrar o registro de alterações para novas versões.",
+      "Corrigido o problema de glosas não exibidas.",
+      "Corrigidos problemas de carregamento de áudio."
+    ]
   }
 ]
