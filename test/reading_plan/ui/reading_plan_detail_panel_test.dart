@@ -204,6 +204,13 @@ void main() {
     return viewModel;
   }
 
+  Future<Finder> revealCalendarDay(WidgetTester tester, int day) async {
+    final finder = find.byKey(ValueKey('calendar-day-$day'));
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    return finder;
+  }
+
   group('layout', () {
     testWidgets('renders the plan summary and today\'s progress', (
       tester,
@@ -696,7 +703,8 @@ void main() {
 
       await pumpDetail(tester, planId);
 
-      await tester.tap(find.byKey(ValueKey('calendar-day-${today.day}')));
+      final dayFinder = await revealCalendarDay(tester, today.day);
+      await tester.tap(dayFinder);
       await waitFor(
         tester,
         () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
@@ -714,7 +722,8 @@ void main() {
 
       await pumpDetail(tester, planId);
 
-      await tester.tap(find.byKey(ValueKey('calendar-day-$emptyDay')));
+      final dayFinder = await revealCalendarDay(tester, emptyDay);
+      await tester.tap(dayFinder);
       await waitFor(
         tester,
         () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
@@ -732,7 +741,8 @@ void main() {
 
       await pumpDetail(tester, planId);
 
-      await tester.tap(find.byKey(ValueKey('calendar-day-${today.day}')));
+      final dayFinder = await revealCalendarDay(tester, today.day);
+      await tester.tap(dayFinder);
       await waitFor(
         tester,
         () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
@@ -766,7 +776,7 @@ void main() {
 
       await pumpDetail(tester, planId);
 
-      final dayFinder = find.byKey(ValueKey('calendar-day-${today.day}'));
+      final dayFinder = await revealCalendarDay(tester, today.day);
       await tester.tap(dayFinder);
       await tester.tap(dayFinder);
       await waitFor(
