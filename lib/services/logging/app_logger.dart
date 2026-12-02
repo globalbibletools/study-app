@@ -15,12 +15,11 @@ class AppLogger {
   }) : _clock = clock,
        _writers = writers;
 
-  static Future<AppLogger> createDefault() async {
-    final logDirectory = await LogDirectory.createDefault();
+  static AppLogger createDefault() {
     return AppLogger(
       clock: DateTime.now,
       writers: [
-        FileLogWriter(logDirectory),
+        FileLogWriter.deferred(LogDirectory.createDefault),
         if (!kReleaseMode) ConsoleLogWriter(),
       ],
     );

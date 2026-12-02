@@ -78,7 +78,7 @@ void _log(
   String? filename,
   String? scope,
 }) {
-  final logger = getIt.isRegistered<AppLogger>() ? getIt<AppLogger>() : null;
+  final logger = getIt.maybeGet<AppLogger>();
   logger?.log(
     level,
     message,
