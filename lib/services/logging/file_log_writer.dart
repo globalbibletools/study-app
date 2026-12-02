@@ -7,12 +7,17 @@ import 'package:gbt/services/logging/log_statement.dart';
 import 'package:gbt/services/logging/log_writer.dart';
 
 class FileLogWriter implements LogWriter {
-  FileLogWriter(this._logDirectory);
+  FileLogWriter(LogDirectory logDirectory)
+    : _loadLogDirectory = (() async => logDirectory);
+
+  FileLogWriter.deferred(Future<LogDirectory> Function() loadLogDirectory)
+    : _loadLogDirectory = loadLogDirectory;
 
   final List<LogStatement> _queue = <LogStatement>[];
   Future<void>? _drainFuture;
 
-  final LogDirectory _logDirectory;
+  final Future<LogDirectory> Function() _loadLogDirectory;
+  LogDirectory? _resolvedLogDirectory;
   IOSink? _currentSink;
   DateTime? _currentFileEndUtc;
 
@@ -94,7 +99,8 @@ class FileLogWriter implements LogWriter {
 
         await _closeCurrentFile();
 
-        final file = _logDirectory.getFileForDate(dayStart);
+        final logDirectory = await _ensureLogDirectory();
+        final file = logDirectory.getFileForDate(dayStart);
         _currentSink = file.openWrite(mode: FileMode.append);
         _currentFileEndUtc = dayEnd;
       }
@@ -102,6 +108,15 @@ class FileLogWriter implements LogWriter {
     }
 
     await _currentSink?.flush();
+  }
+
+  Future<LogDirectory> _ensureLogDirectory() async {
+    final resolved = _resolvedLogDirectory;
+    if (resolved != null) return resolved;
+
+    final logDirectory = await _loadLogDirectory();
+    _resolvedLogDirectory = logDirectory;
+    return logDirectory;
   }
 
   Future<void> _closeCurrentFile() async {

@@ -27,6 +27,7 @@ import 'settings/user_settings.dart';
 final getIt = GetIt.instance;
 
 void setupServiceLocator() {
+  getIt.registerSingleton<AppLogger>(AppLogger.createDefault());
   getIt.registerSingletonAsync<UserSettings>(() async {
     final settings = UserSettings();
     await settings.init();
@@ -63,7 +64,6 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<RemoteAssetService>(() => RemoteAssetService());
   getIt.registerLazySingleton<GlossService>(() => GlossService());
   getIt.registerLazySingleton<AppState>(() => AppState());
-  getIt.registerSingletonAsync<AppLogger>(AppLogger.createDefault);
   getIt.registerLazySingleton<DownloadService>(() => DownloadService());
   getIt.registerLazySingleton<BibleService>(() => BibleService());
   getIt.registerLazySingleton<ResourceService>(() => ResourceService());

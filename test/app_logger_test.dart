@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -184,6 +185,42 @@ void main() {
         'info',
         'warning',
         'error',
+      ]);
+    });
+
+    test('does not throw when no logger is registered', () {
+      expect(() => info('Before registration'), returnsNormally);
+      expect(() => error('Before registration'), returnsNormally);
+    });
+
+    test('buffers entries until the log directory is resolved', () async {
+      final directoryCompleter = Completer<LogDirectory>();
+      var loadCalled = false;
+      final writer = FileLogWriter.deferred(() {
+        loadCalled = true;
+        return directoryCompleter.future;
+      });
+      final logger = await buildLogger(writers: [writer]);
+      expect(loadCalled, isFalse);
+
+      info('Before directory');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(loadCalled, isTrue);
+      expect(await logFile('2026-10-26').exists(), isFalse);
+
+      directoryCompleter.complete(
+        await LogDirectory.create(path: tempDir.path),
+      );
+      await logger.flush();
+
+      info('After directory');
+      await logger.flush();
+
+      final entries = await _readEntries(logFile('2026-10-26'));
+      expect(entries.map((entry) => entry['message']), [
+        'Before directory',
+        'After directory',
       ]);
     });
 
