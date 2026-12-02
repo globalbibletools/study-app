@@ -5,6 +5,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
+import 'package:gbt/services/database/database_factory.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
     return true;
   };
 
+  await configureDatabaseFactory();
   setupServiceLocator();
   await getIt.allReady();
   info('App starting');
