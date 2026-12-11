@@ -2,7 +2,7 @@
 
 Esta aplicación bíblica de lectura es de [Global Bible Tools](https://globalbibletools.com).
 
-El [código fuente](https://github.com/globalbibletools/study-app) es de dominio público. Si encuentra algún error, puede enviar un correo electrónico a [contact@ethnos.dev](copy-email:contact@ethnos.dev).
+El [código fuente](https://github.com/globalbibletools/study-app) está disponible bajo la [licencia MIT-0](https://opensource.org/license/mit-0). Si encuentra algún error, puede enviar un correo electrónico a [contact@ethnos.dev](copy-email:contact@ethnos.dev).
 
 <!-- export-logs -->
 

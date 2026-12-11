@@ -2,7 +2,7 @@
 
 This reader's Bible app is from [Global Bible Tools](https://globalbibletools.com).
 
-The [source code](https://github.com/globalbibletools/study-app) is in the public domain. If you find a bug, you can email [contact@ethnos.dev](copy-email:contact@ethnos.dev).
+The [source code](https://github.com/globalbibletools/study-app) is available under the [MIT-0 license](https://opensource.org/license/mit-0). If you find a bug, you can email [contact@ethnos.dev](copy-email:contact@ethnos.dev).
 
 <!-- export-logs -->
 

@@ -2,7 +2,7 @@
 
 تطبيق الكتاب المقدس للقارئ هذا مقدم من [Global Bible Tools](https://globalbibletools.com).
 
-[الشيفرة المصدرية](https://github.com/globalbibletools/study-app) متاحة للملكية العامة. إذا وجدت خطأً، يمكنك مراسلتنا عبر البريد الإلكتروني [contact@ethnos.dev](copy-email:contact@ethnos.dev).
+[الشيفرة المصدرية](https://github.com/globalbibletools/study-app) متاحة بموجب [رخصة MIT-0](https://opensource.org/license/mit-0). إذا وجدت خطأً، يمكنك مراسلتنا عبر البريد الإلكتروني [contact@ethnos.dev](copy-email:contact@ethnos.dev).
 
 <!-- export-logs -->
 
