@@ -26,7 +26,7 @@ migration evidence and sequence are in the
    - `headlineLarge`: 24, 1.33, 400
    - `headlineMedium`: 22, 1.27, 400
    - `headlineSmall`: 20, 1.40, 400
-   - `titleLarge`: 22, 1.27, 700
+   - `titleLarge`: 22, 1.27, 400
    - `titleMedium`: 16, 1.50, 500
    - `titleSmall`: 15, 1.33, 500
    - `bodyLarge`: 18, 1.33, 400
@@ -50,8 +50,9 @@ migration evidence and sequence are in the
 
 2. **`ThemeData` is the access channel; no typography `ThemeExtension`.**
    The theme applies `sbl` and brightness colors to `TypeScale.textTheme`. The
-   app-bar title is `headlineSmall` bold; buttons use `labelLarge`. Every slot
-   is populated, so unstyled text inherits an intentional role.
+   app-bar title uses Material's default `titleLarge`; buttons use
+   `labelLarge`. Every slot is populated, so unstyled text inherits an
+   intentional role.
 
 3. **User scaling preserves the role and overrides only size.** Call
    `TypeScale.scaled` with a per-surface scale, or `TypeScale.atSize` with a
@@ -79,9 +80,9 @@ migration evidence and sequence are in the
    base sizes and per-surface ratios stay in the settings and reading slices.
 
 5. **Weight belongs to the role; only three weights are permitted.**
-   `regular` (400), `medium` (500), and `bold` (700). Display, headline, and
-   body roles are regular; `titleMedium`, `titleSmall`, and labels are medium;
-   `titleLarge` is bold. Choose a role rather than setting weight. Do not use
+   `regular` (400), `medium` (500), and `bold` (700). Display, headline,
+   `titleLarge`, and body roles are regular; `titleMedium`, `titleSmall`, and
+   labels are medium. Choose a role rather than setting weight. Do not use
    `w300`, `w600`, or `FontWeight.normal`. Focus and selection use color, not
    weight. Buttons and app bars take their styles from the theme, not their
    children. Genuine emphasis uses `TypeScale.bold` or `TypeScale.medium`.

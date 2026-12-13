@@ -60,6 +60,15 @@ flutter run -d all       # run on every connected target
 While `flutter run` is in the foreground: `r` hot reloads, `R` hot restarts,
 `q` quits. `flutter attach` connects to an already-running debug build.
 
+## Widgetbook catalog
+
+The dev-only Widgetbook entrypoint catalogs shared design components in
+isolation. Run it with the following command:
+
+```
+flutter run -d <id> -t widgetbook/main.dart
+```
+
 ### Signaling a running `flutter run`
 
 The tool installs signal handlers, which is how to reload/restart when you do
@@ -141,3 +150,10 @@ adb exec-out run-as com.globalbibletools.gbt tar -cf - files | tar -xf -
 ```
 
 `run-as` does not work on profile/release builds.
+
+On Sway/Wayland the Flutter GTK window can render as a blank dark surface.
+If that happens, force the X11 backend through XWayland:
+
+```
+GDK_BACKEND=x11 flutter run -d linux -t widgetbook/main.dart
+```
