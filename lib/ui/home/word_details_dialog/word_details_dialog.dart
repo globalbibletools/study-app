@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
@@ -24,7 +26,6 @@ class WordDetailsDialog extends StatefulWidget {
 class _WordDetailsDialogState extends State<WordDetailsDialog> {
   final manager = WordDetailsDialogManager();
   bool _isCopied = false;
-  static const baseFontSize = 30.0;
 
   @override
   void didChangeDependencies() {
@@ -41,70 +42,46 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
         final wordDetails = manager.wordDetails;
         if (wordDetails == null) return const SizedBox();
 
-        // Use ZoomWrapper here
-        return ZoomWrapper(
-          initialScale: manager.initialFontScale,
-          onScaleChanged: manager.saveFontScale,
-          builder: (context, scale) {
-            // --- DEFINE STYLES BASED ON SCALE ---
-            // 1. Scalable Text Styles (Grammar, Gloss, Lexicon)
-            final scalableSize = baseFontSize * 0.8 * scale;
+        final theme = Theme.of(context);
+        final textTheme = theme.textTheme;
+        final grammarStyle = textTheme.bodyMedium!;
+        final grammarHighlightStyle = grammarStyle.copyWith(
+          color: theme.colorScheme.primary,
+        );
+        final glossStyle = textTheme.headlineLarge!;
 
-            final highlightStyle = TextStyle(
-              fontSize: scalableSize,
-              color: Theme.of(context).colorScheme.primary,
-            );
-            final defaultStyle = TextStyle(fontSize: scalableSize);
-            final defaultBold = defaultStyle.copyWith(
-              fontWeight: FontWeight.bold,
-            );
-            final lexiconStyle = defaultStyle.copyWith(
-              color: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.color?.withValues(alpha: 0.9),
-            );
-
-            // 2. Fixed Text Styles (Main Hebrew Word)
-            // We do NOT multiply this by 'scale' so it stays the same size
-            final fixedHeaderStyle = TextStyle(fontSize: baseFontSize * 2);
-
-            return AlertDialog(
-              contentPadding: const EdgeInsets.fromLTRB(0, 0, 0, 24.0),
-              content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: Stack(
-                  alignment: AlignmentDirectional.topCenter,
-                  children: [
-                    SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildHebrewGreekWord(wordDetails, fixedHeaderStyle),
-                          _buildGrammar(
-                            wordDetails,
-                            defaultStyle,
-                            highlightStyle,
-                          ),
-                          const SizedBox(height: 8),
-                          _buildActionButtons(context, wordDetails),
-                          const SizedBox(height: 8),
-                          _buildGloss(wordDetails, defaultStyle),
-                          ..._buildLexicon(
-                            defaultStyle,
-                            defaultBold,
-                            lexiconStyle,
-                            scalableSize,
-                          ),
-                        ],
+        return AlertDialog(
+          contentPadding: const EdgeInsets.fromLTRB(0, 0, 0, 24.0),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Stack(
+              alignment: AlignmentDirectional.topCenter,
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      _buildHebrewGreekWord(
+                        wordDetails,
+                        textTheme.displayMedium!,
                       ),
-                    ),
-                    _buildCloseButton(context),
-                  ],
+                      _buildGrammar(
+                        wordDetails,
+                        grammarStyle,
+                        grammarHighlightStyle,
+                      ),
+                      _buildActionButtons(context, wordDetails),
+                      _buildGloss(wordDetails, glossStyle),
+                      _buildLexiconSection(),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+                _buildCloseButton(context),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -164,9 +141,7 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
                 final grammar = nonMatch.trim();
                 final expansion = manager.expandGrammar(grammar);
                 // We recreate the dialog style locally since it's a new dialog
-                final dialogStyle = defaultStyle.copyWith(
-                  fontSize: baseFontSize * 0.8,
-                );
+                final dialogStyle = Theme.of(context).textTheme.headlineLarge!;
                 _showGrammarExpansionDialog(expansion, dialogStyle);
               },
           ),
@@ -258,7 +233,11 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     );
   }
 
-  FittedBox _buildGloss(WordDetails wordDetails, TextStyle style) {
+  Widget _buildGloss(WordDetails wordDetails, TextStyle style) {
+    if (wordDetails.gloss.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     if (!wordDetails.glossIsAi) {
       return FittedBox(
         child: SelectableText(
@@ -292,11 +271,42 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     );
   }
 
+  Widget _buildLexiconSection() {
+    return ZoomWrapper(
+      initialScale: manager.initialFontScale,
+      onScaleChanged: manager.saveFontScale,
+      builder: (context, scale) {
+        final theme = Theme.of(context);
+        final textTheme = theme.textTheme;
+        final bodyStyle = TypeScale.scaled(textTheme.headlineLarge!, scale);
+        final boldStyle = bodyStyle.copyWith(fontWeight: TypeScale.bold);
+        final secondaryStyle = bodyStyle.copyWith(
+          color: textTheme.bodyMedium?.color?.withValues(alpha: 0.9),
+        );
+        final lemmaStyle = TypeScale.scaled(
+          textTheme.headlineLarge!,
+          scale * 1.5,
+        );
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _buildLexicon(
+            bodyStyle,
+            boldStyle,
+            secondaryStyle,
+            lemmaStyle,
+          ),
+        );
+      },
+    );
+  }
+
   List<Widget> _buildLexicon(
-    TextStyle defaultStyle,
-    TextStyle defaultBold,
-    TextStyle lexiconStyle,
-    double scalableFontSize,
+    TextStyle bodyStyle,
+    TextStyle boldStyle,
+    TextStyle secondaryStyle,
+    TextStyle lemmaStyle,
   ) {
     final rows = <Widget>[];
     final meanings = manager.lexiconMeanings;
@@ -310,11 +320,11 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
               SelectableText(
                 meaning.lemma,
                 // Lemma is slightly larger than body
-                style: TextStyle(fontSize: scalableFontSize * 1.5),
+                style: lemmaStyle,
               ),
               SizedBox(width: 8),
               if (meaning.grammar != null)
-                SelectableText('(${meaning.grammar})', style: lexiconStyle),
+                SelectableText('(${meaning.grammar})', style: secondaryStyle),
             ],
           ),
         );
@@ -327,22 +337,22 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SelectableText('$meaningNumber. ', style: defaultStyle),
+            SelectableText('$meaningNumber. ', style: bodyStyle),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SelectableText(meaning.glosses, style: defaultBold),
+                  SelectableText(meaning.glosses, style: boldStyle),
                   const SizedBox(height: 8),
                   if (meaning.definitionShort != null)
                     SelectableText(
                       meaning.definitionShort!,
-                      style: lexiconStyle,
+                      style: secondaryStyle,
                     ),
                   if (meaning.definitionShort != null)
                     const SizedBox(height: 8),
                   if (meaning.comments != null)
-                    SelectableText(meaning.comments!, style: lexiconStyle),
+                    SelectableText(meaning.comments!, style: secondaryStyle),
                   if (meaning.comments != null) const SizedBox(height: 8),
                 ],
               ),

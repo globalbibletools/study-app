@@ -185,6 +185,8 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                 widget.audioHighlightNotifier,
               ]),
               builder: (context, _) {
+                final theme = Theme.of(context);
+                final textTheme = theme.textTheme;
                 final flashedReference = widget.flashHighlightNotifier.value;
                 final audioReference = widget.audioHighlightNotifier.value;
                 int? verseToHighlight;
@@ -222,9 +224,11 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                   textDirection: manager.isRtl(widget.bookId)
                       ? TextDirection.rtl
                       : TextDirection.ltr,
-                  textStyle: TextStyle(fontSize: widget.fontSize),
-                  verseNumberStyle: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
+                  textStyle: textTheme.headlineSmall!.copyWith(
+                    fontSize: widget.fontSize,
+                  ),
+                  verseNumberStyle: textTheme.bodyMedium!.copyWith(
+                    color: theme.colorScheme.primary,
                     fontSize: widget.fontSize * 0.7,
                   ),
                   onVerseNumberTap: (verse) {
@@ -263,13 +267,10 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                   onVerseNumberLongPress: (verse) {
                     _copyVerseToClipboard(context, verse);
                   },
-                  popupBackgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.inverseSurface,
-                  popupTextStyle: TextStyle(
-                    fontFamily: 'sbl',
+                  popupBackgroundColor: theme.colorScheme.inverseSurface,
+                  popupTextStyle: textTheme.bodyMedium!.copyWith(
                     fontSize: widget.fontSize * 0.7,
-                    color: Theme.of(context).colorScheme.onInverseSurface,
+                    color: theme.colorScheme.onInverseSurface,
                   ),
                   popupWordProvider: (wordId) {
                     return manager.getPopupTextForId(
@@ -281,9 +282,9 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                   onWordLongPress: _showWordDetails,
                   flashedWordId: flashedWordId,
                   highlightedVerse: verseToHighlight,
-                  highlightColor: Theme.of(
-                    context,
-                  ).colorScheme.primary.withValues(alpha: 0.25),
+                  highlightColor: theme.colorScheme.primary.withValues(
+                    alpha: 0.25,
+                  ),
                 );
 
                 final flashNotifier = _flashedWordIdNotifier;
@@ -295,7 +296,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                       Text(
                         key: _titleKey,
                         '${bookNameForId(context, widget.bookId)} ${widget.chapter}',
-                        style: TextStyle(fontSize: 30),
+                        style: textTheme.displayMedium,
                       ),
                       const SizedBox(height: 10),
                       flashNotifier != null

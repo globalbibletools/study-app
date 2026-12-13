@@ -81,7 +81,7 @@ class LocalizedMarkdownViewer extends StatelessWidget {
           fontSize: (bodyMedium.fontSize ?? 14) * 0.85,
         ),
         h1: theme.textTheme.headlineSmall,
-        h2: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+        h2: theme.textTheme.titleLarge,
         h3: theme.textTheme.titleMedium,
         h4: theme.textTheme.bodyLarge,
         h5: theme.textTheme.bodyLarge,
@@ -91,7 +91,7 @@ class LocalizedMarkdownViewer extends StatelessWidget {
         img: bodyMedium,
         listBullet: bodyMedium,
         tableBody: bodyMedium,
-        tableHead: bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        tableHead: theme.textTheme.labelLarge,
         tableBorder: TableBorder.all(color: theme.dividerColor),
       ),
       onTapLink: (text, href, title) async {

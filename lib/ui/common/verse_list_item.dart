@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/resources/resource_service.dart';
@@ -105,7 +106,11 @@ class _VerseListItemState extends State<VerseListItem> {
   ) {
     _clearRecognizers();
     const maqaph = '־';
-    final defaultHighlightColor = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final defaultHighlightColor = theme.colorScheme.primary;
+    final verseStyle = theme.textTheme.headlineSmall!.copyWith(
+      fontSize: widget.fontSize,
+    );
     final spans = <TextSpan>[];
 
     for (final word in words) {
@@ -124,7 +129,7 @@ class _VerseListItemState extends State<VerseListItem> {
       spans.add(
         TextSpan(
           text: text,
-          style: TextStyle(color: color, fontSize: widget.fontSize),
+          style: verseStyle.copyWith(color: color),
           recognizer: recognizer,
         ),
       );
@@ -138,6 +143,8 @@ class _VerseListItemState extends State<VerseListItem> {
     Widget titleWidget,
     TextSpan verseSpan,
   ) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
     return ListTile(
       title: titleWidget,
       subtitle: Column(
@@ -161,19 +168,14 @@ class _VerseListItemState extends State<VerseListItem> {
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          color: theme.colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           parallel.badge,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                          style: textTheme.labelSmall!.copyWith(
+                            fontWeight: TypeScale.bold,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -185,9 +187,8 @@ class _VerseListItemState extends State<VerseListItem> {
                           textAlign: parallel.textDirection == TextDirection.rtl
                               ? TextAlign.right
                               : TextAlign.left,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: Theme.of(context).colorScheme.onSurface,
+                          style: textTheme.bodyMedium!.copyWith(
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                       ),
@@ -203,17 +204,14 @@ class _VerseListItemState extends State<VerseListItem> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
     Widget titleWidget = Text(
       widget.formattedReference,
-      style: TextStyle(
+      style: textTheme.titleSmall!.copyWith(
         color: widget.onReferenceTapped != null
-            ? Theme.of(context).colorScheme.primary
-            : Theme.of(
-                context,
-              ).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
-        fontWeight: widget.onReferenceTapped != null
-            ? FontWeight.w600
-            : FontWeight.normal,
+            ? theme.colorScheme.primary
+            : textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
       ),
     );
 
@@ -231,9 +229,7 @@ class _VerseListItemState extends State<VerseListItem> {
               Icon(
                 Icons.arrow_outward,
                 size: 14.0,
-                color: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.7),
+                color: theme.colorScheme.primary.withValues(alpha: 0.7),
               ),
             ],
           ),

@@ -11,6 +11,7 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
+
 import 'bible_chapter_manager.dart';
 
 class BibleChapter extends StatefulWidget {
@@ -119,6 +120,7 @@ class _BibleChapterState extends State<BibleChapter> {
       valueListenable: manager.textNotifier,
       builder: (context, verseLines, child) {
         _verseLines = verseLines;
+        final textTheme = Theme.of(context).textTheme;
 
         if (verseLines.isEmpty) {
           _publishGeometry(null);
@@ -179,7 +181,7 @@ class _BibleChapterState extends State<BibleChapter> {
                     child: Text(
                       key: _titleKey,
                       '${bookNameForId(context, widget.bookId)} ${widget.chapter}',
-                      style: const TextStyle(fontSize: 30),
+                      style: textTheme.displayMedium,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -432,7 +434,7 @@ class _BibleChapterState extends State<BibleChapter> {
           format: format,
           baseStyle: Theme.of(
             context,
-          ).textTheme.bodyMedium!.copyWith(fontSize: widget.fontSize),
+          ).textTheme.headlineSmall!.copyWith(fontSize: widget.fontSize),
         );
         return baseStyle.copyWith(
           verseNumberStyle: baseStyle.textStyle.copyWith(
@@ -457,7 +459,9 @@ class _BibleChapterState extends State<BibleChapter> {
               child: Text(
                 footnote,
                 textDirection: textDirection,
-                style: TextStyle(fontSize: widget.fontSize),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge!.copyWith(fontSize: widget.fontSize),
               ),
             ),
           ),

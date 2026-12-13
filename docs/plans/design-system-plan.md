@@ -32,16 +32,10 @@ reverse later.
    constants (spacing, radius, motion) in abstract final classes. *Impact:
    high — determines the API surface of everything after.*
 
-3. **Typography and user font scaling.** Deferred as domain-coupled rather
-   than mechanism (see
-   [Design Token Mechanism](../decisions/2026-11-27-design-token-mechanism.md)):
-   the app's most distinctive visual requirement — scripture text size is a
-   user setting (`UserSettings` per-surface scales) — currently bypasses
-   `TextTheme` via widget params. When revisited, decide how the two systems
-   merge: a named type scale whose sizes are computed from
-   `baseFontSize × scale × role` at theme construction (tokens remain
-   single-sourced, user scaling stays), versus continuing to pass `fontSize`
-   params down. Also decide whether `bodyLarge: 18` stays as the base.
+3. **Typography and user font scaling.** Decided in
+   [Typography System](../decisions/2026-11-28-typography-system.md): one named
+   scale fills all fifteen `TextTheme` slots, and user scaling keeps the role
+   while overriding only its size (`baseFontSize × surface scale`).
    *Impact: high — scripture text is the product; every reading surface
    touches this.*
 
@@ -71,7 +65,8 @@ reverse later.
 7. **Build the token layer.** In the new shared slice, define:
    - Color: semantic roles + severity family + keep/extend the surface ramp
      (it's already good).
-   - Type: the scale from decision 3, including scripture sizes.
+   - Type: the scale from decision 3, including scripture sizes. Built as
+     `TypeScale` in `lib/design/typography.dart` and wired into both themes.
    - Spacing: the de facto 4-grid as named steps.
    - Radius: collapse 14 values to ~4 tiers (the clustering at 8/12/14/24
      says sm/md/lg/full already wants to exist).
@@ -122,8 +117,8 @@ This is what separates a design system from a tidy codebase.
     `ReadingPlanCard`, messenger card, settings rows). Golden tests on the
     tokens themselves are what make Phase 1's choices enforceable.
 17. **Lint for raw values.** A repo test or custom lint failing on new
-    `Color(0x…)`/`fontSize:` literals outside the token slice. Adoption stays
-    opportunistic, but regressions stop.
+    `Color(0x…)`, `fontSize:`, or `fontWeight:` literals outside the token
+    slice. Adoption stays opportunistic, but regressions stop.
     *Impact: high — without this, the foundation erodes in months.*
 
 ## Phase 4 — Template unification (as views are touched)
@@ -152,14 +147,18 @@ This is what separates a design system from a tidy codebase.
 
 ## Sequencing summary
 
-| Order | Work | Why this position |
-|---|---|---|
-| 0.1–0.6 | Decisions + records | Everything downstream inherits these; cheap now |
-| 1.7–1.8 | Token layer + offender migration | Highest leverage per effort; mechanical |
-| 2.9–2.14 | Component extraction | Requires 0.1 (home) + 1 (tokens); ordered by duplication |
-| 3.15–3.17 | Gallery, goldens, lint | Locks in Phases 1–2; do before broad adoption |
-| 4.18–4.19 | Template conventions + opportunistic migration | Leverages 3; documentation-heavy |
-| 5.20–5.22 | A11y/dynamic type, feedback family, RTL parity | Only meaningful on a stable foundation |
+- 0.1–0.6: Decisions and records. Everything downstream inherits these;
+  cheap now.
+- 1.7–1.8: Token layer and offender migration. Highest leverage per effort;
+  mechanical.
+- 2.9–2.14: Component extraction. Requires 0.1 (home) and 1 (tokens); ordered by
+  duplication.
+- 3.15–3.17: Gallery, goldens, lint. Locks in Phases 1–2; do before broad
+  adoption.
+- 4.18–4.19: Template conventions and opportunistic migration. Leverages 3;
+  documentation-heavy.
+- 5.20–5.22: A11y/dynamic type, feedback family, RTL parity. Only meaningful on
+  a stable foundation.
 
 Deliberately *not* in this plan: a big-bang restyle. Every visual value
 proposed as a token is one already in use somewhere in the app; Phase 1

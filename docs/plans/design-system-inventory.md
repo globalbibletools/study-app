@@ -58,6 +58,13 @@ references outside `theme.dart`):
   typographic requirement — scripture text size is a user setting — and it
   has no token representation.
 
+Typography now has a single scale: [Typography
+System](../decisions/2026-11-28-typography-system.md) maps fifteen named roles
+onto `TextTheme`, and the [migration
+plan](typography-migration.md) records the baseline counts above and the
+remaining inline sizes. Migration is opportunistic; the counts in this
+inventory describe the pre-decision baseline.
+
 ### Spacing — absent as tokens, de facto 4px grid
 
 `SizedBox`/`EdgeInsets` values cluster on 4/8/12/16/24/32 but nothing declares

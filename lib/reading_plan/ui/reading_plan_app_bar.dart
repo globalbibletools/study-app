@@ -36,10 +36,7 @@ class ReadingPlanAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      titleTextStyle: baseTitleStyle?.copyWith(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-      ),
+      titleTextStyle: baseTitleStyle,
       leading: onBack == null
           ? null
           : IconButton(
