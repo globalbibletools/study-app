@@ -68,10 +68,26 @@ class TypographyCatalog extends StatelessWidget {
           for (final (index, group) in groups.indexed) ...[
             if (index > 0) const SizedBox(height: 16),
             for (final entry in group)
-              Text(
-                language.sample(_titleCaseStyleName(entry.name)),
-                style: entry.style,
-                textDirection: language.textDirection,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    entry.style?.fontSize?.toStringAsFixed(0) ?? '—',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      language.sample(_titleCaseStyleName(entry.name)),
+                      style: entry.style,
+                      textDirection: language.textDirection,
+                    ),
+                  ),
+                ],
               ),
           ],
         ],
