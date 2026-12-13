@@ -76,6 +76,80 @@ void main() {
       }
     });
 
+    test('resolves to line boxes on the 4px grid', () {
+      const expected = {
+        'displayLarge': 40,
+        'displayMedium': 36,
+        'displaySmall': 32,
+        'headlineLarge': 32,
+        'headlineMedium': 28,
+        'headlineSmall': 28,
+        'titleLarge': 28,
+        'titleMedium': 24,
+        'titleSmall': 20,
+        'bodyLarge': 24,
+        'bodyMedium': 20,
+        'bodySmall': 16,
+        'labelLarge': 20,
+        'labelMedium': 16,
+        'labelSmall': 16,
+      };
+      final actual = {
+        'displayLarge': TypeScale.textTheme.displayLarge,
+        'displayMedium': TypeScale.textTheme.displayMedium,
+        'displaySmall': TypeScale.textTheme.displaySmall,
+        'headlineLarge': TypeScale.textTheme.headlineLarge,
+        'headlineMedium': TypeScale.textTheme.headlineMedium,
+        'headlineSmall': TypeScale.textTheme.headlineSmall,
+        'titleLarge': TypeScale.textTheme.titleLarge,
+        'titleMedium': TypeScale.textTheme.titleMedium,
+        'titleSmall': TypeScale.textTheme.titleSmall,
+        'bodyLarge': TypeScale.textTheme.bodyLarge,
+        'bodyMedium': TypeScale.textTheme.bodyMedium,
+        'bodySmall': TypeScale.textTheme.bodySmall,
+        'labelLarge': TypeScale.textTheme.labelLarge,
+        'labelMedium': TypeScale.textTheme.labelMedium,
+        'labelSmall': TypeScale.textTheme.labelSmall,
+      };
+
+      for (final entry in expected.entries) {
+        final style = actual[entry.key]!;
+        final lineBox = (style.fontSize! * style.height!).round();
+
+        expect(lineBox, entry.value, reason: entry.key);
+        expect(lineBox % 4, 0, reason: '${entry.key} line box');
+      }
+    });
+
+    test('uses only the regular, medium, and bold weight tokens', () {
+      expect(TypeScale.regular, FontWeight.w400);
+      expect(TypeScale.medium, FontWeight.w500);
+      expect(TypeScale.bold, FontWeight.w700);
+
+      final allowed = {TypeScale.regular, TypeScale.medium, TypeScale.bold};
+      final slots = <TextStyle?>[
+        TypeScale.textTheme.displayLarge,
+        TypeScale.textTheme.displayMedium,
+        TypeScale.textTheme.displaySmall,
+        TypeScale.textTheme.headlineLarge,
+        TypeScale.textTheme.headlineMedium,
+        TypeScale.textTheme.headlineSmall,
+        TypeScale.textTheme.titleLarge,
+        TypeScale.textTheme.titleMedium,
+        TypeScale.textTheme.titleSmall,
+        TypeScale.textTheme.bodyLarge,
+        TypeScale.textTheme.bodyMedium,
+        TypeScale.textTheme.bodySmall,
+        TypeScale.textTheme.labelLarge,
+        TypeScale.textTheme.labelMedium,
+        TypeScale.textTheme.labelSmall,
+      ];
+
+      for (final style in slots) {
+        expect(allowed, contains(style!.fontWeight));
+      }
+    });
+
     test('scaled changes only the font size', () {
       final base = TypeScale.textTheme.headlineLarge!;
       final scaled = TypeScale.scaled(base, 1.5);

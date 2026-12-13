@@ -234,8 +234,8 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
   }
 
   Widget _buildGloss(WordDetails wordDetails, TextStyle style) {
-    if (wordDetails.gloss == "") {
-        return SizedBox.shrink();
+    if (wordDetails.gloss.isEmpty) {
+      return const SizedBox.shrink();
     }
 
     if (!wordDetails.glossIsAi) {

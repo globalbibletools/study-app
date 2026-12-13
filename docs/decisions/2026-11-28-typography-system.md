@@ -19,8 +19,26 @@ migration evidence and sequence are in the
 1. **One named type scale fills the fifteen `TextTheme` slots.**
    `TypeScale` in `lib/design/typography.dart` defines the only sizes, line
    heights, and weights. Light and dark share metrics; only colors differ.
-   Line heights target a 4px line box; the stored height is
-   `line box / font size`, rounded to two decimals.
+
+   - `displayLarge`: 34, 1.18, 400
+   - `displayMedium`: 30, 1.20, 400
+   - `displaySmall`: 25, 1.28, 400
+   - `headlineLarge`: 24, 1.33, 400
+   - `headlineMedium`: 22, 1.27, 400
+   - `headlineSmall`: 20, 1.40, 400
+   - `titleLarge`: 22, 1.27, 700
+   - `titleMedium`: 16, 1.50, 500
+   - `titleSmall`: 15, 1.33, 500
+   - `bodyLarge`: 18, 1.33, 400
+   - `bodyMedium`: 14, 1.43, 400
+   - `bodySmall`: 12, 1.33, 400
+   - `labelLarge`: 14, 1.43, 500
+   - `labelMedium`: 12, 1.33, 500
+   - `labelSmall`: 11, 1.45, 500
+
+   Each line is size, height, weight. Line heights target a 4px line box; the
+   stored height is `line box / font size`, rounded to two decimals.
+
    To add or change a role, choose a leading target by use: display/headline
    1.15–1.25, titles/labels 1.25–1.35, UI body 1.33–1.43, and multi-line
    reading or scripture 1.40–1.50. Pick the smallest 4px multiple at or above
@@ -30,10 +48,31 @@ migration evidence and sequence are in the
    raise them to 44 and 40 if they can wrap. `bodyLarge` stays 18; the scale
    collapses observed sizes onto these roles.
 
+2. **`ThemeData` is the access channel; no typography `ThemeExtension`.**
+   The theme applies `sbl` and brightness colors to `TypeScale.textTheme`. The
+   app-bar title is `headlineSmall` bold; buttons use `labelLarge`. Every slot
+   is populated, so unstyled text inherits an intentional role.
+
 3. **User scaling preserves the role and overrides only size.** Call
    `TypeScale.scaled` with a per-surface scale, or `TypeScale.atSize` with a
    computed absolute size. `baseFontSize × scale` stays in `UserSettings` and
    the surface managers; it is not baked into `ThemeData`.
+
+   - Hebrew/Greek reading: `headlineSmall` (20), `hebrewFontScale` /
+     `greekFontScale`
+   - Bible panel reading: `headlineSmall` (20), `bibleFontScale`
+   - Verse numbers and reading popup: `bodyMedium` (14), same language scale
+     (0.7 ratio)
+   - Word study header: `displayMedium` (30), fixed
+   - Word study grammar: `bodyMedium` (14), fixed
+   - Word study gloss: `headlineLarge` (24), fixed
+   - Word study grammar dialog: `headlineLarge` (24), fixed
+   - Lexicon content: `headlineLarge` (24) × `wordDetailsFontScale`; lemma
+     ×1.5
+   - Search and occurrence results: `headlineSmall` (20), fixed
+
+   Only lexicon content responds to the Lexicon text-size setting. The pinch
+   gesture is scoped to the lexicon section.
 
 4. **Generic typography lives in `lib/design/`; domain policy does not.**
    `TypeScale`, `scaled`, and `atSize` know nothing about scripture. Scripture
