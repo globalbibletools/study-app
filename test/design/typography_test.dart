@@ -40,7 +40,7 @@ void main() {
         'headlineLarge': [24.0, 1.33, FontWeight.w400],
         'headlineMedium': [22.0, 1.27, FontWeight.w400],
         'headlineSmall': [20.0, 1.4, FontWeight.w400],
-        'titleLarge': [22.0, 1.27, FontWeight.bold],
+        'titleLarge': [22.0, 1.27, FontWeight.w400],
         'titleMedium': [16.0, 1.5, FontWeight.w500],
         'titleSmall': [15.0, 1.33, FontWeight.w500],
         'bodyLarge': [18.0, 1.33, FontWeight.w400],
