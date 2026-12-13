@@ -66,7 +66,9 @@ The dev-only Widgetbook entrypoint catalogs shared design components in
 isolation. Its first component is a typography view that lists every Material
 `TextTheme` style's name rendered at that style's size. Use the
 `Theme` addon to switch between `lightTheme` and `darkTheme`, and the
-`Text scale` addon to preview OS text scaling from 0.5x to 2.0x.
+`Text scale` addon to preview OS text scaling (0.5x to 2.0x) across every use
+case. The Typography use case also has a language knob (English, Hebrew,
+Greek).
 
 ```
 flutter run -d <id> -t widgetbook/main.dart

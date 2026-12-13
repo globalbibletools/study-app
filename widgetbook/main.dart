@@ -39,7 +39,7 @@ void main() {
             ),
           ),
         ),
-        TextScaleAddon(),
+        TextScaleAddon(initialScale: 1, min: 0.5, max: 2, divisions: 15),
       ],
     ),
   );

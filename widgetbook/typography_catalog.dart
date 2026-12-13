@@ -1,4 +1,24 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:widgetbook/widgetbook.dart';
+
+enum _CatalogLanguage { english, hebrew, greek }
+
+extension on _CatalogLanguage {
+  String get label => switch (this) {
+    _CatalogLanguage.english => 'English',
+    _CatalogLanguage.hebrew => 'Hebrew',
+    _CatalogLanguage.greek => 'Greek',
+  };
+
+  String sample(String englishText) => switch (this) {
+    _CatalogLanguage.english => englishText,
+    _CatalogLanguage.hebrew => 'בְּרֵאשִׁית בָּרָא אֱלֹהִים',
+    _CatalogLanguage.greek => 'Ἐν ἀρχῇ ἦν ὁ λόγος',
+  };
+
+  TextDirection get textDirection =>
+      this == _CatalogLanguage.hebrew ? TextDirection.rtl : TextDirection.ltr;
+}
 
 class TypographyCatalog extends StatelessWidget {
   const TypographyCatalog({super.key});
@@ -6,6 +26,12 @@ class TypographyCatalog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final language = context.knobs.object.dropdown(
+      label: 'Language',
+      options: _CatalogLanguage.values,
+      initialOption: _CatalogLanguage.english,
+      labelBuilder: (language) => language.label,
+    );
     final groups = <List<({String name, TextStyle? style})>>[
       [
         (name: 'displayLarge', style: theme.textTheme.displayLarge),
@@ -42,7 +68,11 @@ class TypographyCatalog extends StatelessWidget {
           for (final (index, group) in groups.indexed) ...[
             if (index > 0) const SizedBox(height: 16),
             for (final entry in group)
-              Text(_titleCaseStyleName(entry.name), style: entry.style),
+              Text(
+                language.sample(_titleCaseStyleName(entry.name)),
+                style: entry.style,
+                textDirection: language.textDirection,
+              ),
           ],
         ],
       ),
