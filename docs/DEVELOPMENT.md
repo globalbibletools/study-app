@@ -63,19 +63,11 @@ While `flutter run` is in the foreground: `r` hot reloads, `R` hot restarts,
 ## Widgetbook catalog
 
 The dev-only Widgetbook entrypoint catalogs shared design components in
-isolation. Its first component is a typography view that shows every Material
-`TextTheme` style in a two-column grid: the right-aligned style name and
-resolved `px` size on the left, and a language sample rendered in that style
-on the right. Use the `Theme` addon to switch between `lightTheme` and
-`darkTheme`, and the `Text scale` addon to preview OS text scaling (0.5x to
-2.0x) across every use case. The Typography use case also has a language knob
-(English, Hebrew, Greek).
+isolation. Run it with the following command:
 
 ```
 flutter run -d <id> -t widgetbook/main.dart
 ```
-
-Widgetbook is a dev dependency and is not part of the production app.
 
 ### Signaling a running `flutter run`
 
