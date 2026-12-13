@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/severity_colors.dart';
+import 'package:gbt/design/typography.dart';
 
 // The original bright teal (Best for Dark backgrounds)
 const _primaryColorDark = Color(0xFF00BFB2);
@@ -8,38 +9,35 @@ const _primaryColorDark = Color(0xFF00BFB2);
 // This is a darker shade of the original hue to ensure readability on white.
 const _primaryColorLight = Color(0xFF007F76);
 
-const _fontFamily = 'sbl';
+TextTheme _textTheme(Color color) => TypeScale.textTheme.apply(
+  fontFamily: TypeScale.fontFamily,
+  bodyColor: color,
+  displayColor: color,
+);
+
+TextStyle _appBarTitleStyle(Color color) =>
+    _textTheme(color).headlineSmall!.copyWith(fontWeight: TypeScale.bold);
+
+TextStyle get _buttonTextStyle =>
+    TypeScale.textTheme.labelLarge!.copyWith(fontFamily: TypeScale.fontFamily);
 
 final darkTheme = ThemeData(
   brightness: Brightness.dark,
   scaffoldBackgroundColor: Colors.black,
   primaryColor: _primaryColorDark,
-  fontFamily: _fontFamily,
-  textTheme: const TextTheme(
-    bodyLarge: TextStyle(color: Colors.white, fontSize: 18),
-    bodyMedium: TextStyle(color: Colors.white),
-    titleLarge: TextStyle(
-      color: Colors.white,
-      fontWeight: FontWeight.bold,
-      fontSize: 22,
-    ),
-  ),
-  appBarTheme: const AppBarTheme(
+  fontFamily: TypeScale.fontFamily,
+  textTheme: _textTheme(Colors.white),
+  appBarTheme: AppBarTheme(
     backgroundColor: Colors.black,
-    iconTheme: IconThemeData(color: _primaryColorDark),
-    titleTextStyle: TextStyle(
-      color: Colors.white,
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-      fontFamily: _fontFamily,
-    ),
+    iconTheme: const IconThemeData(color: _primaryColorDark),
+    titleTextStyle: _appBarTitleStyle(Colors.white),
   ),
   iconTheme: const IconThemeData(color: _primaryColorDark),
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
       backgroundColor: Colors.black,
       foregroundColor: Colors.white,
-      textStyle: const TextStyle(fontFamily: _fontFamily),
+      textStyle: _buttonTextStyle,
       side: const BorderSide(
         color: _primaryColorDark,
       ), // Added border for visibility
@@ -49,13 +47,13 @@ final darkTheme = ThemeData(
     style: OutlinedButton.styleFrom(
       foregroundColor: _primaryColorDark,
       side: const BorderSide(color: _primaryColorDark),
-      textStyle: const TextStyle(fontFamily: _fontFamily),
+      textStyle: _buttonTextStyle,
     ),
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
       foregroundColor: _primaryColorDark,
-      textStyle: const TextStyle(fontFamily: _fontFamily),
+      textStyle: _buttonTextStyle,
     ),
   ),
   colorScheme: const ColorScheme.dark(
@@ -76,47 +74,34 @@ final lightTheme = ThemeData(
   brightness: Brightness.light,
   scaffoldBackgroundColor: Colors.white,
   primaryColor: _primaryColorLight, // Using the new darker teal
-  fontFamily: _fontFamily,
-  textTheme: const TextTheme(
-    bodyLarge: TextStyle(color: Colors.black, fontSize: 18),
-    bodyMedium: TextStyle(color: Colors.black),
-    titleLarge: TextStyle(
-      color: Colors.black,
-      fontWeight: FontWeight.bold,
-      fontSize: 22,
-    ),
-  ),
-  appBarTheme: const AppBarTheme(
+  fontFamily: TypeScale.fontFamily,
+  textTheme: _textTheme(Colors.black),
+  appBarTheme: AppBarTheme(
     backgroundColor: Colors.white,
     elevation: 0, // Flat look usually looks cleaner in light mode
     scrolledUnderElevation: 2, // Slight shadow when scrolling
-    iconTheme: IconThemeData(color: _primaryColorLight),
-    titleTextStyle: TextStyle(
-      color: Colors.black,
-      fontSize: 20,
-      fontWeight: FontWeight.bold,
-      fontFamily: _fontFamily,
-    ),
+    iconTheme: const IconThemeData(color: _primaryColorLight),
+    titleTextStyle: _appBarTitleStyle(Colors.black),
   ),
   iconTheme: const IconThemeData(color: _primaryColorLight),
   elevatedButtonTheme: ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
       backgroundColor: _primaryColorLight,
       foregroundColor: Colors.white,
-      textStyle: const TextStyle(fontFamily: _fontFamily),
+      textStyle: _buttonTextStyle,
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
       foregroundColor: _primaryColorLight,
       side: const BorderSide(color: _primaryColorLight),
-      textStyle: const TextStyle(fontFamily: _fontFamily),
+      textStyle: _buttonTextStyle,
     ),
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
       foregroundColor: _primaryColorLight,
-      textStyle: const TextStyle(fontFamily: _fontFamily),
+      textStyle: _buttonTextStyle,
     ),
   ),
   colorScheme: const ColorScheme.light(

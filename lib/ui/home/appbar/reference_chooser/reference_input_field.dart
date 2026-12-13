@@ -103,7 +103,6 @@ class _ReferenceInputFieldState extends State<ReferenceInputField>
                   color: isFocused
                       ? colorScheme.primary
                       : colorScheme.onSurface,
-                  fontWeight: isFocused ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
               if (isFocused)
