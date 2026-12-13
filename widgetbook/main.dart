@@ -1,0 +1,46 @@
+import 'package:gbt/design/theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:widgetbook/widgetbook.dart';
+
+import 'typography_catalog.dart';
+
+void main() {
+  runApp(
+    Widgetbook(
+      directories: [
+        WidgetbookComponent(
+          name: 'Typography',
+          useCases: [
+            WidgetbookUseCase(
+              name: 'Text styles',
+              builder: (context) => const TypographyCatalog(),
+            ),
+          ],
+        ),
+      ],
+      appBuilder: (context, child) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Material(child: child),
+      ),
+      addons: [
+        ThemeAddon<ThemeData>(
+          themes: [
+            WidgetbookTheme(name: 'Light', data: lightTheme),
+            WidgetbookTheme(name: 'Dark', data: darkTheme),
+          ],
+          themeBuilder: (context, theme, child) => Theme(
+            data: theme,
+            child: ColoredBox(
+              color: theme.scaffoldBackgroundColor,
+              child: DefaultTextStyle(
+                style: theme.textTheme.bodyMedium!,
+                child: child,
+              ),
+            ),
+          ),
+        ),
+        TextScaleAddon(),
+      ],
+    ),
+  );
+}
