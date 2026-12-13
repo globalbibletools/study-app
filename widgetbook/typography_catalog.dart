@@ -10,8 +10,8 @@ extension on _CatalogLanguage {
     _CatalogLanguage.greek => 'Greek',
   };
 
-  String sample(String englishText) => switch (this) {
-    _CatalogLanguage.english => englishText,
+  String get sample => switch (this) {
+    _CatalogLanguage.english => 'In the beginning',
     _CatalogLanguage.hebrew => 'בְּרֵאשִׁית בָּרָא אֱלֹהִים',
     _CatalogLanguage.greek => 'Ἐν ἀρχῇ ἦν ὁ λόγος',
   };
@@ -31,6 +31,10 @@ class TypographyCatalog extends StatelessWidget {
       options: _CatalogLanguage.values,
       initialOption: _CatalogLanguage.english,
       labelBuilder: (language) => language.label,
+    );
+    final labelStyle = TextStyle(
+      fontSize: 10,
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
     );
     final groups = <List<({String name, TextStyle? style})>>[
       [
@@ -65,35 +69,61 @@ class TypographyCatalog extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          for (final (index, group) in groups.indexed) ...[
-            if (index > 0) const SizedBox(height: 16),
-            for (final entry in group)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    entry.style?.fontSize?.toStringAsFixed(0) ?? '—',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
+          Table(
+            columnWidths: const {
+              0: IntrinsicColumnWidth(),
+              1: FlexColumnWidth(),
+            },
+            defaultVerticalAlignment: TableCellVerticalAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              for (final (index, group) in groups.indexed) ...[
+                if (index > 0)
+                  const TableRow(
+                    children: [SizedBox(height: 16), SizedBox(height: 16)],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      language.sample(_titleCaseStyleName(entry.name)),
-                      style: entry.style,
-                      textDirection: language.textDirection,
-                    ),
+                for (final entry in group)
+                  TableRow(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          verticalDirection: VerticalDirection.up,
+                          children: [
+                            Text(
+                              _fontSizeLabel(entry.style),
+                              style: labelStyle,
+                              textAlign: TextAlign.right,
+                            ),
+                            Text(
+                              _titleCaseStyleName(entry.name),
+                              style: labelStyle,
+                              textAlign: TextAlign.right,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        language.sample,
+                        style: entry.style,
+                        textDirection: language.textDirection,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-          ],
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+String _fontSizeLabel(TextStyle? style) {
+  final fontSize = style?.fontSize;
+  return fontSize == null ? '—' : '${fontSize.toStringAsFixed(0)}px';
 }
 
 String _titleCaseStyleName(String name) {
