@@ -191,14 +191,13 @@ void main() {
         expect(title.height, TypeScale.textTheme.bodyLarge!.height);
       });
 
-      test('${entry.key} app bar title uses the headline small role', () {
-        final titleStyle = entry.value.appBarTheme.titleTextStyle!;
+      test('${entry.key} app bar uses the default title style', () {
+        expect(entry.value.appBarTheme.titleTextStyle, isNull);
 
-        expect(
-          titleStyle.fontSize,
-          TypeScale.textTheme.headlineSmall!.fontSize,
-        );
-        expect(titleStyle.fontWeight, TypeScale.bold);
+        final titleStyle = entry.value.textTheme.titleLarge!;
+
+        expect(titleStyle.fontSize, TypeScale.textTheme.titleLarge!.fontSize);
+        expect(titleStyle.fontWeight, FontWeight.w400);
         expect(titleStyle.fontFamily, TypeScale.fontFamily);
       });
     }

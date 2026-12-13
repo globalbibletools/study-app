@@ -50,8 +50,9 @@ migration evidence and sequence are in the
 
 2. **`ThemeData` is the access channel; no typography `ThemeExtension`.**
    The theme applies `sbl` and brightness colors to `TypeScale.textTheme`. The
-   app-bar title is `headlineSmall` bold; buttons use `labelLarge`. Every slot
-   is populated, so unstyled text inherits an intentional role.
+   app-bar title uses Material's default `titleLarge`; buttons use
+   `labelLarge`. Every slot is populated, so unstyled text inherits an
+   intentional role.
 
 3. **User scaling preserves the role and overrides only size.** Call
    `TypeScale.scaled` with a per-surface scale, or `TypeScale.atSize` with a

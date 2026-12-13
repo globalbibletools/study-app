@@ -15,9 +15,6 @@ TextTheme _textTheme(Color color) => TypeScale.textTheme.apply(
   displayColor: color,
 );
 
-TextStyle _appBarTitleStyle(Color color) =>
-    _textTheme(color).headlineSmall!.copyWith(fontWeight: TypeScale.bold);
-
 TextStyle get _buttonTextStyle =>
     TypeScale.textTheme.labelLarge!.copyWith(fontFamily: TypeScale.fontFamily);
 
@@ -30,7 +27,6 @@ final darkTheme = ThemeData(
   appBarTheme: AppBarTheme(
     backgroundColor: Colors.black,
     iconTheme: const IconThemeData(color: _primaryColorDark),
-    titleTextStyle: _appBarTitleStyle(Colors.white),
   ),
   iconTheme: const IconThemeData(color: _primaryColorDark),
   elevatedButtonTheme: ElevatedButtonThemeData(
@@ -81,7 +77,6 @@ final lightTheme = ThemeData(
     elevation: 0, // Flat look usually looks cleaner in light mode
     scrolledUnderElevation: 2, // Slight shadow when scrolling
     iconTheme: const IconThemeData(color: _primaryColorLight),
-    titleTextStyle: _appBarTitleStyle(Colors.black),
   ),
   iconTheme: const IconThemeData(color: _primaryColorLight),
   elevatedButtonTheme: ElevatedButtonThemeData(
