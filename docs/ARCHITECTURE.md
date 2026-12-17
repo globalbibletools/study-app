@@ -175,7 +175,8 @@ a consistent pattern across a layer for all slices. Presentation has one
 such foundation: `lib/design/` holds tokens at its root (theme
 construction, constant classes, extensions) plus three widget groups:
 `elements/` for atoms, `components/` for molecules and organisms, and
-`templates/` for shared layouts (page scaffolds, dialog and sheet chrome).
+`templates/` for shared layouts (page scaffolds, dialog chrome). Chrome and
+navigation helpers that compose into a view are `components/`.
 Generic components may be pre-extracted there before a second slice needs
 them, so the foundation is discoverable; domain-specific widgets stay in
 the slice that owns the domain even when other slices render them.

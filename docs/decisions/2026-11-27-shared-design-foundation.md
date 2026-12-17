@@ -62,9 +62,9 @@ work begins, because every extracted piece needs somewhere to land.
    - `elements/` — atoms: single-purpose controls (a button, a text
      input, a stepper).
    - `components/` — molecules and organisms: composed controls, small
-     dialogs, form groups.
-   - `templates/` — shared layouts: page scaffolds, dialog chrome,
-     bottom-sheet chrome.
+     dialogs, form groups, chrome and navigation helpers that compose into a
+     view.
+   - `templates/` — shared layouts: page scaffolds, dialog chrome.
 
    In each vertical slice:
    - `components/` — domain-specific components (the slice's reusable
