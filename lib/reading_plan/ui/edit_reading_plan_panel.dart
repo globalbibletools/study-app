@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/TextInput.dart';
+import 'package:gbt/design/elements/number_stepper_input.dart';
 import 'package:gbt/design/input_metrics.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/ui/delete_reading_plan_confirm_dialog.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_panel.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
-import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -286,7 +286,7 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
     return Row(
       spacing: 8,
       children: [
-        NumberStepper(
+        NumberStepperInput(
           keyPrefix: 'goal',
           initialValue: viewModel.goalValue,
           onChanged: (value) => viewModel.setGoalValue(value.round()),

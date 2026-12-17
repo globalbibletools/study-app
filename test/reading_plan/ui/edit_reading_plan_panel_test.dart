@@ -10,8 +10,8 @@ import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_panel.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
+import 'package:gbt/design/elements/number_stepper_input.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
-import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -228,7 +228,7 @@ void main() {
       );
 
       final valueField = find.descendant(
-        of: find.byType(NumberStepper),
+        of: find.byType(NumberStepperInput),
         matching: find.byType(TextField),
       );
 
