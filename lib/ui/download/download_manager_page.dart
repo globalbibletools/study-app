@@ -63,7 +63,6 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -88,7 +87,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: DropdownInput<String?>(
                 value: _selectedLang,
-                leadingIcon: Icon(Icons.language, color: colorScheme.primary),
+                leadingIcon: const Icon(Icons.language),
                 items: [
                   DropdownMenuItem<String?>(
                     value: null,

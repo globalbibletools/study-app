@@ -4,7 +4,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('renders an inset shadow and an optional leading icon', (
+  testWidgets('renders an optional leading icon in the primary color', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -39,14 +39,10 @@ void main() {
       tester.getCenter(find.byKey(const Key('leading-icon'))).dx,
       lessThan(tester.getTopLeft(find.text('Alpha')).dx),
     );
-
-    final shadow = find.descendant(
-      of: find.byKey(const Key('dropdown')),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is CustomPaint && widget.foregroundPainter != null,
-      ),
+    expect(
+      IconTheme.of(tester.element(find.byKey(const Key('leading-icon')))).color,
+      lightTheme.colorScheme.primary,
     );
-    expect(shadow, findsOneWidget);
   });
 
   testWidgets(
