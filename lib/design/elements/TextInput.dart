@@ -48,7 +48,7 @@ class TextInput extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textStyle = Theme.of(
       context,
-    ).textTheme.titleMedium?.copyWith(color: colorScheme.onSurface);
+    ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface);
     final borderRadius = BorderRadius.circular(14);
 
     return SizedBox(

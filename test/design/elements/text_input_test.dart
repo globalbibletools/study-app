@@ -39,8 +39,8 @@ void main() {
       BorderSide(color: lightTheme.colorScheme.primary, width: 2),
     );
 
-    expect(field.style?.fontSize, 16);
-    expect(field.style?.fontWeight, FontWeight.w500);
+    expect(field.style?.fontSize, 14);
+    expect(field.style?.fontWeight, FontWeight.w400);
   });
 
   testWidgets('tracks text scale with intrinsic height', (tester) async {
