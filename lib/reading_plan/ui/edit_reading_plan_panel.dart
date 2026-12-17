@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/design/elements/TextInput.dart';
-import 'package:gbt/design/input_metrics.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/ui/delete_reading_plan_confirm_dialog.dart';
@@ -187,64 +187,25 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Widget _collectionSelector() {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
     return Row(
       spacing: 8,
       children: [
         Expanded(
-          child: Container(
-            height: 48,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: EdgeInsets.symmetric(
-              horizontal: InputMetrics.paddingOf(context),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<BibleCollection>(
-                value: viewModel.selectedCollection,
-                isExpanded: true,
-                icon: Icon(
-                  Icons.keyboard_arrow_down,
-                  color: colorScheme.onSurface,
+          child: DropdownInput<BibleCollection>(
+            value: viewModel.selectedCollection,
+            items: [
+              for (final collection in viewModel.collectionOptions)
+                DropdownMenuItem(
+                  value: collection,
+                  child: Text(_collectionLabel(l10n, collection)),
                 ),
-                borderRadius: BorderRadius.circular(14),
-                dropdownColor: colorScheme.surfaceContainerLow,
-                selectedItemBuilder: (context) {
-                  return viewModel.collectionOptions.map((collection) {
-                    return Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        _collectionLabel(l10n, collection),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    );
-                  }).toList();
-                },
-                items: viewModel.collectionOptions.map((collection) {
-                  return DropdownMenuItem<BibleCollection>(
-                    value: collection,
-                    child: Text(
-                      _collectionLabel(l10n, collection),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  );
-                }).toList(),
-                onChanged: (collection) {
-                  if (collection == null) return;
-                  viewModel.selectCollection(collection);
-                },
-              ),
-            ),
+            ],
+            onChanged: (collection) {
+              if (collection == null) return;
+              viewModel.selectCollection(collection);
+            },
           ),
         ),
         IconButton(
@@ -301,42 +262,24 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Widget _goalTypeDropdown(AppLocalizations l10n) {
-    final colorScheme = Theme.of(context).colorScheme;
-    const textStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500);
-
-    return PopupMenuButton<GoalType>(
-      key: const Key('goal-type-dropdown'),
-      tooltip: l10n.goalType,
-      initialValue: viewModel.goalType,
-      onSelected: viewModel.setGoalType,
-      color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      itemBuilder: (context) => [
-        for (final type in GoalType.values)
-          PopupMenuItem<GoalType>(
-            value: type,
-            child: Text(_goalTypeLabel(l10n, type), style: textStyle),
-          ),
-      ],
-      child: Container(
-        height: 36,
-        padding: const EdgeInsetsDirectional.only(start: 12, end: 8),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [
-            Text(_goalTypeLabel(l10n, viewModel.goalType), style: textStyle),
-            Icon(
-              Icons.keyboard_arrow_down,
-              color: colorScheme.onSurface,
-              size: 20,
+    return Tooltip(
+      message: l10n.goalType,
+      child: DropdownInput<GoalType>(
+        key: const Key('goal-type-dropdown'),
+        value: viewModel.goalType,
+        compact: true,
+        isExpanded: false,
+        items: [
+          for (final type in GoalType.values)
+            DropdownMenuItem(
+              value: type,
+              child: Text(_goalTypeLabel(l10n, type)),
             ),
-          ],
-        ),
+        ],
+        onChanged: (type) {
+          if (type == null) return;
+          viewModel.setGoalType(type);
+        },
       ),
     );
   }

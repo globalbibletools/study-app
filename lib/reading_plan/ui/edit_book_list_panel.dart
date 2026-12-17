@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reading_plan/ui/discard_book_list_changes_dialog.dart';
@@ -235,37 +236,21 @@ class _EditBookListPanelState extends State<EditBookListPanel> {
   }
 
   Widget _addBookDropdown(AppLocalizations l10n) {
-    final colorScheme = Theme.of(context).colorScheme;
     final availableBookIds = viewModel.availableBookIds;
 
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+    return DropdownInput<int>(
+      value: null,
+      hint: Text(
+        availableBookIds.isEmpty ? l10n.allBooksSelected : l10n.addBook,
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
-          value: null,
-          isExpanded: true,
-          icon: Icon(Icons.keyboard_arrow_down, color: colorScheme.onSurface),
-          borderRadius: BorderRadius.circular(12),
-          dropdownColor: colorScheme.surfaceContainerLow,
-          hint: Text(
-            availableBookIds.isEmpty ? l10n.allBooksSelected : l10n.addBook,
-            style: const TextStyle(fontSize: 16),
+      items: [
+        for (final bookId in availableBookIds)
+          DropdownMenuItem<int>(
+            value: bookId,
+            child: Text(bookNameFromId(context, bookId)),
           ),
-          items: [
-            for (final bookId in availableBookIds)
-              DropdownMenuItem<int>(
-                value: bookId,
-                child: Text(bookNameFromId(context, bookId)),
-              ),
-          ],
-          onChanged: availableBookIds.isEmpty ? null : _addBook,
-        ),
-      ),
+      ],
+      onChanged: availableBookIds.isEmpty ? null : _addBook,
     );
   }
 }
