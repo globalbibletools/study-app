@@ -36,15 +36,6 @@ void main() {
     expect(field.style?.fontWeight, FontWeight.w500);
   });
 
-  testWidgets('renders an inset shadow', (tester) async {
-    await tester.pumpWidget(wrap(const TextInput()));
-
-    final shadow = tester.widget<CustomPaint>(
-      find.byKey(const Key('text-input-shadow')),
-    );
-    expect(shadow.foregroundPainter, isNotNull);
-  });
-
   testWidgets('renders an optional leading icon at the start', (tester) async {
     await tester.pumpWidget(wrap(const TextInput(leadingIcon: Icons.search)));
 
@@ -60,6 +51,22 @@ void main() {
     await tester.pumpWidget(wrap(const TextInput()));
 
     expect(find.byType(Icon), findsNothing);
+  });
+
+  testWidgets('renders a trailing icon and handles taps', (tester) async {
+    var tapped = false;
+
+    await tester.pumpWidget(
+      wrap(
+        TextInput(
+          trailingIcon: Icons.clear,
+          onTrailingIconPressed: () => tapped = true,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.clear));
+    expect(tapped, isTrue);
   });
 
   testWidgets('reports changed and submitted text', (tester) async {

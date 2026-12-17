@@ -2,6 +2,7 @@ import 'package:database_builder/database_builder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/search/keyboard.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
@@ -85,6 +86,12 @@ class _SearchPageState extends State<SearchPage> {
     manager.clearVerseResults();
   }
 
+  void _submitSearch() {
+    manager.clearCandidateList();
+    manager.searchVerses(_controller.text);
+    _focusNode.unfocus();
+  }
+
   @override
   void dispose() {
     _controller.removeListener(_onTextChanged);
@@ -128,21 +135,16 @@ class _SearchPageState extends State<SearchPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: TextInput(
                         controller: _controller,
-                        autofocus: true,
                         focusNode: _focusNode,
+                        autofocus: true,
                         readOnly: !_useSystemKeyboard,
                         showCursor: true,
                         textInputAction: TextInputAction.search,
-                        style: const TextStyle(fontSize: 24, fontFamily: 'sbl'),
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            onPressed: _clearScreen,
-                            icon: const Icon(Icons.clear),
-                          ),
-                        ),
+                        leadingIcon: Icons.search,
+                        trailingIcon: Icons.clear,
+                        onTrailingIconPressed: _clearScreen,
                         onTapOutside: (event) {
                           // prevent macOS from losing focus when keyboard keys tapped
                         },
@@ -150,13 +152,9 @@ class _SearchPageState extends State<SearchPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () {
-                        manager.clearCandidateList();
-                        manager.searchVerses(_controller.text);
-                        _focusNode.unfocus();
-                      },
-                      icon: Icon(Icons.search),
+                    FilledButton(
+                      onPressed: _submitSearch,
+                      child: Text(AppLocalizations.of(context)!.search),
                     ),
                   ],
                 ),

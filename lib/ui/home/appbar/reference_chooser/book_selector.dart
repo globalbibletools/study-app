@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
@@ -198,11 +197,19 @@ class _BookSelectorState extends State<BookSelector> {
       child: widget.isActive
           ? SizedBox(
               width: 100,
-              child: TextInput(
+              child: TextField(
                 controller: _controller,
                 focusNode: widget.focusNode,
                 autofocus: true,
                 textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  border: OutlineInputBorder(),
+                ),
                 onSubmitted: (_) {
                   if (_filteredBooks.isNotEmpty) {
                     _selectBook(_filteredBooks.first.id);

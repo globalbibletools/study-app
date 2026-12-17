@@ -12,13 +12,17 @@ class TextInput extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.readOnly = false,
+    this.showCursor,
     this.keyboardType,
     this.textInputAction,
     this.textAlign,
     this.inputFormatters,
     this.onChanged,
     this.onSubmitted,
+    this.onTapOutside,
     this.leadingIcon,
+    this.trailingIcon,
+    this.onTrailingIconPressed,
   });
 
   final TextEditingController? controller;
@@ -26,13 +30,17 @@ class TextInput extends StatelessWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final bool readOnly;
+  final bool? showCursor;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextAlign? textAlign;
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final TapRegionCallback? onTapOutside;
   final IconData? leadingIcon;
+  final IconData? trailingIcon;
+  final VoidCallback? onTrailingIconPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -44,90 +52,65 @@ class TextInput extends StatelessWidget {
 
     return SizedBox(
       height: 48,
-      child: CustomPaint(
-        key: const Key('text-input-shadow'),
-        foregroundPainter: _InsetShadowPainter(
-          borderRadius: borderRadius,
-          color: colorScheme.shadow.withValues(alpha: 0.2),
-        ),
-        child: TextFormField(
-          controller: controller,
-          initialValue: initialValue,
-          focusNode: focusNode,
-          autofocus: autofocus,
-          readOnly: readOnly,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          textAlign: textAlign ?? TextAlign.start,
-          inputFormatters: inputFormatters,
-          onChanged: onChanged,
-          onFieldSubmitted: onSubmitted,
-          textAlignVertical: TextAlignVertical.center,
-          style: textStyle,
-          decoration: InputDecoration(
-            isDense: true,
-            // OutlineInputBorder adds a 4px input gap, so 12px here yields
-            // the 16px content inset on each side.
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: Spacing.md - Spacing.xs,
-              vertical: Spacing.sm,
-            ),
-            filled: true,
-            fillColor: colorScheme.surfaceContainerLow,
-            border: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: borderRadius,
-              borderSide: BorderSide(color: colorScheme.primary, width: 2),
-            ),
-            prefixIcon: leadingIcon == null
-                ? null
-                : Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: Spacing.md,
-                      end: Spacing.sm,
-                    ),
-                    child: Icon(leadingIcon),
-                  ),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: Spacing.md,
-              minHeight: Spacing.md,
-            ),
+      child: TextFormField(
+        controller: controller,
+        initialValue: initialValue,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        readOnly: readOnly,
+        showCursor: showCursor,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        textAlign: textAlign ?? TextAlign.start,
+        inputFormatters: inputFormatters,
+        onChanged: onChanged,
+        onFieldSubmitted: onSubmitted,
+        onTapOutside: onTapOutside,
+        textAlignVertical: TextAlignVertical.center,
+        style: textStyle,
+        decoration: InputDecoration(
+          isDense: true,
+          // OutlineInputBorder adds a 4px input gap, so 12px here yields
+          // the 16px content inset on each side.
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: Spacing.md - Spacing.xs,
+            vertical: Spacing.sm,
           ),
+          filled: true,
+          fillColor: colorScheme.surfaceContainerLow,
+          border: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: borderRadius,
+            borderSide: BorderSide(color: colorScheme.primary, width: 2),
+          ),
+          prefixIcon: leadingIcon == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Spacing.md,
+                    end: Spacing.sm,
+                  ),
+                  child: Icon(leadingIcon),
+                ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: Spacing.md,
+            minHeight: Spacing.md,
+          ),
+          suffixIcon: trailingIcon == null
+              ? null
+              : IconButton(
+                  onPressed: onTrailingIconPressed,
+                  icon: Icon(trailingIcon),
+                ),
         ),
       ),
     );
   }
-}
-
-class _InsetShadowPainter extends CustomPainter {
-  const _InsetShadowPainter({required this.borderRadius, required this.color});
-
-  final BorderRadius borderRadius;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = borderRadius.toRRect(rect);
-    canvas.save();
-    canvas.clipRRect(rrect);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = Spacing.xs
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, Spacing.xs);
-    canvas.drawRRect(rrect.shift(const Offset(0, Spacing.xs / 2)), paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_InsetShadowPainter oldDelegate) =>
-      borderRadius != oldDelegate.borderRadius || color != oldDelegate.color;
 }
