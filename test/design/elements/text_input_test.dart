@@ -4,10 +4,17 @@ import 'package:gbt/design/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Widget wrap(Widget child) {
+  Widget wrap(Widget child, {double textScale = 1.0}) {
     return MaterialApp(
       theme: lightTheme,
-      home: Scaffold(body: Center(child: child)),
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: Scaffold(body: Center(child: child)),
+        ),
+      ),
     );
   }
 
@@ -34,6 +41,17 @@ void main() {
 
     expect(field.style?.fontSize, 16);
     expect(field.style?.fontWeight, FontWeight.w500);
+  });
+
+  testWidgets('tracks text scale with intrinsic height', (tester) async {
+    for (final (scale, expectedHeight) in [(1.0, 48.0), (1.3, 55.2)]) {
+      await tester.pumpWidget(wrap(const TextInput(), textScale: scale));
+
+      expect(
+        tester.getSize(find.byType(TextInput)).height,
+        closeTo(expectedHeight, 0.1),
+      );
+    }
   });
 
   testWidgets('renders an optional leading icon at the start', (tester) async {
