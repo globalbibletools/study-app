@@ -100,4 +100,43 @@ void main() {
       expect(find.text('Alpha'), findsNothing);
     },
   );
+
+  for (final (scale, expectedHeight) in [(1.0, 36.0), (1.3, 42.0)]) {
+    testWidgets('sizes to $expectedHeight at text scale $scale', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                child: DropdownInput<String>(
+                  key: const Key('dropdown'),
+                  value: 'a',
+                  items: const [
+                    DropdownMenuItem(value: 'a', child: Text('Alpha')),
+                    DropdownMenuItem(value: 'b', child: Text('Beta')),
+                  ],
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSize(find.byKey(const Key('dropdown'))).height,
+        closeTo(expectedHeight, 0.1),
+      );
+    });
+  }
 }

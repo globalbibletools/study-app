@@ -1,5 +1,6 @@
 // ignore_for_file: file_names
 
+import 'package:gbt/design/input_metrics.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,6 @@ class DropdownInput<T> extends StatelessWidget {
     required this.onChanged,
     this.hint,
     this.leadingIcon,
-    this.compact = false,
     this.isExpanded = true,
   });
 
@@ -20,34 +20,27 @@ class DropdownInput<T> extends StatelessWidget {
   final ValueChanged<T?>? onChanged;
   final Widget? hint;
   final Widget? leadingIcon;
-  final bool compact;
   final bool isExpanded;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final radius = compact ? 12.0 : 14.0;
-    final borderRadius = BorderRadius.circular(radius);
-    final textStyle = compact ? textTheme.titleSmall : textTheme.titleMedium;
+    final borderRadius = BorderRadius.circular(14);
     final leading = leadingIcon;
     final dropdown = DropdownButtonHideUnderline(
       child: DropdownButton<T>(
         value: value,
         items: items,
         isExpanded: isExpanded,
+        isDense: true,
         hint: hint,
         borderRadius: borderRadius,
         dropdownColor: colorScheme.surfaceContainerLow,
         icon: Padding(
           padding: const EdgeInsetsDirectional.only(start: Spacing.xs),
-          child: Icon(
-            Icons.keyboard_arrow_down,
-            color: colorScheme.onSurface,
-            size: compact ? 20 : 24,
-          ),
+          child: Icon(Icons.keyboard_arrow_down, color: colorScheme.onSurface),
         ),
-        style: textStyle,
+        style: Theme.of(context).textTheme.titleMedium,
         selectedItemBuilder: (context) => [
           for (final item in items)
             if (item.value == value)
@@ -63,18 +56,15 @@ class DropdownInput<T> extends StatelessWidget {
     );
 
     return Container(
-      height: compact ? 36 : 48,
+      constraints: BoxConstraints(minHeight: InputMetrics.heightOf(context)),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: borderRadius,
       ),
       child: Padding(
-        padding: compact
-            ? const EdgeInsetsDirectional.only(
-                start: Spacing.md,
-                end: Spacing.sm,
-              )
-            : const EdgeInsets.symmetric(horizontal: Spacing.md),
+        padding: EdgeInsets.symmetric(
+          horizontal: InputMetrics.paddingOf(context),
+        ),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
           spacing: Spacing.sm,

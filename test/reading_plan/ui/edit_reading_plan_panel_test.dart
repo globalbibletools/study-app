@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
+import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
@@ -216,8 +217,11 @@ void main() {
       await pumpPanel(tester, viewModel);
 
       final nameInput = find.byType(TextFormField);
-      final booksDropdown = find.byType(DropdownButton<BibleCollection>);
-      expect(tester.getSize(nameInput).height, closeTo(36.0, 0.1));
+      final booksDropdown = find.byType(DropdownInput<BibleCollection>);
+      expect(
+        tester.getSize(nameInput).height,
+        closeTo(tester.getSize(booksDropdown).height, 0.1),
+      );
       expect(
         tester.getTopLeft(find.text('Plan')).dx,
         tester.getTopLeft(find.text('Whole Bible')).dx,
@@ -242,7 +246,7 @@ void main() {
       final versesDropdownWidth = tester.getSize(dropdown).width;
       expect(
         tester.getSize(dropdown).height,
-        tester.getSize(find.byKey(const Key('goal-increase'))).height + 2,
+        closeTo(tester.getSize(booksDropdown).height, 0.1),
       );
       expect(
         tester.getCenter(find.text('verses')).dy,

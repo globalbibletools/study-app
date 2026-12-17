@@ -267,7 +267,6 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
       child: DropdownInput<GoalType>(
         key: const Key('goal-type-dropdown'),
         value: viewModel.goalType,
-        compact: true,
         isExpanded: false,
         items: [
           for (final type in GoalType.values)
