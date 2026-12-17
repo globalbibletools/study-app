@@ -241,8 +241,11 @@ void main() {
       final dropdown = find.byKey(const Key('goal-type-dropdown'));
       final versesDropdownWidth = tester.getSize(dropdown).width;
       expect(
-        tester.getSize(dropdown).height,
-        tester.getSize(find.byKey(const Key('goal-increase'))).height + 2,
+        tester.getCenter(dropdown).dy,
+        closeTo(
+          tester.getCenter(find.byKey(const Key('goal-increase'))).dy,
+          0.1,
+        ),
       );
       expect(
         tester.getCenter(find.text('verses')).dy,

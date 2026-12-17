@@ -1,7 +1,53 @@
 import 'package:gbt/design/radius_scale.dart';
 import 'package:gbt/design/spacing.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
+const _fieldVerticalPadding = Spacing.md - Spacing.xs;
+
+TextStyle _titleMediumStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.textTheme.titleMedium!.copyWith(
+    color: theme.colorScheme.onSurface,
+  );
+}
+
+double _titleMediumLineHeight(BuildContext context) {
+  final style = Theme.of(context).textTheme.titleMedium!;
+  final fontSize = style.fontSize ?? 16;
+  final height = style.height ?? 1.0;
+  return MediaQuery.textScalerOf(context).scale(fontSize) * height;
+}
+
+double _inputHeight(BuildContext context) {
+  return _titleMediumLineHeight(context) + 2 * _fieldVerticalPadding;
+}
+
+TextStyle _numberTextStyle(BuildContext context, String text) {
+  final base = _titleMediumStyle(context);
+  final extraDigits = text.length - 3;
+  if (extraDigits <= 0) return base;
+  final factor = (1 - extraDigits * 0.1).clamp(0.75, 1.0).toDouble();
+  return TypeScale.scaled(base, factor);
+}
+
+double _fieldWidth(
+  BuildContext context,
+  TextStyle style, {
+  required bool hasLeadingIcon,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: '888', style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final digitsWidth = painter.width;
+  painter.dispose();
+  final leadingWidth = hasLeadingIcon ? 16 + Spacing.xs + Spacing.sm : 0.0;
+  return digitsWidth + Spacing.md * 2 + leadingWidth;
+}
 
 class NumberStepperInput extends StatefulWidget {
   const NumberStepperInput({
@@ -108,6 +154,7 @@ class _NumberStepperInputState extends State<NumberStepperInput> {
     required Key key,
     required IconData icon,
     required VoidCallback onTap,
+    required double side,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return IconButton(
@@ -115,8 +162,8 @@ class _NumberStepperInputState extends State<NumberStepperInput> {
       onPressed: onTap,
       icon: Icon(icon, size: 18),
       style: IconButton.styleFrom(
-        fixedSize: const Size(34, 34),
-        minimumSize: const Size(34, 34),
+        fixedSize: Size.square(side),
+        minimumSize: Size.square(side),
         padding: EdgeInsets.zero,
         foregroundColor: colorScheme.primary,
         backgroundColor: colorScheme.surfaceContainerLow,
@@ -131,6 +178,7 @@ class _NumberStepperInputState extends State<NumberStepperInput> {
 
   @override
   Widget build(BuildContext context) {
+    final buttonSide = _inputHeight(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: Spacing.xs,
@@ -139,6 +187,7 @@ class _NumberStepperInputState extends State<NumberStepperInput> {
           key: Key('${widget.keyPrefix}-decrease'),
           icon: Icons.remove,
           onTap: () => _setValue(_value - widget.step),
+          side: buttonSide,
         ),
         _NumberStepperField(
           keyPrefix: widget.keyPrefix,
@@ -154,6 +203,7 @@ class _NumberStepperInputState extends State<NumberStepperInput> {
           key: Key('${widget.keyPrefix}-increase'),
           icon: Icons.add,
           onTap: () => _setValue(_value + widget.step),
+          side: buttonSide,
         ),
       ],
     );
@@ -185,11 +235,16 @@ class _NumberStepperField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(14);
-    final width = leadingIcon == null ? 52.0 : 52.0 + Spacing.lg;
+    final baseStyle = _titleMediumStyle(context);
+    final lineHeight = _titleMediumLineHeight(context);
+    final width = _fieldWidth(
+      context,
+      baseStyle,
+      hasLeadingIcon: leadingIcon != null,
+    );
 
     return Container(
       width: width,
-      height: 34,
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: radius,
@@ -211,60 +266,59 @@ class _NumberStepperField extends StatelessWidget {
             offset: const Offset(0, 1),
             blurRadius: 3,
           ),
-          child: Row(
-            children: [
-              if (leadingIcon != null) ...[
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: Spacing.sm),
-                  child: Icon(
-                    leadingIcon,
-                    size: 16,
-                    color: colorScheme.onSurfaceVariant,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: _fieldVerticalPadding,
+            ),
+            child: Row(
+              children: [
+                if (leadingIcon != null) ...[
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: Spacing.sm,
+                    ),
+                    child: Icon(
+                      leadingIcon,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: Spacing.xs),
+                ],
+                Expanded(
+                  child: SizedBox(
+                    height: lineHeight,
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: controller,
+                      builder: (context, value, _) {
+                        return TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          keyboardType: TextInputType.numberWithOptions(
+                            decimal: allowDecimal,
+                          ),
+                          textAlign: TextAlign.center,
+                          textInputAction: TextInputAction.done,
+                          inputFormatters: [
+                            _NumberInputFormatter(
+                              allowDecimal: allowDecimal,
+                              allowZero: allowZero,
+                            ),
+                          ],
+                          onChanged: onChanged,
+                          style: _numberTextStyle(context, value.text),
+                          decoration: const InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
-                const SizedBox(width: Spacing.xs),
               ],
-              Expanded(
-                child: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller,
-                  builder: (context, value, _) {
-                    final fontSize = switch (value.text.length) {
-                      <= 3 => 26.0,
-                      4 => 22.0,
-                      _ => 18.0,
-                    };
-                    return Center(
-                      child: TextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        keyboardType: TextInputType.numberWithOptions(
-                          decimal: allowDecimal,
-                        ),
-                        textAlign: TextAlign.center,
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          _NumberInputFormatter(
-                            allowDecimal: allowDecimal,
-                            allowZero: allowZero,
-                          ),
-                        ],
-                        onChanged: onChanged,
-                        style: TextStyle(
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w500,
-                          color: colorScheme.onSurface,
-                        ),
-                        decoration: const InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

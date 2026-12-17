@@ -11,9 +11,14 @@ void main() {
     num step = 1,
     bool allowDecimal = false,
     IconData? leadingIcon,
+    TextScaler textScaler = TextScaler.noScaling,
     ValueChanged<num>? onChanged,
   }) {
     return MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+        child: child!,
+      ),
       home: Material(
         child: Center(
           child: NumberStepperInput(
@@ -158,4 +163,52 @@ void main() {
     );
     expect(row.spacing, Spacing.xs);
   });
+
+  for (final (scale, expectedHeight) in [(1.0, 48.0), (1.3, 55.2)]) {
+    testWidgets('field and buttons match the standard height at scale $scale', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildStepper(textScaler: TextScaler.linear(scale)),
+      );
+
+      final fieldHeight = tester
+          .getSize(find.byKey(const Key('test-field-shadow')))
+          .height;
+      final decreaseSize = tester.getSize(
+        find.byKey(const Key('test-decrease')),
+      );
+      final increaseSize = tester.getSize(
+        find.byKey(const Key('test-increase')),
+      );
+
+      expect(fieldHeight, closeTo(expectedHeight, 0.01));
+      expect(decreaseSize.height, closeTo(expectedHeight, 0.01));
+      expect(increaseSize.height, closeTo(expectedHeight, 0.01));
+      expect(decreaseSize.width, closeTo(decreaseSize.height, 0.01));
+      expect(increaseSize.width, closeTo(increaseSize.height, 0.01));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('renders 12345 without overflow at text scale $scale', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildStepper(initialValue: 12345, textScaler: TextScaler.linear(scale)),
+      );
+
+      expect(find.text('12345'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final fieldRect = tester.getRect(
+        find.byKey(const Key('test-field-shadow')),
+      );
+      final textRect = tester.getRect(find.text('12345'));
+      expect(fieldRect.left, lessThanOrEqualTo(textRect.left));
+      expect(fieldRect.right, greaterThanOrEqualTo(textRect.right));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
