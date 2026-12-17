@@ -26,13 +26,10 @@ class DropdownInput<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final radius = compact ? 12.0 : 14.0;
     final borderRadius = BorderRadius.circular(radius);
-    final textStyle = TextStyle(
-      color: colorScheme.onSurface,
-      fontSize: compact ? 15 : 16,
-      fontWeight: FontWeight.w500,
-    );
+    final textStyle = compact ? textTheme.titleSmall : textTheme.titleMedium;
     final leading = leadingIcon;
     final dropdown = DropdownButtonHideUnderline(
       child: DropdownButton<T>(

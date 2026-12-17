@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/design/theme.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -34,6 +35,10 @@ void main() {
     );
 
     expect(find.text('Alpha'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Alpha'))).style.fontFamily,
+      TypeScale.fontFamily,
+    );
     expect(find.byKey(const Key('leading-icon')), findsOneWidget);
     expect(
       tester.getCenter(find.byKey(const Key('leading-icon'))).dx,
@@ -81,6 +86,12 @@ void main() {
 
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text('Beta').last),
+        ).style.fontFamily,
+        TypeScale.fontFamily,
+      );
       await tester.tap(find.text('Beta').last);
       await tester.pumpAndSettle();
 
