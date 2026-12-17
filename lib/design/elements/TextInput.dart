@@ -75,6 +75,7 @@ class TextInput extends StatelessWidget {
           // the 16px content inset on each side.
           contentPadding: const EdgeInsets.symmetric(
             horizontal: Spacing.md - Spacing.xs,
+            vertical: Spacing.sm,
           ),
           filled: true,
           fillColor: colorScheme.surfaceContainerLow,

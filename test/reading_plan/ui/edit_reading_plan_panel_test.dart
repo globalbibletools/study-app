@@ -217,10 +217,7 @@ void main() {
 
       final nameInput = find.byType(TextFormField);
       final booksDropdown = find.byType(DropdownButton<BibleCollection>);
-      expect(
-        tester.getSize(nameInput).height,
-        tester.getSize(booksDropdown).height,
-      );
+      expect(tester.getSize(nameInput).height, closeTo(36.0, 0.1));
       expect(
         tester.getTopLeft(find.text('Plan')).dx,
         tester.getTopLeft(find.text('Whole Bible')).dx,

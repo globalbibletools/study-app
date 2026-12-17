@@ -21,7 +21,7 @@ void main() {
   testWidgets('applies the shared field styling', (tester) async {
     await tester.pumpWidget(wrap(const TextInput()));
 
-    expect(tester.getSize(find.byType(TextInput)).height, 48);
+    expect(tester.getSize(find.byType(TextInput)).height, closeTo(36.0, 0.1));
 
     final field = tester.widget<TextField>(find.byType(TextField));
     final decoration = field.decoration!;
@@ -44,12 +44,25 @@ void main() {
   });
 
   testWidgets('tracks text scale with intrinsic height', (tester) async {
-    for (final (scale, expectedHeight) in [(1.0, 48.0), (1.3, 55.2)]) {
+    for (final (scale, expectedHeight) in [(1.0, 36.0), (1.3, 42.0)]) {
       await tester.pumpWidget(wrap(const TextInput(), textScale: scale));
 
       expect(
         tester.getSize(find.byType(TextInput)).height,
         closeTo(expectedHeight, 0.1),
+      );
+    }
+  });
+
+  testWidgets('centers text vertically within the field', (tester) async {
+    for (final scale in [1.0, 1.3]) {
+      await tester.pumpWidget(wrap(const TextInput(), textScale: scale));
+
+      final field = tester.getRect(find.byType(TextField));
+      final editable = tester.getRect(find.byType(EditableText));
+      expect(
+        editable.top - field.top,
+        closeTo(field.bottom - editable.bottom, 0.1),
       );
     }
   });
