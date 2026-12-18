@@ -2,6 +2,7 @@ import 'package:database_builder/database_builder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/search/keyboard.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
@@ -46,7 +47,6 @@ class _SearchPageState extends State<SearchPage> {
     if (_useSystemKeyboard) {
       setState(() {
         // Step 1: Start the transition.
-        // This makes the TextField readOnly, which starts dismissing the system keyboard.
         // The _isSwitchingKeyboard flag prevents the in-app keyboard from appearing immediately.
         _isSwitchingKeyboard = true;
         _useSystemKeyboard = false;
@@ -83,6 +83,12 @@ class _SearchPageState extends State<SearchPage> {
     manager.searchWordPrefixAtCursor(_controller.value);
     manager.clearCandidateList();
     manager.clearVerseResults();
+  }
+
+  void _submitSearch() {
+    manager.clearCandidateList();
+    manager.searchVerses(_controller.text);
+    _focusNode.unfocus();
   }
 
   @override
@@ -128,35 +134,22 @@ class _SearchPageState extends State<SearchPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: TextInput(
                         controller: _controller,
-                        autofocus: true,
                         focusNode: _focusNode,
-                        readOnly: !_useSystemKeyboard,
-                        showCursor: true,
+                        autofocus: true,
+                        keyboardType: _useSystemKeyboard
+                            ? null
+                            : TextInputType.none,
                         textInputAction: TextInputAction.search,
-                        style: const TextStyle(fontSize: 24, fontFamily: 'sbl'),
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            onPressed: _clearScreen,
-                            icon: const Icon(Icons.clear),
-                          ),
-                        ),
-                        onTapOutside: (event) {
-                          // prevent macOS from losing focus when keyboard keys tapped
-                        },
+                        leadingIcon: Icons.search,
                         onSubmitted: manager.searchVerses,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () {
-                        manager.clearCandidateList();
-                        manager.searchVerses(_controller.text);
-                        _focusNode.unfocus();
-                      },
-                      icon: Icon(Icons.search),
+                    FilledButton(
+                      onPressed: _submitSearch,
+                      child: Text(AppLocalizations.of(context)!.search),
                     ),
                   ],
                 ),

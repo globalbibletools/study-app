@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/TextInput.dart';
+import 'package:gbt/design/input_metrics.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/ui/delete_reading_plan_confirm_dialog.dart';
@@ -166,40 +168,9 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Widget _planHeader() {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 48,
-      child: TextFormField(
-        initialValue: viewModel.name,
-        onChanged: viewModel.setPlanName,
-        textAlignVertical: TextAlignVertical.center,
-        style: TextStyle(
-          color: colorScheme.onSurface,
-          fontWeight: FontWeight.w500,
-          fontSize: 16,
-        ),
-        decoration: InputDecoration(
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 12,
-          ),
-          filled: true,
-          fillColor: colorScheme.surfaceContainerLow,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: colorScheme.primary, width: 2),
-          ),
-        ),
-      ),
+    return TextInput(
+      initialValue: viewModel.name,
+      onChanged: viewModel.setPlanName,
     );
   }
 
@@ -229,7 +200,9 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
               color: colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(14),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: InputMetrics.paddingOf(context),
+            ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<BibleCollection>(
                 value: viewModel.selectedCollection,

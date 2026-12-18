@@ -2,12 +2,30 @@ import 'package:gbt/design/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 
+import 'elements_catalog.dart';
 import 'typography_catalog.dart';
 
 void main() {
+  final textInputController = TextEditingController(text: 'In the beginning');
+
   runApp(
     Widgetbook(
       directories: [
+        WidgetbookFolder(
+          name: 'Elements',
+          children: [
+            WidgetbookComponent(
+              name: 'Text input',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) =>
+                      TextInputCatalog(controller: textInputController),
+                ),
+              ],
+            ),
+          ],
+        ),
         WidgetbookComponent(
           name: 'Typography',
           useCases: [

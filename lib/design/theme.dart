@@ -20,6 +20,7 @@ TextStyle get _buttonTextStyle =>
 
 final darkTheme = ThemeData(
   brightness: Brightness.dark,
+  visualDensity: VisualDensity.standard,
   scaffoldBackgroundColor: Colors.black,
   primaryColor: _primaryColorDark,
   fontFamily: TypeScale.fontFamily,
@@ -68,6 +69,7 @@ final darkTheme = ThemeData(
 
 final lightTheme = ThemeData(
   brightness: Brightness.light,
+  visualDensity: VisualDensity.standard,
   scaffoldBackgroundColor: Colors.white,
   primaryColor: _primaryColorLight, // Using the new darker teal
   fontFamily: TypeScale.fontFamily,
