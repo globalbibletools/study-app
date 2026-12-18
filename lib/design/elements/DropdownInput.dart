@@ -1,6 +1,6 @@
 // ignore_for_file: file_names
 
-import 'package:gbt/design/input_metrics.dart';
+import 'package:gbt/design/input_style.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +25,8 @@ class DropdownInput<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final borderRadius = BorderRadius.circular(14);
+    final borderRadius = InputStyle.borderRadius();
+    final fillColor = InputStyle.fillColor(context);
     final leading = leadingIcon;
     final dropdown = DropdownButtonHideUnderline(
       child: DropdownButton<T>(
@@ -35,12 +36,12 @@ class DropdownInput<T> extends StatelessWidget {
         isDense: true,
         hint: hint,
         borderRadius: borderRadius,
-        dropdownColor: colorScheme.surfaceContainerLow,
+        dropdownColor: fillColor,
         icon: Padding(
           padding: const EdgeInsetsDirectional.only(start: Spacing.xs),
           child: Icon(Icons.keyboard_arrow_down, color: colorScheme.onSurface),
         ),
-        style: Theme.of(context).textTheme.titleMedium,
+        style: InputStyle.textStyle(context),
         selectedItemBuilder: (context) => [
           for (final item in items)
             if (item.value == value)
@@ -56,15 +57,10 @@ class DropdownInput<T> extends StatelessWidget {
     );
 
     return Container(
-      constraints: BoxConstraints(minHeight: InputMetrics.heightOf(context)),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: borderRadius,
-      ),
+      constraints: BoxConstraints(minHeight: InputStyle.heightOf(context)),
+      decoration: BoxDecoration(color: fillColor, borderRadius: borderRadius),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: InputMetrics.paddingOf(context),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
           spacing: Spacing.sm,
