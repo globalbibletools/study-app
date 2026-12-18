@@ -37,55 +37,56 @@ class TextInput extends StatelessWidget {
       context,
     ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface);
     final borderRadius = BorderRadius.circular(14);
+    const outlineGap = 4.0;
+    final padding = InputMetrics.paddingOf(context);
 
-    return SizedBox(
-      height: InputMetrics.heightOf(context),
-      child: TextFormField(
-        controller: controller,
-        initialValue: initialValue,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        readOnly: keyboardType == TextInputType.none,
-        keyboardType: keyboardType,
-        textInputAction: textInputAction,
-        textAlign: textAlign ?? TextAlign.start,
-        onChanged: onChanged,
-        onFieldSubmitted: onSubmitted,
-        textAlignVertical: TextAlignVertical.center,
-        style: textStyle,
-        decoration: InputDecoration(
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: Spacing.md - Spacing.xs,
-            vertical: Spacing.sm,
-          ),
-          filled: true,
-          fillColor: colorScheme.surfaceContainerLow,
-          border: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: borderRadius,
-            borderSide: BorderSide(color: colorScheme.primary, width: 2),
-          ),
-          prefixIcon: leadingIcon == null
-              ? null
-              : Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: Spacing.md,
-                    end: Spacing.sm,
-                  ),
-                  child: Icon(leadingIcon),
+    return TextFormField(
+      controller: controller,
+      initialValue: initialValue,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      readOnly: keyboardType == TextInputType.none,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textAlign: textAlign ?? TextAlign.start,
+      onChanged: onChanged,
+      onFieldSubmitted: onSubmitted,
+      textAlignVertical: TextAlignVertical.center,
+      style: textStyle,
+      decoration: InputDecoration(
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: padding - outlineGap,
+          vertical: padding,
+        ),
+        filled: true,
+        fillColor: colorScheme.surfaceContainerLow,
+        border: OutlineInputBorder(
+          borderRadius: borderRadius,
+          borderSide: BorderSide.none,
+          gapPadding: outlineGap,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: borderRadius,
+          borderSide: BorderSide.none,
+          gapPadding: outlineGap,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: borderRadius,
+          borderSide: BorderSide(color: colorScheme.primary, width: 2),
+          gapPadding: outlineGap,
+        ),
+        prefixIcon: leadingIcon == null
+            ? null
+            : Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: padding
                 ),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: Spacing.md,
-            minHeight: Spacing.md,
-          ),
+                child: Icon(leadingIcon),
+              ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: Spacing.md,
+          minHeight: Spacing.md,
         ),
       ),
     );

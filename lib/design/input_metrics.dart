@@ -2,12 +2,18 @@ import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class InputMetrics {
-  static double heightOf(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium!;
-    final lineHeight = style.height ?? 1.0;
-    final lineBox =
-        MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) *
+  static double lineHeightOf(BuildContext context, [TextStyle? style]) {
+    final resolvedStyle = style ?? Theme.of(context).textTheme.bodyMedium!;
+    final lineHeight = resolvedStyle.height ?? 1.0;
+    return MediaQuery.textScalerOf(
+          context,
+        ).scale(resolvedStyle.fontSize ?? 14) *
         lineHeight;
-    return lineBox + Spacing.sm * 2;
   }
+
+  static double heightOf(BuildContext context) =>
+      lineHeightOf(context) + Spacing.sm * 2;
+
+  static double paddingOf(BuildContext context, {TextStyle? style}) =>
+      (heightOf(context) - lineHeightOf(context, style)) / 2;
 }
