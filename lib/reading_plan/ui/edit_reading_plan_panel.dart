@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/TextInput.dart';
+import 'package:gbt/design/input_metrics.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/ui/delete_reading_plan_confirm_dialog.dart';
@@ -199,7 +200,9 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
               color: colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(14),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(
+              horizontal: InputMetrics.paddingOf(context),
+            ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<BibleCollection>(
                 value: viewModel.selectedCollection,

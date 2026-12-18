@@ -80,9 +80,7 @@ class TextInput extends StatelessWidget {
         prefixIcon: leadingIcon == null
             ? null
             : Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: padding
-                ),
+                padding: EdgeInsetsDirectional.only(start: padding),
                 child: Icon(leadingIcon),
               ),
         prefixIconConstraints: const BoxConstraints(

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/elements/TextInput.dart';
+import 'package:gbt/design/radius_scale.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,11 +30,11 @@ void main() {
     expect(decoration.fillColor, lightTheme.colorScheme.surfaceContainerLow);
 
     final border = decoration.border! as OutlineInputBorder;
-    expect(border.borderRadius, BorderRadius.circular(14));
+    expect(border.borderRadius, BorderRadius.circular(RadiusScale.md));
     expect(border.borderSide, BorderSide.none);
 
     final focusedBorder = decoration.focusedBorder! as OutlineInputBorder;
-    expect(focusedBorder.borderRadius, BorderRadius.circular(14));
+    expect(focusedBorder.borderRadius, BorderRadius.circular(RadiusScale.md));
     expect(
       focusedBorder.borderSide,
       BorderSide(color: lightTheme.colorScheme.primary, width: 2),
