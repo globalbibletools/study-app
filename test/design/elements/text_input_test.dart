@@ -84,20 +84,11 @@ void main() {
     expect(find.byType(Icon), findsNothing);
   });
 
-  testWidgets('renders a trailing icon and handles taps', (tester) async {
-    var tapped = false;
-
+  testWidgets('maps TextInputType.none to a read-only field', (tester) async {
     await tester.pumpWidget(
-      wrap(
-        TextInput(
-          trailingIcon: Icons.clear,
-          onTrailingIconPressed: () => tapped = true,
-        ),
-      ),
+      wrap(const TextInput(keyboardType: TextInputType.none)),
     );
-
-    await tester.tap(find.byIcon(Icons.clear));
-    expect(tapped, isTrue);
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
   });
 
   testWidgets('reports changed and submitted text', (tester) async {

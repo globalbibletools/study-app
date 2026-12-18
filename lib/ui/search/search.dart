@@ -47,7 +47,6 @@ class _SearchPageState extends State<SearchPage> {
     if (_useSystemKeyboard) {
       setState(() {
         // Step 1: Start the transition.
-        // This makes the TextField readOnly, which starts dismissing the system keyboard.
         // The _isSwitchingKeyboard flag prevents the in-app keyboard from appearing immediately.
         _isSwitchingKeyboard = true;
         _useSystemKeyboard = false;
@@ -139,15 +138,11 @@ class _SearchPageState extends State<SearchPage> {
                         controller: _controller,
                         focusNode: _focusNode,
                         autofocus: true,
-                        readOnly: !_useSystemKeyboard,
-                        showCursor: true,
+                        keyboardType: _useSystemKeyboard
+                            ? null
+                            : TextInputType.none,
                         textInputAction: TextInputAction.search,
                         leadingIcon: Icons.search,
-                        trailingIcon: Icons.clear,
-                        onTrailingIconPressed: _clearScreen,
-                        onTapOutside: (event) {
-                          // prevent macOS from losing focus when keyboard keys tapped
-                        },
                         onSubmitted: manager.searchVerses,
                       ),
                     ),
