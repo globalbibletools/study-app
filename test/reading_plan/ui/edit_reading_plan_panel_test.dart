@@ -10,8 +10,8 @@ import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_panel.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
+import 'package:gbt/design/elements/number_stepper_input.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
-import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -228,7 +228,7 @@ void main() {
       );
 
       final valueField = find.descendant(
-        of: find.byType(NumberStepper),
+        of: find.byType(NumberStepperInput),
         matching: find.byType(TextField),
       );
 
@@ -241,8 +241,11 @@ void main() {
       final dropdown = find.byKey(const Key('goal-type-dropdown'));
       final versesDropdownWidth = tester.getSize(dropdown).width;
       expect(
-        tester.getSize(dropdown).height,
-        tester.getSize(find.byKey(const Key('goal-increase'))).height + 2,
+        tester.getCenter(dropdown).dy,
+        closeTo(
+          tester.getCenter(find.byKey(const Key('goal-increase'))).dy,
+          0.1,
+        ),
       );
       expect(
         tester.getCenter(find.text('verses')).dy,
