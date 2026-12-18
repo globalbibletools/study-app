@@ -1,6 +1,7 @@
 // ignore_for_file: file_names
 
 import 'package:gbt/design/input_metrics.dart';
+import 'package:gbt/design/radius_scale.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,7 +37,7 @@ class TextInput extends StatelessWidget {
     final textStyle = Theme.of(
       context,
     ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface);
-    final borderRadius = BorderRadius.circular(14);
+    final borderRadius = BorderRadius.circular(RadiusScale.md);
     const outlineGap = 4.0;
     final padding = InputMetrics.paddingOf(context);
 
