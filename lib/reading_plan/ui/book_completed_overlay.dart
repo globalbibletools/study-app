@@ -119,12 +119,7 @@ class _BookCompletedDialog extends StatelessWidget {
                       Text(
                         l10n.bookCompletedTitle(oldBookName),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w400,
-                          color: Theme.of(context).colorScheme.onSurface,
-                          height: 1.15,
-                        ),
+                        style: Theme.of(context).textTheme.displayLarge,
                       ),
 
                       const SizedBox(height: 20),

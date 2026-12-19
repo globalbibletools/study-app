@@ -269,13 +269,7 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
               Text(secondLine),
               Text(thirdLine),
             ],
@@ -318,17 +312,14 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
               bookNameFromId(context, bookId),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
           ProgressCircle(
             percent: viewModel.progressForBook(bookId),
             size: 36,
             strokeWidth: 4,
-            fontSize: 10,
+            textStyle: Theme.of(context).textTheme.labelSmall,
           ),
         ],
       ),

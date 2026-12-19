@@ -54,9 +54,8 @@ class _ReadingSessionTimerViewState extends State<ReadingSessionTimerView> {
               builder: (context, elapsedSeconds, _) {
                 return Text(
                   _formatDuration(elapsedSeconds),
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: color,
-                    fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 );

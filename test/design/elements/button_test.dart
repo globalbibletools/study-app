@@ -520,7 +520,7 @@ void main() {
     );
   });
 
-  testWidgets('link is inline with no overlay and forced weight and color', (
+  testWidgets('link is inline with no overlay and preserves caller weight', (
     tester,
   ) async {
     var taps = 0;
@@ -543,7 +543,7 @@ void main() {
 
     final label = tester.widget<Text>(find.text('Plan'));
     expect(label.style!.fontSize, 20);
-    expect(label.style!.fontWeight, FontWeight.w600);
+    expect(label.style!.fontWeight, FontWeight.w300);
     expect(label.style!.color, lightTheme.colorScheme.primary);
     expect(
       tester.getCenter(find.byIcon(Icons.chevron_right)).dx,

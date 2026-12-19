@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/ui/confetti_view.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
@@ -121,10 +122,9 @@ class _GoalReachedMessage extends StatelessWidget {
         ),
         child: Text(
           l10n.goalReachedMessage,
-          style: const TextStyle(
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+            fontWeight: TypeScale.bold,
           ),
         ),
       ),
@@ -169,9 +169,7 @@ class _ContinueReadingPrompt extends StatelessWidget {
             Text(
               l10n.continueReadingPrompt,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
             Row(
