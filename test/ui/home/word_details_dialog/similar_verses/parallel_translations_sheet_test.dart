@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -96,6 +97,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -114,6 +116,10 @@ void main() {
     expect(find.text('Parallel Translations'), findsOneWidget);
     expect(find.text('Unlocked Literal Translation'), findsOneWidget);
     expect(find.text('Berean Standard Bible'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Parallel Translations')).style?.fontFamily,
+      'Noto Serif',
+    );
 
     // Initial state: none selected
     expect(settings.occurrenceParallelBibles, isEmpty);

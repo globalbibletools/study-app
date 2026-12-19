@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart' as core;
 import 'package:gbt/common/book_name.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
@@ -432,9 +433,9 @@ class _BibleChapterState extends State<BibleChapter> {
       styleBuilder: (format) {
         final baseStyle = UsfmParagraphStyle.usfmDefaults(
           format: format,
-          baseStyle: Theme.of(
-            context,
-          ).textTheme.headlineSmall!.copyWith(fontSize: widget.fontSize),
+          baseStyle: context.scriptureTypography.bible.headlineSmall!.copyWith(
+            fontSize: widget.fontSize,
+          ),
         );
         return baseStyle.copyWith(
           verseNumberStyle: baseStyle.textStyle.copyWith(
@@ -459,9 +460,9 @@ class _BibleChapterState extends State<BibleChapter> {
               child: Text(
                 footnote,
                 textDirection: textDirection,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge!.copyWith(fontSize: widget.fontSize),
+                style: context.scriptureTypography.bible.bodyLarge!.copyWith(
+                  fontSize: widget.fontSize,
+                ),
               ),
             ),
           ),

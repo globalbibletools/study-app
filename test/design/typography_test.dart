@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -34,20 +35,20 @@ void main() {
 
     test('keeps the established sizes, heights, and weights', () {
       const expected = {
-        'displayLarge': [34.0, 1.18, FontWeight.w400],
-        'displayMedium': [30.0, 1.2, FontWeight.w400],
-        'displaySmall': [25.0, 1.28, FontWeight.w400],
-        'headlineLarge': [24.0, 1.33, FontWeight.w400],
-        'headlineMedium': [22.0, 1.27, FontWeight.w400],
+        'displayLarge': [34.0, 1.41, FontWeight.w400],
+        'displayMedium': [30.0, 1.47, FontWeight.w400],
+        'displaySmall': [25.0, 1.44, FontWeight.w400],
+        'headlineLarge': [24.0, 1.5, FontWeight.w400],
+        'headlineMedium': [22.0, 1.45, FontWeight.w400],
         'headlineSmall': [20.0, 1.4, FontWeight.w400],
-        'titleLarge': [22.0, 1.27, FontWeight.w400],
+        'titleLarge': [22.0, 1.45, FontWeight.w400],
         'titleMedium': [16.0, 1.5, FontWeight.w500],
-        'titleSmall': [15.0, 1.33, FontWeight.w500],
-        'bodyLarge': [18.0, 1.33, FontWeight.w400],
+        'titleSmall': [15.0, 1.6, FontWeight.w500],
+        'bodyLarge': [18.0, 1.56, FontWeight.w400],
         'bodyMedium': [14.0, 1.43, FontWeight.w400],
-        'bodySmall': [12.0, 1.33, FontWeight.w400],
+        'bodySmall': [12.0, 1.67, FontWeight.w400],
         'labelLarge': [14.0, 1.43, FontWeight.w500],
-        'labelMedium': [12.0, 1.33, FontWeight.w500],
+        'labelMedium': [12.0, 1.67, FontWeight.w500],
         'labelSmall': [11.0, 1.45, FontWeight.w500],
       };
       final actual = {
@@ -78,20 +79,20 @@ void main() {
 
     test('resolves to line boxes on the 4px grid', () {
       const expected = {
-        'displayLarge': 40,
-        'displayMedium': 36,
-        'displaySmall': 32,
-        'headlineLarge': 32,
-        'headlineMedium': 28,
+        'displayLarge': 48,
+        'displayMedium': 44,
+        'displaySmall': 36,
+        'headlineLarge': 36,
+        'headlineMedium': 32,
         'headlineSmall': 28,
-        'titleLarge': 28,
+        'titleLarge': 32,
         'titleMedium': 24,
-        'titleSmall': 20,
-        'bodyLarge': 24,
+        'titleSmall': 24,
+        'bodyLarge': 28,
         'bodyMedium': 20,
-        'bodySmall': 16,
+        'bodySmall': 20,
         'labelLarge': 20,
-        'labelMedium': 16,
+        'labelMedium': 20,
         'labelSmall': 16,
       };
       final actual = {
@@ -118,6 +119,11 @@ void main() {
 
         expect(lineBox, entry.value, reason: entry.key);
         expect(lineBox % 4, 0, reason: '${entry.key} line box');
+        expect(
+          lineBox,
+          greaterThanOrEqualTo(style.fontSize! * 1.362),
+          reason: '${entry.key} clears the Noto natural box',
+        );
       }
     });
 
@@ -182,6 +188,7 @@ void main() {
           theme.textTheme.labelSmall,
         ]) {
           expect(style!.fontFamily, TypeScale.fontFamily);
+          expect(style.fontFamilyFallback, TypeScale.fontFamilyFallback);
           expect(style.color, isNotNull);
         }
 
@@ -205,6 +212,70 @@ void main() {
     test('uses white text in dark and black text in light', () {
       expect(darkTheme.textTheme.bodyLarge!.color, Colors.white);
       expect(lightTheme.textTheme.bodyLarge!.color, Colors.black);
+    });
+  });
+
+  group('ScriptureTypography', () {
+    for (final entry in {'dark': darkTheme, 'light': lightTheme}.entries) {
+      test('${entry.key} theme registers the extension', () {
+        expect(entry.value.extension<ScriptureTypography>(), isNotNull);
+      });
+
+      test('${entry.key} extension carries sbl and Noto Serif', () {
+        final typography = entry.value.extension<ScriptureTypography>()!;
+
+        expect(typography.hebrewGreek.bodyLarge!.fontFamily, 'sbl');
+        expect(typography.hebrewGreek.bodyLarge!.fontFamilyFallback, isNull);
+        expect(typography.bible.bodyLarge!.fontFamily, 'Noto Serif');
+        expect(typography.bible.bodyLarge!.fontFamilyFallback, [
+          'Noto Naskh Arabic',
+        ]);
+      });
+
+      test('${entry.key} extension bakes brightness colors', () {
+        final typography = entry.value.extension<ScriptureTypography>()!;
+        final color = entry.key == 'dark' ? Colors.white : Colors.black;
+
+        for (final style in [
+          typography.hebrewGreek.displayLarge,
+          typography.hebrewGreek.bodyLarge,
+          typography.bible.displayLarge,
+          typography.bible.bodyLarge,
+        ]) {
+          expect(style!.color, color);
+        }
+      });
+
+      test('${entry.key} extension keeps roles, sizes, and weights', () {
+        final typography = entry.value.extension<ScriptureTypography>()!;
+
+        for (final theme in [typography.hebrewGreek, typography.bible]) {
+          for (final (actual, expected) in [
+            (theme.displayLarge, TypeScale.textTheme.displayLarge),
+            (theme.headlineSmall, TypeScale.textTheme.headlineSmall),
+            (theme.bodyLarge, TypeScale.textTheme.bodyLarge),
+            (theme.labelSmall, TypeScale.textTheme.labelSmall),
+          ]) {
+            expect(actual!.fontSize, expected!.fontSize);
+            expect(actual.height, expected.height);
+            expect(actual.fontWeight, expected.fontWeight);
+          }
+        }
+      });
+    }
+
+    test('copyWith changes only the given fields', () {
+      final replacement = ScriptureTypography.dark.bible;
+      final result = ScriptureTypography.dark.copyWith(bible: replacement);
+      expect(result.bible, same(replacement));
+      expect(result.hebrewGreek, ScriptureTypography.dark.hebrewGreek);
+    });
+
+    test('lerp returns self when other is null', () {
+      expect(
+        ScriptureTypography.dark.lerp(null, 0.5),
+        same(ScriptureTypography.dark),
+      );
     });
   });
 

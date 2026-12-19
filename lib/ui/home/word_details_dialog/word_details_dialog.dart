@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
@@ -44,6 +45,7 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
 
         final theme = Theme.of(context);
         final textTheme = theme.textTheme;
+        final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
         final grammarStyle = textTheme.bodyMedium!;
         final grammarHighlightStyle = grammarStyle.copyWith(
           color: theme.colorScheme.primary,
@@ -65,7 +67,7 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
                     children: [
                       _buildHebrewGreekWord(
                         wordDetails,
-                        textTheme.displayMedium!,
+                        hebrewGreekTheme.displayMedium!,
                       ),
                       _buildGrammar(
                         wordDetails,
@@ -278,13 +280,14 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
       builder: (context, scale) {
         final theme = Theme.of(context);
         final textTheme = theme.textTheme;
+        final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
         final bodyStyle = TypeScale.scaled(textTheme.headlineLarge!, scale);
         final boldStyle = bodyStyle.copyWith(fontWeight: TypeScale.bold);
         final secondaryStyle = bodyStyle.copyWith(
           color: textTheme.bodyMedium?.color?.withValues(alpha: 0.9),
         );
         final lemmaStyle = TypeScale.scaled(
-          textTheme.headlineLarge!,
+          hebrewGreekTheme.headlineLarge!,
           scale * 1.5,
         );
 

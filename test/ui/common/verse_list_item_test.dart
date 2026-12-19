@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
@@ -71,6 +72,7 @@ void main() {
   testWidgets('renders reference and words from wordsFuture', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         home: Scaffold(
           body: VerseListItem(
             formattedReference: 'Genesis 1:1',
@@ -85,12 +87,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Genesis 1:1'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is RichText && w.text.toPlainText().contains('בְּרֵאשִׁ֖ית'),
-      ),
-      findsOneWidget,
+    final verseText = find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().contains('בְּרֵאשִׁ֖ית'),
     );
+    expect(verseText, findsOneWidget);
+    expect(tester.widget<RichText>(verseText).text.style?.fontFamily, 'sbl');
   });
 
   testWidgets('renders reference and spans from verseContentFuture', (
@@ -98,6 +99,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         home: Scaffold(
           body: VerseListItem(
             formattedReference: 'Genesis 1:1',
@@ -123,6 +125,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         home: Scaffold(
           body: VerseListItem(
             formattedReference: 'Genesis 1:1',
@@ -156,6 +159,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         home: Scaffold(
           body: VerseListItem(
             formattedReference: 'Genesis 1:1',
@@ -171,9 +175,13 @@ void main() {
 
     expect(find.text('ULT'), findsOneWidget);
     expect(find.text('BSB'), findsOneWidget);
+    final parallelText = find.text(
+      'In the beginning God created the heavens and the earth.',
+    );
+    expect(parallelText, findsNWidgets(2));
     expect(
-      find.text('In the beginning God created the heavens and the earth.'),
-      findsNWidgets(2),
+      tester.widget<Text>(parallelText.first).style?.fontFamily,
+      'Noto Serif',
     );
   });
 
@@ -182,6 +190,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         home: Scaffold(
           body: VerseListItem(
             formattedReference: 'Genesis 1:1',

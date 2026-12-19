@@ -20,20 +20,20 @@ migration evidence and sequence are in the
    `TypeScale` in `lib/design/typography.dart` defines the only sizes, line
    heights, and weights. Light and dark share metrics; only colors differ.
 
-   - `displayLarge`: 34, 1.18, 400
-   - `displayMedium`: 30, 1.20, 400
-   - `displaySmall`: 25, 1.28, 400
-   - `headlineLarge`: 24, 1.33, 400
-   - `headlineMedium`: 22, 1.27, 400
+   - `displayLarge`: 34, 1.41, 400
+   - `displayMedium`: 30, 1.47, 400
+   - `displaySmall`: 25, 1.44, 400
+   - `headlineLarge`: 24, 1.50, 400
+   - `headlineMedium`: 22, 1.45, 400
    - `headlineSmall`: 20, 1.40, 400
-   - `titleLarge`: 22, 1.27, 400
+   - `titleLarge`: 22, 1.45, 400
    - `titleMedium`: 16, 1.50, 500
-   - `titleSmall`: 15, 1.33, 500
-   - `bodyLarge`: 18, 1.33, 400
+   - `titleSmall`: 15, 1.60, 500
+   - `bodyLarge`: 18, 1.56, 400
    - `bodyMedium`: 14, 1.43, 400
-   - `bodySmall`: 12, 1.33, 400
+   - `bodySmall`: 12, 1.67, 400
    - `labelLarge`: 14, 1.43, 500
-   - `labelMedium`: 12, 1.33, 500
+   - `labelMedium`: 12, 1.67, 500
    - `labelSmall`: 11, 1.45, 500
 
    Each line is size, height, weight. Line heights target a 4px line box; the
@@ -42,17 +42,26 @@ migration evidence and sequence are in the
    To add or change a role, choose a leading target by use: display/headline
    1.15–1.25, titles/labels 1.25–1.35, UI body 1.33–1.43, and multi-line
    reading or scripture 1.40–1.50. Pick the smallest 4px multiple at or above
-   the target. Multi-line text must also meet the font's natural box; SBL is
-   1.25× the font size (ascent 0.871, descent 0.379). `displayLarge` (34/40)
-   and `displayMedium` (30/36) are below that and must remain single-line;
-   raise them to 44 and 40 if they can wrap. `bodyLarge` stays 18; the scale
-   collapses observed sizes onto these roles.
+   the target. Multi-line text must also meet the font's natural box; Noto
+   Sans and Noto Serif are 1.362× the font size (ascent 1.069, descent 0.293),
+   and SBL is 1.25× (ascent 0.871, descent 0.379). All roles now clear the
+   Noto natural box. Arabic fallback faces are taller still (Noto Sans Arabic
+   2.112×, Noto Naskh Arabic 1.703×); verify rendered lines do not clip when
+   styling Arabic fallback runs. `bodyLarge` stays 18; the scale collapses
+   observed sizes onto these roles.
 
-2. **`ThemeData` is the access channel; no typography `ThemeExtension`.**
-   The theme applies `sbl` and brightness colors to `TypeScale.textTheme`. The
-   app-bar title uses Material's default `titleLarge`; buttons use
-   `labelLarge`. Every slot is populated, so unstyled text inherits an
-   intentional role.
+2. **`ThemeData` owns UI typography; a `ScriptureTypography` extension sets
+   the scripture and Hebrew/Greek faces.** The theme applies `Noto Sans` with
+   the `Noto Sans Arabic` fallback and brightness colors to
+   `TypeScale.textTheme`; the app-bar title uses Material's default
+   `titleLarge`, and buttons use `labelLarge`. The same scale also needs two
+   other faces that cannot coexist with the UI face in one `TextTheme`, so
+   both themes register a `ScriptureTypography` extension derived from
+   `TypeScale.textTheme`: `hebrewGreek` applies `sbl` with no fallback, and
+   `bible` applies `Noto Serif` with the `Noto Naskh Arabic` fallback. Same
+   roles, sizes, and weights; only the face swaps. Read them through
+   `context.scriptureTypography`. Every slot is populated, so unstyled text
+   inherits an intentional role.
 
 3. **User scaling preserves the role and overrides only size.** Call
    `TypeScale.scaled` with a per-surface scale, or `TypeScale.atSize` with a
@@ -99,16 +108,24 @@ migration evidence and sequence are in the
 
 # Implementation Notes
 
-- Read roles from `Theme.of(context).textTheme`; do not construct them.
+- Read UI roles from `Theme.of(context).textTheme`; do not construct them.
+- Use `context.scriptureTypography.bible` for scripture and
+  `context.scriptureTypography.hebrewGreek` for Hebrew/Greek. The keyboard and
+  reading word popup keep their literal `'sbl'`.
 - Use `TypeScale.scaled`/`atSize` for user-controlled text, including
   `TextPainter`/`TextSpan` paths.
+- The bundled Noto families are variable TTFs registered without weight
+  entries, so `fontWeight` drives the `wght` axis. Noto Naskh Arabic stands in
+  for the scripture Arabic fallback because no Noto Serif Arabic exists
+  upstream.
 
 # Alternatives
 
 - **Inline sizes only:** leaves no single source and repeats values per
   surface.
-- **A typography `ThemeExtension`:** `TextTheme` already has a slot for every
-  role; extensions are reserved for families with no native slot.
+- **A typography extension for the default UI face:** `TextTheme` already has
+  a slot for every role; `ScriptureTypography` exists only to hold the
+  alternative faces that cannot coexist with the UI face in one `TextTheme`.
 - **Bake user sizes into `ThemeData`:** rebuilds on zoom, couples unrelated
   surfaces, and cannot express per-surface scales.
 - **One global scripture size:** removes the per-surface settings.
@@ -126,4 +143,5 @@ migration evidence and sequence are in the
 - [Design Token Mechanism](2026-11-27-design-token-mechanism.md)
 - [Shared Design Foundation](2026-11-27-shared-design-foundation.md)
 - [Design system plan](../plans/design-system-plan.md)
-- `lib/design/typography.dart`, `lib/design/theme.dart`
+- `lib/design/typography.dart`, `lib/design/scripture_typography.dart`,
+  `lib/design/theme.dart`

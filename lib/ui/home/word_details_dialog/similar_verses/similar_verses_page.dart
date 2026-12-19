@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
@@ -87,7 +88,10 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
           valueListenable: manager.rootNotifier,
           builder: (context, root, child) {
             if (root == null) return const SizedBox();
-            return Text(root);
+            return Text(
+              root,
+              style: context.scriptureTypography.hebrewGreek.titleLarge,
+            );
           },
         ),
         actions: [

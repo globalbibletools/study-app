@@ -52,6 +52,18 @@ flutter:
     - family: sbl
       fonts:
         - asset: assets/fonts/sbl_blit.ttf
+    - family: Noto Sans
+      fonts:
+        - asset: assets/fonts/NotoSans.ttf
+    - family: Noto Serif
+      fonts:
+        - asset: assets/fonts/NotoSerif.ttf
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic.ttf
+    - family: Noto Naskh Arabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic.ttf
   assets:
     - assets/databases/
     - assets/images/logo.png

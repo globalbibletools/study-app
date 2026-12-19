@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
@@ -209,6 +210,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: lightTheme,
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
@@ -356,6 +358,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: lightTheme,
           localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,

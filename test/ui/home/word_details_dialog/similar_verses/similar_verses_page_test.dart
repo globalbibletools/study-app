@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
@@ -186,7 +187,8 @@ void main() {
 
   testWidgets('renders root title and table rows icon button', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
+        theme: lightTheme,
         localizationsDelegates: [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -208,6 +210,7 @@ void main() {
   testWidgets('tapping reference jumps context on HomeManager', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -274,6 +277,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        theme: lightTheme,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,

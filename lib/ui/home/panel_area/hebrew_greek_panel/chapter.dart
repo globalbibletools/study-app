@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -187,6 +188,8 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
               builder: (context, _) {
                 final theme = Theme.of(context);
                 final textTheme = theme.textTheme;
+                final hebrewGreekTheme =
+                    context.scriptureTypography.hebrewGreek;
                 final flashedReference = widget.flashHighlightNotifier.value;
                 final audioReference = widget.audioHighlightNotifier.value;
                 int? verseToHighlight;
@@ -224,7 +227,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                   textDirection: manager.isRtl(widget.bookId)
                       ? TextDirection.rtl
                       : TextDirection.ltr,
-                  textStyle: textTheme.headlineSmall!.copyWith(
+                  textStyle: hebrewGreekTheme.headlineSmall!.copyWith(
                     fontSize: widget.fontSize,
                   ),
                   verseNumberStyle: textTheme.bodyMedium!.copyWith(
