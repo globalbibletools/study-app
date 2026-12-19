@@ -128,6 +128,8 @@
     "dailyGoalNotSet": "الهدف اليومي: غير معين",
     "minutes": "دقائق",
     "verses": "آيات",
+    "decrease": "تقليل",
+    "increase": "زيادة",
     "minutesShort": "د",
     "versesShort": "آ",
     "dailyGoalReached": "تم تحقيق الهدف اليومي",

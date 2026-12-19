@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/design/elements/Button.dart';
+import 'package:gbt/design/elements/NumberInput.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
-import 'package:gbt/reading_plan/ui/number_stepper.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -381,12 +381,12 @@ class _AddManualSessionDialogState extends State<_AddManualSessionDialog> {
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                NumberStepper(
+                NumberInput(
                   key: const ValueKey('manualMinutesStepper'),
-                  keyPrefix: 'manual-minutes',
-                  initialValue: _minutes,
+                  value: _minutes,
                   minValue: 0,
-                  allowDecimal: true,
+                  precision: 1,
+                  enableStepper: true,
                   onChanged: _setMinutes,
                 ),
                 Text(l10n.minutes, style: labelStyle),
@@ -396,11 +396,11 @@ class _AddManualSessionDialogState extends State<_AddManualSessionDialog> {
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                NumberStepper(
+                NumberInput(
                   key: const ValueKey('manualVersesStepper'),
-                  keyPrefix: 'manual-verses',
-                  initialValue: _verses,
+                  value: _verses,
                   minValue: 0,
+                  enableStepper: true,
                   onChanged: _setVerses,
                 ),
                 Text(l10n.verses, style: labelStyle),

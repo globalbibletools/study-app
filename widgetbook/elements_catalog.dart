@@ -1,5 +1,6 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
+import 'package:gbt/design/elements/NumberInput.dart';
 import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:material_ui/material_ui.dart';
@@ -110,6 +111,96 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
               if (value == null) return;
               setState(() => _selected = value);
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _NumberLeadingIconOption { none, calendar, clock }
+
+extension on _NumberLeadingIconOption {
+  String get label => switch (this) {
+    _NumberLeadingIconOption.none => 'None',
+    _NumberLeadingIconOption.calendar => 'Calendar',
+    _NumberLeadingIconOption.clock => 'Clock',
+  };
+
+  IconData? get icon => switch (this) {
+    _NumberLeadingIconOption.none => null,
+    _NumberLeadingIconOption.calendar => Icons.calendar_today_outlined,
+    _NumberLeadingIconOption.clock => Icons.schedule,
+  };
+}
+
+class NumberInputCatalog extends StatefulWidget {
+  const NumberInputCatalog({super.key});
+
+  @override
+  State<NumberInputCatalog> createState() => _NumberInputCatalogState();
+}
+
+class _NumberInputCatalogState extends State<NumberInputCatalog> {
+  num _value = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final enableStepper = context.knobs.boolean(
+      label: 'Stepper',
+      initialValue: true,
+    );
+    final isExpanded = context.knobs.boolean(
+      label: 'Expanded',
+      initialValue: false,
+    );
+    final leadingIconOption = context.knobs.object
+        .dropdown<_NumberLeadingIconOption>(
+          label: 'Leading icon',
+          options: _NumberLeadingIconOption.values,
+          initialOption: _NumberLeadingIconOption.none,
+          labelBuilder: (option) => option.label,
+        );
+    final precision = context.knobs.int.slider(
+      label: 'Precision',
+      initialValue: 0,
+      min: 0,
+      max: 2,
+    );
+    final minValue = context.knobs.int.slider(
+      label: 'Min',
+      initialValue: 0,
+      min: 0,
+      max: 20,
+    );
+    final maxValue = context.knobs.int.slider(
+      label: 'Max',
+      initialValue: 50,
+      min: 20,
+      max: 100,
+    );
+    final step = context.knobs.int.slider(
+      label: 'Step',
+      initialValue: 1,
+      min: 1,
+      max: 5,
+    );
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: NumberInput(
+            value: _value,
+            enableStepper: enableStepper,
+            isExpanded: isExpanded,
+            minValue: minValue,
+            maxValue: maxValue,
+            step: step,
+            precision: precision,
+            leadingIcon: leadingIconOption.icon,
+            onChanged: (value) => setState(() => _value = value),
           ),
         ),
       ),

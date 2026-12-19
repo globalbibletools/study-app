@@ -528,6 +528,14 @@
   "@verses": {
     "description": "verses"
   },
+  "decrease": "Decrease",
+  "@decrease": {
+    "description": "Accessible label for the button that decreases a number input"
+  },
+  "increase": "Increase",
+  "@increase": {
+    "description": "Accessible label for the button that increases a number input"
+  },
   "minutesShort": "min",
   "@minutesShort": {
     "description": "Minutes Abreviation"

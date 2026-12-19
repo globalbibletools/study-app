@@ -128,6 +128,8 @@
     "dailyGoalNotSet": "Objetivo diario: no establecido",
     "minutes": "minutos",
     "verses": "versículos",
+    "decrease": "Disminuir",
+    "increase": "Aumentar",
     "minutesShort": "min",
     "versesShort": "v",
     "dailyGoalReached": "Objetivo diario alcanzado",
