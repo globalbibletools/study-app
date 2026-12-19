@@ -63,11 +63,11 @@ class DropdownInput<T> extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
-          spacing: Spacing.sm,
+          spacing: Spacing.xs,
           children: [
             if (leading != null)
               IconTheme(
-                data: IconThemeData(color: colorScheme.primary),
+                data: InputStyle.leadingIconStyle(context),
                 child: leading,
               ),
             if (isExpanded) Expanded(child: dropdown) else dropdown,

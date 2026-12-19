@@ -41,13 +41,18 @@ void main() {
     );
     expect(find.byKey(const Key('leading-icon')), findsOneWidget);
     expect(
+      tester.getSize(find.byKey(const Key('leading-icon'))),
+      const Size(24, 24),
+    );
+    expect(
       tester.getCenter(find.byKey(const Key('leading-icon'))).dx,
       lessThan(tester.getTopLeft(find.text('Alpha')).dx),
     );
-    expect(
-      IconTheme.of(tester.element(find.byKey(const Key('leading-icon')))).color,
-      lightTheme.colorScheme.primary,
+    final iconTheme = IconTheme.of(
+      tester.element(find.byKey(const Key('leading-icon'))),
     );
+    expect(iconTheme.color, lightTheme.colorScheme.primary);
+    expect(iconTheme.size, 24);
   });
 
   testWidgets(
