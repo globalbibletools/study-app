@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/logging/log_exporter.dart';
@@ -18,10 +19,10 @@ class ExportLogsButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
-      child: OutlinedButton.icon(
+      child: Button.outlined(
+        text: l10n.exportLogs,
+        icon: Icons.archive_outlined,
         onPressed: () => _exportLogs(context),
-        icon: const Icon(Icons.archive_outlined),
-        label: Text(l10n.exportLogs),
       ),
     );
   }

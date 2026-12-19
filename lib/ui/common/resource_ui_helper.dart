@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -117,12 +118,12 @@ class ResourceDownloadPromptDialog extends StatelessWidget {
     return AlertDialog(
       content: Text(l10n.downloadResourcesMessage),
       actions: [
-        TextButton(
-          child: Text(l10n.cancel),
+        Button.ghost(
+          text: l10n.cancel,
           onPressed: () => Navigator.pop(context, false),
         ),
-        FilledButton(
-          child: Text(l10n.download),
+        Button.filled(
+          text: l10n.download,
           onPressed: () => Navigator.pop(context, true),
         ),
       ],

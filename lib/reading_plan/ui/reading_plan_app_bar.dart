@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ReadingPlanAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -39,9 +40,9 @@ class ReadingPlanAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleTextStyle: baseTitleStyle,
       leading: onBack == null
           ? null
-          : IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          : Button.icon(
+              icon: Icons.arrow_back,
+              text: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: onBack,
             ),
       title: title,

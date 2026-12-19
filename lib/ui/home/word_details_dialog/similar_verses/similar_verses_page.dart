@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -95,9 +96,9 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.table_rows_outlined),
-            tooltip: l10n.parallelTranslations,
+          Button.icon(
+            icon: Icons.table_rows_outlined,
+            text: l10n.parallelTranslations,
             onPressed: () => showParallelTranslationsSheet(
               context,
               onChanged: () => manager.reloadParallelVerses(),

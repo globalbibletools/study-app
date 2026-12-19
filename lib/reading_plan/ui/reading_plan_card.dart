@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
@@ -164,15 +165,10 @@ class ReadingPlanCard extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          style: IconButton.styleFrom(
-            padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
+        Button.icon(
+          icon: Icons.edit_outlined,
+          text: l10n.edit,
           onPressed: onEdit,
-          tooltip: l10n.edit,
-          icon: const Icon(Icons.edit_outlined),
         ),
       ],
     );

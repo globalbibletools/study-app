@@ -1,6 +1,7 @@
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/services/resources/resource.dart';
@@ -67,9 +68,8 @@ class BottomAudioPlayer extends StatelessWidget {
                               : null,
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        visualDensity: VisualDensity.compact,
+                      Button.icon(
+                        icon: Icons.close,
                         onPressed: viewModel.close,
                       ),
                     ],

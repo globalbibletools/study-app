@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/ui/confetti_view.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
@@ -144,7 +145,6 @@ class _ContinueReadingPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primaryColor = theme.colorScheme.primary;
     final surfaceColor = theme.colorScheme.surface;
     final l10n = AppLocalizations.of(context)!;
 
@@ -177,16 +177,18 @@ class _ContinueReadingPrompt extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(onPressed: onNo, child: Text(l10n.no)),
+                  child: Button.outlined(
+                    text: l10n.no,
+                    isExpanded: true,
+                    onPressed: onNo,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
+                  child: Button.filled(
+                    text: l10n.yes,
+                    isExpanded: true,
                     onPressed: onYes,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: primaryColor,
-                    ),
-                    child: Text(l10n.yes),
                   ),
                 ),
               ],

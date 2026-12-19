@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -139,9 +140,9 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
                 ),
               ),
               const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: l10n.close,
+              Button.icon(
+                icon: Icons.close,
+                text: l10n.close,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
@@ -190,9 +191,9 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
                             )
                           : null,
                       secondary: !isInstalled
-                          ? IconButton(
-                              icon: const Icon(Icons.download),
-                              tooltip: l10n.download,
+                          ? Button.icon(
+                              icon: Icons.download,
+                              text: l10n.download,
                               onPressed: () => _toggleBible(resource),
                             )
                           : null,

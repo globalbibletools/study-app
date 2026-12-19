@@ -1,6 +1,7 @@
 import 'package:gbt/changelog/changelog_entry.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/changelog/changelog_view.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -58,13 +59,13 @@ class ChangelogDialog extends StatelessWidget {
       ),
       content: Text(entry.summary!),
       actions: [
-        TextButton(
+        Button.ghost(
+          text: l10n.dismiss,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.dismiss),
         ),
-        FilledButton(
+        Button.filled(
+          text: l10n.readChangelog,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.readChangelog),
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
@@ -117,10 +118,10 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
       title: Text(_formatDate(viewModel.date)),
       onBack: () => Navigator.of(context).pop(),
       actions: [
-        IconButton(
+        Button.icon(
           key: const ValueKey('addManualSessionButton'),
-          icon: const Icon(Icons.add),
-          tooltip: AppLocalizations.of(context)!.addManualSession,
+          icon: Icons.add,
+          text: AppLocalizations.of(context)!.addManualSession,
           onPressed: _showAddManualSessionDialog,
         ),
       ],
@@ -374,7 +375,6 @@ class _AddManualSessionDialogState extends State<_AddManualSessionDialog> {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     const labelStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500);
-    const actionStyle = TextStyle(fontWeight: FontWeight.bold);
 
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
@@ -427,15 +427,15 @@ class _AddManualSessionDialogState extends State<_AddManualSessionDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        Button.ghost(
           key: const ValueKey('manualSessionCancel'),
+          text: l10n.cancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel, style: actionStyle),
         ),
-        FilledButton(
+        Button.filled(
           key: const ValueKey('manualSessionSubmit'),
+          text: l10n.addSession,
           onPressed: _submit,
-          child: Text(l10n.addSession, style: actionStyle),
         ),
       ],
     );

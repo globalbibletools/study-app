@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:gbt/design/scripture_typography.dart';
@@ -176,8 +177,8 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
-          icon: Icon(Icons.list, color: iconColor),
+        Button.icon(
+          icon: Icons.list,
           onPressed: () {
             Navigator.push(
               context,
@@ -227,9 +228,9 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
       child: SizedBox(
         width: 48,
         height: 48,
-        child: IconButton(
+        child: Button.icon(
+          icon: Icons.close,
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close),
         ),
       ),
     );

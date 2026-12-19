@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
@@ -45,10 +46,10 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
               title: Text(l10n.readingPlans),
               onBack: () => Navigator.of(context).maybePop(),
               actions: [
-                IconButton(
+                Button.icon(
                   key: const ValueKey('openBackupRestoreButton'),
-                  icon: const Icon(Icons.save_alt),
-                  tooltip: l10n.backupRestore,
+                  icon: Icons.save_alt,
+                  text: l10n.backupRestore,
                   onPressed: _openBackupRestore,
                 ),
               ],
@@ -102,15 +103,10 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
 
   Widget _createNewPlanButton() {
     final l10n = AppLocalizations.of(context)!;
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: () => _createNewPlan(l10n.defaultReadingPlanName),
-        child: Text(
-          l10n.createNewPlan,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+    return Button.filled(
+      text: l10n.createNewPlan,
+      isExpanded: true,
+      onPressed: () => _createNewPlan(l10n.defaultReadingPlanName),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
@@ -131,10 +132,10 @@ class _EditBookListPanelState extends State<EditBookListPanel> {
       title: Text(l10n.customizeBooks),
       onBack: _cancel,
       actions: [
-        IconButton(
+        Button.icon(
           key: const Key('clear-books'),
-          icon: const Icon(Icons.clear_all),
-          tooltip: l10n.clearBooks,
+          icon: Icons.clear_all,
+          text: l10n.clearBooks,
           onPressed: viewModel.clearBooks,
         ),
       ],
@@ -216,20 +217,7 @@ class _EditBookListPanelState extends State<EditBookListPanel> {
         spacing: 8,
         children: [
           Expanded(child: _addBookDropdown(l10n)),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            onPressed: _save,
-            child: Text(
-              l10n.save,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
+          Button.filled(text: l10n.save, onPressed: _save),
         ],
       ),
     );

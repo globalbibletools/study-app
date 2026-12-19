@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -208,10 +209,10 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
             },
           ),
         ),
-        IconButton(
+        Button.icon(
           key: const Key('edit-book-list'),
-          icon: const Icon(Icons.edit_outlined),
-          tooltip: AppLocalizations.of(context)!.editOrder,
+          icon: Icons.edit_outlined,
+          text: AppLocalizations.of(context)!.editOrder,
           onPressed: _openBookListEditor,
         ),
       ],
@@ -315,17 +316,12 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   Widget _addPlanButton() {
     final canSubmit = viewModel.canSubmit;
 
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: canSubmit ? _handleAddPlan : null,
-        child: Text(
-          viewModel.isExisting
-              ? AppLocalizations.of(context)!.updateReadingPlan
-              : AppLocalizations.of(context)!.addReadingPlan,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+    return Button.filled(
+      text: viewModel.isExisting
+          ? AppLocalizations.of(context)!.updateReadingPlan
+          : AppLocalizations.of(context)!.addReadingPlan,
+      isExpanded: true,
+      onPressed: canSubmit ? _handleAddPlan : null,
     );
   }
 

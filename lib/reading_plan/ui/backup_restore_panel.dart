@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
@@ -236,13 +237,13 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
         title: Text(title),
         content: Text(content),
         actions: [
-          TextButton(
+          Button.ghost(
+            text: l10n.cancel,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
           ),
-          FilledButton(
+          Button.filled(
+            text: actionLabel,
             onPressed: () => Navigator.pop(context, true),
-            child: Text(actionLabel),
           ),
         ],
       ),
