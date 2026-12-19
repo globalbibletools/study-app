@@ -108,7 +108,9 @@ class Button extends StatelessWidget {
     final labelStyle = isCompact
         ? theme.textTheme.labelMedium!
         : theme.textTheme.labelLarge!;
-    final disabledBackground = colorScheme.onSurface.withValues(alpha: 0.12);
+    final disabledBackground = isIconButton
+        ? Colors.transparent
+        : colorScheme.onSurface.withValues(alpha: 0.12);
     final disabledForeground = colorScheme.onSurface.withValues(alpha: 0.38);
 
     final double buttonHeight;

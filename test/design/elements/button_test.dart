@@ -109,6 +109,9 @@ void main() {
       final enabledForeground = entry.key == 'filled'
           ? colorScheme.onPrimary
           : colorScheme.primary;
+      final expectedDisabledBackground = entry.key == 'icon'
+          ? Colors.transparent
+          : disabledBackground;
 
       expect(
         enabledStyle.backgroundColor!.resolve({}),
@@ -122,7 +125,7 @@ void main() {
       );
       expect(
         enabledStyle.backgroundColor!.resolve({WidgetState.disabled}),
-        disabledBackground,
+        expectedDisabledBackground,
         reason: entry.key,
       );
       expect(
@@ -143,7 +146,7 @@ void main() {
       final disabledStyle = entry.value.$2();
       expect(
         disabledStyle.backgroundColor!.resolve({WidgetState.disabled}),
-        disabledBackground,
+        expectedDisabledBackground,
         reason: '${entry.key} disabled background',
       );
       expect(
