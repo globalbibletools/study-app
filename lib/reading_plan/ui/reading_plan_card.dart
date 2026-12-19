@@ -123,7 +123,7 @@ class ReadingPlanCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
       ],
@@ -135,7 +135,7 @@ class ReadingPlanCard extends StatelessWidget {
       text: plan.planName,
       icon: Icons.chevron_right,
       iconAlignment: IconAlignment.end,
-      textStyle: const TextStyle(fontSize: 20),
+      textStyle: Theme.of(context).textTheme.titleMedium,
       onPressed: onOpenDetails,
     );
   }
@@ -169,12 +169,12 @@ class ReadingPlanCard extends StatelessWidget {
           percent: progress,
           size: 32,
           strokeWidth: 4,
-          fontSize: 9,
+          textStyle: Theme.of(context).textTheme.labelSmall,
         ),
         Flexible(
           child: Text(
             '${plan.versesRead}/${plan.totalVerses} ${l10n.verses}',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
       ],

@@ -56,7 +56,7 @@ class CalendarView extends StatelessWidget {
         Button.icon(icon: Icons.chevron_left, onPressed: onPreviousMonth),
         Text(
           MaterialLocalizations.of(context).formatMonthYear(month),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         Button.icon(icon: Icons.chevron_right, onPressed: onNextMonth),
       ],
@@ -104,12 +104,9 @@ class CalendarView extends StatelessWidget {
               left: 0,
               child: Text(
                 '$day',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.0,
-                  fontWeight: FontWeight.w600,
-                  color: foreground,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelMedium?.copyWith(color: foreground),
               ),
             ),
             if (hasSession && goalReached)
@@ -129,12 +126,9 @@ class CalendarView extends StatelessWidget {
                 right: 0,
                 child: Text(
                   '${(fraction * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.0,
-                    fontWeight: FontWeight.w700,
-                    color: foreground,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: foreground),
                 ),
               ),
           ],

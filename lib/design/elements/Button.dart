@@ -171,7 +171,6 @@ class Button extends StatelessWidget {
         ? labelStyle
               .merge(textStyle)
               .copyWith(
-                fontWeight: FontWeight.w600,
                 color: onPressed == null
                     ? disabledForeground
                     : colorScheme.primary,

@@ -8,17 +8,19 @@ class ProgressCircle extends StatelessWidget {
     required this.percent,
     this.size = defaultSize,
     this.strokeWidth = 6,
-    this.fontSize = 16,
+    this.textStyle,
   });
 
   final double percent;
   final double size;
   final double strokeWidth;
-  final double fontSize;
+  final TextStyle? textStyle;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final labelStyle = textStyle ?? theme.textTheme.labelLarge;
     final normalizedPercent = percent.clamp(0.0, 1.0);
     return SizedBox(
       width: size,
@@ -43,10 +45,7 @@ class ProgressCircle extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 '${(normalizedPercent * 100).round()}%',
-                style: TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: labelStyle,
               ),
             ),
           ),

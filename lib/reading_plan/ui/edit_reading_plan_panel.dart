@@ -174,13 +174,11 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Widget _sectionLabel(String label) {
+    final theme = Theme.of(context);
     return Text(
       label,
-      style: TextStyle(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontWeight: FontWeight.w600,
-        fontSize: 12,
-        letterSpacing: 0.8,
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
   }
@@ -252,10 +250,7 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
           onChanged: (value) => viewModel.setGoalValue(value.round()),
         ),
         _goalTypeDropdown(l10n),
-        Text(
-          l10n.perDay,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-        ),
+        Text(l10n.perDay, style: Theme.of(context).textTheme.bodyMedium),
       ],
     );
   }
@@ -304,7 +299,7 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
         Flexible(
           child: Text(
             '${l10n.daysCount(viewModel.estimatedDays)} ($date)',
-            style: const TextStyle(fontSize: 16),
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
       ],

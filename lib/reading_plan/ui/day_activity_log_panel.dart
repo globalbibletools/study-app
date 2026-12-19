@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/design/elements/Button.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
@@ -176,11 +177,7 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
 
   Widget _sessionCard(SessionActivity session) {
     final l10n = AppLocalizations.of(context)!;
-    final style = TextStyle(
-      fontSize: 15,
-      color: Theme.of(context).colorScheme.onSurface,
-      fontWeight: FontWeight.bold,
-    );
+    final statsStyle = Theme.of(context).textTheme.labelLarge;
     final references = _references(viewModel.referencesFor(session));
     final description = session.isManual
         ? l10n.manuallyAdded
@@ -201,13 +198,13 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
         children: [
           Row(
             children: [
-              Expanded(child: _sessionLabel(session, style)),
+              Expanded(child: _sessionLabel(session)),
               const SizedBox(width: 8),
               Text(
                 "${_formatMinutes(viewModel.minutesFor(session))} "
                 "${l10n.minutesShort} • "
                 "${session.verses} ${l10n.verses}",
-                style: style,
+                style: statsStyle,
                 textAlign: TextAlign.end,
               ),
             ],
@@ -218,7 +215,7 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
     );
   }
 
-  Widget _sessionLabel(SessionActivity session, TextStyle style) {
+  Widget _sessionLabel(SessionActivity session) {
     final l10n = AppLocalizations.of(context)!;
 
     return Row(
@@ -227,7 +224,7 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
         Flexible(
           child: Text(
             _formatTime(session.startTime),
-            style: style,
+            style: Theme.of(context).textTheme.titleSmall,
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -248,11 +245,9 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
 
   Widget _totals() {
     final l10n = AppLocalizations.of(context)!;
-    final style = TextStyle(
-      fontSize: 18,
-      color: Theme.of(context).colorScheme.onSurface,
-      fontWeight: FontWeight.bold,
-    );
+    final style = Theme.of(
+      context,
+    ).textTheme.bodyLarge?.copyWith(fontWeight: TypeScale.bold);
 
     return Text(
       "${_formatMinutes(viewModel.totalMinutes)} ${l10n.minutesShort} • "
@@ -362,8 +357,9 @@ class _AddManualSessionDialogState extends State<_AddManualSessionDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
-    const labelStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final labelStyle = theme.textTheme.bodyMedium;
 
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
@@ -411,7 +407,12 @@ class _AddManualSessionDialogState extends State<_AddManualSessionDialog> {
               ],
             ),
             if (_error != null)
-              Text(_error!, style: TextStyle(color: colorScheme.error)),
+              Text(
+                _error!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.error,
+                ),
+              ),
           ],
         ),
       ),

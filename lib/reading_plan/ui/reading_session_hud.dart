@@ -181,18 +181,19 @@ class _ProgressContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final backgroundColor = theme.scaffoldBackgroundColor;
+    final primaryColor = theme.colorScheme.primary;
+    final valueStyle = theme.textTheme.labelLarge?.copyWith(
+      color: primaryColor,
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       color: backgroundColor,
       child: Row(
         children: [
-          Text(
-            progressText,
-            style: TextStyle(color: primaryColor, fontWeight: FontWeight.w600),
-          ),
+          Text(progressText, style: valueStyle),
           const SizedBox(width: 12),
           Expanded(
             child: ClipRRect(
@@ -206,10 +207,7 @@ class _ProgressContainer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            goalText,
-            style: TextStyle(color: primaryColor, fontWeight: FontWeight.w600),
-          ),
+          Text(goalText, style: valueStyle),
           const SizedBox(width: 12),
           _GoalProgressToggleButton(
             label: l10n.hide.toUpperCase(),
@@ -254,11 +252,9 @@ class _GoalProgressToggleButton extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: primaryColor,
-                fontWeight: FontWeight.w600,
-                height: 1.0,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: primaryColor),
             ),
             const SizedBox(width: 2),
             Icon(icon, color: primaryColor, size: 22),

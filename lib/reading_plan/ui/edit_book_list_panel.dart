@@ -189,10 +189,7 @@ class _EditBookListPanelState extends State<EditBookListPanel> {
               bookNameFromId(context, bookId),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
           Button.icon(
