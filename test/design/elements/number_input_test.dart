@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/elements/NumberInput.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/design/input_style.dart';
+import 'package:gbt/design/spacing.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
@@ -12,17 +13,12 @@ void main() {
     Widget child, {
     double textScale = 1.0,
     Locale locale = const Locale('en'),
-    bool withLocalizations = false,
   }) {
     return MaterialApp(
       theme: lightTheme,
       locale: locale,
-      supportedLocales: withLocalizations
-          ? AppLocalizations.supportedLocales
-          : const [Locale('en')],
-      localizationsDelegates: withLocalizations
-          ? appLocalizationsDelegates
-          : null,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(
@@ -72,15 +68,21 @@ void main() {
   }
 
   BoxDecoration decorationOf(WidgetTester tester) {
-    final container = tester.widget<Container>(
+    final box = tester.widget<DecoratedBox>(
       find
           .descendant(
             of: find.byType(NumberInput),
-            matching: find.byType(Container),
+            matching: find.byType(DecoratedBox),
           )
           .first,
     );
-    return container.decoration! as BoxDecoration;
+    return box.decoration as BoxDecoration;
+  }
+
+  Rect buttonRect(WidgetTester tester, IconData icon) {
+    return tester.getRect(
+      find.ancestor(of: find.byIcon(icon), matching: find.byType(IconButton)),
+    );
   }
 
   Future<void> blur(WidgetTester tester) async {
@@ -193,6 +195,59 @@ void main() {
     );
   });
 
+  testWidgets('uses localized stepper labels', (tester) async {
+    await tester.pumpWidget(
+      wrap(controlled(enableStepper: true), locale: const Locale('fr')),
+    );
+
+    expect(find.byTooltip('Diminuer'), findsOneWidget);
+    expect(find.byTooltip('Augmenter'), findsOneWidget);
+  });
+
+  testWidgets('aligns text to the start', (tester) async {
+    await tester.pumpWidget(wrap(controlled()));
+
+    expect(fieldOf(tester).textAlign, TextAlign.start);
+  });
+
+  testWidgets('uses compact stepper spacing and edge padding', (tester) async {
+    await tester.pumpWidget(
+      wrap(controlled(initialValue: 10, enableStepper: true)),
+    );
+    final context = tester.element(find.byType(NumberInput));
+    final inputRect = tester.getRect(find.byType(NumberInput));
+    final fieldRect = tester.getRect(find.byType(TextField));
+    final minusRect = buttonRect(tester, Icons.remove);
+    final plusRect = buttonRect(tester, Icons.add);
+
+    expect(minusRect.left - fieldRect.right, closeTo(Spacing.sm, 0.1));
+    expect(plusRect.left - minusRect.right, closeTo(0, 0.1));
+    expect(inputRect.right - plusRect.right, closeTo(Spacing.xs, 0.1));
+    expect(
+      plusRect.top - inputRect.top,
+      closeTo((InputStyle.heightOf(context) - plusRect.height) / 2, 0.1),
+    );
+  });
+
+  testWidgets('does not shift content when focused', (tester) async {
+    await tester.pumpWidget(
+      wrap(controlled(enableStepper: true, leadingIcon: Icons.schedule)),
+    );
+    final iconBefore = tester.getRect(find.byIcon(Icons.schedule));
+    final minusBefore = buttonRect(tester, Icons.remove);
+    final plusBefore = buttonRect(tester, Icons.add);
+    final fieldBefore = tester.getRect(find.byType(TextField));
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+
+    expect(decorationOf(tester).border, isNotNull);
+    expect(tester.getRect(find.byIcon(Icons.schedule)), iconBefore);
+    expect(buttonRect(tester, Icons.remove), minusBefore);
+    expect(buttonRect(tester, Icons.add), plusBefore);
+    expect(tester.getRect(find.byType(TextField)), fieldBefore);
+  });
+
   testWidgets('formats values with precision and strips trailing zeros', (
     tester,
   ) async {
@@ -224,7 +279,6 @@ void main() {
           onChanged: changes.add,
         ),
         locale: const Locale('fr'),
-        withLocalizations: true,
       ),
     );
     expect(fieldOf(tester).controller!.text, '5,5');

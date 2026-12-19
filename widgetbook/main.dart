@@ -1,4 +1,6 @@
 import 'package:gbt/design/theme.dart';
+import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/l10n/localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 
@@ -74,6 +76,8 @@ void main() {
       ],
       appBuilder: (context, child) => MaterialApp(
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Material(child: child),
       ),
       addons: [

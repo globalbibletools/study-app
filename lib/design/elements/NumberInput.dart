@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/input_style.dart';
 import 'package:gbt/design/spacing.dart';
+import 'package:gbt/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -303,6 +304,7 @@ class _NumberInputState extends State<NumberInput> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final style = InputStyle.textStyle(context);
     final height = InputStyle.heightOf(context);
     final focused = _focusNode.hasFocus;
@@ -315,7 +317,7 @@ class _NumberInputState extends State<NumberInput> {
         decimal: widget.precision > 0,
         signed: widget.minValue != null && widget.minValue! < 0,
       ),
-      textAlign: TextAlign.center,
+      textAlign: TextAlign.start,
       textAlignVertical: TextAlignVertical.center,
       textInputAction: TextInputAction.done,
       maxLines: 1,
@@ -350,17 +352,16 @@ class _NumberInputState extends State<NumberInput> {
     final buttons = widget.enableStepper
         ? Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: Spacing.xs,
             children: [
               _stepButton(
                 icon: Icons.remove,
-                label: 'Decrease',
+                label: l10n.decrease,
                 height: height,
                 onPressed: () => _step(-1),
               ),
               _stepButton(
                 icon: Icons.add,
-                label: 'Increase',
+                label: l10n.increase,
                 height: height,
                 onPressed: () => _step(1),
               ),
@@ -370,8 +371,8 @@ class _NumberInputState extends State<NumberInput> {
 
     return SizedBox(
       height: height,
-      child: Container(
-        width: widget.isExpanded ? double.infinity : null,
+      width: widget.isExpanded ? double.infinity : null,
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: InputStyle.fillColor(context),
           borderRadius: borderRadius,
@@ -379,23 +380,32 @@ class _NumberInputState extends State<NumberInput> {
               ? Border.all(color: colorScheme.primary, width: 2)
               : null,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-        child: TextFieldTapRegion(
-          child: Row(
-            mainAxisSize: widget.isExpanded
-                ? MainAxisSize.max
-                : MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            spacing: Spacing.xs,
-            children: [
-              if (widget.leadingIcon != null)
-                IconTheme(
-                  data: InputStyle.leadingIconStyle(context),
-                  child: Icon(widget.leadingIcon),
-                ),
-              numberRegion,
-              ?buttons,
-            ],
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: Spacing.sm,
+            end: buttons != null ? Spacing.xs : Spacing.sm,
+          ),
+          child: TextFieldTapRegion(
+            child: Row(
+              mainAxisSize: widget.isExpanded
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (widget.leadingIcon != null) ...[
+                  IconTheme(
+                    data: InputStyle.leadingIconStyle(context),
+                    child: Icon(widget.leadingIcon),
+                  ),
+                  const SizedBox(width: Spacing.xs),
+                ],
+                numberRegion,
+                if (buttons != null) ...[
+                  const SizedBox(width: Spacing.sm),
+                  buttons,
+                ],
+              ],
+            ),
           ),
         ),
       ),
