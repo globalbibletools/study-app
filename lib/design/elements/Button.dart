@@ -4,7 +4,7 @@ import 'package:gbt/design/input_style.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _ButtonVariant { filled, outlined, ghost, text, icon }
+enum _ButtonVariant { filled, outlined, ghost, icon }
 
 class Button extends StatelessWidget {
   const Button.filled({
@@ -33,15 +33,6 @@ class Button extends StatelessWidget {
     this.isExpanded = false,
   }) : text = text,
        _variant = _ButtonVariant.ghost;
-
-  const Button.text({
-    super.key,
-    required String text,
-    this.icon,
-    this.onPressed,
-    this.isExpanded = false,
-  }) : text = text,
-       _variant = _ButtonVariant.text;
 
   const Button.icon({
     super.key,
@@ -91,7 +82,6 @@ class Button extends StatelessWidget {
     };
 
     final minimumWidth = switch (_variant) {
-      _ButtonVariant.text => 0.0,
       _ButtonVariant.icon => height,
       _ => 64.0,
     };
@@ -105,11 +95,7 @@ class Button extends StatelessWidget {
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: InputStyle.borderRadius()),
       ),
-      textStyle: WidgetStatePropertyAll(
-        _variant == _ButtonVariant.text
-            ? labelStyle.copyWith(decoration: TextDecoration.underline)
-            : labelStyle,
-      ),
+      textStyle: WidgetStatePropertyAll(labelStyle),
       padding: WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: padding, vertical: padding),
       ),
@@ -136,7 +122,7 @@ class Button extends StatelessWidget {
               style: style,
               child: _label(),
             ),
-            _ButtonVariant.ghost || _ButtonVariant.text => TextButton(
+            _ButtonVariant.ghost => TextButton(
               onPressed: onPressed,
               style: style,
               child: _label(),

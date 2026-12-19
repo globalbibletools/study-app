@@ -116,14 +116,13 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
   }
 }
 
-enum _ButtonType { filled, outlined, ghost, text, icon }
+enum _ButtonType { filled, outlined, ghost, icon }
 
 extension on _ButtonType {
   String get label => switch (this) {
     _ButtonType.filled => 'Filled',
     _ButtonType.outlined => 'Outlined',
     _ButtonType.ghost => 'Ghost',
-    _ButtonType.text => 'Text',
     _ButtonType.icon => 'Icon',
   };
 }
@@ -182,12 +181,6 @@ class ButtonCatalog extends StatelessWidget {
         onPressed: () {},
       ),
       _ButtonType.ghost => Button.ghost(
-        text: 'Click Me',
-        icon: icon,
-        isExpanded: expanded,
-        onPressed: () {},
-      ),
-      _ButtonType.text => Button.text(
         text: 'Click Me',
         icon: icon,
         isExpanded: expanded,

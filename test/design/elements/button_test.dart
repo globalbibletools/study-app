@@ -29,8 +29,6 @@ void main() {
         Button.outlined(key: key, text: 'Click Me', onPressed: onPressed),
     'ghost': ({onPressed}) =>
         Button.ghost(key: key, text: 'Click Me', onPressed: onPressed),
-    'text': ({onPressed}) =>
-        Button.text(key: key, text: 'Click Me', onPressed: onPressed),
     'icon': ({onPressed}) => Button.icon(
       key: key,
       icon: Icons.add,
@@ -78,10 +76,6 @@ void main() {
           ),
           'ghost': (
             variants['ghost']!,
-            () => tester.widget<TextButton>(find.byType(TextButton)).style!,
-          ),
-          'text': (
-            variants['text']!,
             () => tester.widget<TextButton>(find.byType(TextButton)).style!,
           ),
           'icon': (
@@ -144,21 +138,13 @@ void main() {
     }
   });
 
-  testWidgets('outlined has primary side and link is underlined', (
-    tester,
-  ) async {
+  testWidgets('outlined has primary side', (tester) async {
     await tester.pumpWidget(wrap(variants['outlined']!(onPressed: () {})));
     final outlined = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
     expect(
       outlined.style!.side!.resolve({}),
       BorderSide(color: lightTheme.colorScheme.primary),
     );
-
-    await tester.pumpWidget(wrap(variants['text']!(onPressed: () {})));
-    final link = tester.widget<TextButton>(find.byType(TextButton));
-    final linkStyle = link.style!.textStyle!.resolve({})!;
-    expect(linkStyle.decoration, TextDecoration.underline);
-    expect(linkStyle.fontWeight, FontWeight.w500);
   });
 
   testWidgets('disabled buttons are not interactive', (tester) async {
@@ -201,15 +187,6 @@ void main() {
       ),
     );
     expect(tester.getSize(find.byKey(key)).width, lessThan(300));
-  });
-
-  testWidgets('link variant allows a width narrower than regular buttons', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      wrap(Button.text(key: key, text: 'Go', onPressed: () {})),
-    );
-    expect(tester.getSize(find.byKey(key)).width, lessThan(64));
   });
 
   testWidgets('renders icons at 18px on text buttons', (tester) async {
