@@ -40,7 +40,9 @@ void main() {
 
   for (final scale in [1.0, 1.3]) {
     testWidgets('matches input height at text scale $scale', (tester) async {
-      for (final entry in variants.entries) {
+      for (final entry in variants.entries.where(
+        (entry) => entry.key != 'icon',
+      )) {
         await tester.pumpWidget(wrap(entry.value(onPressed: () {})));
 
         final context = tester.element(find.byKey(key));
@@ -52,6 +54,19 @@ void main() {
       }
     });
   }
+
+  testWidgets('icon button uses material default size at all text scales', (
+    tester,
+  ) async {
+    for (final scale in [1.0, 1.3]) {
+      await tester.pumpWidget(
+        wrap(variants['icon']!(onPressed: () {}), textScale: scale),
+      );
+
+      expect(tester.getSize(find.byKey(key)), const Size(40, 40));
+      expect(tester.getSize(find.byIcon(Icons.add)), const Size(24, 24));
+    }
+  });
 
   testWidgets('resolves variant and disabled colors from the color scheme', (
     tester,
@@ -233,7 +248,7 @@ void main() {
 
     expect(find.byType(IconButton), findsOneWidget);
     expect(find.byIcon(Icons.add), findsOneWidget);
-    expect(tester.getSize(find.byIcon(Icons.add)), const Size(18, 18));
+    expect(tester.getSize(find.byIcon(Icons.add)), const Size(24, 24));
     expect(find.byTooltip('Add item'), findsOneWidget);
     expect(
       tester.getSemantics(find.byType(IconButton)),

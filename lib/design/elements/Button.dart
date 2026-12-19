@@ -69,9 +69,11 @@ class Button extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isIconButton = _variant == _ButtonVariant.icon;
     final height = InputStyle.heightOf(context);
     final padding =
         (InputStyle.heightOf(context) - InputStyle.lineHeightOf(context)) / 2;
+    final iconSize = isIconButton ? 24.0 : 18.0;
     final disabledBackground = colorScheme.onSurface.withValues(alpha: 0.12);
     final disabledForeground = colorScheme.onSurface.withValues(alpha: 0.38);
     final labelStyle = Theme.of(context).textTheme.labelLarge!;
@@ -98,10 +100,8 @@ class Button extends StatelessWidget {
       disabled: disabledForeground,
     );
 
-    final minimumWidth = switch (_variant) {
-      _ButtonVariant.icon => height,
-      _ => 64.0,
-    };
+    final minimumWidth = isIconButton ? 40.0 : 64.0;
+    final minimumHeight = isIconButton ? 40.0 : height;
 
     final style = ButtonStyle(
       backgroundColor: backgroundColor,
@@ -114,19 +114,18 @@ class Button extends StatelessWidget {
       ),
       textStyle: WidgetStatePropertyAll(labelStyle),
       padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(
-          horizontal: _variant == _ButtonVariant.icon ? padding : padding * 2,
-          vertical: padding,
-        ),
+        isIconButton
+            ? EdgeInsets.all(Spacing.sm)
+            : EdgeInsets.symmetric(horizontal: padding * 2, vertical: padding),
       ),
-      minimumSize: WidgetStatePropertyAll(Size(minimumWidth, height)),
+      minimumSize: WidgetStatePropertyAll(Size(minimumWidth, minimumHeight)),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      iconSize: const WidgetStatePropertyAll(18),
+      iconSize: WidgetStatePropertyAll(iconSize),
     );
 
     final effectiveOnPressed = isLoading ? null : onPressed;
     final spinner = ExcludeSemantics(
-      child: Spinner(size: 18, color: enabledForeground),
+      child: Spinner(size: iconSize, color: enabledForeground),
     );
 
     final content = _variant == _ButtonVariant.icon
