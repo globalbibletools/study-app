@@ -456,6 +456,12 @@ void main() {
 
     final filled = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(filled.style!.textStyle!.resolve({}), labelMedium);
+    expect(
+      filled.style!.shape!.resolve({}),
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RadiusScale.sm),
+      ),
+    );
   });
 
   testWidgets('compact icon button uses 18px icon and 28px container', (

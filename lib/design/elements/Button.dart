@@ -2,6 +2,7 @@
 
 import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/input_style.dart';
+import 'package:gbt/design/radius_scale.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -187,7 +188,11 @@ class Button extends StatelessWidget {
       shape: WidgetStatePropertyAll(
         isLink
             ? const RoundedRectangleBorder()
-            : RoundedRectangleBorder(borderRadius: InputStyle.borderRadius()),
+            : RoundedRectangleBorder(
+                borderRadius: isCompact
+                    ? BorderRadius.circular(RadiusScale.sm)
+                    : InputStyle.borderRadius(),
+              ),
       ),
       textStyle: WidgetStatePropertyAll(linkTextStyle ?? labelStyle),
       padding: WidgetStatePropertyAll(
