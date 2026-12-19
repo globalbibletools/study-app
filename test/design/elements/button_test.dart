@@ -189,6 +189,18 @@ void main() {
     expect(tester.getSize(find.byKey(key)).width, lessThan(300));
   });
 
+  testWidgets('icon buttons use symmetrical padding', (tester) async {
+    await tester.pumpWidget(wrap(variants['icon']!(onPressed: () {})));
+    final iconButton = tester.widget<IconButton>(find.byType(IconButton));
+    final padding = iconButton.style!.padding!.resolve({})!;
+    expect(padding.horizontal, padding.vertical);
+
+    await tester.pumpWidget(wrap(variants['filled']!(onPressed: () {})));
+    final filled = tester.widget<FilledButton>(find.byType(FilledButton));
+    final filledPadding = filled.style!.padding!.resolve({})!;
+    expect(filledPadding.horizontal, filledPadding.vertical * 2);
+  });
+
   testWidgets('renders icons at 18px on text buttons', (tester) async {
     await tester.pumpWidget(
       wrap(
