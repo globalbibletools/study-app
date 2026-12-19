@@ -34,6 +34,15 @@ void main() {
               ],
             ),
             WidgetbookComponent(
+              name: 'Number input',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) => const NumberInputCatalog(),
+                ),
+              ],
+            ),
+            WidgetbookComponent(
               name: 'Button',
               useCases: [
                 WidgetbookUseCase(
