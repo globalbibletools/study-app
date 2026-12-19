@@ -1,5 +1,6 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -166,29 +167,52 @@ class ButtonCatalog extends StatelessWidget {
       label: 'Expanded',
       initialValue: false,
     );
+    final destructive = context.knobs.boolean(
+      label: 'Destructive',
+      initialValue: false,
+    );
+    final loading = context.knobs.boolean(
+      label: 'Loading',
+      initialValue: false,
+    );
+    final loadingText = context.knobs.string(
+      label: 'Loading text',
+      initialValue: 'Loading…',
+    );
 
     final button = switch (type) {
       _ButtonType.filled => Button.filled(
         text: 'Click Me',
         icon: icon,
         isExpanded: expanded,
+        isDestructive: destructive,
+        isLoading: loading,
+        loadingText: loadingText.isEmpty ? null : loadingText,
         onPressed: () {},
       ),
       _ButtonType.outlined => Button.outlined(
         text: 'Click Me',
         icon: icon,
         isExpanded: expanded,
+        isDestructive: destructive,
+        isLoading: loading,
+        loadingText: loadingText.isEmpty ? null : loadingText,
         onPressed: () {},
       ),
       _ButtonType.ghost => Button.ghost(
         text: 'Click Me',
         icon: icon,
         isExpanded: expanded,
+        isDestructive: destructive,
+        isLoading: loading,
+        loadingText: loadingText.isEmpty ? null : loadingText,
         onPressed: () {},
       ),
       _ButtonType.icon => Button.icon(
         icon: icon ?? Icons.add,
         text: 'Click Me',
+        isDestructive: destructive,
+        isLoading: loading,
         onPressed: () {},
       ),
     };
@@ -202,5 +226,14 @@ class ButtonCatalog extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class SpinnerCatalog extends StatelessWidget {
+  const SpinnerCatalog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: Spinner());
   }
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
@@ -68,14 +69,9 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
       appBar: AppBar(
         title: Text(l10n.downloads),
         actions: [
-          IconButton(
-            icon: _refreshing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh),
+          Button.icon(
+            icon: Icons.refresh,
+            isLoading: _refreshing,
             onPressed: _refreshing ? null : _refreshResources,
           ),
         ],

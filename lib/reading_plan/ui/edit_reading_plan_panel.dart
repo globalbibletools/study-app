@@ -132,12 +132,10 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
       onBack: () => Navigator.of(context).pop(),
       actions: [
         if (viewModel.isExisting)
-          IconButton(
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            tooltip: l10n.deleteReadingPlan,
+          Button.icon(
+            icon: Icons.delete_outline_rounded,
+            text: l10n.deleteReadingPlan,
+            isDestructive: true,
             onPressed: _confirmDelete,
           ),
       ],

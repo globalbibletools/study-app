@@ -1,5 +1,6 @@
 // ignore_for_file: file_names, prefer_initializing_formals
 
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/input_style.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,9 @@ class Button extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.isExpanded = false,
+    this.isDestructive = false,
+    this.isLoading = false,
+    this.loadingText,
   }) : text = text,
        _variant = _ButtonVariant.filled;
 
@@ -22,6 +26,9 @@ class Button extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.isExpanded = false,
+    this.isDestructive = false,
+    this.isLoading = false,
+    this.loadingText,
   }) : text = text,
        _variant = _ButtonVariant.outlined;
 
@@ -31,6 +38,9 @@ class Button extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.isExpanded = false,
+    this.isDestructive = false,
+    this.isLoading = false,
+    this.loadingText,
   }) : text = text,
        _variant = _ButtonVariant.ghost;
 
@@ -39,15 +49,21 @@ class Button extends StatelessWidget {
     required IconData icon,
     String? text,
     this.onPressed,
+    this.isDestructive = false,
+    this.isLoading = false,
   }) : icon = icon,
        text = text,
+       loadingText = null,
        isExpanded = false,
        _variant = _ButtonVariant.icon;
 
   final String? text;
+  final String? loadingText;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool isExpanded;
+  final bool isDestructive;
+  final bool isLoading;
   final _ButtonVariant _variant;
 
   @override
@@ -60,26 +76,27 @@ class Button extends StatelessWidget {
     final disabledForeground = colorScheme.onSurface.withValues(alpha: 0.38);
     final labelStyle = Theme.of(context).textTheme.labelLarge!;
 
-    final WidgetStateProperty<Color?> backgroundColor = switch (_variant) {
-      _ButtonVariant.filled => _stateColor(
-        enabled: colorScheme.primary,
-        disabled: disabledBackground,
-      ),
-      _ => _stateColor(
-        enabled: Colors.transparent,
-        disabled: disabledBackground,
-      ),
+    final enabledBackground = switch (_variant) {
+      _ButtonVariant.filled when isDestructive => colorScheme.error,
+      _ButtonVariant.filled => colorScheme.primary,
+      _ => Colors.transparent,
     };
-    final WidgetStateProperty<Color?> foregroundColor = switch (_variant) {
-      _ButtonVariant.filled => _stateColor(
-        enabled: colorScheme.onPrimary,
-        disabled: disabledForeground,
-      ),
-      _ => _stateColor(
-        enabled: colorScheme.primary,
-        disabled: disabledForeground,
-      ),
+    final enabledForeground = switch (_variant) {
+      _ButtonVariant.filled when isDestructive => colorScheme.onError,
+      _ButtonVariant.filled => colorScheme.onPrimary,
+      _ when isDestructive => colorScheme.error,
+      _ => colorScheme.primary,
     };
+    final accentColor = isDestructive ? colorScheme.error : colorScheme.primary;
+
+    final WidgetStateProperty<Color?> backgroundColor = _stateColor(
+      enabled: enabledBackground,
+      disabled: disabledBackground,
+    );
+    final WidgetStateProperty<Color?> foregroundColor = _stateColor(
+      enabled: enabledForeground,
+      disabled: disabledForeground,
+    );
 
     final minimumWidth = switch (_variant) {
       _ButtonVariant.icon => height,
@@ -90,7 +107,7 @@ class Button extends StatelessWidget {
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
       side: _variant == _ButtonVariant.outlined
-          ? WidgetStatePropertyAll(BorderSide(color: colorScheme.primary))
+          ? WidgetStatePropertyAll(BorderSide(color: accentColor))
           : null,
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: InputStyle.borderRadius()),
@@ -107,28 +124,33 @@ class Button extends StatelessWidget {
       iconSize: const WidgetStatePropertyAll(18),
     );
 
+    final effectiveOnPressed = isLoading ? null : onPressed;
+    final spinner = ExcludeSemantics(
+      child: Spinner(size: 18, color: enabledForeground),
+    );
+
     final content = _variant == _ButtonVariant.icon
         ? IconButton(
-            onPressed: onPressed,
+            onPressed: effectiveOnPressed,
             tooltip: text,
             style: style,
-            icon: Icon(icon),
+            icon: isLoading ? spinner : Icon(icon),
           )
         : switch (_variant) {
             _ButtonVariant.filled => FilledButton(
-              onPressed: onPressed,
+              onPressed: effectiveOnPressed,
               style: style,
-              child: _label(),
+              child: _label(spinner),
             ),
             _ButtonVariant.outlined => OutlinedButton(
-              onPressed: onPressed,
+              onPressed: effectiveOnPressed,
               style: style,
-              child: _label(),
+              child: _label(spinner),
             ),
             _ButtonVariant.ghost => TextButton(
-              onPressed: onPressed,
+              onPressed: effectiveOnPressed,
               style: style,
-              child: _label(),
+              child: _label(spinner),
             ),
             _ButtonVariant.icon => throw StateError('unreachable'),
           };
@@ -139,15 +161,18 @@ class Button extends StatelessWidget {
     return content;
   }
 
-  Widget _label() {
-    final label = Text(text!);
-    if (icon == null) {
+  Widget _label(Widget spinner) {
+    final label = Text(isLoading ? (loadingText ?? text!) : text!);
+    final Widget? leading = isLoading
+        ? spinner
+        : (icon == null ? null : Icon(icon));
+    if (leading == null) {
       return label;
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: Spacing.sm,
-      children: [Icon(icon), label],
+      children: [leading, label],
     );
   }
 
@@ -156,7 +181,9 @@ class Button extends StatelessWidget {
     required Color disabled,
   }) {
     return WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.disabled) ? disabled : enabled,
+      (states) => !isLoading && states.contains(WidgetState.disabled)
+          ? disabled
+          : enabled,
     );
   }
 }

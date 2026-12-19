@@ -19,12 +19,10 @@ class DeleteReadingPlanConfirmDialog extends StatelessWidget {
           text: l10n.cancel,
           onPressed: () => Navigator.of(context).pop(false),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
+        Button.ghost(
+          text: l10n.delete,
+          isDestructive: true,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.delete),
         ),
       ],
     );

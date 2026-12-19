@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/elements/Button.dart';
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/input_style.dart';
 import 'package:gbt/design/radius_scale.dart';
 import 'package:gbt/design/theme.dart';
@@ -248,5 +249,166 @@ void main() {
     await tester.tap(find.byType(IconButton));
     expect(tapped, isTrue);
     semantics.dispose();
+  });
+
+  testWidgets('destructive variants use error colors', (tester) async {
+    final colorScheme = lightTheme.colorScheme;
+
+    await tester.pumpWidget(
+      wrap(
+        Button.filled(
+          key: key,
+          text: 'Delete',
+          isDestructive: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    final filled = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(filled.style!.backgroundColor!.resolve({}), colorScheme.error);
+    expect(filled.style!.foregroundColor!.resolve({}), colorScheme.onError);
+
+    await tester.pumpWidget(
+      wrap(
+        Button.outlined(
+          key: key,
+          text: 'Delete',
+          isDestructive: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    final outlined = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+    expect(outlined.style!.foregroundColor!.resolve({}), colorScheme.error);
+    expect(
+      outlined.style!.side!.resolve({}),
+      BorderSide(color: colorScheme.error),
+    );
+
+    await tester.pumpWidget(
+      wrap(
+        Button.ghost(
+          key: key,
+          text: 'Delete',
+          isDestructive: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<TextButton>(find.byType(TextButton))
+          .style!
+          .foregroundColor!
+          .resolve({}),
+      colorScheme.error,
+    );
+
+    await tester.pumpWidget(
+      wrap(
+        Button.icon(
+          key: key,
+          icon: Icons.delete,
+          text: 'Delete',
+          isDestructive: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byType(IconButton))
+          .style!
+          .foregroundColor!
+          .resolve({}),
+      colorScheme.error,
+    );
+  });
+
+  testWidgets('loading state shows a spinner and disables interaction', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      wrap(
+        Button.filled(
+          key: key,
+          text: 'Save',
+          icon: Icons.save,
+          loadingText: 'Saving…',
+          isLoading: true,
+          onPressed: () => taps++,
+        ),
+      ),
+    );
+
+    expect(find.byType(Spinner), findsOneWidget);
+    expect(find.text('Saving…'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+    expect(find.byIcon(Icons.save), findsNothing);
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    final style = tester.widget<FilledButton>(find.byType(FilledButton)).style!;
+    expect(
+      style.backgroundColor!.resolve({WidgetState.disabled}),
+      lightTheme.colorScheme.primary,
+    );
+    expect(
+      style.foregroundColor!.resolve({WidgetState.disabled}),
+      lightTheme.colorScheme.onPrimary,
+    );
+
+    await tester.tap(find.byKey(key), warnIfMissed: false);
+    expect(taps, 0);
+  });
+
+  testWidgets('loading without loading text keeps the button label', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        Button.outlined(
+          key: key,
+          text: 'Save',
+          isLoading: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+
+    expect(find.byType(Spinner), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+  });
+
+  testWidgets('loading icon button replaces the icon with a spinner', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      wrap(
+        Button.icon(
+          key: key,
+          icon: Icons.add,
+          text: 'Add item',
+          isLoading: true,
+          onPressed: () => taps++,
+        ),
+      ),
+    );
+
+    expect(find.byType(Spinner), findsOneWidget);
+    expect(find.byIcon(Icons.add), findsNothing);
+    expect(find.byTooltip('Add item'), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byType(IconButton), warnIfMissed: false);
+    expect(taps, 0);
   });
 }

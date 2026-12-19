@@ -17,12 +17,10 @@ class DiscardBookListChangesDialog extends StatelessWidget {
           text: l10n.keepEditing,
           onPressed: () => Navigator.of(context).pop(false),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
+        Button.ghost(
+          text: l10n.discardChanges,
+          isDestructive: true,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.discardChanges),
         ),
       ],
     );

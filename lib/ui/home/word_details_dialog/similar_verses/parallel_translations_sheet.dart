@@ -1,4 +1,5 @@
 import 'package:gbt/design/elements/Button.dart';
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -151,7 +152,7 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
         const Divider(height: 1),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: Spinner(size: 36))
               : _resources.isEmpty
               ? Center(
                   child: Text(

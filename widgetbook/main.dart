@@ -42,6 +42,15 @@ void main() {
                 ),
               ],
             ),
+            WidgetbookComponent(
+              name: 'Spinner',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) => const SpinnerCatalog(),
+                ),
+              ],
+            ),
           ],
         ),
         WidgetbookComponent(

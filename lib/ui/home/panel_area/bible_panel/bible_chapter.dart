@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart' as core;
 import 'package:gbt/common/book_name.dart';
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -127,7 +128,7 @@ class _BibleChapterState extends State<BibleChapter> {
           _publishGeometry(null);
           return const SizedBox(
             height: 200,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: Spinner(size: 36)),
           );
         }
 
