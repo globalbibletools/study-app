@@ -33,6 +33,15 @@ void main() {
                 ),
               ],
             ),
+            WidgetbookComponent(
+              name: 'Button',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) => const ButtonCatalog(),
+                ),
+              ],
+            ),
           ],
         ),
         WidgetbookComponent(

@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,6 +110,103 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
               setState(() => _selected = value);
             },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _ButtonType { filled, outlined, ghost, text, icon }
+
+extension on _ButtonType {
+  String get label => switch (this) {
+    _ButtonType.filled => 'Filled',
+    _ButtonType.outlined => 'Outlined',
+    _ButtonType.ghost => 'Ghost',
+    _ButtonType.text => 'Text',
+    _ButtonType.icon => 'Icon',
+  };
+}
+
+enum _ButtonIconOption { none, add, search }
+
+extension on _ButtonIconOption {
+  String get label => switch (this) {
+    _ButtonIconOption.none => 'None',
+    _ButtonIconOption.add => 'Add',
+    _ButtonIconOption.search => 'Search',
+  };
+
+  IconData? get icon => switch (this) {
+    _ButtonIconOption.none => null,
+    _ButtonIconOption.add => Icons.add,
+    _ButtonIconOption.search => Icons.search,
+  };
+}
+
+class ButtonCatalog extends StatelessWidget {
+  const ButtonCatalog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.knobs.object.dropdown<_ButtonType>(
+      label: 'Type',
+      options: _ButtonType.values,
+      initialOption: _ButtonType.filled,
+      labelBuilder: (option) => option.label,
+    );
+    final icon = context.knobs.object
+        .dropdown<_ButtonIconOption>(
+          label: 'Icon',
+          options: _ButtonIconOption.values,
+          initialOption: _ButtonIconOption.none,
+          labelBuilder: (option) => option.label,
+        )
+        .icon;
+    final expanded = context.knobs.boolean(
+      label: 'Expanded',
+      initialValue: false,
+    );
+
+    final button = switch (type) {
+      _ButtonType.filled => Button.filled(
+        text: 'Click Me',
+        icon: icon,
+        isExpanded: expanded,
+        onPressed: () {},
+      ),
+      _ButtonType.outlined => Button.outlined(
+        text: 'Click Me',
+        icon: icon,
+        isExpanded: expanded,
+        onPressed: () {},
+      ),
+      _ButtonType.ghost => Button.ghost(
+        text: 'Click Me',
+        icon: icon,
+        isExpanded: expanded,
+        onPressed: () {},
+      ),
+      _ButtonType.text => Button.text(
+        text: 'Click Me',
+        icon: icon,
+        isExpanded: expanded,
+        onPressed: () {},
+      ),
+      _ButtonType.icon => Button.icon(
+        icon: icon ?? Icons.add,
+        text: 'Click Me',
+        isExpanded: expanded,
+        onPressed: () {},
+      ),
+    };
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: button,
         ),
       ),
     );
