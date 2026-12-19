@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class GuideBubble extends StatefulWidget {
@@ -96,9 +97,9 @@ class _GuideBubbleState extends State<GuideBubble> {
                         const SizedBox(height: 12),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: FilledButton(
+                          child: Button.filled(
+                            text: widget.dismissText,
                             onPressed: widget.onDismiss,
-                            child: Text(widget.dismissText),
                           ),
                         ),
                       ],

@@ -14,7 +14,7 @@ abstract final class InputStyle {
   static BorderRadius borderRadius() => BorderRadius.circular(RadiusScale.md);
 
   static IconThemeData leadingIconStyle(BuildContext context) =>
-      IconThemeData(color: Theme.of(context).colorScheme.primary, size: 24);
+      IconThemeData(color: Theme.of(context).colorScheme.primary, size: 18);
 
   static double lineHeightOf(BuildContext context) {
     final style = textStyle(context);

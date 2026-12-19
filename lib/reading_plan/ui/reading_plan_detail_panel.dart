@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
@@ -129,15 +130,13 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
       title: Text(viewModel.planName),
       onBack: () => Navigator.of(context).pop(),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.edit_outlined),
-          tooltip: AppLocalizations.of(context)!.edit,
+        Button.icon(
+          icon: Icons.edit_outlined,
+          text: AppLocalizations.of(context)!.edit,
           onPressed: _editPlan,
         ),
-        IconButton(
-          icon: Icon(
-            viewModel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-          ),
+        Button.icon(
+          icon: viewModel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
           onPressed: _toggleBookmark,
         ),
       ],
@@ -198,30 +197,28 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
         ? l10n.resumeAtReference(referenceText)
         : l10n.startAtReference(referenceText);
 
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        onPressed: () async {
-          try {
-            await viewModel.startReadingSession();
-          } catch (error, stackTrace) {
-            log.error(
-              'Failed to start reading session for plan ${viewModel.planId}',
-              error: error,
-              stackTrace: stackTrace,
-            );
-            return;
-          }
+    return Button.filled(
+      text: txt,
+      isExpanded: true,
+      onPressed: () async {
+        try {
+          await viewModel.startReadingSession();
+        } catch (error, stackTrace) {
+          log.error(
+            'Failed to start reading session for plan ${viewModel.planId}',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          return;
+        }
 
-          if (!mounted) return;
+        if (!mounted) return;
 
-          Navigator.of(
-            context,
-            rootNavigator: true,
-          ).popUntil((route) => route.isFirst);
-        },
-        child: Text(txt, style: const TextStyle(fontWeight: FontWeight.bold)),
-      ),
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).popUntil((route) => route.isFirst);
+      },
     );
   }
 

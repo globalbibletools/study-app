@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_session_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
@@ -137,81 +138,18 @@ class _BookCompletedDialog extends StatelessWidget {
                       const SizedBox(height: 35),
 
                       if (newBookId != null)
-                        // Next book button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 82,
-                          child: OutlinedButton(
-                            onPressed: () => _nextBook(newBookId),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: cyan,
-                              side: BorderSide(color: cyan, width: 1.5),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(17),
-                              ),
-                              disabledForegroundColor: cyan.withValues(
-                                alpha: 0.45,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      l10n.nextBookInPlan,
-                                      maxLines: 1,
-                                      style: const TextStyle(
-                                        fontSize: 25,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 18),
-                                // Nudge the icon up slightly so its center aligns
-                                // optically with the text's cap height.
-                                Transform.translate(
-                                  offset: const Offset(0, -1),
-                                  child: const Icon(
-                                    Icons.chevron_right,
-                                    size: 34,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        Button.filled(
+                          text: l10n.nextBookInPlan,
+                          icon: Icons.chevron_right,
+                          iconAlignment: IconAlignment.end,
+                          isExpanded: true,
+                          onPressed: () => _nextBook(newBookId),
                         )
                       else
-                        // Done button for final book completion
-                        SizedBox(
-                          width: double.infinity,
-                          height: 82,
-                          child: OutlinedButton(
-                            onPressed: onDismiss,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: cyan,
-                              side: BorderSide(color: cyan, width: 1.5),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(17),
-                              ),
-                              disabledForegroundColor: cyan.withValues(
-                                alpha: 0.45,
-                              ),
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                l10n.done,
-                                maxLines: 1,
-                                style: const TextStyle(
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ),
-                          ),
+                        Button.filled(
+                          text: l10n.done,
+                          isExpanded: true,
+                          onPressed: onDismiss,
                         ),
                     ],
                   ),

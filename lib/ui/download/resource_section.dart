@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -219,35 +220,31 @@ class _DownloadTileState extends State<_DownloadTile> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final primaryColor = Theme.of(context).colorScheme.primary;
 
     Widget trailing;
     if (widget.resource.needsUpdate) {
       trailing = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            color: primaryColor,
+          Button.icon(
+            icon: Icons.refresh,
+            text: l10n.download,
             onPressed: _busy ? null : _download,
-            tooltip: l10n.download,
           ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            color: primaryColor,
+          Button.icon(
+            icon: Icons.delete,
+            text: l10n.delete,
             onPressed: _busy ? null : _delete,
-            tooltip: l10n.delete,
           ),
         ],
       );
     } else {
-      trailing = IconButton(
-        icon: Icon(widget.resource.isInstalled ? Icons.delete : Icons.download),
-        color: primaryColor,
+      trailing = Button.icon(
+        icon: widget.resource.isInstalled ? Icons.delete : Icons.download,
+        text: widget.resource.isInstalled ? l10n.delete : l10n.download,
         onPressed: _busy
             ? null
             : (widget.resource.isInstalled ? _delete : _download),
-        tooltip: widget.resource.isInstalled ? l10n.delete : l10n.download,
       );
     }
 

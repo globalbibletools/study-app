@@ -1,4 +1,6 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -112,5 +114,166 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
         ),
       ),
     );
+  }
+}
+
+enum _ButtonType { filled, outlined, ghost, icon, link }
+
+extension on _ButtonType {
+  String get label => switch (this) {
+    _ButtonType.filled => 'Filled',
+    _ButtonType.outlined => 'Outlined',
+    _ButtonType.ghost => 'Ghost',
+    _ButtonType.icon => 'Icon',
+    _ButtonType.link => 'Link',
+  };
+}
+
+enum _ButtonIconAlignmentOption { start, end }
+
+extension on _ButtonIconAlignmentOption {
+  String get label => switch (this) {
+    _ButtonIconAlignmentOption.start => 'Start',
+    _ButtonIconAlignmentOption.end => 'End',
+  };
+
+  IconAlignment get value => switch (this) {
+    _ButtonIconAlignmentOption.start => IconAlignment.start,
+    _ButtonIconAlignmentOption.end => IconAlignment.end,
+  };
+}
+
+enum _ButtonIconOption { none, add, search }
+
+extension on _ButtonIconOption {
+  String get label => switch (this) {
+    _ButtonIconOption.none => 'None',
+    _ButtonIconOption.add => 'Add',
+    _ButtonIconOption.search => 'Search',
+  };
+
+  IconData? get icon => switch (this) {
+    _ButtonIconOption.none => null,
+    _ButtonIconOption.add => Icons.add,
+    _ButtonIconOption.search => Icons.search,
+  };
+}
+
+class ButtonCatalog extends StatelessWidget {
+  const ButtonCatalog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.knobs.object.dropdown<_ButtonType>(
+      label: 'Type',
+      options: _ButtonType.values,
+      initialOption: _ButtonType.filled,
+      labelBuilder: (option) => option.label,
+    );
+    final icon = context.knobs.object
+        .dropdown<_ButtonIconOption>(
+          label: 'Icon',
+          options: _ButtonIconOption.values,
+          initialOption: _ButtonIconOption.none,
+          labelBuilder: (option) => option.label,
+        )
+        .icon;
+    final expanded = context.knobs.boolean(
+      label: 'Expanded',
+      initialValue: false,
+    );
+    final destructive = context.knobs.boolean(
+      label: 'Destructive',
+      initialValue: false,
+    );
+    final loading = context.knobs.boolean(
+      label: 'Loading',
+      initialValue: false,
+    );
+    final loadingText = context.knobs.string(
+      label: 'Loading text',
+      initialValue: 'Loading…',
+    );
+    final compact = context.knobs.boolean(
+      label: 'Compact',
+      initialValue: false,
+    );
+    final iconAlignment = context.knobs.object
+        .dropdown<_ButtonIconAlignmentOption>(
+          label: 'Icon alignment',
+          options: _ButtonIconAlignmentOption.values,
+          initialOption: _ButtonIconAlignmentOption.start,
+          labelBuilder: (option) => option.label,
+        )
+        .value;
+
+    final button = switch (type) {
+      _ButtonType.filled => Button.filled(
+        text: 'Click Me',
+        icon: icon,
+        iconAlignment: iconAlignment,
+        isExpanded: expanded,
+        isDestructive: destructive,
+        isLoading: loading,
+        loadingText: loadingText.isEmpty ? null : loadingText,
+        isCompact: compact,
+        onPressed: () {},
+      ),
+      _ButtonType.outlined => Button.outlined(
+        text: 'Click Me',
+        icon: icon,
+        iconAlignment: iconAlignment,
+        isExpanded: expanded,
+        isDestructive: destructive,
+        isLoading: loading,
+        loadingText: loadingText.isEmpty ? null : loadingText,
+        isCompact: compact,
+        onPressed: () {},
+      ),
+      _ButtonType.ghost => Button.ghost(
+        text: 'Click Me',
+        icon: icon,
+        iconAlignment: iconAlignment,
+        isExpanded: expanded,
+        isDestructive: destructive,
+        isLoading: loading,
+        loadingText: loadingText.isEmpty ? null : loadingText,
+        isCompact: compact,
+        onPressed: () {},
+      ),
+      _ButtonType.icon => Button.icon(
+        icon: icon ?? Icons.add,
+        text: 'Click Me',
+        isDestructive: destructive,
+        isLoading: loading,
+        isCompact: compact,
+        onPressed: () {},
+      ),
+      _ButtonType.link => Button.link(
+        text: 'Click Me',
+        icon: icon,
+        iconAlignment: iconAlignment,
+        onPressed: () {},
+      ),
+    };
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: button,
+        ),
+      ),
+    );
+  }
+}
+
+class SpinnerCatalog extends StatelessWidget {
+  const SpinnerCatalog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: Spinner());
   }
 }

@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,16 +13,14 @@ class DiscardBookListChangesDialog extends StatelessWidget {
       title: Text(l10n.discardBookListChangesTitle),
       content: Text(l10n.discardBookListChangesMessage),
       actions: [
-        TextButton(
+        Button.ghost(
+          text: l10n.keepEditing,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.keepEditing),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
+        Button.ghost(
+          text: l10n.discardChanges,
+          isDestructive: true,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.discardChanges),
         ),
       ],
     );

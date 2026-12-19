@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/download/cancel_token.dart';
 
@@ -104,7 +105,7 @@ class DownloadProgressDialog extends StatelessWidget {
             ),
             const SizedBox(width: 16),
             // Cancel Button (X)
-            IconButton(onPressed: onCancel, icon: const Icon(Icons.close)),
+            Button.icon(icon: Icons.close, onPressed: onCancel),
           ],
         ),
       ),

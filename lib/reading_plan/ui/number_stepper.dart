@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -90,26 +91,12 @@ class _NumberStepperState extends State<NumberStepper> {
     );
   }
 
-  Widget _circleButton({
+  Widget _stepButton({
     required Key key,
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    final color = Theme.of(context).colorScheme.primary;
-    return IconButton(
-      key: key,
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      style: IconButton.styleFrom(
-        fixedSize: const Size(34, 34),
-        minimumSize: const Size(34, 34),
-        padding: EdgeInsets.zero,
-        foregroundColor: color,
-        side: BorderSide(color: color),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-    );
+    return Button.outlined(key: key, icon: icon, onPressed: onTap);
   }
 
   @override
@@ -118,7 +105,7 @@ class _NumberStepperState extends State<NumberStepper> {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        _circleButton(
+        _stepButton(
           key: Key('${widget.keyPrefix}-decrease'),
           icon: Icons.remove,
           onTap: () => _setValue(_value - widget.step),
@@ -129,7 +116,7 @@ class _NumberStepperState extends State<NumberStepper> {
           allowZero: widget.minValue <= 0,
           onChanged: _onTextChanged,
         ),
-        _circleButton(
+        _stepButton(
           key: Key('${widget.keyPrefix}-increase'),
           icon: Icons.add,
           onTap: () => _setValue(_value + widget.step),

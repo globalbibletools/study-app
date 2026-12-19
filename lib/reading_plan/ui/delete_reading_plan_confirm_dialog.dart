@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DeleteReadingPlanConfirmDialog extends StatelessWidget {
   const DeleteReadingPlanConfirmDialog({super.key, required this.planName});
@@ -14,16 +15,14 @@ class DeleteReadingPlanConfirmDialog extends StatelessWidget {
       title: Text(l10n.deleteReadingPlanConfirmTitle),
       content: Text(l10n.deleteReadingPlanConfirmMessage(planName)),
       actions: [
-        TextButton(
+        Button.ghost(
+          text: l10n.cancel,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.cancel),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
+        Button.ghost(
+          text: l10n.delete,
+          isDestructive: true,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.delete),
         ),
       ],
     );

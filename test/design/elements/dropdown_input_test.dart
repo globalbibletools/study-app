@@ -38,14 +38,14 @@ void main() {
     );
     final leadingIcon = find.byIcon(Icons.language);
     expect(leadingIcon, findsOneWidget);
-    expect(tester.getSize(leadingIcon), const Size(24, 24));
+    expect(tester.getSize(leadingIcon), const Size(18, 18));
     expect(
       tester.getCenter(leadingIcon).dx,
       lessThan(tester.getTopLeft(find.text('Alpha')).dx),
     );
     final iconTheme = IconTheme.of(tester.element(leadingIcon));
     expect(iconTheme.color, lightTheme.colorScheme.primary);
-    expect(iconTheme.size, 24);
+    expect(iconTheme.size, 18);
   });
 
   testWidgets(

@@ -1,5 +1,6 @@
 import 'package:database_builder/database_builder.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/home/home_manager.dart';
@@ -88,12 +89,9 @@ class FloatingReturnPill extends StatelessWidget {
               height: 24,
               color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
             ),
-            IconButton(
-              icon: const Icon(Icons.close, size: 18),
-              tooltip: l10n?.close ?? 'Close',
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              constraints: const BoxConstraints(),
-              splashRadius: 18,
+            Button.icon(
+              icon: Icons.close,
+              text: l10n?.close ?? 'Close',
               onPressed: () {
                 _homeManager.dismissWordStudySession(keepCurrentLocation: true);
               },

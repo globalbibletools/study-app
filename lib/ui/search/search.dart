@@ -2,6 +2,7 @@ import 'package:database_builder/database_builder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -108,12 +109,10 @@ class _SearchPageState extends State<SearchPage> {
       appBar: AppBar(
         title: Text(AppLocalizations.of(context)!.search),
         actions: [
-          IconButton(
-            icon: Icon(
-              _useSystemKeyboard
-                  ? Icons.keyboard_hide_outlined
-                  : Icons.keyboard_alt_outlined,
-            ),
+          Button.icon(
+            icon: _useSystemKeyboard
+                ? Icons.keyboard_hide_outlined
+                : Icons.keyboard_alt_outlined,
             onPressed: () {
               _toggleKeyboardType();
               manager.setUseSystemKeyboard(_useSystemKeyboard);
@@ -153,9 +152,9 @@ class _SearchPageState extends State<SearchPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton(
+                    Button.filled(
+                      text: AppLocalizations.of(context)!.search,
                       onPressed: _submitSearch,
-                      child: Text(AppLocalizations.of(context)!.search),
                     ),
                   ],
                 ),

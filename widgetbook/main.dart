@@ -33,6 +33,24 @@ void main() {
                 ),
               ],
             ),
+            WidgetbookComponent(
+              name: 'Button',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) => const ButtonCatalog(),
+                ),
+              ],
+            ),
+            WidgetbookComponent(
+              name: 'Spinner',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) => const SpinnerCatalog(),
+                ),
+              ],
+            ),
           ],
         ),
         WidgetbookComponent(

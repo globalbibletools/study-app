@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/severity_colors.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
@@ -129,19 +130,16 @@ class _MessageCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                IconButton(
-                  key: MessengerHost.dismissButtonKey,
-                  onPressed: onDismiss,
-                  color: foreground,
-                  iconSize: 20,
-                  icon: Icon(Icons.close, semanticLabel: l10n.dismiss),
-                  alignment: Alignment.topCenter,
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(28, 28),
-                    maximumSize: const Size(28, 28),
-                    alignment: Alignment.topCenter,
+                MergeSemantics(
+                  child: Semantics(
+                    label: l10n.dismiss,
+                    child: Button.icon(
+                      key: MessengerHost.dismissButtonKey,
+                      icon: Icons.close,
+                      isDestructive: true,
+                      isCompact: true,
+                      onPressed: onDismiss,
+                    ),
                   ),
                 ),
               ],

@@ -73,14 +73,14 @@ void main() {
 
     final icon = find.byIcon(Icons.search);
     expect(icon, findsOneWidget);
-    expect(tester.getSize(icon), const Size(24, 24));
+    expect(tester.getSize(icon), const Size(18, 18));
     expect(
       tester.getCenter(icon).dx,
       lessThan(tester.getCenter(find.byType(TextField)).dx),
     );
     final iconTheme = IconTheme.of(tester.element(icon));
     expect(iconTheme.color, lightTheme.colorScheme.primary);
-    expect(iconTheme.size, 24);
+    expect(iconTheme.size, 18);
   });
 
   testWidgets('omits the leading icon when not provided', (tester) async {

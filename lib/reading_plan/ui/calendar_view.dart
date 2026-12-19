@@ -1,3 +1,4 @@
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CalendarView extends StatelessWidget {
@@ -52,18 +53,12 @@ class CalendarView extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        IconButton(
-          icon: const Icon(Icons.chevron_left),
-          onPressed: onPreviousMonth,
-        ),
+        Button.icon(icon: Icons.chevron_left, onPressed: onPreviousMonth),
         Text(
           MaterialLocalizations.of(context).formatMonthYear(month),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
-        IconButton(
-          icon: const Icon(Icons.chevron_right),
-          onPressed: onNextMonth,
-        ),
+        Button.icon(icon: Icons.chevron_right, onPressed: onNextMonth),
       ],
     );
   }

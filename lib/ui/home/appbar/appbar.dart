@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/book_names.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gbt/reading_plan/ui/reading_session_timer_view.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/services/resources/resource_service.dart';
@@ -52,9 +53,9 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             isLabelVisible: counts.total > 0,
             backgroundColor: Colors.orange,
             alignment: const Alignment(0.2, -0.5),
-            child: IconButton(
-              icon: const Icon(Icons.menu),
-              tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+            child: Button.icon(
+              icon: Icons.menu,
+              text: MaterialLocalizations.of(context).openAppDrawerTooltip,
               onPressed: () => Scaffold.of(context).openDrawer(),
             ),
           );
@@ -75,49 +76,15 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         //_readingSessionTimer(readingSessionStarted),
         GlobalRectReporter(
           onRectChanged: onReadingSessionButtonRectChanged,
-          child: IconButton(
-            padding: EdgeInsets.all(6),
-            visualDensity: VisualDensity.compact,
+          child: Button.icon(
+            icon: readingSessionStarted
+                ? Icons.auto_stories_rounded
+                : Icons.book_rounded,
             onPressed: onToggleReadingSession,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            style: IconButton.styleFrom(
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: readingSessionStarted
-                  ? Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withValues(alpha: 0.4)
-                  : Colors.transparent,
-              foregroundColor: readingSessionStarted
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).iconTheme.color,
-            ),
-            icon: Icon(
-              readingSessionStarted
-                  ? Icons.auto_stories_rounded
-                  : Icons.book_rounded,
-            ),
           ),
         ),
-        IconButton(
-          padding: EdgeInsets.all(6),
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: onPlayAudio,
-          icon: Icon(Icons.play_arrow),
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        ),
-        IconButton(
-          padding: EdgeInsets.all(6),
-          visualDensity: VisualDensity.compact,
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: onTogglePanel,
-          icon: Icon(Icons.splitscreen),
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-        ),
+        Button.icon(icon: Icons.play_arrow, onPressed: onPlayAudio),
+        Button.icon(icon: Icons.splitscreen, onPressed: onTogglePanel),
       ],
     );
   }

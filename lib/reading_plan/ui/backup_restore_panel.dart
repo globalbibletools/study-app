@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
@@ -236,13 +237,13 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
         title: Text(title),
         content: Text(content),
         actions: [
-          TextButton(
+          Button.ghost(
+            text: l10n.cancel,
             onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
           ),
-          FilledButton(
+          Button.filled(
+            text: actionLabel,
             onPressed: () => Navigator.pop(context, true),
-            child: Text(actionLabel),
           ),
         ],
       ),
@@ -275,24 +276,22 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
               centerTitle: false,
               onBack: () => Navigator.of(context).maybePop(),
               actions: [
-                IconButton(
+                Button.icon(
                   key: const ValueKey('importBackupButton'),
-                  icon:
+                  icon: Icons.file_upload,
+                  text: l10n.importBackup,
+                  isLoading:
                       viewModel.pendingAction?.action ==
-                          BackupRestoreAction.import
-                      ? _loadingIndicator(color: IconTheme.of(context).color)
-                      : const Icon(Icons.file_upload),
-                  tooltip: l10n.importBackup,
+                      BackupRestoreAction.import,
                   onPressed: viewModel.isBusy ? null : _importBackup,
                 ),
-                IconButton(
+                Button.icon(
                   key: const ValueKey('exportBackupButton'),
-                  icon:
+                  icon: Icons.file_download,
+                  text: l10n.exportBackup,
+                  isLoading:
                       viewModel.pendingAction?.action ==
-                          BackupRestoreAction.export
-                      ? _loadingIndicator(color: IconTheme.of(context).color)
-                      : const Icon(Icons.file_download),
-                  tooltip: l10n.exportBackup,
+                      BackupRestoreAction.export,
                   onPressed: viewModel.isBusy ? null : _exportBackup,
                 ),
               ],
@@ -319,26 +318,12 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
   Widget _addBackupButton(AppLocalizations l10n) {
     final creating =
         viewModel.pendingAction?.action == BackupRestoreAction.create;
-    return SizedBox(
-      width: double.infinity,
-      child: FilledButton(
-        key: const ValueKey('addBackupButton'),
-        onPressed: creating || !viewModel.isBusy ? _createBackup : null,
-        child: creating
-            ? _loadingIndicator(color: Theme.of(context).colorScheme.onPrimary)
-            : Text(
-                l10n.addBackup,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-      ),
-    );
-  }
-
-  Widget _loadingIndicator({Color? color}) {
-    return SizedBox(
-      width: 20,
-      height: 20,
-      child: CircularProgressIndicator(strokeWidth: 2, color: color),
+    return Button.filled(
+      key: const ValueKey('addBackupButton'),
+      text: l10n.addBackup,
+      isExpanded: true,
+      isLoading: creating,
+      onPressed: creating || !viewModel.isBusy ? _createBackup : null,
     );
   }
 
@@ -367,7 +352,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                       backup: backup,
                       action: BackupRestoreAction.restore,
                       icon: Icons.restore,
-                      color: Theme.of(context).colorScheme.primary,
                       tooltip: l10n.restore,
                       onPressed: () => _restoreBackup(backup),
                     ),
@@ -375,7 +359,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                       backup: backup,
                       action: BackupRestoreAction.delete,
                       icon: Icons.delete_outline,
-                      color: Theme.of(context).colorScheme.error,
                       tooltip: l10n.delete,
                       onPressed: () => _deleteBackup(backup),
                     ),
@@ -392,7 +375,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     required ReadingSessionBackupInfo backup,
     required BackupRestoreAction action,
     required IconData icon,
-    required Color color,
     required String tooltip,
     required VoidCallback onPressed,
   }) {
@@ -400,21 +382,13 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     final active =
         pending?.action == action && pending?.backupPath == backup.path;
 
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: active
-          ? Center(child: _loadingIndicator(color: color))
-          : IconButton(
-              key: ValueKey('${action.name}Backup-${backup.path}'),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-              visualDensity: VisualDensity.compact,
-              color: color,
-              icon: Icon(icon),
-              tooltip: tooltip,
-              onPressed: viewModel.isBusy ? null : onPressed,
-            ),
+    return Button.icon(
+      key: ValueKey('${action.name}Backup-${backup.path}'),
+      icon: icon,
+      text: tooltip,
+      isDestructive: action == BackupRestoreAction.delete,
+      isLoading: active,
+      onPressed: viewModel.isBusy ? null : onPressed,
     );
   }
 }
