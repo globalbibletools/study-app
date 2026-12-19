@@ -24,6 +24,15 @@ void main() {
                 ),
               ],
             ),
+            WidgetbookComponent(
+              name: 'Dropdown input',
+              useCases: [
+                WidgetbookUseCase(
+                  name: 'Default',
+                  builder: (context) => const DropdownInputCatalog(),
+                ),
+              ],
+            ),
           ],
         ),
         WidgetbookComponent(
