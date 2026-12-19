@@ -18,10 +18,7 @@ void main() {
               child: DropdownInput<String>(
                 key: const Key('dropdown'),
                 value: 'a',
-                leadingIcon: const Icon(
-                  Icons.language,
-                  key: Key('leading-icon'),
-                ),
+                leadingIcon: Icons.language,
                 items: const [
                   DropdownMenuItem(value: 'a', child: Text('Alpha')),
                   DropdownMenuItem(value: 'b', child: Text('Beta')),
@@ -39,18 +36,14 @@ void main() {
       DefaultTextStyle.of(tester.element(find.text('Alpha'))).style.fontFamily,
       TypeScale.fontFamily,
     );
-    expect(find.byKey(const Key('leading-icon')), findsOneWidget);
+    final leadingIcon = find.byIcon(Icons.language);
+    expect(leadingIcon, findsOneWidget);
+    expect(tester.getSize(leadingIcon), const Size(24, 24));
     expect(
-      tester.getSize(find.byKey(const Key('leading-icon'))),
-      const Size(24, 24),
-    );
-    expect(
-      tester.getCenter(find.byKey(const Key('leading-icon'))).dx,
+      tester.getCenter(leadingIcon).dx,
       lessThan(tester.getTopLeft(find.text('Alpha')).dx),
     );
-    final iconTheme = IconTheme.of(
-      tester.element(find.byKey(const Key('leading-icon'))),
-    );
+    final iconTheme = IconTheme.of(tester.element(leadingIcon));
     expect(iconTheme.color, lightTheme.colorScheme.primary);
     expect(iconTheme.size, 24);
   });

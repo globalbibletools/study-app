@@ -90,10 +90,6 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
           initialOption: _DropdownLeadingIconOption.none,
           labelBuilder: (option) => option.label,
         );
-    final leadingIcon = switch (leadingIconOption.icon) {
-      null => null,
-      final icon => Icon(icon),
-    };
 
     return Center(
       child: Padding(
@@ -106,7 +102,7 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
               for (final book in _bookOptions)
                 DropdownMenuItem(value: book, child: Text(book)),
             ],
-            leadingIcon: leadingIcon,
+            leadingIcon: leadingIconOption.icon,
             isExpanded: isExpanded,
             onChanged: (value) {
               if (value == null) return;

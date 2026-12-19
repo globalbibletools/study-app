@@ -19,7 +19,7 @@ class DropdownInput<T> extends StatelessWidget {
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
   final Widget? hint;
-  final Widget? leadingIcon;
+  final IconData? leadingIcon;
   final bool isExpanded;
 
   @override
@@ -68,7 +68,7 @@ class DropdownInput<T> extends StatelessWidget {
             if (leading != null)
               IconTheme(
                 data: InputStyle.leadingIconStyle(context),
-                child: leading,
+                child: Icon(leading),
               ),
             if (isExpanded) Expanded(child: dropdown) else dropdown,
           ],

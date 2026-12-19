@@ -87,7 +87,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: DropdownInput<String?>(
                 value: _selectedLang,
-                leadingIcon: const Icon(Icons.language),
+                leadingIcon: Icons.language,
                 items: [
                   DropdownMenuItem<String?>(
                     value: null,
