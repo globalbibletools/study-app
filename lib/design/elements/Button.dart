@@ -97,7 +97,7 @@ class Button extends StatelessWidget {
       ),
       textStyle: WidgetStatePropertyAll(labelStyle),
       padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: padding, vertical: padding),
+        EdgeInsets.symmetric(horizontal: padding * 2, vertical: padding),
       ),
       minimumSize: WidgetStatePropertyAll(Size(minimumWidth, height)),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
