@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -62,7 +63,6 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -85,23 +85,9 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
           if (_languages.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: DropdownButtonFormField<String?>(
-                initialValue: _selectedLang,
-                isExpanded: true,
-                icon: const Icon(Icons.keyboard_arrow_down),
-                decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.language, color: colorScheme.primary),
-                  filled: true,
-                  fillColor: colorScheme.surface,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+              child: DropdownInput<String?>(
+                value: _selectedLang,
+                leadingIcon: Icons.language,
                 items: [
                   DropdownMenuItem<String?>(
                     value: null,
