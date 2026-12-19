@@ -39,9 +39,9 @@ class Button extends StatelessWidget {
     required IconData icon,
     String? text,
     this.onPressed,
-    this.isExpanded = false,
   }) : icon = icon,
        text = text,
+       isExpanded = false,
        _variant = _ButtonVariant.icon;
 
   final String? text;

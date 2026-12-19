@@ -189,7 +189,6 @@ class ButtonCatalog extends StatelessWidget {
       _ButtonType.icon => Button.icon(
         icon: icon ?? Icons.add,
         text: 'Click Me',
-        isExpanded: expanded,
         onPressed: () {},
       ),
     };
