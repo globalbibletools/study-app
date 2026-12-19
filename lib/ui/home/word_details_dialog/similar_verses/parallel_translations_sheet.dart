@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -114,6 +115,7 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final bibleTheme = context.scriptureTypography.bible;
 
     return Column(
       children: [
@@ -132,7 +134,7 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
             children: [
               Text(
                 l10n.parallelTranslations,
-                style: theme.textTheme.titleMedium?.copyWith(
+                style: bibleTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -150,7 +152,12 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _resources.isEmpty
-              ? Center(child: Text(l10n.bibleTranslation))
+              ? Center(
+                  child: Text(
+                    l10n.bibleTranslation,
+                    style: bibleTheme.bodyMedium,
+                  ),
+                )
               : ListView.builder(
                   controller: widget.scrollController,
                   itemCount: _resources.length,
@@ -168,7 +175,7 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
                         resource.resourceName.isNotEmpty
                             ? resource.resourceName
                             : resource.id,
-                        style: TextStyle(
+                        style: bibleTheme.bodyLarge?.copyWith(
                           fontWeight: isSelected
                               ? FontWeight.bold
                               : FontWeight.normal,
@@ -177,7 +184,10 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
                       subtitle:
                           resource.creatorName != null &&
                               resource.creatorName!.isNotEmpty
-                          ? Text(resource.creatorName!)
+                          ? Text(
+                              resource.creatorName!,
+                              style: bibleTheme.bodyMedium,
+                            )
                           : null,
                       secondary: !isInstalled
                           ? IconButton(

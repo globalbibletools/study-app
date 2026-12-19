@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
@@ -108,9 +109,8 @@ class _VerseListItemState extends State<VerseListItem> {
     const maqaph = '־';
     final theme = Theme.of(context);
     final defaultHighlightColor = theme.colorScheme.primary;
-    final verseStyle = theme.textTheme.headlineSmall!.copyWith(
-      fontSize: widget.fontSize,
-    );
+    final verseStyle = context.scriptureTypography.hebrewGreek.headlineSmall!
+        .copyWith(fontSize: widget.fontSize);
     final spans = <TextSpan>[];
 
     for (final word in words) {
@@ -145,12 +145,20 @@ class _VerseListItemState extends State<VerseListItem> {
   ) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
+    final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
+    final bibleTheme = context.scriptureTypography.bible;
     return ListTile(
       title: titleWidget,
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text.rich(verseSpan, textDirection: widget.textDirection),
+          Text.rich(
+            verseSpan,
+            textDirection: widget.textDirection,
+            style: hebrewGreekTheme.headlineSmall!.copyWith(
+              fontSize: widget.fontSize,
+            ),
+          ),
           if (widget.parallelVerses != null &&
               widget.parallelVerses!.isNotEmpty) ...[
             const SizedBox(height: 8.0),
@@ -187,7 +195,7 @@ class _VerseListItemState extends State<VerseListItem> {
                           textAlign: parallel.textDirection == TextDirection.rtl
                               ? TextAlign.right
                               : TextAlign.left,
-                          style: textTheme.bodyMedium!.copyWith(
+                          style: bibleTheme.bodyMedium!.copyWith(
                             color: theme.colorScheme.onSurface,
                           ),
                         ),

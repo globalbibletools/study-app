@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/TextInput.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/search/keyboard.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
@@ -134,16 +135,21 @@ class _SearchPageState extends State<SearchPage> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: TextInput(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        autofocus: true,
-                        keyboardType: _useSystemKeyboard
-                            ? null
-                            : TextInputType.none,
-                        textInputAction: TextInputAction.search,
-                        leadingIcon: Icons.search,
-                        onSubmitted: manager.searchVerses,
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          textTheme: context.scriptureTypography.hebrewGreek,
+                        ),
+                        child: TextInput(
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          autofocus: true,
+                          keyboardType: _useSystemKeyboard
+                              ? null
+                              : TextInputType.none,
+                          textInputAction: TextInputAction.search,
+                          leadingIcon: Icons.search,
+                          onSubmitted: manager.searchVerses,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

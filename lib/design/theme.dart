@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/severity_colors.dart';
 import 'package:gbt/design/typography.dart';
 
@@ -11,12 +12,15 @@ const _primaryColorLight = Color(0xFF007F76);
 
 TextTheme _textTheme(Color color) => TypeScale.textTheme.apply(
   fontFamily: TypeScale.fontFamily,
+  fontFamilyFallback: TypeScale.fontFamilyFallback,
   bodyColor: color,
   displayColor: color,
 );
 
-TextStyle get _buttonTextStyle =>
-    TypeScale.textTheme.labelLarge!.copyWith(fontFamily: TypeScale.fontFamily);
+TextStyle get _buttonTextStyle => TypeScale.textTheme.labelLarge!.copyWith(
+  fontFamily: TypeScale.fontFamily,
+  fontFamilyFallback: TypeScale.fontFamilyFallback,
+);
 
 final darkTheme = ThemeData(
   brightness: Brightness.dark,
@@ -24,6 +28,7 @@ final darkTheme = ThemeData(
   scaffoldBackgroundColor: Colors.black,
   primaryColor: _primaryColorDark,
   fontFamily: TypeScale.fontFamily,
+  fontFamilyFallback: TypeScale.fontFamilyFallback,
   textTheme: _textTheme(Colors.white),
   appBarTheme: AppBarTheme(
     backgroundColor: Colors.black,
@@ -64,7 +69,10 @@ final darkTheme = ThemeData(
     surfaceContainerHigh: Color(0xFF3D3D3D),
     surfaceContainerHighest: Color(0xFF484848),
   ),
-  extensions: <ThemeExtension<dynamic>>[SeverityColors.dark],
+  extensions: <ThemeExtension<dynamic>>[
+    SeverityColors.dark,
+    ScriptureTypography.dark,
+  ],
 );
 
 final lightTheme = ThemeData(
@@ -73,6 +81,7 @@ final lightTheme = ThemeData(
   scaffoldBackgroundColor: Colors.white,
   primaryColor: _primaryColorLight, // Using the new darker teal
   fontFamily: TypeScale.fontFamily,
+  fontFamilyFallback: TypeScale.fontFamilyFallback,
   textTheme: _textTheme(Colors.black),
   appBarTheme: AppBarTheme(
     backgroundColor: Colors.white,
@@ -113,5 +122,8 @@ final lightTheme = ThemeData(
     surfaceContainerHigh: Color(0xFFDCDCDC),
     surfaceContainerHighest: Color(0xFFD4D4D4),
   ),
-  extensions: <ThemeExtension<dynamic>>[SeverityColors.light],
+  extensions: <ThemeExtension<dynamic>>[
+    SeverityColors.light,
+    ScriptureTypography.light,
+  ],
 );
