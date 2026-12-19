@@ -1,7 +1,6 @@
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/services/resources/resource.dart';
@@ -68,9 +67,9 @@ class BottomAudioPlayer extends StatelessWidget {
                               : null,
                         ),
                       ),
-                      Button.icon(
-                        icon: Icons.close,
-                        isDestructive: true,
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        visualDensity: VisualDensity.compact,
                         onPressed: viewModel.close,
                       ),
                     ],
@@ -86,8 +85,10 @@ class BottomAudioPlayer extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 12,
                         children: [
-                          Button.icon(
-                            icon: Icons.chevron_left_rounded,
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left_rounded),
+                            iconSize: 28,
+                            color: colorScheme.primary,
                             onPressed: viewModel.error == null
                                 ? viewModel.jumpToPrev
                                 : null,
@@ -101,8 +102,10 @@ class BottomAudioPlayer extends StatelessWidget {
                                 ? viewModel.pause
                                 : null,
                           ),
-                          Button.icon(
-                            icon: Icons.chevron_right_rounded,
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right_rounded),
+                            iconSize: 28,
+                            color: colorScheme.primary,
                             onPressed: viewModel.error == null
                                 ? viewModel.jumpToNext
                                 : null,
@@ -344,23 +347,36 @@ class _PlayButton extends StatelessWidget {
   final VoidCallback? onPlay;
   final VoidCallback? onPause;
 
+  static const _size = 48.0;
+
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     switch (playbackState) {
       case AudioPlaybackState.loading:
-        return Button.icon(
-          icon: Icons.play_circle_fill_rounded,
-          isLoading: true,
-          onPressed: onPlay,
+        return SizedBox(
+          width: _size,
+          height: _size,
+          child: Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
         );
       case AudioPlaybackState.paused:
-        return Button.icon(
-          icon: Icons.play_circle_fill_rounded,
+        return IconButton(
+          icon: const Icon(Icons.play_circle_fill_rounded),
+          iconSize: _size,
+          color: primaryColor,
+          padding: EdgeInsets.zero,
           onPressed: onPlay,
         );
       case AudioPlaybackState.playing:
-        return Button.icon(
-          icon: Icons.pause_circle_filled_rounded,
+        return IconButton(
+          icon: const Icon(Icons.pause_circle_filled_rounded),
+          iconSize: _size,
+          color: primaryColor,
+          padding: EdgeInsets.zero,
           onPressed: onPause,
         );
     }
