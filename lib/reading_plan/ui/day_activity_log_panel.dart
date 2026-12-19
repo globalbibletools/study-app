@@ -220,7 +220,6 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
 
   Widget _sessionLabel(SessionActivity session, TextStyle style) {
     final l10n = AppLocalizations.of(context)!;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -234,23 +233,13 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
         ),
         if (session.isManual) ...[
           const SizedBox(width: 4),
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: IconButton(
-              key: ValueKey('deleteManualSession-${session.sessionId}'),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 18, height: 18),
-              visualDensity: VisualDensity.compact,
-              style: IconButton.styleFrom(
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              iconSize: 16,
-              color: colorScheme.error,
-              icon: const Icon(Icons.delete_outline),
-              tooltip: l10n.delete,
-              onPressed: () => _deleteManualSession(session),
-            ),
+          Button.icon(
+            key: ValueKey('deleteManualSession-${session.sessionId}'),
+            icon: Icons.delete_outline,
+            text: l10n.delete,
+            isDestructive: true,
+            isCompact: true,
+            onPressed: () => _deleteManualSession(session),
           ),
         ],
       ],

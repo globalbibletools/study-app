@@ -131,31 +131,12 @@ class ReadingPlanCard extends StatelessWidget {
   }
 
   Widget _planTitle(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: colorScheme.primary,
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        alignment: Alignment.centerLeft,
-      ),
+    return Button.link(
+      text: plan.planName,
+      icon: Icons.chevron_right,
+      iconAlignment: IconAlignment.end,
+      textStyle: const TextStyle(fontSize: 20),
       onPressed: onOpenDetails,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              plan.planName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Icon(Icons.chevron_right, color: colorScheme.primary, size: 20),
-        ],
-      ),
     );
   }
 
@@ -206,25 +187,13 @@ class ReadingPlanCard extends StatelessWidget {
     final resumeReference =
         '$bookName ${resumeTarget.chapter}:${resumeTarget.verse}';
 
-    return FilledButton(
+    return Button.filled(
       key: ValueKey('plan-resume-${plan.planId}'),
+      text: resumeReference,
+      icon: Icons.chevron_right,
+      iconAlignment: IconAlignment.end,
+      isCompact: true,
       onPressed: onStartSession,
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            resumeReference,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const Icon(Icons.chevron_right, size: 16),
-        ],
-      ),
     );
   }
 }

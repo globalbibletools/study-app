@@ -195,14 +195,10 @@ class _EditBookListPanelState extends State<EditBookListPanel> {
               ),
             ),
           ),
-          IconButton(
-            icon: Icon(Icons.close, color: colorScheme.error),
-            tooltip: l10n.removeBook,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(32, 32),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+          Button.icon(
+            icon: Icons.close,
+            text: l10n.removeBook,
+            isDestructive: true,
             onPressed: () => viewModel.removeBook(bookId),
           ),
         ],

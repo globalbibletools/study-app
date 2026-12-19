@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
@@ -157,15 +158,14 @@ void main() {
       final card = tester.widget<Card>(find.byType(Card));
       expect(card.elevation, 0);
 
-      final restoreButton = tester.widget<IconButton>(
+      final restoreButton = tester.widget<Button>(
         find.byKey(ValueKey('restoreBackup-${backupFile.path}')),
       );
-      final deleteButton = tester.widget<IconButton>(
+      final deleteButton = tester.widget<Button>(
         find.byKey(ValueKey('deleteBackup-${backupFile.path}')),
       );
-      expect(restoreButton.padding, EdgeInsets.zero);
-      expect(restoreButton.color, lightTheme.colorScheme.primary);
-      expect(deleteButton.color, lightTheme.colorScheme.error);
+      expect(restoreButton.isDestructive, isFalse);
+      expect(deleteButton.isDestructive, isTrue);
     });
 
     testWidgets('adds a backup from the bottom button', (tester) async {

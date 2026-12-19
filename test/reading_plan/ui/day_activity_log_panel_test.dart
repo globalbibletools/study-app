@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
@@ -204,13 +205,11 @@ void main() {
         ValueKey('deleteManualSession-${manual.id}'),
       );
       expect(deleteButton, findsOneWidget);
-      expect(tester.getSize(deleteButton).height, lessThanOrEqualTo(18));
+      expect(tester.getSize(deleteButton), const Size(28, 28));
 
-      final button = tester.widget<IconButton>(deleteButton);
-      final errorColor = Theme.of(
-        tester.element(find.byType(DayActivityLogPanel)),
-      ).colorScheme.error;
-      expect(button.color, errorColor);
+      final button = tester.widget<Button>(deleteButton);
+      expect(button.isCompact, isTrue);
+      expect(button.isDestructive, isTrue);
     });
 
     testWidgets('formats whole and fractional minutes', (tester) async {

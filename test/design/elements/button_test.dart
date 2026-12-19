@@ -426,4 +426,131 @@ void main() {
     await tester.tap(find.byType(IconButton), warnIfMissed: false);
     expect(taps, 0);
   });
+
+  testWidgets('compact text button uses labelMedium and smaller metrics', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        Button.filled(
+          key: key,
+          text: 'Compact',
+          icon: Icons.add,
+          isCompact: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+
+    final context = tester.element(find.byKey(key));
+    final labelMedium = Theme.of(context).textTheme.labelMedium!;
+    final expectedHeight =
+        MediaQuery.textScalerOf(context).scale(labelMedium.fontSize!) *
+            labelMedium.height! +
+        12;
+    expect(
+      tester.getSize(find.byKey(key)).height,
+      closeTo(expectedHeight, 0.1),
+    );
+    expect(tester.getSize(find.byIcon(Icons.add)), const Size(16, 16));
+
+    final filled = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(filled.style!.textStyle!.resolve({}), labelMedium);
+  });
+
+  testWidgets('compact icon button uses 18px icon and 28px container', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        Button.icon(
+          key: key,
+          icon: Icons.delete,
+          isDestructive: true,
+          isCompact: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byKey(key)), const Size(28, 28));
+    expect(tester.getSize(find.byIcon(Icons.delete)), const Size(18, 18));
+  });
+
+  testWidgets('outlined button can render icon-only', (tester) async {
+    await tester.pumpWidget(
+      wrap(Button.outlined(key: key, icon: Icons.add, onPressed: () {})),
+    );
+
+    final context = tester.element(find.byKey(key));
+    final size = tester.getSize(find.byKey(key));
+    expect(size.width, closeTo(size.height, 0.1));
+    expect(size.height, closeTo(InputStyle.heightOf(context), 0.1));
+    expect(tester.getSize(find.byIcon(Icons.add)), const Size(18, 18));
+    expect(find.byType(OutlinedButton), findsOneWidget);
+  });
+
+  testWidgets('iconAlignment end places the icon after the label', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        Button.filled(
+          key: key,
+          text: 'Next',
+          icon: Icons.chevron_right,
+          iconAlignment: IconAlignment.end,
+          onPressed: () {},
+        ),
+      ),
+    );
+
+    expect(
+      tester.getCenter(find.byIcon(Icons.chevron_right)).dx,
+      greaterThan(tester.getCenter(find.text('Next')).dx),
+    );
+  });
+
+  testWidgets('link is inline with no overlay and forced weight and color', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      wrap(
+        Button.link(
+          key: key,
+          text: 'Plan',
+          icon: Icons.chevron_right,
+          iconAlignment: IconAlignment.end,
+          textStyle: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w300,
+            color: Colors.red,
+          ),
+          onPressed: () => taps++,
+        ),
+      ),
+    );
+
+    final label = tester.widget<Text>(find.text('Plan'));
+    expect(label.style!.fontSize, 20);
+    expect(label.style!.fontWeight, FontWeight.w600);
+    expect(label.style!.color, lightTheme.colorScheme.primary);
+    expect(
+      tester.getCenter(find.byIcon(Icons.chevron_right)).dx,
+      greaterThan(tester.getCenter(find.text('Plan')).dx),
+    );
+
+    final textButton = tester.widget<TextButton>(find.byType(TextButton));
+    final style = textButton.style!;
+    expect(style.padding!.resolve({}), EdgeInsets.zero);
+    expect(style.minimumSize!.resolve({}), Size.zero);
+    expect(style.tapTargetSize, MaterialTapTargetSize.shrinkWrap);
+    expect(style.overlayColor!.resolve({}), Colors.transparent);
+    expect(style.animationDuration, Duration.zero);
+    expect(style.splashFactory, NoSplash.splashFactory);
+
+    await tester.tap(find.byKey(key));
+    expect(taps, 1);
+  });
 }

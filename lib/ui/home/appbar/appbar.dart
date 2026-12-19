@@ -76,27 +76,11 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         //_readingSessionTimer(readingSessionStarted),
         GlobalRectReporter(
           onRectChanged: onReadingSessionButtonRectChanged,
-          child: IconButton(
-            padding: EdgeInsets.all(6),
-            visualDensity: VisualDensity.compact,
+          child: Button.icon(
+            icon: readingSessionStarted
+                ? Icons.auto_stories_rounded
+                : Icons.book_rounded,
             onPressed: onToggleReadingSession,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            style: IconButton.styleFrom(
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: readingSessionStarted
-                  ? Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withValues(alpha: 0.4)
-                  : Colors.transparent,
-              foregroundColor: readingSessionStarted
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).iconTheme.color,
-            ),
-            icon: Icon(
-              readingSessionStarted
-                  ? Icons.auto_stories_rounded
-                  : Icons.book_rounded,
-            ),
           ),
         ),
         Button.icon(icon: Icons.play_arrow, onPressed: onPlayAudio),

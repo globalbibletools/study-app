@@ -117,7 +117,7 @@ class _DropdownInputCatalogState extends State<DropdownInputCatalog> {
   }
 }
 
-enum _ButtonType { filled, outlined, ghost, icon }
+enum _ButtonType { filled, outlined, ghost, icon, link }
 
 extension on _ButtonType {
   String get label => switch (this) {
@@ -125,6 +125,21 @@ extension on _ButtonType {
     _ButtonType.outlined => 'Outlined',
     _ButtonType.ghost => 'Ghost',
     _ButtonType.icon => 'Icon',
+    _ButtonType.link => 'Link',
+  };
+}
+
+enum _ButtonIconAlignmentOption { start, end }
+
+extension on _ButtonIconAlignmentOption {
+  String get label => switch (this) {
+    _ButtonIconAlignmentOption.start => 'Start',
+    _ButtonIconAlignmentOption.end => 'End',
+  };
+
+  IconAlignment get value => switch (this) {
+    _ButtonIconAlignmentOption.start => IconAlignment.start,
+    _ButtonIconAlignmentOption.end => IconAlignment.end,
   };
 }
 
@@ -179,33 +194,51 @@ class ButtonCatalog extends StatelessWidget {
       label: 'Loading text',
       initialValue: 'Loading…',
     );
+    final compact = context.knobs.boolean(
+      label: 'Compact',
+      initialValue: false,
+    );
+    final iconAlignment = context.knobs.object
+        .dropdown<_ButtonIconAlignmentOption>(
+          label: 'Icon alignment',
+          options: _ButtonIconAlignmentOption.values,
+          initialOption: _ButtonIconAlignmentOption.start,
+          labelBuilder: (option) => option.label,
+        )
+        .value;
 
     final button = switch (type) {
       _ButtonType.filled => Button.filled(
         text: 'Click Me',
         icon: icon,
+        iconAlignment: iconAlignment,
         isExpanded: expanded,
         isDestructive: destructive,
         isLoading: loading,
         loadingText: loadingText.isEmpty ? null : loadingText,
+        isCompact: compact,
         onPressed: () {},
       ),
       _ButtonType.outlined => Button.outlined(
         text: 'Click Me',
         icon: icon,
+        iconAlignment: iconAlignment,
         isExpanded: expanded,
         isDestructive: destructive,
         isLoading: loading,
         loadingText: loadingText.isEmpty ? null : loadingText,
+        isCompact: compact,
         onPressed: () {},
       ),
       _ButtonType.ghost => Button.ghost(
         text: 'Click Me',
         icon: icon,
+        iconAlignment: iconAlignment,
         isExpanded: expanded,
         isDestructive: destructive,
         isLoading: loading,
         loadingText: loadingText.isEmpty ? null : loadingText,
+        isCompact: compact,
         onPressed: () {},
       ),
       _ButtonType.icon => Button.icon(
@@ -213,6 +246,13 @@ class ButtonCatalog extends StatelessWidget {
         text: 'Click Me',
         isDestructive: destructive,
         isLoading: loading,
+        isCompact: compact,
+        onPressed: () {},
+      ),
+      _ButtonType.link => Button.link(
+        text: 'Click Me',
+        icon: icon,
+        iconAlignment: iconAlignment,
         onPressed: () {},
       ),
     };

@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:gbt/design/elements/Button.dart';
-import 'package:gbt/design/elements/Spinner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
@@ -328,10 +327,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     );
   }
 
-  Widget _loadingIndicator({Color? color}) {
-    return Spinner(size: 20, color: color);
-  }
-
   Widget _backupList(AppLocalizations l10n) {
     if (viewModel.backups.isEmpty) {
       return Center(
@@ -357,7 +352,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                       backup: backup,
                       action: BackupRestoreAction.restore,
                       icon: Icons.restore,
-                      color: Theme.of(context).colorScheme.primary,
                       tooltip: l10n.restore,
                       onPressed: () => _restoreBackup(backup),
                     ),
@@ -365,7 +359,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
                       backup: backup,
                       action: BackupRestoreAction.delete,
                       icon: Icons.delete_outline,
-                      color: Theme.of(context).colorScheme.error,
                       tooltip: l10n.delete,
                       onPressed: () => _deleteBackup(backup),
                     ),
@@ -382,7 +375,6 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     required ReadingSessionBackupInfo backup,
     required BackupRestoreAction action,
     required IconData icon,
-    required Color color,
     required String tooltip,
     required VoidCallback onPressed,
   }) {
@@ -390,21 +382,13 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     final active =
         pending?.action == action && pending?.backupPath == backup.path;
 
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: active
-          ? Center(child: _loadingIndicator(color: color))
-          : IconButton(
-              key: ValueKey('${action.name}Backup-${backup.path}'),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-              visualDensity: VisualDensity.compact,
-              color: color,
-              icon: Icon(icon),
-              tooltip: tooltip,
-              onPressed: viewModel.isBusy ? null : onPressed,
-            ),
+    return Button.icon(
+      key: ValueKey('${action.name}Backup-${backup.path}'),
+      icon: icon,
+      text: tooltip,
+      isDestructive: action == BackupRestoreAction.delete,
+      isLoading: active,
+      onPressed: viewModel.isBusy ? null : onPressed,
     );
   }
 }
