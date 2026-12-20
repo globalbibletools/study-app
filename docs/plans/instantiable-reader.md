@@ -115,10 +115,13 @@ optimistic updates; state lands after the command round-trip when the session
 applies fresh states to the chapter view model. The session is the sole writer
 (`applyStates` stays session-private), and command failures are logged in the
 session path rather than in widgets.
-- Chapter view models are created on first lookup and filled asynchronously
-with a last-write-wins guard per key. Starting a session clears and refills
-existing entries, ending a session clears them all, and day rollover does not
-clear them because verse read states are cumulative per plan, not per day.
+- Chapter view models own their state lifecycle: fetching states from the
+queries, applying them, and guarding against stale async results with a
+last-write-wins token. The session coordinates when they refresh: on creation,
+after a command round-trip, and when a session starts. Starting a session
+clears and refills existing entries, ending a session clears them all, and day
+rollover does not clear them because verse read states are cumulative per
+plan, not per day.
 - The renderer treats read states as paint-only: checkbox geometry derives
 from a reference glyph, not the read state, so a state flip ends in
 `markNeedsPaint`. `RenderHebrewGreekText.updateCheckedVerses` diffs old and new

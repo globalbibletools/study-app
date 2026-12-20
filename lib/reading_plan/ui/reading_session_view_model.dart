@@ -51,7 +51,6 @@ class ReadingSessionViewModel extends ChangeNotifier
   Set<int>? get readingPlanBooks => _config?.bookIds.toSet();
 
   final Map<(int, int), ReadingSessionChapterViewModel> _chapterViewModels = {};
-  final Map<(int, int), int> _chapterLoadTokens = {};
 
   ReadingSessionChapterViewModel? chapterViewModel(int bookId, int chapter) {
     final sessionId = _runtime?.sessionId;
@@ -64,6 +63,8 @@ class ReadingSessionViewModel extends ChangeNotifier
     if (existing != null) return existing;
 
     final viewModel = ReadingSessionChapterViewModel(
+      bookId: bookId,
+      chapter: chapter,
       onToggleVerseRead: (verse, read) {
         _handleChapterVerseToggle(
           bookId: bookId,
@@ -74,7 +75,7 @@ class ReadingSessionViewModel extends ChangeNotifier
       },
     );
     _chapterViewModels[key] = viewModel;
-    unawaited(_fillChapterStates(key, viewModel));
+    unawaited(viewModel._refresh(sessionId).then((_) {}));
     return viewModel;
   }
 
@@ -110,46 +111,9 @@ class ReadingSessionViewModel extends ChangeNotifier
     }
   }
 
-  Future<void> _fillChapterStates(
-    (int, int) key,
-    ReadingSessionChapterViewModel viewModel,
-  ) async {
-    final sessionId = _runtime?.sessionId;
-    if (sessionId == null) return;
-
-    final token = (_chapterLoadTokens[key] ?? 0) + 1;
-    _chapterLoadTokens[key] = token;
-
-    try {
-      final states = await _queries.getVerseReadStates(
-        sessionId,
-        key.$1,
-        key.$2,
-      );
-      if (_chapterViewModels[key] != viewModel) return;
-      if (_chapterLoadTokens[key] != token) return;
-      if (!hasActiveSession) return;
-      viewModel._applyStates(states);
-    } catch (error, stackTrace) {
-      if (_chapterViewModels[key] != viewModel) return;
-      if (_chapterLoadTokens[key] != token) return;
-      log.error(
-        'Failed to load verse read states for ${key.$1}:${key.$2}',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
-  void _applyChapterStates((int, int) key, Map<int, VerseReadState> states) {
-    final viewModel = _chapterViewModels[key];
-    if (viewModel == null) return;
-    _chapterLoadTokens[key] = (_chapterLoadTokens[key] ?? 0) + 1;
-    viewModel._applyStates(states);
-  }
-
   void _resetChapterViewModelsForSession() {
-    if (_chapterViewModels.isEmpty) return;
+    final sessionId = _runtime?.sessionId;
+    if (sessionId == null || _chapterViewModels.isEmpty) return;
     final entries = _chapterViewModels.entries.toList();
     for (final entry in entries) {
       final key = entry.key;
@@ -157,22 +121,18 @@ class ReadingSessionViewModel extends ChangeNotifier
       final inPlan = _config?.bookIds.contains(key.$1) ?? false;
       if (!inPlan) {
         _chapterViewModels.remove(key);
-        _chapterLoadTokens.remove(key);
-        viewModel._clear(notify: false);
         viewModel.dispose();
         continue;
       }
       viewModel._clear();
-      unawaited(_fillChapterStates(key, viewModel));
+      unawaited(viewModel._refresh(sessionId).then((_) {}));
     }
   }
 
   void _disposeChapterViewModels() {
     final viewModels = _chapterViewModels.values.toList();
     _chapterViewModels.clear();
-    _chapterLoadTokens.clear();
     for (final viewModel in viewModels) {
-      viewModel._clear(notify: false);
       viewModel.dispose();
     }
   }
@@ -326,13 +286,12 @@ class ReadingSessionViewModel extends ChangeNotifier
     }
 
     _checkGoalReached();
-    final states = await _queries.getVerseReadStates(
-      sessionId,
-      bookId,
-      chapter,
-    );
-    _applyChapterStates((bookId, chapter), states);
-    return states;
+    final chapterViewModel = _chapterViewModels[(bookId, chapter)];
+    if (chapterViewModel != null &&
+        await chapterViewModel._refresh(sessionId)) {
+      return chapterViewModel.states;
+    }
+    return await _queries.getVerseReadStates(sessionId, bookId, chapter);
   }
 
   Future<Map<int, VerseReadState>> getVerseReadStates(
