@@ -15,6 +15,8 @@ import 'package:gbt/ui/home/common/navigation_view_model.dart';
 export 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart'
     show VerseReadState;
 
+part 'reading_session_chapter_view_model.dart';
+
 class ReadingSessionViewModel extends ChangeNotifier
     with WidgetsBindingObserver {
   final _service = getIt<ReadingSessionService>();
@@ -47,6 +49,45 @@ class ReadingSessionViewModel extends ChangeNotifier
   Reference? get nextResumePosition => _resumePosition;
 
   Set<int>? get readingPlanBooks => _config?.bookIds.toSet();
+
+  final Map<(int, int), ReadingSessionChapterViewModel> _chapterViewModels = {};
+
+  ReadingSessionChapterViewModel? chapterViewModel(int bookId, int chapter) {
+    final sessionId = _runtime?.sessionId;
+    final config = _config;
+    if (sessionId == null || config == null) return null;
+    if (!config.bookIds.contains(bookId)) return null;
+
+    final key = (bookId, chapter);
+    final existing = _chapterViewModels[key];
+    if (existing != null) return existing;
+
+    final viewModel = ReadingSessionChapterViewModel(
+      bookId: bookId,
+      chapter: chapter,
+      onToggleVerseRead: (verse, read) {
+        unawaited(
+          setVerseRead(
+            bookId: bookId,
+            chapter: chapter,
+            verse: verse,
+            read: read,
+          ),
+        );
+      },
+    );
+    _chapterViewModels[key] = viewModel;
+    unawaited(viewModel._refresh(sessionId));
+    return viewModel;
+  }
+
+  void _disposeChapterViewModels() {
+    final viewModels = _chapterViewModels.values.toList();
+    _chapterViewModels.clear();
+    for (final viewModel in viewModels) {
+      viewModel.dispose();
+    }
+  }
 
   bool _hudVisible = false;
   bool get hudVisible => _hudVisible;
@@ -83,43 +124,49 @@ class ReadingSessionViewModel extends ChangeNotifier
     if (hasActiveSession) {
       await _endActiveSession();
     }
+    _disposeChapterViewModels();
 
-    final sessionId = await _service.startSession(planId);
+    try {
+      final sessionId = await _service.startSession(planId);
 
-    if (sessionId == null) {
-      throw StateError('Reading plan not found: $planId');
+      if (sessionId == null) {
+        throw StateError('Reading plan not found: $planId');
+      }
+
+      final summary = await _queries.getPlanSummary(planId);
+      final runtime = await _queries.getSessionRuntime(sessionId);
+
+      if (summary == null || runtime == null) {
+        throw StateError('Reading session not found: $sessionId');
+      }
+
+      final now = DateTime.now();
+      final progress = runtime.dayProgress;
+      final config = summary.config;
+
+      _sessionDay = runtime.sessionDay;
+      _sessionReadMilliseconds = runtime.sessionReadSeconds * 1000;
+      _dayReadMilliseconds = progress.seconds * 1000;
+      _lastTickAt = now;
+      _lastFlushAt = now;
+      _goalLatch = progress.goalReached;
+
+      _setState(() {
+        _config = config;
+        _runtime = runtime;
+        _resumePosition = null;
+        _hudVisible = true;
+      });
+      _secondsTodayNotifier.value = progress.seconds;
+      _sessionSecondsNotifier.value = _sessionReadSeconds;
+
+      _navigationViewModel.navigateTo(summary.resumeTarget);
+
+      _scheduleNextTick();
+    } catch (_) {
+      _disposeChapterViewModels();
+      rethrow;
     }
-
-    final summary = await _queries.getPlanSummary(planId);
-    final runtime = await _queries.getSessionRuntime(sessionId);
-
-    if (summary == null || runtime == null) {
-      throw StateError('Reading session not found: $sessionId');
-    }
-
-    final now = DateTime.now();
-    final progress = runtime.dayProgress;
-    final config = summary.config;
-
-    _sessionDay = runtime.sessionDay;
-    _sessionReadMilliseconds = runtime.sessionReadSeconds * 1000;
-    _dayReadMilliseconds = progress.seconds * 1000;
-    _lastTickAt = now;
-    _lastFlushAt = now;
-    _goalLatch = progress.goalReached;
-
-    _setState(() {
-      _config = config;
-      _runtime = runtime;
-      _resumePosition = null;
-      _hudVisible = true;
-    });
-    _secondsTodayNotifier.value = progress.seconds;
-    _sessionSecondsNotifier.value = _sessionReadSeconds;
-
-    _navigationViewModel.navigateTo(summary.resumeTarget);
-
-    _scheduleNextTick();
   }
 
   /// Finalizes the active session.
@@ -146,7 +193,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     _clearPresentation();
   }
 
-  Future<Map<int, VerseReadState>?> setVerseRead({
+  Future<void> setVerseRead({
     required int bookId,
     required int chapter,
     required int verse,
@@ -155,7 +202,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     return _commands.run(() => _setVerseRead(bookId, chapter, verse, read));
   }
 
-  Future<Map<int, VerseReadState>?> _setVerseRead(
+  Future<void> _setVerseRead(
     int bookId,
     int chapter,
     int verse,
@@ -169,7 +216,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     }
 
     final sessionId = _runtime?.sessionId;
-    if (sessionId == null) return null;
+    if (sessionId == null) return;
 
     final event = await _service.setVerseRead(
       sessionId,
@@ -180,7 +227,7 @@ class ReadingSessionViewModel extends ChangeNotifier
       at: now,
     );
 
-    if (!await _refreshRuntime(sessionId, asOf: now)) return null;
+    if (!await _refreshRuntime(sessionId, asOf: now)) return;
 
     if (event != null) {
       if (_runtime != null && event.resumePosition != _resumePosition) {
@@ -190,7 +237,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     }
 
     _checkGoalReached();
-    return await _queries.getVerseReadStates(sessionId, bookId, chapter);
+    await _chapterViewModels[(bookId, chapter)]?._refresh(sessionId);
   }
 
   Future<Map<int, VerseReadState>> getVerseReadStates(
@@ -448,6 +495,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     });
     _secondsTodayNotifier.value = 0;
     _sessionSecondsNotifier.value = 0;
+    _disposeChapterViewModels();
   }
 
   void _accumulateElapsed(DateTime now) {
@@ -507,6 +555,11 @@ class ReadingSessionViewModel extends ChangeNotifier
     if (notify) notifyListeners();
   }
 
+  @visibleForTesting
+  void debugSetSessionDay(DateTime day) {
+    _sessionDay = day;
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -516,6 +569,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     unawaited(() async {
       await _commands.close();
 
+      _disposeChapterViewModels();
       _secondsTodayNotifier.dispose();
       _sessionSecondsNotifier.dispose();
       _goalReachedController.close();

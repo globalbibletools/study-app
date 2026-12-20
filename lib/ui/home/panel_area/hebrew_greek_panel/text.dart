@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,8 +175,6 @@ class HebrewGreekText extends LeafRenderObjectWidget {
     required this.verseLayout,
     required this.readingModeEnabled,
     this.checkedVerses,
-    this.changedCheckedVerse,
-    this.resetCheckedVerses = false,
     this.checkedVersesRevision = 0,
     this.spotlightVerse,
   });
@@ -246,8 +245,6 @@ class HebrewGreekText extends LeafRenderObjectWidget {
   /// Indicates whether the verse has been read in the current session and
   /// whether it has ever been read before.
   final Map<int, VerseReadState>? checkedVerses;
-  final int? changedCheckedVerse;
-  final bool resetCheckedVerses;
   final int checkedVersesRevision;
   final int? spotlightVerse;
 
@@ -283,8 +280,6 @@ class HebrewGreekText extends LeafRenderObjectWidget {
       verseLayout: verseLayout,
       readingModeEnabled: readingModeEnabled,
       checkedVerses: checkedVerses,
-      changedCheckedVerse: changedCheckedVerse,
-      resetCheckedVerses: resetCheckedVerses,
       checkedVersesRevision: checkedVersesRevision,
       spotlightVerse: spotlightVerse,
       flashColor:
@@ -335,12 +330,7 @@ class HebrewGreekText extends LeafRenderObjectWidget {
       ..onVerseCheckboxTap = onVerseCheckboxTap
       ..onVerseNumberLongPress = onVerseNumberLongPress
       ..verseLayout = verseLayout
-      ..updateCheckedVerses(
-        checkedVerses,
-        changedVerse: changedCheckedVerse,
-        resetAll: resetCheckedVerses,
-        revision: checkedVersesRevision,
-      )
+      ..updateCheckedVerses(checkedVerses, revision: checkedVersesRevision)
       ..spotlightVerse = spotlightVerse
       ..readingModeEnabled = readingModeEnabled
       ..flashColor =
@@ -430,8 +420,6 @@ class RenderHebrewGreekText extends RenderBox {
     required VerseLayout verseLayout,
     required bool readingModeEnabled,
     Map<int, VerseReadState>? checkedVerses,
-    int? changedCheckedVerse,
-    bool resetCheckedVerses = false,
     int checkedVersesRevision = 0,
     int? spotlightVerse,
     required Color primaryColor,
@@ -455,6 +443,7 @@ class RenderHebrewGreekText extends RenderBox {
        _highlightColor = highlightColor,
        _verseLayout = verseLayout,
        _readingModeEnabled = readingModeEnabled,
+       _checkedVersesSource = checkedVerses,
        _checkedVerses = checkedVerses == null
            ? null
            : Map<int, VerseReadState>.unmodifiable(checkedVerses),
@@ -492,6 +481,7 @@ class RenderHebrewGreekText extends RenderBox {
   final List<_LineMetrics> _lineMetrics = [];
   VerseLayout _verseLayout;
   bool _readingModeEnabled;
+  Map<int, VerseReadState>? _checkedVersesSource;
   Map<int, VerseReadState>? _checkedVerses;
   int _checkedVersesRevision;
   int? _spotlightVerse;
@@ -548,35 +538,36 @@ class RenderHebrewGreekText extends RenderBox {
   }
 
   set checkedVerses(Map<int, VerseReadState>? value) {
-    updateCheckedVerses(
-      value,
-      resetAll: true,
-      revision: _checkedVersesRevision + 1,
-    );
+    updateCheckedVerses(value, revision: _checkedVersesRevision + 1);
   }
 
   void updateCheckedVerses(
     Map<int, VerseReadState>? value, {
-    int? changedVerse,
-    bool resetAll = false,
     required int revision,
   }) {
-    if (revision == _checkedVersesRevision) return;
-
-    _checkedVerses = value == null
-        ? null
-        : Map<int, VerseReadState>.unmodifiable(value);
-    _checkedVersesRevision = revision;
-
-    if (resetAll) {
-      _checkboxesNeedFullUpdate = true;
-      _checkboxesToUpdate.clear();
-    } else if (changedVerse != null) {
-      _checkboxesToUpdate.add(changedVerse);
-    } else {
+    if (revision == _checkedVersesRevision &&
+        identical(value, _checkedVersesSource)) {
       return;
     }
 
+    final previous = _checkedVerses;
+    final next = value == null
+        ? null
+        : Map<int, VerseReadState>.unmodifiable(value);
+    _checkedVersesSource = value;
+    _checkedVerses = next;
+    _checkedVersesRevision = revision;
+
+    final changedVerses = <int>{};
+    final verses = {...?previous?.keys, ...?next?.keys};
+    for (final verse in verses) {
+      if (!_sameVerseReadState(previous?[verse], next?[verse])) {
+        changedVerses.add(verse);
+      }
+    }
+    if (changedVerses.isEmpty) return;
+
+    _checkboxesToUpdate.addAll(changedVerses);
     _needsCheckboxesUpdate = true;
     _updateCheckboxPainters();
   }
@@ -1866,6 +1857,11 @@ class RenderHebrewGreekText extends RenderBox {
     _popupDismissTimer?.cancel();
     super.detach();
   }
+}
+
+bool _sameVerseReadState(VerseReadState? a, VerseReadState? b) {
+  return a?.readCount == b?.readCount &&
+      a?.readThisSession == b?.readThisSession;
 }
 
 // A custom HitTestEntry to carry the specific word ID that was hit.

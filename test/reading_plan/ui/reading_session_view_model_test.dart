@@ -70,6 +70,16 @@ void main() {
     await database.daySummary.upsert(planId, day);
   }
 
+  Future<void> waitFor(bool Function() condition) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (!condition()) {
+      if (DateTime.now().isAfter(deadline)) {
+        fail('Timed out waiting for condition');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+  }
+
   group('initial state', () {
     test('starts empty and toggles HUD visibility', () async {
       final viewModel = newViewModel();
@@ -278,7 +288,7 @@ void main() {
   });
 
   group('verse state', () {
-    test('marks and unmarks a verse and returns chapter state', () async {
+    test('marks and unmarks a verse', () async {
       final planId = await planService.saveReadingPlan(
         planName: 'Verse State Test',
         goalType: GoalType.verses,
@@ -289,57 +299,49 @@ void main() {
       final viewModel = newViewModel();
       await viewModel.startSession(planId);
 
-      var states = await viewModel.setVerseRead(
+      await viewModel.setVerseRead(
         bookId: 63,
         chapter: 1,
         verse: 1,
         read: true,
       );
 
-      expect(states![1]!.readCount, 1);
-      expect(states[1]!.readThisSession, isTrue);
-      expect(states[2]!.readCount, 0);
-      expect(states[2]!.readThisSession, isFalse);
+      var chapterStates = await viewModel.getVerseReadStates(63, 1);
+      expect(chapterStates[1]!.readCount, 1);
+      expect(chapterStates[1]!.readThisSession, isTrue);
+      expect(chapterStates[2]!.readCount, 0);
+      expect(chapterStates[2]!.readThisSession, isFalse);
       expect(viewModel.sessionRuntime?.versesToday, 1);
 
       var session = await database.session.getById(viewModel.sessionId!);
       expect(session!.verses, 1);
 
-      var chapterStates = await viewModel.getVerseReadStates(63, 1);
-      expect(chapterStates[1]!.readCount, 1);
-      expect(chapterStates[1]!.readThisSession, isTrue);
-
-      states = await viewModel.setVerseRead(
+      await viewModel.setVerseRead(
         bookId: 63,
         chapter: 1,
         verse: 1,
         read: false,
       );
 
-      expect(states![1]!.readCount, 0);
-      expect(states[1]!.readThisSession, isFalse);
       expect(viewModel.sessionRuntime?.versesToday, 0);
-
       session = await database.session.getById(viewModel.sessionId!);
       expect(session!.verses, 0);
       chapterStates = await viewModel.getVerseReadStates(63, 1);
       expect(chapterStates[1]!.readCount, 0);
+      expect(chapterStates[1]!.readThisSession, isFalse);
 
       viewModel.dispose();
     });
 
-    test('returns no state without an active session', () async {
+    test('does nothing without an active session', () async {
       final viewModel = newViewModel();
       addTearDown(viewModel.dispose);
 
-      expect(
-        await viewModel.setVerseRead(
-          bookId: 63,
-          chapter: 1,
-          verse: 1,
-          read: true,
-        ),
-        isNull,
+      await viewModel.setVerseRead(
+        bookId: 63,
+        chapter: 1,
+        verse: 1,
+        read: true,
       );
       expect(await viewModel.getVerseReadStates(63, 1), isEmpty);
       expect(viewModel.sessionRuntime, isNull);
@@ -368,7 +370,7 @@ void main() {
       });
       addTearDown(subscription.cancel);
 
-      final states = await viewModel.setVerseRead(
+      await viewModel.setVerseRead(
         bookId: 64,
         chapter: 1,
         verse: 1,
@@ -376,7 +378,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(states, isEmpty);
+      expect(await viewModel.getVerseReadStates(64, 1), isEmpty);
       expect(completionCount, 0);
       expect(viewModel.sessionRuntime?.versesToday, 0);
       final session = await database.session.getById(viewModel.sessionId!);
@@ -451,6 +453,67 @@ void main() {
 
       viewModel.dispose();
     });
+  });
+
+  group('chapter view models', () {
+    test(
+      'returns null without an active session or outside plan books',
+      () async {
+        final planId = await planService.saveReadingPlan(
+          planName: 'Chapter Lookup Test',
+          goalType: GoalType.verses,
+          goalValue: 10,
+          bookIds: [63],
+        );
+
+        final viewModel = newViewModel();
+        addTearDown(viewModel.dispose);
+
+        expect(viewModel.chapterViewModel(63, 1), isNull);
+
+        await viewModel.startSession(planId);
+
+        expect(viewModel.chapterViewModel(64, 1), isNull);
+        final chapter = viewModel.chapterViewModel(63, 1);
+        expect(chapter, isNotNull);
+        expect(identical(viewModel.chapterViewModel(63, 1), chapter), isTrue);
+        expect(identical(viewModel.chapterViewModel(63, 2), chapter), isFalse);
+
+        await viewModel.endSession();
+
+        expect(viewModel.chapterViewModel(63, 1), isNull);
+        expect(chapter!.states, isEmpty);
+      },
+    );
+
+    test(
+      'applies fresh states from setVerseRead to existing chapter',
+      () async {
+        final planId = await planService.saveReadingPlan(
+          planName: 'Chapter External Update Test',
+          goalType: GoalType.verses,
+          goalValue: 10,
+          bookIds: [63],
+        );
+
+        final viewModel = newViewModel();
+        addTearDown(viewModel.dispose);
+        await viewModel.startSession(planId);
+
+        final chapter = viewModel.chapterViewModel(63, 1)!;
+        await waitFor(() => chapter.states.isNotEmpty);
+        await viewModel.setVerseRead(
+          bookId: 63,
+          chapter: 1,
+          verse: 3,
+          read: true,
+        );
+
+        expect(chapter.states[3]!.readCount, 1);
+        expect(chapter.states[3]!.readThisSession, isTrue);
+        expect(chapter.revision, greaterThan(0));
+      },
+    );
   });
 
   group('goal celebration', () {
