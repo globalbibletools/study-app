@@ -29,13 +29,11 @@ class ReadingSessionChapterViewModel extends ChangeNotifier {
   Future<void> _refresh(int sessionId) async {
     try {
       await _commands.run(() async {
-        if (_disposed) return;
         final states = await _queries.getVerseReadStates(
           sessionId,
           _bookId,
           _chapter,
         );
-        if (_disposed) return;
         final unchanged =
             _states.length == states.length &&
             states.entries.every((entry) {
@@ -45,12 +43,13 @@ class ReadingSessionChapterViewModel extends ChangeNotifier {
                   current.readThisSession == entry.value.readThisSession;
             });
         if (unchanged) return;
-        _states = Map.unmodifiable(states);
-        _revision++;
-        notifyListeners();
+        _setState(() {
+          _states = Map.unmodifiable(states);
+          _revision++;
+        });
       });
     } catch (error, stackTrace) {
-      if (_disposed) return;
+      if (_commands.isClosed) return;
       log.error(
         'Failed to load verse read states for $_bookId:$_chapter',
         error: error,
@@ -59,12 +58,20 @@ class ReadingSessionChapterViewModel extends ChangeNotifier {
     }
   }
 
+  void _setState(VoidCallback fn) {
+    if (_disposed) return;
+    fn();
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_commands.close());
     _states = const {};
-    _revision++;
-    super.dispose();
+    unawaited(() async {
+      await _commands.close();
+
+      super.dispose();
+    }());
   }
 }
