@@ -66,67 +66,19 @@ class ReadingSessionViewModel extends ChangeNotifier
       bookId: bookId,
       chapter: chapter,
       onToggleVerseRead: (verse, read) {
-        _handleChapterVerseToggle(
-          bookId: bookId,
-          chapter: chapter,
-          verse: verse,
-          read: read,
+        unawaited(
+          setVerseRead(
+            bookId: bookId,
+            chapter: chapter,
+            verse: verse,
+            read: read,
+          ),
         );
       },
     );
     _chapterViewModels[key] = viewModel;
-    unawaited(viewModel._refresh(sessionId).then((_) {}));
+    unawaited(viewModel._refresh(sessionId));
     return viewModel;
-  }
-
-  void _handleChapterVerseToggle({
-    required int bookId,
-    required int chapter,
-    required int verse,
-    required bool read,
-  }) {
-    unawaited(_setVerseReadFromChapter(bookId, chapter, verse, read));
-  }
-
-  Future<void> _setVerseReadFromChapter(
-    int bookId,
-    int chapter,
-    int verse,
-    bool read,
-  ) async {
-    try {
-      await setVerseRead(
-        bookId: bookId,
-        chapter: chapter,
-        verse: verse,
-        read: read,
-      );
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to mark verse $bookId:$chapter:$verse '
-        '${read ? 'read' : 'unread'}',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
-  void _resetChapterViewModelsForSession() {
-    final sessionId = _runtime?.sessionId;
-    if (sessionId == null || _chapterViewModels.isEmpty) return;
-    final entries = _chapterViewModels.entries.toList();
-    for (final entry in entries) {
-      final key = entry.key;
-      final viewModel = entry.value;
-      final inPlan = _config?.bookIds.contains(key.$1) ?? false;
-      if (!inPlan) {
-        _chapterViewModels.remove(key);
-        viewModel.dispose();
-        continue;
-      }
-      viewModel._clear();
-      unawaited(viewModel._refresh(sessionId).then((_) {}));
-    }
   }
 
   void _disposeChapterViewModels() {
@@ -170,8 +122,9 @@ class ReadingSessionViewModel extends ChangeNotifier
 
   Future<void> _startSession(int planId) async {
     if (hasActiveSession) {
-      await _endActiveSession(disposeChapterViewModels: false);
+      await _endActiveSession();
     }
+    _disposeChapterViewModels();
 
     try {
       final sessionId = await _service.startSession(planId);
@@ -207,8 +160,6 @@ class ReadingSessionViewModel extends ChangeNotifier
       _secondsTodayNotifier.value = progress.seconds;
       _sessionSecondsNotifier.value = _sessionReadSeconds;
 
-      _resetChapterViewModelsForSession();
-
       _navigationViewModel.navigateTo(summary.resumeTarget);
 
       _scheduleNextTick();
@@ -219,7 +170,7 @@ class ReadingSessionViewModel extends ChangeNotifier
   }
 
   /// Finalizes the active session.
-  Future<void> _endActiveSession({bool disposeChapterViewModels = true}) async {
+  Future<void> _endActiveSession() async {
     _tickTimer?.cancel();
     _tickTimer = null;
 
@@ -239,10 +190,10 @@ class ReadingSessionViewModel extends ChangeNotifier
       );
     }
 
-    _clearPresentation(disposeChapterViewModels: disposeChapterViewModels);
+    _clearPresentation();
   }
 
-  Future<Map<int, VerseReadState>?> setVerseRead({
+  Future<void> setVerseRead({
     required int bookId,
     required int chapter,
     required int verse,
@@ -251,7 +202,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     return _commands.run(() => _setVerseRead(bookId, chapter, verse, read));
   }
 
-  Future<Map<int, VerseReadState>?> _setVerseRead(
+  Future<void> _setVerseRead(
     int bookId,
     int chapter,
     int verse,
@@ -265,7 +216,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     }
 
     final sessionId = _runtime?.sessionId;
-    if (sessionId == null) return null;
+    if (sessionId == null) return;
 
     final event = await _service.setVerseRead(
       sessionId,
@@ -276,7 +227,7 @@ class ReadingSessionViewModel extends ChangeNotifier
       at: now,
     );
 
-    if (!await _refreshRuntime(sessionId, asOf: now)) return null;
+    if (!await _refreshRuntime(sessionId, asOf: now)) return;
 
     if (event != null) {
       if (_runtime != null && event.resumePosition != _resumePosition) {
@@ -286,12 +237,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     }
 
     _checkGoalReached();
-    final chapterViewModel = _chapterViewModels[(bookId, chapter)];
-    if (chapterViewModel != null &&
-        await chapterViewModel._refresh(sessionId)) {
-      return chapterViewModel.states;
-    }
-    return await _queries.getVerseReadStates(sessionId, bookId, chapter);
+    await _chapterViewModels[(bookId, chapter)]?._refresh(sessionId);
   }
 
   Future<Map<int, VerseReadState>> getVerseReadStates(
@@ -530,7 +476,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     _tickTimer = Timer(const Duration(seconds: 1), _onTick);
   }
 
-  void _clearPresentation({bool disposeChapterViewModels = true}) {
+  void _clearPresentation() {
     _tickTimer?.cancel();
     _tickTimer = null;
 
@@ -549,9 +495,7 @@ class ReadingSessionViewModel extends ChangeNotifier
     });
     _secondsTodayNotifier.value = 0;
     _sessionSecondsNotifier.value = 0;
-    if (disposeChapterViewModels) {
-      _disposeChapterViewModels();
-    }
+    _disposeChapterViewModels();
   }
 
   void _accumulateElapsed(DateTime now) {

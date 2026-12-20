@@ -121,7 +121,7 @@ void main() {
     expect(viewModel.sessionRuntime?.versesToday, 0);
   });
 
-  test('drops a stale first fill after a newer state update', () async {
+  test('serializes refreshes so a later state update wins', () async {
     final planId = await createPlan();
     final dummyDatabase = await databaseFactory.openDatabase(
       inMemoryDatabasePath,
@@ -141,16 +141,16 @@ void main() {
     final chapter = viewModel.chapterViewModel(63, 1)!;
     await delayed.staleSnapshotCaptured.future;
 
-    await viewModel.setVerseRead(bookId: 63, chapter: 1, verse: 1, read: true);
-    expect(chapter.states[1]!.readThisSession, isTrue);
-    final revisionAfterFresh = chapter.revision;
-
+    final mark = viewModel.setVerseRead(
+      bookId: 63,
+      chapter: 1,
+      verse: 1,
+      read: true,
+    );
     delayed.firstFillGate.complete();
-    await Future<void>.delayed(Duration.zero);
-    await Future<void>.delayed(Duration.zero);
+    await mark;
 
     expect(chapter.states[1]!.readThisSession, isTrue);
-    expect(chapter.revision, revisionAfterFresh);
   });
 
   test(
@@ -187,7 +187,7 @@ void main() {
   );
 
   test(
-    'starting a new session clears and refills existing chapter view model',
+    'starting a new session disposes chapter view models and new lookup refills',
     () async {
       final planId = await createPlan();
       final viewModel = newViewModel();
@@ -207,11 +207,12 @@ void main() {
       await viewModel.startSession(planId);
 
       expect(viewModel.sessionId, isNot(previousSessionId));
-      expect(identical(viewModel.chapterViewModel(63, 1), chapter), isTrue);
-      await waitFor(
-        () => chapter.states.isNotEmpty && chapter.states[1]?.readCount == 1,
-      );
-      expect(chapter.states[1]!.readThisSession, isFalse);
+      expect(chapter.states, isEmpty);
+      final nextChapter = viewModel.chapterViewModel(63, 1)!;
+      expect(identical(nextChapter, chapter), isFalse);
+      await waitFor(() => nextChapter.states.isNotEmpty);
+      expect(nextChapter.states[1]!.readCount, 1);
+      expect(nextChapter.states[1]!.readThisSession, isFalse);
     },
   );
 

@@ -288,7 +288,7 @@ void main() {
   });
 
   group('verse state', () {
-    test('marks and unmarks a verse and returns chapter state', () async {
+    test('marks and unmarks a verse', () async {
       final planId = await planService.saveReadingPlan(
         planName: 'Verse State Test',
         goalType: GoalType.verses,
@@ -299,57 +299,49 @@ void main() {
       final viewModel = newViewModel();
       await viewModel.startSession(planId);
 
-      var states = await viewModel.setVerseRead(
+      await viewModel.setVerseRead(
         bookId: 63,
         chapter: 1,
         verse: 1,
         read: true,
       );
 
-      expect(states![1]!.readCount, 1);
-      expect(states[1]!.readThisSession, isTrue);
-      expect(states[2]!.readCount, 0);
-      expect(states[2]!.readThisSession, isFalse);
+      var chapterStates = await viewModel.getVerseReadStates(63, 1);
+      expect(chapterStates[1]!.readCount, 1);
+      expect(chapterStates[1]!.readThisSession, isTrue);
+      expect(chapterStates[2]!.readCount, 0);
+      expect(chapterStates[2]!.readThisSession, isFalse);
       expect(viewModel.sessionRuntime?.versesToday, 1);
 
       var session = await database.session.getById(viewModel.sessionId!);
       expect(session!.verses, 1);
 
-      var chapterStates = await viewModel.getVerseReadStates(63, 1);
-      expect(chapterStates[1]!.readCount, 1);
-      expect(chapterStates[1]!.readThisSession, isTrue);
-
-      states = await viewModel.setVerseRead(
+      await viewModel.setVerseRead(
         bookId: 63,
         chapter: 1,
         verse: 1,
         read: false,
       );
 
-      expect(states![1]!.readCount, 0);
-      expect(states[1]!.readThisSession, isFalse);
       expect(viewModel.sessionRuntime?.versesToday, 0);
-
       session = await database.session.getById(viewModel.sessionId!);
       expect(session!.verses, 0);
       chapterStates = await viewModel.getVerseReadStates(63, 1);
       expect(chapterStates[1]!.readCount, 0);
+      expect(chapterStates[1]!.readThisSession, isFalse);
 
       viewModel.dispose();
     });
 
-    test('returns no state without an active session', () async {
+    test('does nothing without an active session', () async {
       final viewModel = newViewModel();
       addTearDown(viewModel.dispose);
 
-      expect(
-        await viewModel.setVerseRead(
-          bookId: 63,
-          chapter: 1,
-          verse: 1,
-          read: true,
-        ),
-        isNull,
+      await viewModel.setVerseRead(
+        bookId: 63,
+        chapter: 1,
+        verse: 1,
+        read: true,
       );
       expect(await viewModel.getVerseReadStates(63, 1), isEmpty);
       expect(viewModel.sessionRuntime, isNull);
@@ -378,7 +370,7 @@ void main() {
       });
       addTearDown(subscription.cancel);
 
-      final states = await viewModel.setVerseRead(
+      await viewModel.setVerseRead(
         bookId: 64,
         chapter: 1,
         verse: 1,
@@ -386,7 +378,7 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(states, isEmpty);
+      expect(await viewModel.getVerseReadStates(64, 1), isEmpty);
       expect(completionCount, 0);
       expect(viewModel.sessionRuntime?.versesToday, 0);
       final session = await database.session.getById(viewModel.sessionId!);
