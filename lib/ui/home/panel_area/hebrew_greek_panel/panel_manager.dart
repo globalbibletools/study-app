@@ -20,8 +20,6 @@ class HebrewGreekPanelManager {
 
   ReadingSessionViewModel get sessionViewModel => _sessionViewModel;
 
-  Set<int>? get readingPlanBooks => _sessionViewModel.readingPlanBooks;
-
   // Track the book currently in view
   int currentBookId = 1;
 

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/text.dart';
@@ -10,13 +9,10 @@ import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/text.dart';
 class HebrewGreekChapterManager {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   final _glossService = getIt<GlossService>();
-  final _sessionViewModel = getIt<ReadingSessionViewModel>();
 
   final textNotifier = _SafeValueNotifier<List<HebrewGreekWord>>([]);
-  final verseCheckboxNotifier = VerseCheckboxNotifier();
   bool _disposed = false;
   int _chapterLoadToken = 0;
-  int _readVersesLoadToken = 0;
 
   Future<void> loadChapterData(int bookId, int chapter) async {
     final token = ++_chapterLoadToken;
@@ -25,40 +21,6 @@ class HebrewGreekChapterManager {
     final words = await _hebrewGreekDb.getChapter(bookId, chapter);
     if (_disposed || token != _chapterLoadToken) return;
     textNotifier.value = words;
-  }
-
-  Future<void> loadReadVerses(int bookId, int chapter) async {
-    if (!_sessionViewModel.hasActiveSession) return;
-
-    final token = ++_readVersesLoadToken;
-    if (_disposed) return;
-    verseCheckboxNotifier.clear();
-    final versesRead = await _sessionViewModel.getVerseReadStates(
-      bookId,
-      chapter,
-    );
-    if (_disposed || token != _readVersesLoadToken) return;
-    verseCheckboxNotifier.setVerseReadStates(versesRead);
-  }
-
-  Future<void> setVerseRead({
-    required int bookId,
-    required int chapter,
-    required int verse,
-    required bool read,
-  }) async {
-    if (!_sessionViewModel.hasActiveSession) return;
-    if (_disposed) return;
-
-    final versesRead = await _sessionViewModel.setVerseRead(
-      bookId: bookId,
-      chapter: chapter,
-      verse: verse,
-      read: read,
-    );
-    if (_disposed || versesRead == null) return;
-
-    verseCheckboxNotifier.setVerseReadStates(versesRead, changedVerse: verse);
   }
 
   bool isRtl(int bookId) {
@@ -108,49 +70,7 @@ class HebrewGreekChapterManager {
   void dispose() {
     _disposed = true;
     _chapterLoadToken++;
-    _readVersesLoadToken++;
     textNotifier.dispose();
-    verseCheckboxNotifier.dispose();
-  }
-}
-
-class VerseCheckboxNotifier extends ChangeNotifier {
-  Map<int, VerseReadState> _value = const {};
-  int? _changedVerse;
-  bool _resetAll = true;
-  int _revision = 0;
-  bool _disposed = false;
-
-  Map<int, VerseReadState> get value => _value;
-  int? get changedVerse => _changedVerse;
-  bool get resetAll => _resetAll;
-  int get revision => _revision;
-
-  void setVerseReadStates(
-    Map<int, VerseReadState> verseReadStates, {
-    int? changedVerse,
-  }) {
-    if (_disposed) return;
-    _value = Map<int, VerseReadState>.unmodifiable(verseReadStates);
-    _changedVerse = changedVerse;
-    _resetAll = changedVerse == null;
-    _revision++;
-    notifyListeners();
-  }
-
-  void clear() {
-    if (_disposed) return;
-    _value = const {};
-    _changedVerse = null;
-    _resetAll = true;
-    _revision++;
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
   }
 }
 

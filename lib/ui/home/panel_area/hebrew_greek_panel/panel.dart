@@ -81,7 +81,7 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
     return ListenableBuilder(
       listenable: _manager.sessionViewModel,
       builder: (context, child) {
-        final readingModeEnabled = _manager.sessionViewModel.hasActiveSession;
+        final sessionViewModel = _manager.sessionViewModel;
         return ValueListenableBuilder<VerseLayout>(
           valueListenable: _manager.verseLayoutNotifier,
           builder: (context, verseLayout, child) {
@@ -127,9 +127,6 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                             final fontSize =
                                 _manager.baseFontSize * chapterScale;
 
-                            Set<int> readingPlanBooks =
-                                _manager.readingPlanBooks ?? {};
-
                             return HebrewGreekChapter(
                               key: ValueKey('page-$bookId-$chapter'),
                               bookId: bookId,
@@ -140,9 +137,8 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                                   widget.flashHighlightNotifier,
                               fontSize: fontSize,
                               verseLayout: verseLayout,
-                              readingModeEnabled:
-                                  readingModeEnabled &&
-                                  readingPlanBooks.contains(bookId),
+                              chapterViewModel: sessionViewModel
+                                  .chapterViewModel(bookId, chapter),
                               onReadingCheckboxGuideRectChanged:
                                   bookId == widget.bookId &&
                                       chapter == widget.chapter &&
