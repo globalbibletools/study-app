@@ -33,16 +33,16 @@ class BiblePanelArea extends StatelessWidget {
       },
       child: ListenableBuilder(
         listenable: Listenable.merge([
-          manager.navigationViewModel.anchor,
-          manager.isSinglePanelNotifier,
+          manager.reader.anchor,
+          manager.reader.isSinglePanelNotifier,
           manager.settingsVersionNotifier,
           manager.readingSessionViewModel,
           manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
           manager.appGuideManager.readingSessionGuideDismissedNotifier,
         ]),
         builder: (context, _) {
-          final anchor = manager.navigationViewModel.anchor.value;
-          final isSinglePanel = manager.isSinglePanelNotifier.value;
+          final anchor = manager.reader.anchor.value;
+          final isSinglePanel = manager.reader.isSinglePanelNotifier.value;
           final settingsVersion = manager.settingsVersionNotifier.value;
           final shouldOffsetForProgress =
               manager.readingSessionViewModel.hasActiveSession &&
@@ -67,10 +67,10 @@ class BiblePanelArea extends StatelessWidget {
                     key: ValueKey('hg-${anchor.bookId}-${anchor.chapter}'),
                     bookId: anchor.bookId,
                     chapter: anchor.chapter,
+                    reader: manager.reader,
                     audioHighlightNotifier:
                         manager.audioPlayerViewModel.reference,
-                    flashHighlightNotifier:
-                        manager.navigationViewModel.flashedReference,
+                    flashHighlightNotifier: manager.reader.flashedReference,
                     settingsVersion: settingsVersion,
                     scrollingEnabled: !disableScrolling,
                     showReadingCheckboxGuide: shouldShowReadingCheckboxGuide,
@@ -91,6 +91,7 @@ class BiblePanelArea extends StatelessWidget {
                       key: ValueKey('bi-${anchor.bookId}-${anchor.chapter}'),
                       bookId: anchor.bookId,
                       chapter: anchor.chapter,
+                      reader: manager.reader,
                       settingsVersion: settingsVersion,
                       scrollingEnabled: !disableScrolling,
                       onResourceUnavailable: manager.closeBiblePanel,
@@ -131,6 +132,6 @@ class BiblePanelArea extends StatelessWidget {
     final resume = manager.readingSessionViewModel.nextResumePosition;
     if (resume == null) return;
 
-    manager.navigationViewModel.navigateTo(resume);
+    manager.reader.navigateTo(resume);
   }
 }

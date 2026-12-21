@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
@@ -12,6 +13,7 @@ class HebrewGreekPanel extends StatefulWidget {
     super.key,
     required this.bookId,
     required this.chapter,
+    required this.reader,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
     required this.settingsVersion,
@@ -23,6 +25,7 @@ class HebrewGreekPanel extends StatefulWidget {
 
   final int bookId;
   final int chapter;
+  final ReaderViewModel reader;
   final ValueListenable<Reference?> audioHighlightNotifier;
   final ValueListenable<Reference?> flashHighlightNotifier;
   final int settingsVersion;
@@ -117,6 +120,7 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                           key: _scrollKey,
                           bookId: widget.bookId,
                           chapter: widget.chapter,
+                          reader: widget.reader,
                           scrollingEnabled: widget.scrollingEnabled,
                           onVisibleBookChanged: _onVisibleBookChanged,
                           chapterBuilder: (context, bookId, chapter) {

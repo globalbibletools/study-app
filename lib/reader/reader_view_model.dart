@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
 enum AnchorEnd { start, end }
@@ -70,11 +71,36 @@ class HardNavigation {
   final Reference reference;
 }
 
-class NavigationViewModel extends ChangeNotifier {
-  NavigationViewModel(this._settings)
-    : anchor = ValueNotifier(_restoredReference(_settings)) {
+class ReaderViewModel extends ChangeNotifier {
+  ReaderViewModel.root({
+    required UserSettings settings,
+    required ReadingSessionViewModel session,
+  }) : this._(
+         settings: settings,
+         session: session,
+         persistenceEnabled: true,
+         initialReference: settings.currentReference,
+       );
+
+  ReaderViewModel.ephemeral({required Reference initialReference})
+    : this._(
+        settings: null,
+        session: null,
+        persistenceEnabled: false,
+        initialReference: initialReference,
+      );
+
+  ReaderViewModel._({
+    required UserSettings? settings,
+    required ReadingSessionViewModel? session,
+    required bool persistenceEnabled,
+    required Reference initialReference,
+  }) : _settings = settings,
+       _session = session,
+       _persistenceEnabled = persistenceEnabled,
+       anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
-    _lastSavedReference = ref;
+    if (persistenceEnabled) _lastSavedReference = ref;
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -84,9 +110,13 @@ class NavigationViewModel extends ChangeNotifier {
       animated: false,
       isSeek: true,
     );
+
+    _session?.attachNavigationTarget(navigateTo);
   }
 
-  final UserSettings _settings;
+  final UserSettings? _settings;
+  final ReadingSessionViewModel? _session;
+  final bool _persistenceEnabled;
 
   final StreamController<HardNavigation> _hardNavigationController =
       StreamController<HardNavigation>.broadcast(sync: true);
@@ -125,20 +155,37 @@ class NavigationViewModel extends ChangeNotifier {
 
   bool get lastUpdateIsSeek => _lastUpdateIsSeek;
 
-  static Reference _restoredReference(UserSettings settings) {
-    return settings.currentReference;
+  final ValueNotifier<bool> isSinglePanelNotifier = ValueNotifier(true);
+
+  void togglePanelState() {
+    reanchorToCurrentReference();
+    isSinglePanelNotifier.value = !isSinglePanelNotifier.value;
   }
 
-  void navigateTo(
+  void closeBiblePanel() {
+    isSinglePanelNotifier.value = true;
+  }
+
+  void navigateTo(Reference ref, {bool animated = false, bool hard = true}) {
+    _navigate(ref, animated: animated, hard: hard, persist: true);
+  }
+
+  void previewReference(Reference ref) {
+    _navigate(ref, animated: false, hard: false, persist: false);
+  }
+
+  void _navigate(
     Reference ref, {
-    bool persist = true,
-    bool animated = false,
-    bool hard = true,
+    required bool animated,
+    required bool hard,
+    required bool persist,
   }) {
     clearActiveSource();
     _writeChapterAnchor(ref);
     _seek(ref, animated: animated);
-    if (persist) unawaited(_persistReference(ref));
+    if (persist && _persistenceEnabled) {
+      unawaited(_persistReference(ref));
+    }
     if (hard) _hardNavigationController.add(HardNavigation(ref));
   }
 
@@ -170,7 +217,8 @@ class NavigationViewModel extends ChangeNotifier {
   }
 
   void _persistSeek(Reference ref, {required bool animated}) {
-    if (_seek(ref, animated: animated)) {
+    final changed = _seek(ref, animated: animated);
+    if (changed && _persistenceEnabled) {
       unawaited(_persistReference(ref));
     }
   }
@@ -248,12 +296,14 @@ class NavigationViewModel extends ChangeNotifier {
   }
 
   Future<void> _persistCurrentReference() {
+    if (!_persistenceEnabled) return Future.value();
     final ref = currentReference;
     if (ref == null) return Future.value();
     return _persistReference(ref);
   }
 
   Future<void> _persistReference(Reference ref) async {
+    if (!_persistenceEnabled) return;
     final last = _lastSavedReference;
     if (last != null &&
         last.bookId == ref.bookId &&
@@ -262,7 +312,7 @@ class NavigationViewModel extends ChangeNotifier {
       return;
     }
     _lastSavedReference = ref;
-    await _settings.setCurrentReference(ref);
+    await _settings!.setCurrentReference(ref);
   }
 
   Reference? _chapterOf(SyncPosition? position) {
@@ -299,11 +349,13 @@ class NavigationViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;
     unawaited(_hardNavigationController.close());
     _audioReferenceNotifier?.removeListener(_onAudioReferenceChanged);
     _flashedReference.dispose();
+    isSinglePanelNotifier.dispose();
     anchor.dispose();
     super.dispose();
   }

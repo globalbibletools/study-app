@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
 
 Reference _ref(int verse, {int chapter = 1}) =>

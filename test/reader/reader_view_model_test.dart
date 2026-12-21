@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 
-import 'fake_user_settings.dart';
+import '../ui/home/common/fake_user_settings.dart';
 
 const _verse = Reference(bookId: 1, chapter: 2, verse: 4);
 
@@ -12,13 +13,25 @@ SyncPosition _positionFor(Reference ref, {double t = 0}) {
   return SyncPosition(anchor, anchor, t);
 }
 
+class _FakeReadingSessionViewModel extends Fake
+    implements ReadingSessionViewModel {
+  void Function(Reference)? navigationTarget;
+
+  @override
+  void attachNavigationTarget(void Function(Reference)? navigateTo) {
+    navigationTarget = navigateTo;
+  }
+}
+
 void main() {
   late FakeUserSettings settings;
-  late NavigationViewModel viewModel;
+  late _FakeReadingSessionViewModel session;
+  late ReaderViewModel viewModel;
 
   setUp(() {
     settings = FakeUserSettings();
-    viewModel = NavigationViewModel(settings);
+    session = _FakeReadingSessionViewModel();
+    viewModel = ReaderViewModel.root(settings: settings, session: session);
   });
 
   tearDown(() {
@@ -28,28 +41,97 @@ void main() {
   group('construction', () {
     test('restores the saved chapter at the chapter top', () {
       settings = FakeUserSettings(bookId: 19, chapter: 23);
-      viewModel = NavigationViewModel(settings);
+      final restored = ReaderViewModel.root(
+        settings: settings,
+        session: session,
+      );
+      addTearDown(restored.dispose);
 
       const ref = Reference(bookId: 19, chapter: 23, verse: 1);
-      expect(viewModel.position, _positionFor(ref));
-      expect(viewModel.displayReference, ref);
-      expect(viewModel.currentReference, ref);
-      expect(viewModel.anchor.value, ref);
+      expect(restored.position, _positionFor(ref));
+      expect(restored.displayReference, ref);
+      expect(restored.currentReference, ref);
+      expect(restored.anchor.value, ref);
       expect(settings.saveCalls, 0);
     });
 
     test('restores the saved verse', () {
       settings = FakeUserSettings(bookId: 19, chapter: 23, verse: 5);
-      viewModel = NavigationViewModel(settings);
+      final restored = ReaderViewModel.root(
+        settings: settings,
+        session: session,
+      );
+      addTearDown(restored.dispose);
 
       const ref = Reference(bookId: 19, chapter: 23, verse: 5);
-      expect(viewModel.position, _positionFor(ref));
-      expect(viewModel.displayReference, ref);
-      expect(viewModel.currentReference, ref);
-      expect(viewModel.anchor.value, ref);
-      expect(viewModel.lastUpdateIsSeek, isTrue);
+      expect(restored.position, _positionFor(ref));
+      expect(restored.displayReference, ref);
+      expect(restored.currentReference, ref);
+      expect(restored.anchor.value, ref);
+      expect(restored.lastUpdateIsSeek, isTrue);
       expect(settings.saveCalls, 0);
     });
+
+    test('root attaches its navigation target and dispose clears it', () {
+      final localSession = _FakeReadingSessionViewModel();
+      final reader = ReaderViewModel.root(
+        settings: settings,
+        session: localSession,
+      );
+
+      expect(localSession.navigationTarget, isNotNull);
+      localSession.navigationTarget!(_verse);
+      expect(reader.currentReference, _verse);
+
+      reader.dispose();
+      expect(localSession.navigationTarget, isNull);
+    });
+  });
+
+  group('ephemeral', () {
+    test('starts at the given reference without touching settings', () {
+      final reader = ReaderViewModel.ephemeral(initialReference: _verse);
+      addTearDown(reader.dispose);
+
+      expect(reader.position, _positionFor(_verse));
+      expect(reader.displayReference, _verse);
+      expect(reader.currentReference, _verse);
+      expect(reader.anchor.value, _verse);
+      expect(reader.lastUpdateIsSeek, isTrue);
+    });
+
+    test(
+      'never persists navigation, seeks, reports, or audio follows',
+      () async {
+        final reader = ReaderViewModel.ephemeral(initialReference: _verse);
+        addTearDown(reader.dispose);
+
+        reader.navigateTo(const Reference(bookId: 1, chapter: 3, verse: 2));
+        reader.seekTo(const Reference(bookId: 1, chapter: 3, verse: 3));
+        reader.setActiveSource('panel');
+        reader.reportPosition(
+          'panel',
+          _positionFor(const Reference(bookId: 1, chapter: 3, verse: 4)),
+          display: const Reference(bookId: 1, chapter: 3, verse: 4),
+        );
+        expect(
+          reader.currentReference,
+          const Reference(bookId: 1, chapter: 3, verse: 4),
+        );
+        reader.clearActiveSource();
+        final audio = ValueNotifier<Reference?>(null);
+        addTearDown(audio.dispose);
+        reader.bindAudioReference(audio);
+        audio.value = const Reference(bookId: 1, chapter: 3, verse: 5);
+        await reader.persistCurrentChapter();
+
+        expect(
+          reader.currentReference,
+          const Reference(bookId: 1, chapter: 3, verse: 5),
+        );
+        expect(settings.saveCalls, 0);
+      },
+    );
   });
 
   group('navigateTo', () {
@@ -67,8 +149,8 @@ void main() {
       expect(settings.saveCalls, 1);
     });
 
-    test('does not persist when persist is false', () {
-      viewModel.navigateTo(_verse, persist: false);
+    test('previewReference does not persist', () {
+      viewModel.previewReference(_verse);
 
       expect(viewModel.currentReference, _verse);
       expect(
@@ -116,7 +198,7 @@ void main() {
     });
 
     test('navigateTo after a preview still persists the reference', () {
-      viewModel.navigateTo(_verse, persist: false);
+      viewModel.previewReference(_verse);
       expect(settings.saveCalls, 0);
 
       viewModel.navigateTo(_verse);
@@ -348,7 +430,9 @@ void main() {
     });
 
     testWidgets('dispose cancels a pending flash timer', (tester) async {
-      final localViewModel = NavigationViewModel(FakeUserSettings());
+      final localViewModel = ReaderViewModel.ephemeral(
+        initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+      );
       const target = Reference(bookId: 8, chapter: 4, verse: 17);
 
       localViewModel.flashVerse(target);
@@ -364,7 +448,7 @@ void main() {
   test(
     'persistCurrentChapter persists the current reference including verse',
     () async {
-      viewModel.navigateTo(_verse, persist: false);
+      viewModel.previewReference(_verse);
       expect(settings.saveCalls, 0);
 
       await viewModel.persistCurrentChapter();
@@ -376,6 +460,27 @@ void main() {
       expect(settings.saveCalls, 1);
     },
   );
+
+  test('panel toggles reanchor and flip the panel state', () {
+    viewModel.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
+    viewModel.setActiveSource('panel');
+    viewModel.reportPosition(
+      'panel',
+      _positionFor(const Reference(bookId: 1, chapter: 2, verse: 4)),
+      display: const Reference(bookId: 1, chapter: 2, verse: 4),
+    );
+
+    viewModel.togglePanelState();
+
+    expect(viewModel.isSinglePanelNotifier.value, isFalse);
+    expect(
+      viewModel.anchor.value,
+      const Reference(bookId: 1, chapter: 2, verse: 1),
+    );
+
+    viewModel.closeBiblePanel();
+    expect(viewModel.isSinglePanelNotifier.value, isTrue);
+  });
 
   test(
     'reanchorToCurrentReference moves the anchor to the display chapter',

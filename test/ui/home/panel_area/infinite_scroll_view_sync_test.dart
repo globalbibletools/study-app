@@ -3,8 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
-import '../common/fake_user_settings.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
 
 const _chapterHeight = 100.0;
@@ -93,6 +92,7 @@ Widget _panel({
   required int bookId,
   required int chapter,
   required ChapterGeometry Function(int bookId, int chapter) geometryFor,
+  required ReaderViewModel reader,
   double chapterHeight = _chapterHeight,
   bool publishGeometry = true,
 }) {
@@ -102,6 +102,7 @@ Widget _panel({
     child: InfiniteScrollView(
       bookId: bookId,
       chapter: chapter,
+      reader: reader,
       chapterBuilder: (context, bId, ch) => _FakeChapter(
         bookId: bId,
         chapter: ch,
@@ -123,17 +124,20 @@ double _pixels(WidgetTester tester, Key key) {
 }
 
 void main() {
+  late ReaderViewModel reader;
+
   setUp(() async {
     await getIt.reset();
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 5, (1, 2): 5, (1, 3): 5}),
     );
-    getIt.registerSingleton<NavigationViewModel>(
-      NavigationViewModel(FakeUserSettings()),
+    reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
   });
 
   tearDown(() async {
+    reader.dispose();
     await getIt.reset();
   });
 
@@ -145,9 +149,7 @@ void main() {
 
     // The view model arrives seeded at the last-read chapter; point the truth
     // at the panels' center chapter so both start aligned at its top.
-    getIt<NavigationViewModel>().seekTo(
-      const Reference(bookId: 1, chapter: 2, verse: 1),
-    );
+    reader.seekTo(const Reference(bookId: 1, chapter: 2, verse: 1));
 
     await tester.pumpWidget(
       MaterialApp(
@@ -155,12 +157,14 @@ void main() {
           body: Column(
             children: [
               _panel(
+                reader: reader,
                 key: leaderKey,
                 bookId: 1,
                 chapter: 2,
                 geometryFor: (_, _) => _verseGeometry(),
               ),
               _panel(
+                reader: reader,
                 key: followerKey,
                 bookId: 1,
                 chapter: 2,
@@ -188,13 +192,14 @@ void main() {
   testWidgets('missing follower verse parks at the previous verse end', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 1,
@@ -228,13 +233,14 @@ void main() {
   testWidgets('zero-height follower verse resolves both edges to one point', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 1,
@@ -266,13 +272,14 @@ void main() {
   });
 
   testWidgets('cross-chapter boundary has no gap', (tester) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 2,
@@ -317,13 +324,14 @@ void main() {
   testWidgets('far-away controller truth re-centers the follower', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 1,
@@ -357,7 +365,7 @@ void main() {
   testWidgets('a reopened panel aligns to the controller truth', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     controller.setActiveSource('leader');
@@ -377,6 +385,7 @@ void main() {
     Widget buildPanel() => MaterialApp(
       home: Scaffold(
         body: _panel(
+          reader: reader,
           key: followerKey,
           bookId: 1,
           chapter: 1,
@@ -406,13 +415,14 @@ void main() {
   testWidgets('follower re-aligns after a chapter layout change', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
     var chapterHeight = 100.0;
 
     Widget buildPanel() => MaterialApp(
       home: Scaffold(
         body: _panel(
+          reader: reader,
           key: followerKey,
           bookId: 1,
           chapter: 1,
@@ -452,13 +462,14 @@ void main() {
   });
 
   testWidgets('null top anchor maps to the top of the chapter', (tester) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 1,
@@ -491,13 +502,14 @@ void main() {
   testWidgets(
     'a follower-only verse is skipped when the leader jumps over it',
     (tester) async {
-      final controller = getIt<NavigationViewModel>();
+      final controller = reader;
       const followerKey = Key('follower');
 
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: _panel(
+              reader: reader,
               key: followerKey,
               bookId: 1,
               chapter: 1,
@@ -542,13 +554,14 @@ void main() {
   );
 
   testWidgets('audio-driven seek animates to the target verse', (tester) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 2,
@@ -577,13 +590,14 @@ void main() {
   testWidgets('manual seek jumps to the target verse with breathing room', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: _panel(
+            reader: reader,
             key: followerKey,
             bookId: 1,
             chapter: 2,
@@ -604,13 +618,14 @@ void main() {
   testWidgets('a seek before geometry is published completes on publish', (
     tester,
   ) async {
-    final controller = getIt<NavigationViewModel>();
+    final controller = reader;
     const followerKey = Key('follower');
     var publishGeometry = false;
 
     Widget buildPanel() => MaterialApp(
       home: Scaffold(
         body: _panel(
+          reader: reader,
           key: followerKey,
           bookId: 1,
           chapter: 2,

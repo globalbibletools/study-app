@@ -119,9 +119,9 @@ class _HomeScreenState extends State<HomeScreen> {
           final readingSessionStarted =
               manager.readingSessionViewModel.hasActiveSession;
           return ListenableBuilder(
-            listenable: manager.navigationViewModel,
+            listenable: manager.reader,
             builder: (context, _) {
-              final ref = manager.navigationViewModel.currentReference;
+              final ref = manager.reader.currentReference;
               return HomeAppBar(
                 referenceChooserKey: manager.chooserKey,
                 displayBookId: ref?.bookId ?? 1,
@@ -129,11 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 displayVerse: ref?.verse ?? 1,
                 readingSessionStarted: readingSessionStarted,
                 onChapterSelected: (bookId, chapter) =>
-                    manager.navigationViewModel.navigateTo(
+                    manager.reader.navigateTo(
                       Reference(bookId: bookId, chapter: chapter, verse: 1),
                     ),
                 onVerseSelected: (verse) {
-                  manager.navigationViewModel.seekTo(
+                  manager.reader.seekTo(
                     Reference(
                       bookId: ref?.bookId ?? 1,
                       chapter: ref?.chapter ?? 1,
