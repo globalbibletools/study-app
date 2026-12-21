@@ -6,9 +6,9 @@ import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
+import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 
-export 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart'
+export 'package:gbt/reader/ui/scroll/verse_sync_layout.dart'
     show ChapterGeometry, ChapterGeometryChangedNotification, VerseSpan;
 
 const _topScrollOffset = 16.0;

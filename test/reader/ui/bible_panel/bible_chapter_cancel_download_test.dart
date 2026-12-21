@@ -11,7 +11,7 @@ import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/panel_area/bible_panel/bible_chapter.dart';
+import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';

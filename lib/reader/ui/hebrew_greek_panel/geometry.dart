@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
+import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 
 /// A single laid-out line of the Hebrew/Greek text renderer.
 @immutable

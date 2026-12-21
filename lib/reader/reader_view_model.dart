@@ -117,6 +117,8 @@ class ReaderViewModel extends ChangeNotifier {
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
 
+  ReadingSessionViewModel? get session => _session;
+
   final StreamController<HardNavigation> _hardNavigationController =
       StreamController<HardNavigation>.broadcast(sync: true);
 

@@ -10,8 +10,8 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/ui/common/word_popup.dart';
-import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
-import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/geometry.dart';
+import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
+import 'package:gbt/reader/ui/hebrew_greek_panel/geometry.dart';
 
 export 'package:gbt/ui/common/word_popup.dart' show WordPopup;
 

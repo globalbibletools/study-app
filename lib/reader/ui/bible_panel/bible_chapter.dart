@@ -14,7 +14,7 @@ import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/resource_ui_helper.dart';
-import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
+import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 
 class BibleChapter extends StatefulWidget {
   const BibleChapter({

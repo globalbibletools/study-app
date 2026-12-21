@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/geometry.dart';
+import 'package:gbt/reader/ui/hebrew_greek_panel/geometry.dart';
 
 void main() {
   group('geometryFromLines (line ownership)', () {
