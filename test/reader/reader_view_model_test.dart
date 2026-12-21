@@ -388,6 +388,52 @@ void main() {
     });
   });
 
+  group('flashWord', () {
+    testWidgets('sets flashedWordId and clears it after 1.5 seconds', (
+      tester,
+    ) async {
+      viewModel.flashWord('w1');
+
+      expect(viewModel.flashedWordId.value, 'w1');
+
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(viewModel.flashedWordId.value, 'w1');
+
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(viewModel.flashedWordId.value, isNull);
+    });
+
+    testWidgets('a second flash replaces the first and restarts the timer', (
+      tester,
+    ) async {
+      viewModel.flashWord('w1');
+      await tester.pump(const Duration(milliseconds: 1000));
+
+      viewModel.flashWord('w2');
+      expect(viewModel.flashedWordId.value, 'w2');
+
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(viewModel.flashedWordId.value, 'w2');
+
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(viewModel.flashedWordId.value, isNull);
+    });
+
+    testWidgets('dispose cancels a pending flash timer', (tester) async {
+      final localViewModel = ReaderViewModel.ephemeral(
+        initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+      );
+
+      localViewModel.flashWord('w1');
+      final flashedWordId = localViewModel.flashedWordId;
+      localViewModel.dispose();
+
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(flashedWordId.value, 'w1');
+    });
+  });
+
   group('flashVerse', () {
     testWidgets('sets the flashed reference and clears it after 1.5 seconds', (
       tester,

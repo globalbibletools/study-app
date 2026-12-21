@@ -237,6 +237,21 @@ class ReaderViewModel extends ChangeNotifier {
     });
   }
 
+  final ValueNotifier<String?> _flashedWordId = ValueNotifier(null);
+
+  ValueListenable<String?> get flashedWordId => _flashedWordId;
+
+  Timer? _wordFlashTimer;
+
+  void flashWord(String wordId) {
+    _wordFlashTimer?.cancel();
+    _flashedWordId.value = wordId;
+    _wordFlashTimer = Timer(const Duration(milliseconds: 1500), () {
+      _flashedWordId.value = null;
+      _wordFlashTimer = null;
+    });
+  }
+
   void _persistSeek(Reference ref, {required bool animated}) {
     final changed = _seek(ref, animated: animated);
     if (changed && _settings != null) {
@@ -366,10 +381,13 @@ class ReaderViewModel extends ChangeNotifier {
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;
+    _wordFlashTimer?.cancel();
+    _wordFlashTimer = null;
     unawaited(_hardNavigationController.close());
     audioPlayerViewModel.reference.removeListener(_onAudioReferenceChanged);
     audioPlayerViewModel.dispose();
     _flashedReference.dispose();
+    _flashedWordId.dispose();
     anchor.dispose();
     super.dispose();
   }
