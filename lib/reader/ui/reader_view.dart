@@ -11,8 +11,6 @@ class ReaderView extends StatefulWidget {
   const ReaderView.root({
     super.key,
     required this.reader,
-    required this.settings,
-    required this.title,
     this.drawer,
     this.bodyOverlays = const <Widget>[],
     required this.settingsVersion,
@@ -29,8 +27,6 @@ class ReaderView extends StatefulWidget {
   const ReaderView.preview({super.key, required Reference reference})
     : initialReference = reference,
       reader = null,
-      settings = null,
-      title = null,
       drawer = null,
       bodyOverlays = const <Widget>[],
       settingsVersion = null,
@@ -44,8 +40,6 @@ class ReaderView extends StatefulWidget {
       routeObserver = null;
 
   final ReaderViewModel? reader;
-  final ReaderSettingsViewModel? settings;
-  final ReaderTitleBuilder? title;
   final Widget? drawer;
   final List<Widget> bodyOverlays;
   final ValueListenable<int>? settingsVersion;
@@ -64,14 +58,12 @@ class ReaderView extends StatefulWidget {
 }
 
 class _ReaderViewState extends State<ReaderView> {
+  final _settings = getIt<ReaderSettingsViewModel>();
   ReaderViewModel? _ephemeralReader;
 
   bool get _isPreview => widget.initialReference != null;
 
   ReaderViewModel get _reader => _ephemeralReader ?? widget.reader!;
-
-  ReaderSettingsViewModel get _settings =>
-      widget.settings ?? getIt<ReaderSettingsViewModel>();
 
   @override
   void initState() {
@@ -93,20 +85,15 @@ class _ReaderViewState extends State<ReaderView> {
   Widget build(BuildContext context) {
     if (_isPreview) {
       return Scaffold(
-        appBar: ReaderAppBar(
-          reader: _reader,
-          config: const ReaderAppBarConfig.ephemeral(),
-        ),
+        appBar: ReaderAppBar.ephemeral(reader: _reader),
         body: ReaderBody(reader: _reader, settings: _settings),
       );
     }
 
     final reader = widget.reader!;
     return Scaffold(
-      appBar: ReaderAppBar(
+      appBar: ReaderAppBar.root(
         reader: reader,
-        config: const ReaderAppBarConfig.root(),
-        title: widget.title,
         onToggleReadingSession: widget.onToggleReadingSession,
         onReadingSessionButtonRectChanged:
             widget.onReadingSessionButtonRectChanged,
@@ -122,7 +109,7 @@ class _ReaderViewState extends State<ReaderView> {
             behavior: HitTestBehavior.translucent,
             child: ReaderBody(
               reader: reader,
-              settings: widget.settings!,
+              settings: _settings,
               routeObserver: widget.routeObserver,
               settingsVersion: widget.settingsVersion,
               showReadingCheckboxGuide: widget.showReadingCheckboxGuide,

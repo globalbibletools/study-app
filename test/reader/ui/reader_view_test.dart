@@ -17,6 +17,8 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
+import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +40,17 @@ class _FakeResourceService extends Fake implements ResourceService {
   @override
   final ValueNotifier<OutdatedResourceCounts> outdatedResourceCounts =
       ValueNotifier(const OutdatedResourceCounts());
+}
+
+class _FakeHomeManager extends Fake implements HomeManager {
+  @override
+  final chooserKey = GlobalKey<ReferenceChooserState>();
+
+  @override
+  void setInputMode(ReferenceInputMode mode) {}
+
+  @override
+  void setEnabledDigits(Set<int> digits) {}
 }
 
 Widget _wrap(Widget child) {
@@ -64,6 +77,7 @@ void main() {
     getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
     getIt.registerSingleton<ResourceService>(_FakeResourceService());
+    getIt.registerSingleton<HomeManager>(_FakeHomeManager());
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -130,10 +144,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         Scaffold(
-          appBar: ReaderAppBar(
-            reader: reader,
-            config: const ReaderAppBarConfig.ephemeral(),
-          ),
+          appBar: ReaderAppBar.ephemeral(reader: reader),
           body: const SizedBox.shrink(),
         ),
       ),
@@ -163,10 +174,8 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           Scaffold(
-            appBar: ReaderAppBar(
+            appBar: ReaderAppBar.root(
               reader: reader,
-              config: const ReaderAppBarConfig.root(),
-              title: (context, reference) => const Text('chooser'),
               onToggleReadingSession: () {},
             ),
             body: const SizedBox.shrink(),
@@ -175,7 +184,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('chooser'), findsOneWidget);
+      expect(find.byType(ReferenceChooser), findsOneWidget);
       expect(find.byIcon(Icons.menu), findsOneWidget);
       expect(find.byIcon(Icons.book_rounded), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
@@ -183,15 +192,4 @@ void main() {
       expect(find.byType(GlobalRectReporter), findsOneWidget);
     },
   );
-
-  test('config copyWith overrides only the named fields', () {
-    final config = const ReaderAppBarConfig.ephemeral().copyWith(
-      showReadingPlanButton: true,
-    );
-
-    expect(config.leading, ReaderAppBarLeading.back);
-    expect(config.titleMode, ReaderAppBarTitleMode.reference);
-    expect(config.showReadingPlanButton, isTrue);
-    expect(config.reportsReadingSessionButtonRect, isFalse);
-  });
 }
