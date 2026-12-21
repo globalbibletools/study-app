@@ -472,14 +472,14 @@ void main() {
 
     viewModel.togglePanelState();
 
-    expect(viewModel.isSinglePanelNotifier.value, isFalse);
+    expect(viewModel.isSinglePanel, isFalse);
     expect(
       viewModel.anchor.value,
       const Reference(bookId: 1, chapter: 2, verse: 1),
     );
 
     viewModel.closeBiblePanel();
-    expect(viewModel.isSinglePanelNotifier.value, isTrue);
+    expect(viewModel.isSinglePanel, isTrue);
   });
 
   test(

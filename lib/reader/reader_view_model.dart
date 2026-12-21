@@ -78,29 +78,21 @@ class ReaderViewModel extends ChangeNotifier {
   }) : this._(
          settings: settings,
          session: session,
-         persistenceEnabled: true,
          initialReference: settings.currentReference,
        );
 
   ReaderViewModel.ephemeral({required Reference initialReference})
-    : this._(
-        settings: null,
-        session: null,
-        persistenceEnabled: false,
-        initialReference: initialReference,
-      );
+    : this._(settings: null, session: null, initialReference: initialReference);
 
   ReaderViewModel._({
     required UserSettings? settings,
     required ReadingSessionViewModel? session,
-    required bool persistenceEnabled,
     required Reference initialReference,
   }) : _settings = settings,
        _session = session,
-       _persistenceEnabled = persistenceEnabled,
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
-    if (persistenceEnabled) _lastSavedReference = ref;
+    if (settings != null) _lastSavedReference = ref;
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -116,7 +108,6 @@ class ReaderViewModel extends ChangeNotifier {
 
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
-  final bool _persistenceEnabled;
 
   final StreamController<HardNavigation> _hardNavigationController =
       StreamController<HardNavigation>.broadcast(sync: true);
@@ -155,15 +146,19 @@ class ReaderViewModel extends ChangeNotifier {
 
   bool get lastUpdateIsSeek => _lastUpdateIsSeek;
 
-  final ValueNotifier<bool> isSinglePanelNotifier = ValueNotifier(true);
+  bool _isSinglePanel = true;
+  bool get isSinglePanel => _isSinglePanel;
 
   void togglePanelState() {
     reanchorToCurrentReference();
-    isSinglePanelNotifier.value = !isSinglePanelNotifier.value;
+    _isSinglePanel = !_isSinglePanel;
+    notifyListeners();
   }
 
   void closeBiblePanel() {
-    isSinglePanelNotifier.value = true;
+    if (_isSinglePanel) return;
+    _isSinglePanel = true;
+    notifyListeners();
   }
 
   void navigateTo(Reference ref, {bool animated = false, bool hard = true}) {
@@ -183,7 +178,7 @@ class ReaderViewModel extends ChangeNotifier {
     clearActiveSource();
     _writeChapterAnchor(ref);
     _seek(ref, animated: animated);
-    if (persist && _persistenceEnabled) {
+    if (persist && _settings != null) {
       unawaited(_persistReference(ref));
     }
     if (hard) _hardNavigationController.add(HardNavigation(ref));
@@ -218,7 +213,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   void _persistSeek(Reference ref, {required bool animated}) {
     final changed = _seek(ref, animated: animated);
-    if (changed && _persistenceEnabled) {
+    if (changed && _settings != null) {
       unawaited(_persistReference(ref));
     }
   }
@@ -296,14 +291,15 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   Future<void> _persistCurrentReference() {
-    if (!_persistenceEnabled) return Future.value();
+    if (_settings == null) return Future.value();
     final ref = currentReference;
     if (ref == null) return Future.value();
     return _persistReference(ref);
   }
 
   Future<void> _persistReference(Reference ref) async {
-    if (!_persistenceEnabled) return;
+    final settings = _settings;
+    if (settings == null) return;
     final last = _lastSavedReference;
     if (last != null &&
         last.bookId == ref.bookId &&
@@ -312,7 +308,7 @@ class ReaderViewModel extends ChangeNotifier {
       return;
     }
     _lastSavedReference = ref;
-    await _settings!.setCurrentReference(ref);
+    await settings.setCurrentReference(ref);
   }
 
   Reference? _chapterOf(SyncPosition? position) {
@@ -355,7 +351,6 @@ class ReaderViewModel extends ChangeNotifier {
     unawaited(_hardNavigationController.close());
     _audioReferenceNotifier?.removeListener(_onAudioReferenceChanged);
     _flashedReference.dispose();
-    isSinglePanelNotifier.dispose();
     anchor.dispose();
     super.dispose();
   }

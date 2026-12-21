@@ -34,7 +34,7 @@ class BiblePanelArea extends StatelessWidget {
       child: ListenableBuilder(
         listenable: Listenable.merge([
           manager.reader.anchor,
-          manager.reader.isSinglePanelNotifier,
+          manager.reader,
           manager.settingsVersionNotifier,
           manager.readingSessionViewModel,
           manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
@@ -42,7 +42,7 @@ class BiblePanelArea extends StatelessWidget {
         ]),
         builder: (context, _) {
           final anchor = manager.reader.anchor.value;
-          final isSinglePanel = manager.reader.isSinglePanelNotifier.value;
+          final isSinglePanel = manager.reader.isSinglePanel;
           final settingsVersion = manager.settingsVersionNotifier.value;
           final shouldOffsetForProgress =
               manager.readingSessionViewModel.hasActiveSession &&
