@@ -1,6 +1,5 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/reading_plan/ui/reading_session_timer_view.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -46,7 +45,6 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
           leading: _buildLeading(context),
           title: _buildTitle(context, reference),
           actions: [
-            //_readingSessionTimer(readingSessionStarted),
             if (_isRoot) _buildReadingPlanAction(readingSessionStarted),
             Button.icon(
               icon: Icons.play_arrow,
@@ -138,15 +136,6 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
         onPressed: onToggleReadingSession,
       ),
     );
-  }
-
-  // ignore: unused_element
-  Widget _readingSessionTimer(bool readingSessionStarted) {
-    if (readingSessionStarted) {
-      return ReadingSessionTimerView();
-    } else {
-      return const SizedBox.shrink();
-    }
   }
 
   @override
