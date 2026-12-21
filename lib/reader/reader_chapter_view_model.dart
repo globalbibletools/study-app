@@ -104,14 +104,12 @@ class ReaderChapterViewModel {
     if (verseWords.isEmpty) return '';
 
     final buffer = StringBuffer();
-    // Maqaph (Hebrew hyphen) indicates words should be connected without space.
     const maqaph = '־';
 
     for (int i = 0; i < verseWords.length; i++) {
       final text = verseWords[i].text;
       buffer.write(text);
 
-      // Add space if it's not the last word and doesn't end with a maqaph
       if (i < verseWords.length - 1 && !text.endsWith(maqaph)) {
         buffer.write(' ');
       }

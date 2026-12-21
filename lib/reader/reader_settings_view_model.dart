@@ -44,8 +44,6 @@ class ReaderSettingsViewModel {
     await _settings.setBibleFontScale(scale);
   }
 
-  /// Re-reads persisted values from UserSettings into the notifiers.
-  /// Call after returning from the settings screen.
   void refreshFromSettings() {
     _hebrewFontScaleNotifier.value = _settings.hebrewFontScale;
     _greekFontScaleNotifier.value = _settings.greekFontScale;
