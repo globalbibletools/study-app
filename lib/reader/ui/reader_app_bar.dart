@@ -6,6 +6,8 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_sheet.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 
@@ -13,7 +15,6 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   ReaderAppBar.root({
     super.key,
     required this.reader,
-    required this.onToggleReadingSession,
     this.onReadingSessionButtonRectChanged,
   }) : _isRoot = true,
        _initialReference = null,
@@ -25,12 +26,10 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     required Reference reference,
   }) : _isRoot = false,
        _initialReference = reference,
-       onToggleReadingSession = null,
        onReadingSessionButtonRectChanged = null,
        _homeManager = null;
 
   final ReaderViewModel reader;
-  final VoidCallback? onToggleReadingSession;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool _isRoot;
   final Reference? _initialReference;
@@ -51,7 +50,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
           leading: _buildLeading(context),
           title: _buildTitle(context, reference),
           actions: [
-            if (_isRoot) _buildReadingPlanAction(readingSessionStarted),
+            if (_isRoot)
+              _buildReadingPlanAction(context, readingSessionStarted),
             Button.icon(
               icon: Icons.play_arrow,
               onPressed: () => reader.toggleAudio(),
@@ -127,16 +127,37 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildReadingPlanAction(bool readingSessionStarted) {
+  Widget _buildReadingPlanAction(
+    BuildContext context,
+    bool readingSessionStarted,
+  ) {
     return GlobalRectReporter(
       onRectChanged: onReadingSessionButtonRectChanged,
       child: Button.icon(
         icon: readingSessionStarted
             ? Icons.auto_stories_rounded
             : Icons.book_rounded,
-        onPressed: onToggleReadingSession,
+        onPressed: () => _toggleReadingSession(context),
       ),
     );
+  }
+
+  Future<void> _toggleReadingSession(BuildContext context) async {
+    final manager = _homeManager!;
+    if (manager.readingSessionViewModel.hasActiveSession) {
+      try {
+        await manager.readingSessionViewModel.endSession();
+      } catch (error, stackTrace) {
+        log.error(
+          'Failed to end reading session '
+          '${manager.readingSessionViewModel.sessionId}',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    } else {
+      ReadingSheet.navigateTo(context);
+    }
   }
 
   @override

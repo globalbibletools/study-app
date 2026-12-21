@@ -7,9 +7,7 @@ import 'package:gbt/ui/home/appbar/drawer.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
 import 'package:gbt/ui/home/keypad/keypad_layer.dart';
-import 'package:gbt/reading_plan/ui/reading_sheet.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/logging/log.dart' as log;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'word_details_dialog/floating_return_pill.dart';
@@ -75,7 +73,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 bodyOverlays: _buildBodyOverlays(),
                 settingsVersion: manager.settingsVersionNotifier,
-                onToggleReadingSession: () => toggleReadingSession(context),
                 onReadingSessionButtonRectChanged: (rect) {
                   manager
                           .appGuideManager
@@ -233,26 +230,5 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
-  }
-
-  Future<void> toggleReadingSession(BuildContext context) async {
-    if (manager.readingSessionViewModel.hasActiveSession) {
-      try {
-        await manager.readingSessionViewModel.endSession();
-      } catch (error, stackTrace) {
-        log.error(
-          'Failed to end reading session '
-          '${manager.readingSessionViewModel.sessionId}',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    } else {
-      _openSheet(context);
-    }
-  }
-
-  void _openSheet(BuildContext context) {
-    ReadingSheet.navigateTo(context);
   }
 }

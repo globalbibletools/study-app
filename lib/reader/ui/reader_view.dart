@@ -14,7 +14,6 @@ class ReaderView extends StatefulWidget {
     this.drawer,
     this.bodyOverlays = const <Widget>[],
     required this.settingsVersion,
-    required this.onToggleReadingSession,
     this.onReadingSessionButtonRectChanged,
     this.showReadingCheckboxGuide = false,
     this.scrollingEnabled = true,
@@ -30,7 +29,6 @@ class ReaderView extends StatefulWidget {
       drawer = null,
       bodyOverlays = const <Widget>[],
       settingsVersion = null,
-      onToggleReadingSession = null,
       onReadingSessionButtonRectChanged = null,
       showReadingCheckboxGuide = false,
       scrollingEnabled = true,
@@ -43,7 +41,6 @@ class ReaderView extends StatefulWidget {
   final Widget? drawer;
   final List<Widget> bodyOverlays;
   final ValueListenable<int>? settingsVersion;
-  final VoidCallback? onToggleReadingSession;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool showReadingCheckboxGuide;
   final bool scrollingEnabled;
@@ -97,7 +94,6 @@ class _ReaderViewState extends State<ReaderView> {
     return Scaffold(
       appBar: ReaderAppBar.root(
         reader: reader,
-        onToggleReadingSession: widget.onToggleReadingSession,
         onReadingSessionButtonRectChanged:
             widget.onReadingSessionButtonRectChanged,
       ),

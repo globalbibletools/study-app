@@ -178,10 +178,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           Scaffold(
-            appBar: ReaderAppBar.root(
-              reader: reader,
-              onToggleReadingSession: () {},
-            ),
+            appBar: ReaderAppBar.root(reader: reader),
             body: const SizedBox.shrink(),
           ),
         ),
