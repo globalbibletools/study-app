@@ -71,6 +71,7 @@ class BiblePanelArea extends StatelessWidget {
                     audioHighlightNotifier:
                         manager.reader.audioPlayerViewModel.reference,
                     flashHighlightNotifier: manager.reader.flashedReference,
+                    flashedWordId: manager.reader.flashedWordId,
                     settingsVersion: settingsVersion,
                     scrollingEnabled: !disableScrolling,
                     showReadingCheckboxGuide: shouldShowReadingCheckboxGuide,

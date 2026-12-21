@@ -62,7 +62,6 @@ class HomeManager {
   final settingsVersionNotifier = ValueNotifier<int>(0);
   final searchContextNotifier = ValueNotifier<OccurrenceSearchContext?>(null);
   final wordStudySessionNotifier = ValueNotifier<WordStudySession?>(null);
-  final flashedWordIdNotifier = ValueNotifier<String?>(null);
 
   final chooserKey = GlobalKey<ReferenceChooserState>();
 
@@ -215,7 +214,7 @@ class HomeManager {
     if (!keepCurrentLocation) {
       final wordIdToFlash = session.wordId;
       reader.navigateTo(session.originalReference, hard: false);
-      flashWord(wordIdToFlash);
+      reader.flashWord(wordIdToFlash);
     } else {
       unawaited(reader.persistCurrentChapter());
     }
@@ -236,24 +235,12 @@ class HomeManager {
     reader.flashVerse(ref);
   }
 
-  Timer? _wordFlashTimer;
-
-  /// Flashes the highlight for a given word ID for 1.5 seconds.
-  void flashWord(String wordId) {
-    _wordFlashTimer?.cancel();
-    flashedWordIdNotifier.value = wordId;
-    _wordFlashTimer = Timer(const Duration(milliseconds: 1500), () {
-      flashedWordIdNotifier.value = null;
-    });
-  }
-
   /// Clears the active search context and unmounts the floating return pill.
   void clearSearchContext() {
     searchContextNotifier.value = null;
   }
 
   void dispose() {
-    _wordFlashTimer?.cancel();
     dismissWordStudySession(keepCurrentLocation: true);
     _bibleService.removeBibleResourceChangeListener(_onBibleResourceChanged);
 
@@ -263,7 +250,6 @@ class HomeManager {
     settingsVersionNotifier.dispose();
     inputModeNotifier.dispose();
     enabledDigitsNotifier.dispose();
-    flashedWordIdNotifier.dispose();
     wordStudySessionNotifier.dispose();
     searchContextNotifier.dispose();
   }

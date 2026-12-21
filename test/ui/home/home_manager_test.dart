@@ -418,22 +418,7 @@ void main() {
           const Reference(bookId: 1, chapter: 12, verse: 1),
         );
         // Word is flashed upon returning!
-        expect(homeManager.flashedWordIdNotifier.value, 'w1');
-      },
-    );
-
-    testWidgets(
-      'flashWord sets flashedWordId and clears it after 1.5 seconds',
-      (tester) async {
-        homeManager.flashWord('w1');
-
-        expect(homeManager.flashedWordIdNotifier.value, 'w1');
-
-        await tester.pump(const Duration(milliseconds: 1000));
-        expect(homeManager.flashedWordIdNotifier.value, 'w1');
-
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(homeManager.flashedWordIdNotifier.value, isNull);
+        expect(homeManager.reader.flashedWordId.value, 'w1');
       },
     );
 

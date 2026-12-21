@@ -338,7 +338,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(homeManager.flashedWordIdNotifier.value, 'w1');
+      expect(homeManager.reader.flashedWordId.value, 'w1');
 
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 1600));
@@ -346,7 +346,7 @@ void main() {
       // Dialog dismissed, overlay unmounted
       expect(homeManager.wordStudySessionNotifier.value, isNull);
       expect(find.byType(WordDetailsDialog), findsNothing);
-      expect(homeManager.flashedWordIdNotifier.value, isNull);
+      expect(homeManager.reader.flashedWordId.value, isNull);
 
       // Reader automatically returned to original reading location (Genesis 12:1)!
       expect(

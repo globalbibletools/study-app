@@ -16,6 +16,7 @@ class HebrewGreekPanel extends StatefulWidget {
     required this.reader,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
+    required this.flashedWordId,
     required this.settingsVersion,
     this.scrollingEnabled = true,
     required this.showReadingCheckboxGuide,
@@ -28,6 +29,7 @@ class HebrewGreekPanel extends StatefulWidget {
   final ReaderViewModel reader;
   final ValueListenable<Reference?> audioHighlightNotifier;
   final ValueListenable<Reference?> flashHighlightNotifier;
+  final ValueListenable<String?> flashedWordId;
   final int settingsVersion;
   final bool scrollingEnabled;
   final bool showReadingCheckboxGuide;
@@ -139,6 +141,7 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                                   widget.audioHighlightNotifier,
                               flashHighlightNotifier:
                                   widget.flashHighlightNotifier,
+                              flashedWordId: widget.flashedWordId,
                               fontSize: fontSize,
                               verseLayout: verseLayout,
                               chapterViewModel: sessionViewModel

@@ -42,6 +42,7 @@ class HebrewGreekChapter extends StatefulWidget {
     required this.chapterViewModel,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
+    required this.flashedWordId,
     this.onReadingCheckboxGuideRectChanged,
     this.onReadingCheckboxGuideCompleted,
   });
@@ -55,6 +56,7 @@ class HebrewGreekChapter extends StatefulWidget {
   final VoidCallback? onReadingCheckboxGuideCompleted;
   final ValueListenable<Reference?> audioHighlightNotifier;
   final ValueListenable<Reference?> flashHighlightNotifier;
+  final ValueListenable<String?> flashedWordId;
 
   @override
   State<HebrewGreekChapter> createState() => HebrewGreekChapterState();
@@ -73,9 +75,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
 
   final _homeManager = getIt.isRegistered<HomeManager>()
       ? getIt<HomeManager>()
-      : null;
-  final _flashedWordIdNotifier = getIt.isRegistered<HomeManager>()
-      ? getIt<HomeManager>().flashedWordIdNotifier
       : null;
   final _messenger = getIt<MessengerViewModel>();
 
@@ -264,7 +263,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
               highlightColor: theme.colorScheme.primary.withValues(alpha: 0.25),
             );
 
-            final flashNotifier = _flashedWordIdNotifier;
             return Padding(
               padding: const EdgeInsets.only(left: 16.0, right: 16.0),
               child: Column(
@@ -276,13 +274,11 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                     style: textTheme.displayMedium,
                   ),
                   const SizedBox(height: 10),
-                  flashNotifier != null
-                      ? ValueListenableBuilder<String?>(
-                          valueListenable: flashNotifier,
-                          builder: (context, flashedWordId, _) =>
-                              textWidget(flashedWordId),
-                        )
-                      : textWidget(null),
+                  ValueListenableBuilder<String?>(
+                    valueListenable: widget.flashedWordId,
+                    builder: (context, flashedWordId, _) =>
+                        textWidget(flashedWordId),
+                  ),
                 ],
               ),
             );
