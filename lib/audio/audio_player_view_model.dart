@@ -150,7 +150,7 @@ class AudioPlayerViewModel extends ChangeNotifier {
   final player = AudioPlayer();
 
   final _bibleNavigation = getIt<BibleNavigation>();
-  final _audioService = AudioService();
+  final _audioService = getIt<AudioService>();
   Reference? _chapterReference;
   List<AudioTiming> _timings = [];
 

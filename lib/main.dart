@@ -49,6 +49,7 @@ class GbtStudyApp extends StatefulWidget {
 class _GbtStudyAppState extends State<GbtStudyApp> {
   final appState = getIt<AppState>();
   final _messenger = getIt<MessengerViewModel>();
+  final _routeObserver = RouteObserver<Route<dynamic>>();
 
   @override
   void initState() {
@@ -73,7 +74,8 @@ class _GbtStudyAppState extends State<GbtStudyApp> {
             messenger: _messenger,
             child: child ?? const SizedBox.shrink(),
           ),
-          home: const HomeScreen(),
+          navigatorObservers: [_routeObserver],
+          home: HomeScreen(routeObserver: _routeObserver),
           debugShowCheckedModeBanner: false,
         );
       },

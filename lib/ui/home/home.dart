@@ -20,13 +20,15 @@ import 'home_manager.dart';
 import 'word_study_overlay_layer.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.routeObserver});
+
+  final RouteObserver<Route<dynamic>> routeObserver;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with RouteAware {
   final manager = getIt<HomeManager>();
   final _guideOverlayKey = GlobalKey();
 
@@ -41,7 +43,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null) widget.routeObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() {
+    manager.reader.onCovered();
+  }
+
+  @override
   void dispose() {
+    widget.routeObserver.unsubscribe(this);
     WakelockPlus.disable();
     manager.dispose();
     super.dispose();
@@ -143,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 onInputModeChanged: manager.setInputMode,
                 onTogglePanel: manager.togglePanelState,
-                onPlayAudio: () => manager.toggleAudio(context),
+                onPlayAudio: () => manager.reader.toggleAudio(),
                 onAvailableDigitsChanged: manager.setEnabledDigits,
                 onToggleReadingSession: () => toggleReadingSession(context),
                 onReadingSessionButtonRectChanged: (rect) {
@@ -172,12 +187,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ListenableBuilder(
           listenable: Listenable.merge([
             manager.searchContextNotifier,
-            manager.audioPlayerViewModel,
+            manager.reader.audioPlayerViewModel,
           ]),
           builder: (context, _) {
             final searchContext = manager.searchContextNotifier.value;
             if (searchContext == null) return const SizedBox.shrink();
-            final bottomPadding = manager.audioPlayerViewModel.isVisible
+            final bottomPadding = manager.reader.audioPlayerViewModel.isVisible
                 ? 180.0
                 : 16.0;
             return Positioned(
@@ -193,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
-        BottomAudioPlayer(viewModel: manager.audioPlayerViewModel),
+        BottomAudioPlayer(viewModel: manager.reader.audioPlayerViewModel),
         KeypadLayer(manager: manager),
       ],
     );

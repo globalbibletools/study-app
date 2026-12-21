@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:gbt/asyncutils/cancellation.dart';
+import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -90,6 +92,7 @@ class ReaderViewModel extends ChangeNotifier {
     required Reference initialReference,
   }) : _settings = settings,
        _session = session,
+       audioPlayerViewModel = AudioPlayerViewModel(),
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
@@ -103,11 +106,14 @@ class ReaderViewModel extends ChangeNotifier {
       isSeek: true,
     );
 
+    audioPlayerViewModel.reference.addListener(_onAudioReferenceChanged);
     _session?.attachNavigationTarget(navigateTo);
   }
 
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
+  final AudioPlayerViewModel audioPlayerViewModel;
+  AudioPlayerViewModel get audio => audioPlayerViewModel;
 
   final StreamController<HardNavigation> _hardNavigationController =
       StreamController<HardNavigation>.broadcast(sync: true);
@@ -115,8 +121,6 @@ class ReaderViewModel extends ChangeNotifier {
   Stream<HardNavigation> get hardNavigation => _hardNavigationController.stream;
 
   final ValueNotifier<Reference> anchor;
-
-  ValueNotifier<Reference?>? _audioReferenceNotifier;
 
   Object? _activeSource;
   bool isSourceActive(Object source) => _activeSource == source;
@@ -163,7 +167,29 @@ class ReaderViewModel extends ChangeNotifier {
 
   void navigateTo(Reference ref, {bool animated = false, bool hard = true}) {
     _navigate(ref, animated: animated, hard: hard, persist: true);
+    audioPlayerViewModel.pause();
+    audioPlayerViewModel.jumpTo(ref);
   }
+
+  Future<void> toggleAudio() async {
+    if (audioPlayerViewModel.isVisible) {
+      await audioPlayerViewModel.close();
+      return;
+    }
+
+    final ref = currentReference;
+    if (ref == null) return;
+
+    try {
+      await audioPlayerViewModel.openAt(ref);
+    } on CancelledError {
+      return;
+    }
+
+    await audioPlayerViewModel.play();
+  }
+
+  Future<void> onCovered() => audioPlayerViewModel.pause();
 
   void previewReference(Reference ref) {
     _navigate(ref, animated: false, hard: false, persist: false);
@@ -326,18 +352,10 @@ class ReaderViewModel extends ChangeNotifier {
     return from ?? to;
   }
 
-  void bindAudioReference(ValueNotifier<Reference?> reference) {
-    if (identical(_audioReferenceNotifier, reference)) return;
-
-    _audioReferenceNotifier?.removeListener(_onAudioReferenceChanged);
-    _audioReferenceNotifier = reference;
-    _audioReferenceNotifier?.addListener(_onAudioReferenceChanged);
-  }
-
   void _onAudioReferenceChanged() {
     if (_activeSource != null) return;
 
-    final reference = _audioReferenceNotifier?.value;
+    final reference = audioPlayerViewModel.reference.value;
     if (reference == null) return;
 
     _persistSeek(reference, animated: true);
@@ -349,7 +367,8 @@ class ReaderViewModel extends ChangeNotifier {
     _flashTimer?.cancel();
     _flashTimer = null;
     unawaited(_hardNavigationController.close());
-    _audioReferenceNotifier?.removeListener(_onAudioReferenceChanged);
+    audioPlayerViewModel.reference.removeListener(_onAudioReferenceChanged);
+    audioPlayerViewModel.dispose();
     _flashedReference.dispose();
     anchor.dispose();
     super.dispose();

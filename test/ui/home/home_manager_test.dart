@@ -2,6 +2,7 @@ import 'dart:ui' show TextDirection;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/app_state.dart';
+import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
@@ -14,6 +15,7 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
+import '../../fixtures/fake_audio_service.dart';
 
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
@@ -105,6 +107,7 @@ void main() {
       getIt.registerSingleton<UserSettings>(settings);
       getIt.registerSingleton<DownloadService>(FakeDownloadService());
       getIt.registerSingleton<ResourceService>(FakeResourceService());
+      getIt.registerSingleton<AudioService>(FakeAudioService());
       getIt.registerSingleton<BibleService>(FakeBibleService());
       readingSession = FakeReadingSessionViewModel();
       getIt.registerSingleton<ReadingSessionViewModel>(readingSession);
