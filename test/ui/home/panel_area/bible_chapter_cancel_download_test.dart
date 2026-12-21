@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
@@ -14,6 +18,7 @@ import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../fixtures/fake_audio_service.dart';
 import '../../../fixtures/fake_messenger_view_model.dart';
 
 class _FakeBibleService implements BibleService {
@@ -114,6 +119,10 @@ void main() {
     getIt.registerSingleton<BibleService>(bibleService);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<MessengerViewModel>(messenger);
+    getIt.registerSingleton<BibleNavigation>(
+      BibleNavigation.withCounts({(1, 1): 31}),
+    );
+    getIt.registerSingleton<AudioService>(FakeAudioService());
   });
 
   tearDown(() async {
@@ -123,7 +132,11 @@ void main() {
   testWidgets('cancelling an in-progress download closes the bible panel', (
     tester,
   ) async {
-    var unavailable = false;
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+    addTearDown(reader.dispose);
+    reader.togglePanelState();
 
     await tester.pumpWidget(
       MaterialApp(
@@ -135,7 +148,8 @@ void main() {
             bookId: 1,
             chapter: 1,
             verseLayout: VerseLayout.paragraph,
-            onResourceUnavailable: () => unavailable = true,
+            reader: reader,
+            readerChapterViewModel: reader.chapterViewModel(1, 1),
           ),
         ),
       ),
@@ -155,7 +169,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
-    expect(unavailable, isTrue);
+    expect(reader.isSinglePanel, isTrue);
     expect(bibleService.chapterLoads, 1);
     expect(messenger.messages, isEmpty);
   });

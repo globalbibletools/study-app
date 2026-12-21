@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
@@ -107,6 +108,7 @@ class ReaderViewModel extends ChangeNotifier {
     );
 
     audioPlayerViewModel.reference.addListener(_onAudioReferenceChanged);
+    anchor.addListener(_onAnchorChanged);
     _session?.attachNavigationTarget(navigateTo);
   }
 
@@ -121,6 +123,30 @@ class ReaderViewModel extends ChangeNotifier {
   Stream<HardNavigation> get hardNavigation => _hardNavigationController.stream;
 
   final ValueNotifier<Reference> anchor;
+
+  final Map<(int, int), ReaderChapterViewModel> _chapterViewModels = {};
+
+  ReaderChapterViewModel chapterViewModel(int bookId, int chapter) {
+    final key = (bookId, chapter);
+    final existing = _chapterViewModels[key];
+    if (existing != null) return existing;
+    final viewModel = ReaderChapterViewModel();
+    _chapterViewModels[key] = viewModel;
+    return viewModel;
+  }
+
+  void _onAnchorChanged() {
+    final ref = anchor.value;
+    final stale = <ReaderChapterViewModel>[];
+    _chapterViewModels.removeWhere((key, viewModel) {
+      final keep = key.$1 == ref.bookId && (key.$2 - ref.chapter).abs() <= 1;
+      if (!keep) stale.add(viewModel);
+      return !keep;
+    });
+    for (final viewModel in stale) {
+      viewModel.dispose();
+    }
+  }
 
   Object? _activeSource;
   bool isSourceActive(Object source) => _activeSource == source;
@@ -384,6 +410,11 @@ class ReaderViewModel extends ChangeNotifier {
     _wordFlashTimer?.cancel();
     _wordFlashTimer = null;
     unawaited(_hardNavigationController.close());
+    anchor.removeListener(_onAnchorChanged);
+    for (final viewModel in _chapterViewModels.values) {
+      viewModel.dispose();
+    }
+    _chapterViewModels.clear();
     audioPlayerViewModel.reference.removeListener(_onAudioReferenceChanged);
     audioPlayerViewModel.dispose();
     _flashedReference.dispose();

@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
 
 import 'bible_chapter.dart';
-import 'bible_panel_manager.dart';
 
 class BiblePanel extends StatefulWidget {
   const BiblePanel({
@@ -15,7 +16,6 @@ class BiblePanel extends StatefulWidget {
     required this.reader,
     required this.settingsVersion,
     this.scrollingEnabled = true,
-    this.onResourceUnavailable,
   });
 
   final int bookId;
@@ -23,18 +23,17 @@ class BiblePanel extends StatefulWidget {
   final ReaderViewModel reader;
   final int settingsVersion;
   final bool scrollingEnabled;
-  final VoidCallback? onResourceUnavailable;
 
   @override
   State<BiblePanel> createState() => BiblePanelState();
 }
 
 class BiblePanelState extends State<BiblePanel> {
-  final _manager = BiblePanelManager();
+  final _settingsViewModel = getIt<ReaderSettingsViewModel>();
 
   /// Re-reads the font scale from persisted settings into the notifier.
   void refreshFromSettings() {
-    _manager.refreshFromSettings();
+    _settingsViewModel.refreshFromSettings();
   }
 
   @override
@@ -48,24 +47,19 @@ class BiblePanelState extends State<BiblePanel> {
   }
 
   @override
-  void dispose() {
-    _manager.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<VerseLayout>(
-      valueListenable: _manager.verseLayoutNotifier,
+      valueListenable: _settingsViewModel.verseLayout,
       builder: (context, verseLayout, child) {
         return ValueListenableBuilder<double>(
-          valueListenable: _manager.fontScaleNotifier,
+          valueListenable: _settingsViewModel.bibleFontScale,
           builder: (context, currentScale, child) {
             return ZoomWrapper(
               initialScale: currentScale,
-              onScaleChanged: (newScale) => _manager.saveFontScale(newScale),
+              onScaleChanged: (newScale) =>
+                  _settingsViewModel.saveFontScale(newScale),
               builder: (context, scale) {
-                final fontSize = _manager.baseFontSize * scale;
+                final fontSize = _settingsViewModel.baseFontSize * scale;
                 return Container(
                   color: Theme.of(context).scaffoldBackgroundColor,
                   child: InfiniteScrollView(
@@ -81,7 +75,11 @@ class BiblePanelState extends State<BiblePanel> {
                         fontSize: fontSize,
                         verseLayout: verseLayout,
                         settingsVersion: widget.settingsVersion,
-                        onResourceUnavailable: widget.onResourceUnavailable,
+                        reader: widget.reader,
+                        readerChapterViewModel: widget.reader.chapterViewModel(
+                          bId,
+                          ch,
+                        ),
                       );
                     },
                   ),
