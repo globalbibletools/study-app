@@ -1,91 +1,79 @@
 import 'package:gbt/design/elements/Button.dart';
-import 'package:gbt/l10n/book_names.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/reading_plan/ui/reading_session_timer_view.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 
-import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
+typedef ReaderTitleBuilder =
+    Widget Function(BuildContext context, Reference? reference);
 
 class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final int displayBookId;
-  final int displayChapter;
-  final int displayVerse;
-  final bool readingSessionStarted;
-  final Function(int bookId, int chapter) onChapterSelected;
-  final Function(int verse) onVerseSelected;
-  final VoidCallback onTogglePanel;
-  final VoidCallback onPlayAudio;
-  final GlobalKey<ReferenceChooserState> referenceChooserKey;
-  final ValueChanged<ReferenceInputMode> onInputModeChanged;
-  final ValueChanged<Set<int>>? onAvailableDigitsChanged;
+  final ReaderViewModel reader;
+  final ReaderTitleBuilder title;
   final VoidCallback onToggleReadingSession;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final _resourceService = getIt<ResourceService>();
 
   ReaderAppBar({
     super.key,
-    required this.displayBookId,
-    required this.displayChapter,
-    required this.displayVerse,
-    required this.onChapterSelected,
-    required this.onVerseSelected,
-    required this.onTogglePanel,
-    required this.onPlayAudio,
-    required this.referenceChooserKey,
-    required this.onInputModeChanged,
+    required this.reader,
+    required this.title,
     required this.onToggleReadingSession,
-    required this.readingSessionStarted,
-    this.onAvailableDigitsChanged,
     this.onReadingSessionButtonRectChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      centerTitle: false,
-      titleSpacing: 0,
-      leading: ValueListenableBuilder<OutdatedResourceCounts>(
-        valueListenable: _resourceService.outdatedResourceCounts,
-        builder: (context, counts, _) {
-          return Badge(
-            isLabelVisible: counts.total > 0,
-            backgroundColor: Colors.orange,
-            alignment: const Alignment(0.2, -0.5),
-            child: Button.icon(
-              icon: Icons.menu,
-              text: MaterialLocalizations.of(context).openAppDrawerTooltip,
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          );
-        },
-      ),
-      title: ReferenceChooser(
-        key: referenceChooserKey,
-        currentBookName: bookNameFromId(context, displayBookId),
-        currentBookId: displayBookId,
-        currentChapter: displayChapter,
-        currentVerse: displayVerse,
-        onChapterSelected: onChapterSelected,
-        onVerseSelected: onVerseSelected,
-        onInputModeChanged: onInputModeChanged,
-        onAvailableDigitsChanged: onAvailableDigitsChanged,
-      ),
-      actions: [
-        //_readingSessionTimer(readingSessionStarted),
-        GlobalRectReporter(
-          onRectChanged: onReadingSessionButtonRectChanged,
-          child: Button.icon(
-            icon: readingSessionStarted
-                ? Icons.auto_stories_rounded
-                : Icons.book_rounded,
-            onPressed: onToggleReadingSession,
+    final session = reader.session;
+    return ListenableBuilder(
+      listenable: Listenable.merge([reader, ?session]),
+      builder: (context, _) {
+        final readingSessionStarted = session?.hasActiveSession ?? false;
+        final reference = reader.currentReference;
+        return AppBar(
+          centerTitle: false,
+          titleSpacing: 0,
+          leading: ValueListenableBuilder<OutdatedResourceCounts>(
+            valueListenable: _resourceService.outdatedResourceCounts,
+            builder: (context, counts, _) {
+              return Badge(
+                isLabelVisible: counts.total > 0,
+                backgroundColor: Colors.orange,
+                alignment: const Alignment(0.2, -0.5),
+                child: Button.icon(
+                  icon: Icons.menu,
+                  text: MaterialLocalizations.of(context).openAppDrawerTooltip,
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              );
+            },
           ),
-        ),
-        Button.icon(icon: Icons.play_arrow, onPressed: onPlayAudio),
-        Button.icon(icon: Icons.splitscreen, onPressed: onTogglePanel),
-      ],
+          title: title(context, reference),
+          actions: [
+            //_readingSessionTimer(readingSessionStarted),
+            GlobalRectReporter(
+              onRectChanged: onReadingSessionButtonRectChanged,
+              child: Button.icon(
+                icon: readingSessionStarted
+                    ? Icons.auto_stories_rounded
+                    : Icons.book_rounded,
+                onPressed: onToggleReadingSession,
+              ),
+            ),
+            Button.icon(
+              icon: Icons.play_arrow,
+              onPressed: () => reader.toggleAudio(),
+            ),
+            Button.icon(
+              icon: Icons.splitscreen,
+              onPressed: reader.togglePanelState,
+            ),
+          ],
+        );
+      },
     );
   }
 

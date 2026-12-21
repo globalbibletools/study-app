@@ -4,7 +4,6 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
@@ -16,6 +15,7 @@ class HebrewGreekPanel extends StatefulWidget {
     required this.bookId,
     required this.chapter,
     required this.reader,
+    required this.settings,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
     required this.flashedWordId,
@@ -29,6 +29,7 @@ class HebrewGreekPanel extends StatefulWidget {
   final int bookId;
   final int chapter;
   final ReaderViewModel reader;
+  final ReaderSettingsViewModel settings;
   final ValueListenable<Reference?> audioHighlightNotifier;
   final ValueListenable<Reference?> flashHighlightNotifier;
   final ValueListenable<String?> flashedWordId;
@@ -43,8 +44,6 @@ class HebrewGreekPanel extends StatefulWidget {
 }
 
 class HebrewGreekPanelState extends State<HebrewGreekPanel> {
-  final _settingsViewModel = getIt<ReaderSettingsViewModel>();
-  final _sessionViewModel = getIt<ReadingSessionViewModel>();
   late int _activeBookId;
   int _lockedZoomBookId = 1;
   final GlobalKey<InfiniteScrollViewState> _scrollKey = GlobalKey();
@@ -68,7 +67,7 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
   }
 
   void refreshFromSettings() {
-    _settingsViewModel.refreshFromSettings();
+    widget.settings.refreshFromSettings();
   }
 
   void _onVisibleBookChanged(int bookId) {
@@ -77,84 +76,87 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final session = widget.reader.session;
+    if (session == null) return _buildPanel(context, null);
     return ListenableBuilder(
-      listenable: _sessionViewModel,
-      builder: (context, child) {
-        return ValueListenableBuilder<VerseLayout>(
-          valueListenable: _settingsViewModel.verseLayout,
-          builder: (context, verseLayout, child) {
-            return ValueListenableBuilder<double>(
-              valueListenable: _settingsViewModel.hebrewFontScale,
-              builder: (context, hebrewScale, child) {
-                return ValueListenableBuilder<double>(
-                  valueListenable: _settingsViewModel.greekFontScale,
-                  builder: (context, greekScale, child) {
-                    return ZoomWrapper(
-                      initialScale:
-                          ReaderSettingsViewModel.isHebrew(_activeBookId)
-                          ? hebrewScale
-                          : greekScale,
-                      getInitialScale: () =>
-                          ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
-                          ? hebrewScale
-                          : greekScale,
-                      onZoomStart: (focalPoint) {
-                        final touchedBookId = _scrollKey.currentState
-                            ?.getBookIdAtViewportOffset(focalPoint.dy);
-                        if (touchedBookId != null) {
-                          _lockedZoomBookId = touchedBookId;
-                        } else {
-                          _lockedZoomBookId = _activeBookId;
-                        }
-                      },
-                      onScaleChanged: (newScale) => _settingsViewModel
-                          .handleZoomForBook(_lockedZoomBookId, newScale),
-                      builder: (context, scale) {
-                        return InfiniteScrollView(
-                          key: _scrollKey,
-                          bookId: widget.bookId,
-                          chapter: widget.chapter,
-                          reader: widget.reader,
-                          scrollingEnabled: widget.scrollingEnabled,
-                          onVisibleBookChanged: _onVisibleBookChanged,
-                          chapterBuilder: (context, bookId, chapter) {
-                            final chapterIsHebrew =
-                                ReaderSettingsViewModel.isHebrew(bookId);
-                            final chapterScale = chapterIsHebrew
-                                ? hebrewScale
-                                : greekScale;
-                            final fontSize =
-                                _settingsViewModel.baseFontSize * chapterScale;
+      listenable: session,
+      builder: (context, child) => _buildPanel(context, session),
+    );
+  }
 
-                            return HebrewGreekChapter(
-                              key: ValueKey('page-$bookId-$chapter'),
-                              bookId: bookId,
-                              chapter: chapter,
-                              audioHighlightNotifier:
-                                  widget.audioHighlightNotifier,
-                              flashHighlightNotifier:
-                                  widget.flashHighlightNotifier,
-                              flashedWordId: widget.flashedWordId,
-                              fontSize: fontSize,
-                              verseLayout: verseLayout,
-                              readerChapterViewModel: widget.reader
-                                  .chapterViewModel(bookId, chapter),
-                              chapterViewModel: _sessionViewModel
-                                  .chapterViewModel(bookId, chapter),
-                              onReadingCheckboxGuideRectChanged:
-                                  bookId == widget.bookId &&
-                                      chapter == widget.chapter &&
-                                      widget.showReadingCheckboxGuide
-                                  ? widget.onReadingCheckboxGuideRectChanged
-                                  : null,
-                              onReadingCheckboxGuideCompleted:
-                                  bookId == widget.bookId &&
-                                      chapter == widget.chapter &&
-                                      widget.showReadingCheckboxGuide
-                                  ? widget.onReadingCheckboxGuideCompleted
-                                  : null,
-                            );
-                          },
+  Widget _buildPanel(BuildContext context, ReadingSessionViewModel? session) {
+    return ValueListenableBuilder<VerseLayout>(
+      valueListenable: widget.settings.verseLayout,
+      builder: (context, verseLayout, child) {
+        return ValueListenableBuilder<double>(
+          valueListenable: widget.settings.hebrewFontScale,
+          builder: (context, hebrewScale, child) {
+            return ValueListenableBuilder<double>(
+              valueListenable: widget.settings.greekFontScale,
+              builder: (context, greekScale, child) {
+                return ZoomWrapper(
+                  initialScale: ReaderSettingsViewModel.isHebrew(_activeBookId)
+                      ? hebrewScale
+                      : greekScale,
+                  getInitialScale: () =>
+                      ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
+                      ? hebrewScale
+                      : greekScale,
+                  onZoomStart: (focalPoint) {
+                    final touchedBookId = _scrollKey.currentState
+                        ?.getBookIdAtViewportOffset(focalPoint.dy);
+                    if (touchedBookId != null) {
+                      _lockedZoomBookId = touchedBookId;
+                    } else {
+                      _lockedZoomBookId = _activeBookId;
+                    }
+                  },
+                  onScaleChanged: (newScale) => widget.settings
+                      .handleZoomForBook(_lockedZoomBookId, newScale),
+                  builder: (context, scale) {
+                    return InfiniteScrollView(
+                      key: _scrollKey,
+                      bookId: widget.bookId,
+                      chapter: widget.chapter,
+                      reader: widget.reader,
+                      scrollingEnabled: widget.scrollingEnabled,
+                      onVisibleBookChanged: _onVisibleBookChanged,
+                      chapterBuilder: (context, bookId, chapter) {
+                        final chapterIsHebrew =
+                            ReaderSettingsViewModel.isHebrew(bookId);
+                        final chapterScale = chapterIsHebrew
+                            ? hebrewScale
+                            : greekScale;
+                        final fontSize =
+                            widget.settings.baseFontSize * chapterScale;
+
+                        return HebrewGreekChapter(
+                          key: ValueKey('page-$bookId-$chapter'),
+                          bookId: bookId,
+                          chapter: chapter,
+                          audioHighlightNotifier: widget.audioHighlightNotifier,
+                          flashHighlightNotifier: widget.flashHighlightNotifier,
+                          flashedWordId: widget.flashedWordId,
+                          fontSize: fontSize,
+                          verseLayout: verseLayout,
+                          readerChapterViewModel: widget.reader
+                              .chapterViewModel(bookId, chapter),
+                          chapterViewModel: session?.chapterViewModel(
+                            bookId,
+                            chapter,
+                          ),
+                          onReadingCheckboxGuideRectChanged:
+                              bookId == widget.bookId &&
+                                  chapter == widget.chapter &&
+                                  widget.showReadingCheckboxGuide
+                              ? widget.onReadingCheckboxGuideRectChanged
+                              : null,
+                          onReadingCheckboxGuideCompleted:
+                              bookId == widget.bookId &&
+                                  chapter == widget.chapter &&
+                                  widget.showReadingCheckboxGuide
+                              ? widget.onReadingCheckboxGuideCompleted
+                              : null,
                         );
                       },
                     );

@@ -1,23 +1,71 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/audio/audio_player.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
-import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
-import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/panel.dart';
-import 'package:gbt/ui/home/home_manager.dart';
+import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
+import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
+import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 
-class ReaderBody extends StatelessWidget {
-  const ReaderBody({super.key, required this.manager});
+class ReaderBody extends StatefulWidget {
+  const ReaderBody({
+    super.key,
+    required this.reader,
+    required this.settings,
+    this.routeObserver,
+    this.settingsVersion,
+    this.showReadingCheckboxGuide = false,
+    this.scrollingEnabled = true,
+    this.onReadingCheckboxGuideRectChanged,
+    this.onReadingCheckboxGuideCompleted,
+  });
 
-  final HomeManager manager;
+  final ReaderViewModel reader;
+  final ReaderSettingsViewModel settings;
+  final RouteObserver<Route<dynamic>>? routeObserver;
+  final ValueListenable<int>? settingsVersion;
+  final bool showReadingCheckboxGuide;
+  final bool scrollingEnabled;
+  final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
+  final VoidCallback? onReadingCheckboxGuideCompleted;
+
+  @override
+  State<ReaderBody> createState() => _ReaderBodyState();
+}
+
+class _ReaderBodyState extends State<ReaderBody> with RouteAware {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final observer = widget.routeObserver;
+    if (observer != null) {
+      final route = ModalRoute.of(context);
+      if (route != null) observer.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    widget.reader.onCovered();
+  }
+
+  @override
+  void dispose() {
+    widget.routeObserver?.unsubscribe(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final reader = widget.reader;
+    final session = reader.session;
     return NotificationListener<VerseNumberTapNotification>(
       onNotification: (notification) {
-        final audio = manager.reader.audioPlayerViewModel;
+        final audio = reader.audioPlayerViewModel;
         if (audio.isVisible) {
           audio
               .jumpTo(
@@ -33,58 +81,46 @@ class ReaderBody extends StatelessWidget {
       },
       child: ListenableBuilder(
         listenable: Listenable.merge([
-          manager.reader.anchor,
-          manager.reader,
-          manager.settingsVersionNotifier,
-          manager.readingSessionViewModel,
-          manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
-          manager.appGuideManager.readingSessionGuideDismissedNotifier,
+          reader.anchor,
+          reader,
+          ?widget.settingsVersion,
+          ?session,
         ]),
         builder: (context, _) {
-          final anchor = manager.reader.anchor.value;
-          final isSinglePanel = manager.reader.isSinglePanel;
-          final settingsVersion = manager.settingsVersionNotifier.value;
+          final anchor = reader.anchor.value;
+          final isSinglePanel = reader.isSinglePanel;
+          final settingsVersion = widget.settingsVersion?.value ?? 0;
           final shouldOffsetForProgress =
-              manager.readingSessionViewModel.hasActiveSession &&
-              manager.readingSessionViewModel.hudVisible;
-
-          final shouldShowReadingCheckboxGuide =
-              manager.appGuideManager.shouldShowReadingCheckboxGuide;
-
-          final disableScrolling = manager.appGuideManager.anyGuideShown();
+              session != null && session.hasActiveSession && session.hudVisible;
 
           final content = AnimatedPadding(
             duration: Duration(
-              milliseconds: shouldShowReadingCheckboxGuide ? 0 : 220,
+              milliseconds: widget.showReadingCheckboxGuide ? 0 : 220,
             ),
             curve: Curves.easeOutCubic,
             padding: EdgeInsets.only(top: shouldOffsetForProgress ? 44 : 0),
             child: Column(
               children: [
-                // Top Panel (Hebrew/Greek)
                 Expanded(
                   child: HebrewGreekPanel(
                     key: ValueKey('hg-${anchor.bookId}-${anchor.chapter}'),
                     bookId: anchor.bookId,
                     chapter: anchor.chapter,
-                    reader: manager.reader,
+                    reader: reader,
+                    settings: widget.settings,
                     audioHighlightNotifier:
-                        manager.reader.audioPlayerViewModel.reference,
-                    flashHighlightNotifier: manager.reader.flashedReference,
-                    flashedWordId: manager.reader.flashedWordId,
+                        reader.audioPlayerViewModel.reference,
+                    flashHighlightNotifier: reader.flashedReference,
+                    flashedWordId: reader.flashedWordId,
                     settingsVersion: settingsVersion,
-                    scrollingEnabled: !disableScrolling,
-                    showReadingCheckboxGuide: shouldShowReadingCheckboxGuide,
-                    onReadingCheckboxGuideRectChanged: (value) {
-                      manager.appGuideManager.checkBoxSpotlightRect.value =
-                          value;
-                    },
+                    scrollingEnabled: widget.scrollingEnabled,
+                    showReadingCheckboxGuide: widget.showReadingCheckboxGuide,
+                    onReadingCheckboxGuideRectChanged:
+                        widget.onReadingCheckboxGuideRectChanged,
                     onReadingCheckboxGuideCompleted:
-                        manager.appGuideManager.dismissReadingCheckboxGuide,
+                        widget.onReadingCheckboxGuideCompleted,
                   ),
                 ),
-
-                // Bottom Panel (Bible Translation)
                 if (!isSinglePanel) ...[
                   const Divider(height: 0, indent: 8, endIndent: 8),
                   Expanded(
@@ -92,9 +128,10 @@ class ReaderBody extends StatelessWidget {
                       key: ValueKey('bi-${anchor.bookId}-${anchor.chapter}'),
                       bookId: anchor.bookId,
                       chapter: anchor.chapter,
-                      reader: manager.reader,
+                      reader: reader,
+                      settings: widget.settings,
                       settingsVersion: settingsVersion,
-                      scrollingEnabled: !disableScrolling,
+                      scrollingEnabled: widget.scrollingEnabled,
                     ),
                   ),
                 ],
@@ -105,22 +142,21 @@ class ReaderBody extends StatelessWidget {
           return Stack(
             children: [
               content,
-              PositionedDirectional(
-                top: 0,
-                start: 0,
-                end: 0,
-                child: ReadingSessionHud(
-                  viewModel: manager.readingSessionViewModel,
+              if (session != null)
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  child: ReadingSessionHud(viewModel: session),
                 ),
-              ),
-
-              if (manager.readingSessionViewModel.hasActiveSession) ...[
-                GoalReachedOverlay(viewModel: manager.readingSessionViewModel),
+              if (session != null && session.hasActiveSession) ...[
+                GoalReachedOverlay(viewModel: session),
                 BookCompletedOverlay(
-                  viewModel: manager.readingSessionViewModel,
-                  onNextBook: (bookId) => onNextBook(context, bookId),
+                  viewModel: session,
+                  onNextBook: (bookId) => _onNextBook(context, bookId),
                 ),
               ],
+              BottomAudioPlayer(viewModel: reader.audioPlayerViewModel),
             ],
           );
         },
@@ -128,10 +164,9 @@ class ReaderBody extends StatelessWidget {
     );
   }
 
-  void onNextBook(BuildContext context, int _) {
-    final resume = manager.readingSessionViewModel.nextResumePosition;
+  void _onNextBook(BuildContext context, int _) {
+    final resume = widget.reader.session?.nextResumePosition;
     if (resume == null) return;
-
-    manager.reader.navigateTo(resume);
+    widget.reader.navigateTo(resume);
   }
 }

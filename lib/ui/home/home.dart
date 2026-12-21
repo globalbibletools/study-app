@@ -2,19 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_dialog.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/l10n/book_names.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/home/appbar/drawer.dart';
-import 'package:gbt/audio/audio_player.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
-import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/ui/home/keypad/keypad_layer.dart';
 import 'package:gbt/reading_plan/ui/reading_sheet.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'word_details_dialog/floating_return_pill.dart';
 import 'home_manager.dart';
 import 'word_study_overlay_layer.dart';
@@ -28,8 +28,9 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with RouteAware {
+class _HomeScreenState extends State<HomeScreen> {
   final manager = getIt<HomeManager>();
+  final _readerSettings = getIt<ReaderSettingsViewModel>();
   final _guideOverlayKey = GlobalKey();
 
   @override
@@ -43,20 +44,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route != null) widget.routeObserver.subscribe(this, route);
-  }
-
-  @override
-  void didPushNext() {
-    manager.reader.onCovered();
-  }
-
-  @override
   void dispose() {
-    widget.routeObserver.unsubscribe(this);
     WakelockPlus.disable();
     manager.dispose();
     super.dispose();
@@ -65,7 +53,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: manager.searchContextNotifier,
+      listenable: Listenable.merge([
+        manager.searchContextNotifier,
+        manager.readingSessionViewModel,
+        manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
+        manager.appGuideManager.readingSessionGuideDismissedNotifier,
+      ]),
       builder: (context, _) {
         final hasActiveSearch = manager.searchContextNotifier.value != null;
         return PopScope(
@@ -79,12 +72,38 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           child: Stack(
             key: _guideOverlayKey,
             children: [
-              Scaffold(
-                appBar: _buildAppBar(),
+              ReaderView.root(
+                reader: manager.reader,
+                settings: _readerSettings,
+                title: _buildTitle,
                 drawer: AppDrawer(
                   onSettingsClosed: manager.notifySettingsChanged,
                 ),
-                body: _buildBody(),
+                bodyOverlays: _buildBodyOverlays(),
+                settingsVersion: manager.settingsVersionNotifier,
+                onToggleReadingSession: () => toggleReadingSession(context),
+                onReadingSessionButtonRectChanged: (rect) {
+                  manager
+                          .appGuideManager
+                          .readingSessionButtonSpotlightRect
+                          .value =
+                      rect;
+                },
+                showReadingCheckboxGuide:
+                    manager.appGuideManager.shouldShowReadingCheckboxGuide,
+                scrollingEnabled: !manager.appGuideManager.anyGuideShown(),
+                onReadingCheckboxGuideRectChanged: (rect) {
+                  manager.appGuideManager.checkBoxSpotlightRect.value = rect;
+                },
+                onReadingCheckboxGuideCompleted:
+                    manager.appGuideManager.dismissReadingCheckboxGuide,
+                onKeypadReset: () {
+                  if (manager.inputModeNotifier.value !=
+                      ReferenceInputMode.none) {
+                    manager.resetKeypad();
+                  }
+                },
+                routeObserver: widget.routeObserver,
               ),
               _buildGuideOverlay(),
               _buildWordStudyOverlay(),
@@ -93,6 +112,57 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         );
       },
     );
+  }
+
+  Widget _buildTitle(BuildContext context, Reference? reference) {
+    return ReferenceChooser(
+      key: manager.chooserKey,
+      currentBookName: bookNameFromId(context, reference?.bookId ?? 1),
+      currentBookId: reference?.bookId ?? 1,
+      currentChapter: reference?.chapter ?? 1,
+      currentVerse: reference?.verse ?? 1,
+      onChapterSelected: (bookId, chapter) => manager.reader.navigateTo(
+        Reference(bookId: bookId, chapter: chapter, verse: 1),
+      ),
+      onVerseSelected: (verse) {
+        manager.reader.seekTo(
+          Reference(
+            bookId: reference?.bookId ?? 1,
+            chapter: reference?.chapter ?? 1,
+            verse: verse,
+          ),
+        );
+      },
+      onInputModeChanged: manager.setInputMode,
+      onAvailableDigitsChanged: manager.setEnabledDigits,
+    );
+  }
+
+  List<Widget> _buildBodyOverlays() {
+    return [
+      ListenableBuilder(
+        listenable: manager.reader.audioPlayerViewModel,
+        builder: (context, _) {
+          final searchContext = manager.searchContextNotifier.value;
+          if (searchContext == null) return const SizedBox.shrink();
+          final bottomPadding = manager.reader.audioPlayerViewModel.isVisible
+              ? 180.0
+              : 16.0;
+          return Positioned(
+            bottom: bottomPadding,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: FloatingReturnPill(contextData: searchContext),
+              ),
+            ),
+          );
+        },
+      ),
+      KeypadLayer(manager: manager),
+    ];
   }
 
   Widget _buildWordStudyOverlay() {
@@ -122,95 +192,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           ),
         );
       },
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar() {
-    return PreferredSize(
-      preferredSize: const Size.fromHeight(kToolbarHeight),
-      child: ListenableBuilder(
-        listenable: manager.readingSessionViewModel,
-        builder: (context, child) {
-          final readingSessionStarted =
-              manager.readingSessionViewModel.hasActiveSession;
-          return ListenableBuilder(
-            listenable: manager.reader,
-            builder: (context, _) {
-              final ref = manager.reader.currentReference;
-              return ReaderAppBar(
-                referenceChooserKey: manager.chooserKey,
-                displayBookId: ref?.bookId ?? 1,
-                displayChapter: ref?.chapter ?? 1,
-                displayVerse: ref?.verse ?? 1,
-                readingSessionStarted: readingSessionStarted,
-                onChapterSelected: (bookId, chapter) =>
-                    manager.reader.navigateTo(
-                      Reference(bookId: bookId, chapter: chapter, verse: 1),
-                    ),
-                onVerseSelected: (verse) {
-                  manager.reader.seekTo(
-                    Reference(
-                      bookId: ref?.bookId ?? 1,
-                      chapter: ref?.chapter ?? 1,
-                      verse: verse,
-                    ),
-                  );
-                },
-                onInputModeChanged: manager.setInputMode,
-                onTogglePanel: manager.togglePanelState,
-                onPlayAudio: () => manager.reader.toggleAudio(),
-                onAvailableDigitsChanged: manager.setEnabledDigits,
-                onToggleReadingSession: () => toggleReadingSession(context),
-                onReadingSessionButtonRectChanged: (rect) {
-                  manager
-                          .appGuideManager
-                          .readingSessionButtonSpotlightRect
-                          .value =
-                      rect;
-                },
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildBody() {
-    return Stack(
-      children: [
-        Listener(
-          onPointerDown: _handlePointerDown,
-          behavior: HitTestBehavior.translucent,
-          child: ReaderBody(manager: manager),
-        ),
-        ListenableBuilder(
-          listenable: Listenable.merge([
-            manager.searchContextNotifier,
-            manager.reader.audioPlayerViewModel,
-          ]),
-          builder: (context, _) {
-            final searchContext = manager.searchContextNotifier.value;
-            if (searchContext == null) return const SizedBox.shrink();
-            final bottomPadding = manager.reader.audioPlayerViewModel.isVisible
-                ? 180.0
-                : 16.0;
-            return Positioned(
-              bottom: bottomPadding,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                top: false,
-                child: Center(
-                  child: FloatingReturnPill(contextData: searchContext),
-                ),
-              ),
-            );
-          },
-        ),
-        BottomAudioPlayer(viewModel: manager.reader.audioPlayerViewModel),
-        KeypadLayer(manager: manager),
-      ],
     );
   }
 
@@ -282,14 +263,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         );
       },
     );
-  }
-
-  void _handlePointerDown(PointerDownEvent _) {
-    FocusManager.instance.primaryFocus?.unfocus();
-
-    if (manager.inputModeNotifier.value != ReferenceInputMode.none) {
-      manager.resetKeypad();
-    }
   }
 
   Future<void> toggleReadingSession(BuildContext context) async {
