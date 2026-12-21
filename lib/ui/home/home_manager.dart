@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/asyncutils/cancellation.dart';
-import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:scripture/scripture.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/common/reference.dart';
@@ -85,7 +83,6 @@ class HomeManager {
     9,
   });
 
-  final audioPlayerViewModel = AudioPlayerViewModel();
   final _bibleService = getIt<BibleService>();
   final _settings = getIt<UserSettings>();
   final readingSessionViewModel = getIt<ReadingSessionViewModel>();
@@ -102,7 +99,6 @@ class HomeManager {
       session: readingSessionViewModel,
     );
     _bibleService.addBibleResourceChangeListener(_onBibleResourceChanged);
-    reader.bindAudioReference(audioPlayerViewModel.reference);
     _hardNavigationSubscription = reader.hardNavigation.listen(
       _onHardNavigation,
     );
@@ -120,13 +116,10 @@ class HomeManager {
 
   int get currentBookId => reader.currentReference?.bookId ?? 1;
   int get currentChapter => reader.currentReference?.chapter ?? 1;
-  int get currentVerse => reader.currentReference?.verse ?? 1;
 
-  void _onHardNavigation(HardNavigation navigation) {
+  void _onHardNavigation(HardNavigation _) {
     dismissWordStudySession(keepCurrentLocation: true);
     clearSearchContext();
-    audioPlayerViewModel.pause();
-    audioPlayerViewModel.jumpTo(navigation.reference);
   }
 
   Future<void> checkOnboarding(BuildContext context) async {
@@ -171,36 +164,6 @@ class HomeManager {
 
   void togglePanelState() {
     reader.togglePanelState();
-  }
-
-  Future<void> toggleAudio(BuildContext context) async {
-    if (audioPlayerViewModel.isVisible) {
-      await audioPlayerViewModel.close();
-      return;
-    }
-
-    try {
-      await audioPlayerViewModel.openAt(
-        Reference(
-          bookId: currentBookId,
-          chapter: currentChapter,
-          verse: currentVerse,
-        ),
-      );
-    } on CancelledError {
-      return;
-    } catch (e, stack) {
-      debugPrint("Audio Error: $e");
-      debugPrintStack(stackTrace: stack);
-      if (context.mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(content: Text(e.toString())),
-        );
-      }
-    }
-
-    await audioPlayerViewModel.play();
   }
 
   Future<void> requestText() async {
@@ -296,7 +259,6 @@ class HomeManager {
 
     _hardNavigationSubscription?.cancel();
     reader.dispose();
-    audioPlayerViewModel.dispose();
     textParagraphNotifier.dispose();
     settingsVersionNotifier.dispose();
     inputModeNotifier.dispose();

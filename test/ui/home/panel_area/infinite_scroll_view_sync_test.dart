@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
+
+import '../../../fixtures/fake_audio_service.dart';
 
 const _chapterHeight = 100.0;
 
@@ -131,6 +134,7 @@ void main() {
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 5, (1, 2): 5, (1, 3): 5}),
     );
+    getIt.registerSingleton<AudioService>(FakeAudioService());
     reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );

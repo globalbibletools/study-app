@@ -17,9 +17,9 @@ class BiblePanelArea extends StatelessWidget {
   Widget build(BuildContext context) {
     return NotificationListener<VerseNumberTapNotification>(
       onNotification: (notification) {
-        final isShowingPlayer = manager.audioPlayerViewModel.isVisible;
-        if (isShowingPlayer) {
-          manager.audioPlayerViewModel
+        final audio = manager.reader.audioPlayerViewModel;
+        if (audio.isVisible) {
+          audio
               .jumpTo(
                 Reference(
                   bookId: notification.bookId,
@@ -27,7 +27,7 @@ class BiblePanelArea extends StatelessWidget {
                   verse: notification.verse,
                 ),
               )
-              .then((_) => manager.audioPlayerViewModel.play());
+              .then((_) => audio.play());
         }
         return true;
       },
@@ -69,7 +69,7 @@ class BiblePanelArea extends StatelessWidget {
                     chapter: anchor.chapter,
                     reader: manager.reader,
                     audioHighlightNotifier:
-                        manager.audioPlayerViewModel.reference,
+                        manager.reader.audioPlayerViewModel.reference,
                     flashHighlightNotifier: manager.reader.flashedReference,
                     settingsVersion: settingsVersion,
                     scrollingEnabled: !disableScrolling,

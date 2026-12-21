@@ -150,7 +150,7 @@ class AudioPlayerViewModel extends ChangeNotifier {
   final player = AudioPlayer();
 
   final _bibleNavigation = getIt<BibleNavigation>();
-  final _audioService = AudioService();
+  final AudioService _audioService;
   Reference? _chapterReference;
   List<AudioTiming> _timings = [];
 
@@ -163,7 +163,8 @@ class AudioPlayerViewModel extends ChangeNotifier {
   late final StreamSubscription playerStateSubscription;
   late final StreamSubscription errorSubscription;
 
-  AudioPlayerViewModel() {
+  AudioPlayerViewModel({AudioService? audioService})
+    : _audioService = audioService ?? getIt<AudioService>() {
     playback = combineStreams3(
       player.durationStream,
       player.bufferedPositionStream,

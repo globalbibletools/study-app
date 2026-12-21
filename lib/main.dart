@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
+import 'package:gbt/common/app_route_observer.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/database/database_factory.dart';
@@ -73,6 +74,7 @@ class _GbtStudyAppState extends State<GbtStudyApp> {
             messenger: _messenger,
             child: child ?? const SizedBox.shrink(),
           ),
+          navigatorObservers: [appRouteObserver],
           home: const HomeScreen(),
           debugShowCheckedModeBanner: false,
         );

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/app_state.dart';
+import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
@@ -23,6 +24,7 @@ import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 
 import '../../../../fixtures/bible_navigation_fixture.dart';
+import '../../../../fixtures/fake_audio_service.dart';
 
 import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
@@ -172,6 +174,7 @@ void main() {
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
+    getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(FakeHebrewGreekDatabase());
     getIt.registerSingleton<GlossService>(FakeGlossService());
     getIt.registerSingleton<BibleService>(FakeBibleService());

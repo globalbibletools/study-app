@@ -1,9 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 
+import '../fixtures/fake_audio_service.dart';
 import '../ui/home/common/fake_user_settings.dart';
 
 const _verse = Reference(bookId: 1, chapter: 2, verse: 4);
@@ -28,14 +31,18 @@ void main() {
   late _FakeReadingSessionViewModel session;
   late ReaderViewModel viewModel;
 
-  setUp(() {
+  setUp(() async {
+    await getIt.reset();
+    getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
+    getIt.registerSingleton<AudioService>(FakeAudioService());
     settings = FakeUserSettings();
     session = _FakeReadingSessionViewModel();
     viewModel = ReaderViewModel.root(settings: settings, session: session);
   });
 
-  tearDown(() {
+  tearDown(() async {
     viewModel.dispose();
+    await getIt.reset();
   });
 
   group('construction', () {
@@ -119,10 +126,11 @@ void main() {
           const Reference(bookId: 1, chapter: 3, verse: 4),
         );
         reader.clearActiveSource();
-        final audio = ValueNotifier<Reference?>(null);
-        addTearDown(audio.dispose);
-        reader.bindAudioReference(audio);
-        audio.value = const Reference(bookId: 1, chapter: 3, verse: 5);
+        reader.audioPlayerViewModel.reference.value = const Reference(
+          bookId: 1,
+          chapter: 3,
+          verse: 5,
+        );
         await reader.persistCurrentChapter();
 
         expect(
@@ -258,9 +266,7 @@ void main() {
 
     test('audio follows are ignored while a panel is the active source', () {
       final seeded = viewModel.position;
-      final audioReference = ValueNotifier<Reference?>(null);
-      addTearDown(audioReference.dispose);
-      viewModel.bindAudioReference(audioReference);
+      final audioReference = viewModel.audioPlayerViewModel.reference;
       viewModel.setActiveSource('panel');
 
       audioReference.value = _verse;
@@ -283,9 +289,7 @@ void main() {
     });
 
     test('audio reference changes persist the verse', () {
-      final audio = ValueNotifier<Reference?>(null);
-      viewModel.bindAudioReference(audio);
-      addTearDown(audio.dispose);
+      final audio = viewModel.audioPlayerViewModel.reference;
 
       audio.value = _verse;
 
@@ -506,9 +510,7 @@ void main() {
   test(
     'audio reference changes seek with animation unless a panel is active',
     () {
-      final audio = ValueNotifier<Reference?>(null);
-      viewModel.bindAudioReference(audio);
-      addTearDown(audio.dispose);
+      final audio = viewModel.audioPlayerViewModel.reference;
 
       audio.value = _verse;
       expect(viewModel.displayReference, _verse);
