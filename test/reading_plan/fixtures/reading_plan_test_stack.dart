@@ -5,12 +5,10 @@ import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/reading_session_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_navigation_view_model.dart';
 import '../../fixtures/user_settings_fixture.dart';
 
 class ReadingPlanTestStack {
@@ -19,7 +17,6 @@ class ReadingPlanTestStack {
     required this.planService,
     required this.sessionService,
     required this.sessionViewModel,
-    required this.navigation,
     required this.messenger,
     required this.bibleNavigation,
   });
@@ -37,13 +34,11 @@ class ReadingPlanTestStack {
 
     final planService = ReadingPlanService();
     final sessionService = ReadingSessionService();
-    final navigation = FakeNavigationViewModel();
     final messenger = FakeMessengerViewModel();
 
     getIt.registerSingleton<ReadingPlanQueries>(database.queries);
     getIt.registerSingleton<ReadingPlanService>(planService);
     getIt.registerSingleton<ReadingSessionService>(sessionService);
-    getIt.registerSingleton<NavigationViewModel>(navigation);
     getIt.registerSingleton<MessengerViewModel>(messenger);
 
     final sessionViewModel = ReadingSessionViewModel();
@@ -54,7 +49,6 @@ class ReadingPlanTestStack {
       planService: planService,
       sessionService: sessionService,
       sessionViewModel: sessionViewModel,
-      navigation: navigation,
       messenger: messenger,
       bibleNavigation: bibleNavigation,
     );
@@ -64,7 +58,6 @@ class ReadingPlanTestStack {
   final ReadingPlanService planService;
   final ReadingSessionService sessionService;
   final ReadingSessionViewModel sessionViewModel;
-  final FakeNavigationViewModel navigation;
   final FakeMessengerViewModel messenger;
   final BibleNavigation bibleNavigation;
 

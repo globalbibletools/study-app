@@ -147,7 +147,7 @@ it.
 
 When state must be shared, promote it deliberately to a globally registered
 view model with a clear owning slice, rather than duplicating it or reaching
-into another slice's local state. `NavigationViewModel` is the canonical
+into another slice's local state. `MessengerViewModel` is the canonical
 example: it is global by design and may be used from any slice. State
 changes still go through its methods, per [Who writes](#who-writes).
 
@@ -158,7 +158,7 @@ Coupling is governed by ownership, not by forbidding references. A slice may:
 - render another slice's widgets, which is necessary to compose UIs. The
   widget remains paired with its own local view model; callers do not pass
   that view model around or call into it.
-- use globally registered view models, such as `NavigationViewModel`.
+- use globally registered view models, such as `MessengerViewModel`.
 - call into another slice's services.
 
 A slice may not:
@@ -244,7 +244,7 @@ not.
 - **`Stream`** — for events with no meaningful "now". Use when the current
   value is not needed and subscribers only care about what happens after
   they subscribe. These should be less common than state notifiers. (Example:
-  `NavigationViewModel.hardNavigation` is a command, not a state — nobody
+  `ReaderViewModel.hardNavigation` is a command, not a state — nobody
   needs to ask "what is the current hard navigation?".)
 
 The discriminator between state and event: if a late subscriber must see the
@@ -264,7 +264,7 @@ Start boring, demote on evidence:
 
 Guard every notification: `notifyListeners()` and `value =` fire only when
 the value actually changed. For discrete values, equality checks; for
-continuous values, a tolerance. `NavigationViewModel` dropping position
+continuous values, a tolerance. `ReaderViewModel` dropping position
 updates within a tolerance is the canonical example.
 
 If one `ChangeNotifier` has listeners across many unrelated screens, that is

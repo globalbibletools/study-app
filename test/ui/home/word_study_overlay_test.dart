@@ -21,10 +21,10 @@ import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/word_details_dialog/floating_return_pill.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
+
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:gbt/ui/home/word_details_dialog/word_details_dialog.dart';
 import 'package:gbt/ui/home/word_study_overlay_layer.dart';
@@ -155,6 +155,12 @@ class FakeBibleService implements BibleService {
 }
 
 class FakeReadingSessionViewModel implements ReadingSessionViewModel {
+  void Function(Reference)? navigationTarget;
+  @override
+  void attachNavigationTarget(void Function(Reference)? navigateTo) {
+    navigationTarget = navigateTo;
+  }
+
   @override
   void dispose() {}
   @override
@@ -178,7 +184,6 @@ void main() {
     final settings = UserSettings();
     await settings.init();
     getIt.registerSingleton<UserSettings>(settings);
-    getIt.registerSingleton<NavigationViewModel>(NavigationViewModel(settings));
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleService>(FakeBibleService());
@@ -203,7 +208,7 @@ void main() {
   testWidgets(
     'WordStudyOverlayLayer lifecycle: display, navigate, offstage, restore original',
     (tester) async {
-      homeManager.navigationViewModel.navigateTo(
+      homeManager.reader.navigateTo(
         const Reference(bookId: 1, chapter: 12, verse: 1),
       );
       homeManager.startWordStudy(wordId: 'w1', isRtl: true);
@@ -285,7 +290,7 @@ void main() {
 
       // Reader jumped to preview reference
       expect(
-        homeManager.navigationViewModel.currentReference,
+        homeManager.reader.currentReference,
         const Reference(bookId: 8, chapter: 4, verse: 17),
       );
 
@@ -342,7 +347,7 @@ void main() {
 
       // Reader automatically returned to original reading location (Genesis 12:1)!
       expect(
-        homeManager.navigationViewModel.currentReference,
+        homeManager.reader.currentReference,
         const Reference(bookId: 1, chapter: 12, verse: 1),
       );
     },
@@ -351,7 +356,7 @@ void main() {
   testWidgets(
     'FloatingReturnPill close icon stays at current location and discards session',
     (tester) async {
-      homeManager.navigationViewModel.navigateTo(
+      homeManager.reader.navigateTo(
         const Reference(bookId: 1, chapter: 12, verse: 1),
       );
       homeManager.startWordStudy(wordId: 'w1', isRtl: true);
@@ -437,7 +442,7 @@ void main() {
 
       // Reader STAYS at previewed location (Ruth 4:17)
       expect(
-        homeManager.navigationViewModel.currentReference,
+        homeManager.reader.currentReference,
         const Reference(bookId: 8, chapter: 4, verse: 17),
       );
     },

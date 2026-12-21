@@ -15,7 +15,6 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../../fixtures/fake_navigation_view_model.dart';
 import '../fixtures/reading_plan_test_stack.dart';
 
 void main() {
@@ -24,7 +23,7 @@ void main() {
   late ReadingPlanTestStack stack;
   late ReadingSessionDatabase database;
   late ReadingPlanService planService;
-  late FakeNavigationViewModel navigationViewModel;
+  late List<Reference> navigatedReferences;
 
   setUpAll(() {
     sqfliteFfiInit();
@@ -35,13 +34,17 @@ void main() {
     stack = await ReadingPlanTestStack.create();
     database = stack.database;
     planService = stack.planService;
-    navigationViewModel = stack.navigation;
+    navigatedReferences = [];
   });
 
   tearDown(() => stack.dispose());
 
-  ReadingSessionViewModel newViewModel() {
-    return ReadingSessionViewModel();
+  ReadingSessionViewModel newViewModel({bool attachNavigation = true}) {
+    final viewModel = ReadingSessionViewModel();
+    if (attachNavigation) {
+      viewModel.attachNavigationTarget(navigatedReferences.add);
+    }
+    return viewModel;
   }
 
   DateTime today() {
@@ -137,7 +140,7 @@ void main() {
       expect(viewModel.hudVisible, isTrue);
       expect(viewModel.secondsToday.value, 0);
       expect(viewModel.sessionSeconds.value, 0);
-      expect(navigationViewModel.navigatedReferences, [
+      expect(navigatedReferences, [
         const Reference(bookId: 19, chapter: 1, verse: 1),
       ]);
 
@@ -209,8 +212,26 @@ void main() {
         throwsA(isA<StateError>()),
       );
       expect(viewModel.hasActiveSession, isFalse);
-      expect(navigationViewModel.navigatedReferences, isEmpty);
+      expect(navigatedReferences, isEmpty);
 
+      viewModel.dispose();
+    });
+
+    test('starts a session without an attached navigation target', () async {
+      final planId = await planService.saveReadingPlan(
+        planName: 'No Target Test',
+        goalType: GoalType.verses,
+        goalValue: 10,
+        bookIds: [63],
+      );
+      final viewModel = newViewModel(attachNavigation: false);
+
+      await viewModel.startSession(planId);
+
+      expect(viewModel.hasActiveSession, isTrue);
+      expect(navigatedReferences, isEmpty);
+
+      await viewModel.endSession();
       viewModel.dispose();
     });
 
@@ -279,7 +300,7 @@ void main() {
       final viewModel = newViewModel();
       await viewModel.startSession(planId);
 
-      expect(navigationViewModel.navigatedReferences, [
+      expect(navigatedReferences, [
         const Reference(bookId: 19, chapter: 1, verse: 2),
       ]);
 
@@ -907,7 +928,7 @@ void main() {
       await second;
 
       expect(viewModel.hasActiveSession, isTrue);
-      expect(navigationViewModel.navigatedReferences, hasLength(2));
+      expect(navigatedReferences, hasLength(2));
 
       final sessions = await database.session.listForDate(today(), planId);
       expect(sessions, hasLength(2));

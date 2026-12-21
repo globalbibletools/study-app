@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
 import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
 
 export 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart'
@@ -29,6 +29,7 @@ class InfiniteScrollView extends StatefulWidget {
     super.key,
     required this.bookId,
     required this.chapter,
+    required this.reader,
     required this.chapterBuilder,
     this.physics,
     this.scrollingEnabled = true,
@@ -37,6 +38,7 @@ class InfiniteScrollView extends StatefulWidget {
 
   final int bookId;
   final int chapter;
+  final ReaderViewModel reader;
   final ChapterBuilder chapterBuilder;
   final ScrollPhysics? physics;
   final bool scrollingEnabled;
@@ -48,7 +50,6 @@ class InfiniteScrollView extends StatefulWidget {
 
 class InfiniteScrollViewState extends State<InfiniteScrollView> {
   final _bibleNavigation = getIt<BibleNavigation>();
-  final _navigationViewModel = getIt<NavigationViewModel>();
   late final ScrollController _scrollController;
   final List<ChapterIdentifier> _displayedChapters = [];
   late ChapterIdentifier _centerChapter;
@@ -63,7 +64,7 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
   void initState() {
     super.initState();
     _scrollController = ScrollController()..addListener(_scrollListener);
-    _navigationViewModel.addListener(_onSyncReceived);
+    widget.reader.addListener(_onSyncReceived);
 
     _resetChapters();
 
@@ -79,7 +80,7 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
   }
 
   void _tryAlignToController() {
-    final controller = _navigationViewModel;
+    final controller = widget.reader;
 
     // If THIS panel is the one the user is touching, ignore the update.
     if (controller.isSourceActive(_panelId)) return;
@@ -244,8 +245,8 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
     }
     if (!widget.scrollingEnabled &&
         oldWidget.scrollingEnabled &&
-        _navigationViewModel.isSourceActive(_panelId)) {
-      _navigationViewModel.clearActiveSource();
+        widget.reader.isSourceActive(_panelId)) {
+      widget.reader.clearActiveSource();
     }
   }
 
@@ -254,7 +255,7 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
     _updateVisibleBook();
 
     // Only calculate and report sync if WE are the active source
-    if (_navigationViewModel.isSourceActive(_panelId)) {
+    if (widget.reader.isSourceActive(_panelId)) {
       _reportSyncPosition();
     }
   }
@@ -317,7 +318,7 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
 
   /// Reports the leader's current interval to the sync controller.
   void _reportSyncPosition() {
-    final controller = _navigationViewModel;
+    final controller = widget.reader;
     if (!_scrollController.hasClients) return;
 
     final layout = _buildSyncLayout();
@@ -338,7 +339,7 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
 
   @override
   void dispose() {
-    _navigationViewModel.removeListener(_onSyncReceived);
+    widget.reader.removeListener(_onSyncReceived);
     _scrollController.dispose();
     super.dispose();
   }
@@ -397,14 +398,14 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
     // Detect Start of Manual Drag
     if (notification is ScrollStartNotification) {
       if (notification.dragDetails != null) {
-        _navigationViewModel.setActiveSource(_panelId);
+        widget.reader.setActiveSource(_panelId);
       }
     }
 
     // Detect End of Manual Drag / Momentum
     if (notification is ScrollEndNotification) {
-      if (_navigationViewModel.isSourceActive(_panelId)) {
-        _navigationViewModel.clearActiveSource();
+      if (widget.reader.isSourceActive(_panelId)) {
+        widget.reader.clearActiveSource();
       }
     }
 
@@ -415,7 +416,7 @@ class InfiniteScrollViewState extends State<InfiniteScrollView> {
         if (!mounted) return;
 
         // Check who is the active source
-        if (_navigationViewModel.isSourceActive(_panelId)) {
+        if (widget.reader.isSourceActive(_panelId)) {
           // Case A: We are the active source (User zoomed us).
           _reportSyncPosition();
         } else {

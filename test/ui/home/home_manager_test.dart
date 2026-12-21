@@ -14,7 +14,8 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
+
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:scripture/scripture.dart';
@@ -65,8 +66,18 @@ class FakeBibleService implements BibleService {
 }
 
 class FakeReadingSessionViewModel implements ReadingSessionViewModel {
+  bool disposed = false;
+  void Function(Reference)? navigationTarget;
   @override
-  void dispose() {}
+  void attachNavigationTarget(void Function(Reference)? navigateTo) {
+    navigationTarget = navigateTo;
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -81,23 +92,22 @@ void main() {
 
   group('HomeManager Context Navigation & Pill Lifecycle', () {
     late HomeManager homeManager;
+    late FakeReadingSessionViewModel readingSession;
+    late bool homeManagerDisposed;
 
     setUp(() async {
+      homeManagerDisposed = false;
       SharedPreferences.setMockInitialValues({});
       await getIt.reset();
 
       final settings = UserSettings();
       await settings.init();
       getIt.registerSingleton<UserSettings>(settings);
-      getIt.registerSingleton<NavigationViewModel>(
-        NavigationViewModel(settings),
-      );
       getIt.registerSingleton<DownloadService>(FakeDownloadService());
       getIt.registerSingleton<ResourceService>(FakeResourceService());
       getIt.registerSingleton<BibleService>(FakeBibleService());
-      getIt.registerSingleton<ReadingSessionViewModel>(
-        FakeReadingSessionViewModel(),
-      );
+      readingSession = FakeReadingSessionViewModel();
+      getIt.registerSingleton<ReadingSessionViewModel>(readingSession);
       getIt.registerSingleton<AppGuideManager>(FakeAppGuideManager());
       getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
       getIt.registerSingleton<AppState>(AppState());
@@ -107,11 +117,13 @@ void main() {
     });
 
     tearDown(() {
-      homeManager.dispose();
+      if (!homeManagerDisposed) {
+        homeManager.dispose();
+      }
     });
 
     test('construction seeds a chapter-top interval', () {
-      final position = homeManager.navigationViewModel.position!;
+      final position = homeManager.reader.position!;
       const chapterTop = Anchor(
         Reference(bookId: 1, chapter: 1, verse: 1),
         AnchorEnd.start,
@@ -120,17 +132,17 @@ void main() {
       expect(position.to, chapterTop);
       expect(position.t, 0);
       expect(
-        homeManager.navigationViewModel.displayReference,
+        homeManager.reader.displayReference,
         const Reference(bookId: 1, chapter: 1, verse: 1),
       );
     });
 
     test('navigateTo seeds an interval ending at the new chapter', () {
-      homeManager.navigationViewModel.navigateTo(
+      homeManager.reader.navigateTo(
         const Reference(bookId: 1, chapter: 2, verse: 1),
       );
 
-      final position = homeManager.navigationViewModel.position!;
+      final position = homeManager.reader.position!;
       const chapterTop = Anchor(
         Reference(bookId: 1, chapter: 2, verse: 1),
         AnchorEnd.start,
@@ -138,7 +150,7 @@ void main() {
       expect(position.from, chapterTop);
       expect(position.to, chapterTop);
       expect(
-        homeManager.navigationViewModel.displayReference,
+        homeManager.reader.displayReference,
         const Reference(bookId: 1, chapter: 2, verse: 1),
       );
     });
@@ -165,12 +177,9 @@ void main() {
         homeManager.jumpToContextReference(context);
 
         expect(homeManager.searchContextNotifier.value, equals(context));
+        expect(homeManager.reader.currentReference, equals(targetRef));
         expect(
-          homeManager.navigationViewModel.currentReference,
-          equals(targetRef),
-        );
-        expect(
-          homeManager.navigationViewModel.anchor.value,
+          homeManager.reader.anchor.value,
           equals(const Reference(bookId: 8, chapter: 4, verse: 1)),
         );
       },
@@ -179,7 +188,7 @@ void main() {
     test(
       'jumpToContextReference across different books switches bookId and chapter',
       () {
-        homeManager.navigationViewModel.navigateTo(
+        homeManager.reader.navigateTo(
           const Reference(bookId: 1, chapter: 1, verse: 1),
         );
 
@@ -201,10 +210,10 @@ void main() {
 
         homeManager.jumpToContextReference(context);
 
-        expect(homeManager.navigationViewModel.currentReference!.bookId, 19);
-        expect(homeManager.navigationViewModel.currentReference!.chapter, 23);
-        expect(homeManager.navigationViewModel.currentReference!.verse, 1);
-        expect(homeManager.navigationViewModel.anchor.value, equals(targetRef));
+        expect(homeManager.reader.currentReference!.bookId, 19);
+        expect(homeManager.reader.currentReference!.chapter, 23);
+        expect(homeManager.reader.currentReference!.verse, 1);
+        expect(homeManager.reader.anchor.value, equals(targetRef));
       },
     );
 
@@ -255,7 +264,7 @@ void main() {
       expect(homeManager.searchContextNotifier.value, isNotNull);
 
       // User selects a different chapter from AppBar
-      homeManager.navigationViewModel.navigateTo(
+      homeManager.reader.navigateTo(
         const Reference(bookId: 8, chapter: 2, verse: 1),
       );
       expect(homeManager.searchContextNotifier.value, isNull);
@@ -265,7 +274,7 @@ void main() {
       homeManager.startWordStudy(wordId: 'w1', isRtl: true);
       expect(homeManager.wordStudySessionNotifier.value, isNotNull);
 
-      homeManager.navigationViewModel.navigateTo(
+      homeManager.reader.navigateTo(
         const Reference(bookId: 1, chapter: 2, verse: 1),
       );
 
@@ -275,7 +284,7 @@ void main() {
     test('soft reference changes do not dismiss the word study session', () {
       homeManager.startWordStudy(wordId: 'w1', isRtl: true);
 
-      homeManager.navigationViewModel.seekTo(
+      homeManager.reader.seekTo(
         const Reference(bookId: 1, chapter: 2, verse: 4),
       );
 
@@ -287,8 +296,8 @@ void main() {
       const ref = Reference(bookId: 1, chapter: 2, verse: 4);
       final anchor = Anchor(ref, AnchorEnd.start);
 
-      homeManager.navigationViewModel.setActiveSource('panel');
-      homeManager.navigationViewModel.reportPosition(
+      homeManager.reader.setActiveSource('panel');
+      homeManager.reader.reportPosition(
         'panel',
         SyncPosition(anchor, anchor, 0.0),
         display: ref,
@@ -318,22 +327,22 @@ void main() {
 
       homeManager.jumpToContextReference(context);
 
-      final position = homeManager.navigationViewModel.position!;
+      final position = homeManager.reader.position!;
       const target = Anchor(targetRef, AnchorEnd.start);
       expect(position.from, target);
       expect(position.to, target);
       expect(position.t, 0);
-      expect(homeManager.navigationViewModel.displayReference, targetRef);
-      expect(homeManager.navigationViewModel.lastUpdateIsSeek, isTrue);
-      expect(homeManager.navigationViewModel.flashedReference.value, targetRef);
+      expect(homeManager.reader.displayReference, targetRef);
+      expect(homeManager.reader.lastUpdateIsSeek, isTrue);
+      expect(homeManager.reader.flashedReference.value, targetRef);
 
       // Let the flash timer clear so this test leaves no pending timer.
       await tester.pump(const Duration(milliseconds: 1500));
-      expect(homeManager.navigationViewModel.flashedReference.value, isNull);
+      expect(homeManager.reader.flashedReference.value, isNull);
     });
 
     test('startWordStudy captures originalReference and creates session', () {
-      homeManager.navigationViewModel.navigateTo(
+      homeManager.reader.navigateTo(
         const Reference(bookId: 1, chapter: 12, verse: 1),
       );
 
@@ -366,7 +375,7 @@ void main() {
     test(
       'dismissWordStudySession(keepCurrentLocation: false) restores originalReference',
       () {
-        homeManager.navigationViewModel.navigateTo(
+        homeManager.reader.navigateTo(
           const Reference(bookId: 1, chapter: 12, verse: 1),
         );
         homeManager.startWordStudy(wordId: 'w1', isRtl: true);
@@ -389,10 +398,7 @@ void main() {
           ),
         );
 
-        expect(
-          homeManager.navigationViewModel.currentReference,
-          equals(previewRef),
-        );
+        expect(homeManager.reader.currentReference, equals(previewRef));
 
         // User dismisses dialog (keepCurrentLocation: false)
         homeManager.dismissWordStudySession(keepCurrentLocation: false);
@@ -401,11 +407,11 @@ void main() {
         expect(homeManager.searchContextNotifier.value, isNull);
         // Reader restored to original location!
         expect(
-          homeManager.navigationViewModel.currentReference,
+          homeManager.reader.currentReference,
           const Reference(bookId: 1, chapter: 12, verse: 1),
         );
         expect(
-          homeManager.navigationViewModel.anchor.value,
+          homeManager.reader.anchor.value,
           const Reference(bookId: 1, chapter: 12, verse: 1),
         );
         // Word is flashed upon returning!
@@ -431,7 +437,7 @@ void main() {
     test(
       'dismissWordStudySession(keepCurrentLocation: true) stays at current location',
       () {
-        homeManager.navigationViewModel.navigateTo(
+        homeManager.reader.navigateTo(
           const Reference(bookId: 1, chapter: 12, verse: 1),
         );
         homeManager.startWordStudy(wordId: 'w1', isRtl: true);
@@ -454,10 +460,7 @@ void main() {
           ),
         );
 
-        expect(
-          homeManager.navigationViewModel.currentReference,
-          equals(previewRef),
-        );
+        expect(homeManager.reader.currentReference, equals(previewRef));
 
         // User taps 'x' on return pill (keepCurrentLocation: true)
         homeManager.dismissWordStudySession(keepCurrentLocation: true);
@@ -465,11 +468,15 @@ void main() {
         expect(homeManager.wordStudySessionNotifier.value, isNull);
         expect(homeManager.searchContextNotifier.value, isNull);
         // Reader stays at previewed location!
-        expect(
-          homeManager.navigationViewModel.currentReference,
-          equals(previewRef),
-        );
+        expect(homeManager.reader.currentReference, equals(previewRef));
       },
     );
+
+    test('dispose leaves the shared reading session alive', () {
+      homeManager.dispose();
+      homeManagerDisposed = true;
+
+      expect(readingSession.disposed, isFalse);
+    });
   });
 }

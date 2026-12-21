@@ -12,8 +12,8 @@ import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 
@@ -60,7 +60,6 @@ class WordStudySession {
 }
 
 class HomeManager {
-  final isSinglePanelNotifier = ValueNotifier(true);
   final textParagraphNotifier = ValueNotifier<List<UsfmLine>>([]);
   final settingsVersionNotifier = ValueNotifier<int>(0);
   final searchContextNotifier = ValueNotifier<OccurrenceSearchContext?>(null);
@@ -93,14 +92,18 @@ class HomeManager {
   final appGuideManager = getIt<AppGuideManager>();
   final _appState = getIt<AppState>();
 
-  final navigationViewModel = getIt<NavigationViewModel>();
+  late final ReaderViewModel reader;
 
   StreamSubscription<HardNavigation>? _hardNavigationSubscription;
 
   HomeManager() {
+    reader = ReaderViewModel.root(
+      settings: _settings,
+      session: readingSessionViewModel,
+    );
     _bibleService.addBibleResourceChangeListener(_onBibleResourceChanged);
-    navigationViewModel.bindAudioReference(audioPlayerViewModel.reference);
-    _hardNavigationSubscription = navigationViewModel.hardNavigation.listen(
+    reader.bindAudioReference(audioPlayerViewModel.reference);
+    _hardNavigationSubscription = reader.hardNavigation.listen(
       _onHardNavigation,
     );
   }
@@ -115,9 +118,9 @@ class HomeManager {
     notifySettingsChanged();
   }
 
-  int get currentBookId => navigationViewModel.currentReference?.bookId ?? 1;
-  int get currentChapter => navigationViewModel.currentReference?.chapter ?? 1;
-  int get currentVerse => navigationViewModel.currentReference?.verse ?? 1;
+  int get currentBookId => reader.currentReference?.bookId ?? 1;
+  int get currentChapter => reader.currentReference?.chapter ?? 1;
+  int get currentVerse => reader.currentReference?.verse ?? 1;
 
   void _onHardNavigation(HardNavigation navigation) {
     dismissWordStudySession(keepCurrentLocation: true);
@@ -148,7 +151,7 @@ class HomeManager {
   }
 
   void closeBiblePanel() {
-    isSinglePanelNotifier.value = true;
+    reader.closeBiblePanel();
   }
 
   void setEnabledDigits(Set<int> digits) {
@@ -167,8 +170,7 @@ class HomeManager {
   void resetKeypad() => chooserKey.currentState?.resetAll();
 
   void togglePanelState() {
-    navigationViewModel.reanchorToCurrentReference();
-    isSinglePanelNotifier.value = !isSinglePanelNotifier.value;
+    reader.togglePanelState();
   }
 
   Future<void> toggleAudio(BuildContext context) async {
@@ -212,7 +214,7 @@ class HomeManager {
   /// Navigates the reader to [reference] with all hard-navigation
   /// side effects (dismiss overlays, pause audio, persist chapter).
   void jumpToReference(Reference reference) {
-    navigationViewModel.navigateTo(reference);
+    reader.navigateTo(reference);
   }
 
   /// Starts a new word study session, preserving the original reading reference.
@@ -224,7 +226,7 @@ class HomeManager {
       wordId: wordId,
       isRtl: isRtl,
       originalReference:
-          navigationViewModel.currentReference ??
+          reader.currentReference ??
           const Reference(bookId: 1, chapter: 1, verse: 1),
     );
   }
@@ -249,10 +251,10 @@ class HomeManager {
 
     if (!keepCurrentLocation) {
       final wordIdToFlash = session.wordId;
-      navigationViewModel.navigateTo(session.originalReference, hard: false);
+      reader.navigateTo(session.originalReference, hard: false);
       flashWord(wordIdToFlash);
     } else {
-      unawaited(navigationViewModel.persistCurrentChapter());
+      unawaited(reader.persistCurrentChapter());
     }
 
     session.dispose();
@@ -267,8 +269,8 @@ class HomeManager {
     final ref = context.anchorReference;
 
     // Temporary preview: do not persist the visited chapter.
-    navigationViewModel.navigateTo(ref, persist: false, hard: false);
-    navigationViewModel.flashVerse(ref);
+    reader.previewReference(ref);
+    reader.flashVerse(ref);
   }
 
   Timer? _wordFlashTimer;
@@ -293,13 +295,12 @@ class HomeManager {
     _bibleService.removeBibleResourceChangeListener(_onBibleResourceChanged);
 
     _hardNavigationSubscription?.cancel();
+    reader.dispose();
     audioPlayerViewModel.dispose();
-    isSinglePanelNotifier.dispose();
     textParagraphNotifier.dispose();
     settingsVersionNotifier.dispose();
     inputModeNotifier.dispose();
     enabledDigitsNotifier.dispose();
-    readingSessionViewModel.dispose();
     flashedWordIdNotifier.dispose();
     wordStudySessionNotifier.dispose();
     searchContextNotifier.dispose();

@@ -10,7 +10,6 @@ import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/reading_session_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
 
 export 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart'
     show VerseReadState;
@@ -21,10 +20,14 @@ class ReadingSessionViewModel extends ChangeNotifier
     with WidgetsBindingObserver {
   final _service = getIt<ReadingSessionService>();
   final _queries = getIt<ReadingPlanQueries>();
-  final _navigationViewModel = getIt<NavigationViewModel>();
+  void Function(Reference)? _navigationTarget;
 
   ReadingSessionViewModel() {
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  void attachNavigationTarget(void Function(Reference)? navigateTo) {
+    _navigationTarget = navigateTo;
   }
 
   final _commands = SerialQueue();
@@ -160,7 +163,8 @@ class ReadingSessionViewModel extends ChangeNotifier
       _secondsTodayNotifier.value = progress.seconds;
       _sessionSecondsNotifier.value = _sessionReadSeconds;
 
-      _navigationViewModel.navigateTo(summary.resumeTarget);
+      final navigate = _navigationTarget;
+      if (navigate != null) navigate(summary.resumeTarget);
 
       _scheduleNextTick();
     } catch (_) {
@@ -562,6 +566,7 @@ class ReadingSessionViewModel extends ChangeNotifier
 
   @override
   void dispose() {
+    _navigationTarget = null;
     WidgetsBinding.instance.removeObserver(this);
     _tickTimer?.cancel();
     _tickTimer = null;

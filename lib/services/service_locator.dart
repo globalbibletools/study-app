@@ -18,7 +18,6 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/lexicon/database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/resources/resource_service.dart';
-import 'package:gbt/ui/home/common/navigation_view_model.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -33,9 +32,6 @@ void setupServiceLocator() {
     await settings.init();
     return settings;
   });
-  getIt.registerSingletonAsync<NavigationViewModel>(
-    () async => NavigationViewModel(await getIt.getAsync<UserSettings>()),
-  );
   // TODO: Maybe we should delay loading the lexicon until it is needed.
   getIt.registerSingletonAsync<LexiconsDatabase>(() async {
     final database = LexiconsDatabase();
