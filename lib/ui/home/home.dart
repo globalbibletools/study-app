@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_dialog.dart';
-import 'package:gbt/common/app_route_observer.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
@@ -21,7 +20,9 @@ import 'home_manager.dart';
 import 'word_study_overlay_layer.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.routeObserver});
+
+  final RouteObserver<Route<dynamic>> routeObserver;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -45,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    if (route != null) appRouteObserver.subscribe(this, route);
+    if (route != null) widget.routeObserver.subscribe(this, route);
   }
 
   @override
@@ -55,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   void dispose() {
-    appRouteObserver.unsubscribe(this);
+    widget.routeObserver.unsubscribe(this);
     WakelockPlus.disable();
     manager.dispose();
     super.dispose();

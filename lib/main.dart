@@ -3,7 +3,6 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
-import 'package:gbt/common/app_route_observer.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/database/database_factory.dart';
@@ -50,6 +49,7 @@ class GbtStudyApp extends StatefulWidget {
 class _GbtStudyAppState extends State<GbtStudyApp> {
   final appState = getIt<AppState>();
   final _messenger = getIt<MessengerViewModel>();
+  final _routeObserver = RouteObserver<Route<dynamic>>();
 
   @override
   void initState() {
@@ -74,8 +74,8 @@ class _GbtStudyAppState extends State<GbtStudyApp> {
             messenger: _messenger,
             child: child ?? const SizedBox.shrink(),
           ),
-          navigatorObservers: [appRouteObserver],
-          home: const HomeScreen(),
+          navigatorObservers: [_routeObserver],
+          home: HomeScreen(routeObserver: _routeObserver),
           debugShowCheckedModeBanner: false,
         );
       },
