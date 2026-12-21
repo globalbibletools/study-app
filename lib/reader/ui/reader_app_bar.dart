@@ -103,9 +103,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildPicker(BuildContext context, Reference? reference) {
-    final manager = _homeManager!;
     return ReferenceChooser(
-      key: manager.chooserKey,
       currentBookName: bookNameFromId(context, reference?.bookId ?? 1),
       currentBookId: reference?.bookId ?? 1,
       currentChapter: reference?.chapter ?? 1,
@@ -122,8 +120,6 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         );
       },
-      onInputModeChanged: manager.setInputMode,
-      onAvailableDigitsChanged: manager.setEnabledDigits,
     );
   }
 
