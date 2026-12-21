@@ -85,7 +85,10 @@ class _ReaderViewState extends State<ReaderView> {
   Widget build(BuildContext context) {
     if (_isPreview) {
       return Scaffold(
-        appBar: ReaderAppBar.ephemeral(reader: _reader),
+        appBar: ReaderAppBar.ephemeral(
+          reader: _reader,
+          reference: widget.initialReference!,
+        ),
         body: ReaderBody(reader: _reader, settings: _settings),
       );
     }

@@ -16,18 +16,24 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onToggleReadingSession,
     this.onReadingSessionButtonRectChanged,
   }) : _isRoot = true,
+       _initialReference = null,
        _homeManager = getIt<HomeManager>();
 
-  ReaderAppBar.ephemeral({super.key, required this.reader})
-    : _isRoot = false,
-      onToggleReadingSession = null,
-      onReadingSessionButtonRectChanged = null,
-      _homeManager = null;
+  ReaderAppBar.ephemeral({
+    super.key,
+    required this.reader,
+    required Reference reference,
+  }) : _isRoot = false,
+       _initialReference = reference,
+       onToggleReadingSession = null,
+       onReadingSessionButtonRectChanged = null,
+       _homeManager = null;
 
   final ReaderViewModel reader;
   final VoidCallback? onToggleReadingSession;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool _isRoot;
+  final Reference? _initialReference;
   final HomeManager? _homeManager;
   final _resourceService = getIt<ResourceService>();
 
@@ -87,17 +93,12 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _buildTitle(BuildContext context, Reference? reference) {
     if (_isRoot) return _buildPicker(context, reference);
-    return ListenableBuilder(
-      listenable: reader,
-      builder: (context, _) {
-        final current = reader.displayReference ?? reader.currentReference;
-        if (current == null) return const SizedBox.shrink();
-        return Text(
-          '${bookNameFromId(context, current.bookId)} '
-          '${current.chapter}:${current.verse}',
-          overflow: TextOverflow.ellipsis,
-        );
-      },
+    final initial = _initialReference;
+    if (initial == null) return const SizedBox.shrink();
+    return Text(
+      '${bookNameFromId(context, initial.bookId)} '
+      '${initial.chapter}:${initial.verse}',
+      overflow: TextOverflow.ellipsis,
     );
   }
 

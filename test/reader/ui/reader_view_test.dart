@@ -133,7 +133,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('ephemeral app bar shows back and updates the reference title', (
+  testWidgets('ephemeral app bar shows back and keeps the initial reference', (
     tester,
   ) async {
     final reader = ReaderViewModel.ephemeral(
@@ -144,7 +144,10 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         Scaffold(
-          appBar: ReaderAppBar.ephemeral(reader: reader),
+          appBar: ReaderAppBar.ephemeral(
+            reader: reader,
+            reference: const Reference(bookId: 1, chapter: 1, verse: 1),
+          ),
           body: const SizedBox.shrink(),
         ),
       ),
@@ -160,7 +163,8 @@ void main() {
     reader.navigateTo(const Reference(bookId: 43, chapter: 3, verse: 16));
     await tester.pump();
 
-    expect(find.text('John 3:16'), findsOneWidget);
+    expect(find.text('Genesis 1:1'), findsOneWidget);
+    expect(find.text('John 3:16'), findsNothing);
   });
 
   testWidgets(
