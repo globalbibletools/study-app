@@ -37,6 +37,12 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
   }
 
   @override
+  void dispose() {
+    manager.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: manager,
@@ -180,11 +186,9 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
         Button.icon(
           icon: Icons.list,
           onPressed: () {
-            Navigator.push(
-              context,
+            Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute(
-                builder: (context) =>
-                    SimilarVersesPage(word: wordDetails, wordId: widget.wordId),
+                builder: (context) => SimilarVersesPage(word: wordDetails),
               ),
             );
           },

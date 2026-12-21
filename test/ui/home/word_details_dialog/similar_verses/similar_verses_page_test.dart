@@ -10,6 +10,8 @@ import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/download/download.dart';
@@ -22,27 +24,42 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/home/home_manager.dart';
-
-import '../../../../fixtures/bible_navigation_fixture.dart';
-import '../../../../fixtures/fake_audio_service.dart';
-
-import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
-  @override
-  Future<String?> strongsCodeRoot(String strongsCode) async => 'דּוֹד';
+import '../../../../fixtures/bible_navigation_fixture.dart';
+import '../../../../fixtures/fake_audio_service.dart';
+import '../../../../fixtures/fake_messenger_view_model.dart';
 
-  @override
-  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async => [
+import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
+import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
+
+class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
+  List<Reference> references = [
     const Reference(bookId: 8, chapter: 4, verse: 17),
   ];
 
   @override
-  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async => [
-    const Reference(bookId: 8, chapter: 4, verse: 17),
+  Future<String?> strongsCodeRoot(String strongsCode) async => 'דּוֹד';
+
+  @override
+  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async =>
+      references;
+
+  @override
+  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async =>
+      references;
+
+  @override
+  Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async => [
+    for (final reference in references)
+      HebrewGreekWord(
+        id: 'w-${reference.chapter}-${reference.verse}',
+        reference: reference,
+        text: 'דָּוִד',
+        strongsCode: 'H1732',
+      ),
   ];
 
   @override
@@ -57,6 +74,18 @@ class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
       strongsCode: 'H1732',
     ),
   ];
+
+  @override
+  Future<HebrewGreekWord?> getWordForId(String wordId) async => HebrewGreekWord(
+    id: wordId,
+    reference: const Reference(bookId: 8, chapter: 4, verse: 17),
+    text: 'דָּוִד',
+    strongsCode: 'H1732',
+  );
+
+  @override
+  Future<(String, String)?> getStrongsAndGrammar(String wordId) async =>
+      ('H1732', 'Np-ms');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -155,6 +184,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late HomeManager homeManager;
+  late FakeHebrewGreekDatabase hebrewGreekDatabase;
 
   const testWord = WordDetails(
     word: 'דָּוִד',
@@ -171,11 +201,12 @@ void main() {
 
     final settings = UserSettings();
     await settings.init();
+    hebrewGreekDatabase = FakeHebrewGreekDatabase();
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<HebrewGreekDatabase>(FakeHebrewGreekDatabase());
+    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(FakeGlossService());
     getIt.registerSingleton<BibleService>(FakeBibleService());
     getIt.registerSingleton<ReadingSessionViewModel>(
@@ -184,6 +215,10 @@ void main() {
     getIt.registerSingleton<AppGuideManager>(FakeAppGuideManager());
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AppState>(AppState());
+    getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
 
     homeManager = HomeManager();
     getIt.registerSingleton<HomeManager>(homeManager);
@@ -193,20 +228,22 @@ void main() {
     homeManager.dispose();
   });
 
-  testWidgets('renders root title and table rows icon button', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        localizationsDelegates: [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: [Locale('en')],
-        home: SimilarVersesPage(word: testWord),
-      ),
+  Widget wrap(Widget home) {
+    return MaterialApp(
+      theme: lightTheme,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('en')],
+      home: home,
     );
+  }
+
+  testWidgets('renders root title and table rows icon button', (tester) async {
+    await tester.pumpWidget(wrap(SimilarVersesPage(word: testWord)));
 
     await tester.pumpAndSettle();
 
@@ -215,123 +252,99 @@ void main() {
     expect(find.byType(VerseListItem), findsOneWidget);
   });
 
-  testWidgets('tapping reference jumps context on HomeManager', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('en')],
-        home: Navigator(
-          onGenerateRoute: (settings) {
-            return MaterialPageRoute(
-              builder: (context) => Scaffold(
-                body: TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SimilarVersesPage(word: testWord),
-                      ),
-                    );
-                  },
-                  child: const Text('Open Similar'),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-
-    await tester.pumpAndSettle();
-
-    // Open SimilarVersesPage
-    await tester.tap(find.text('Open Similar'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SimilarVersesPage), findsOneWidget);
-
-    // Tap the reference header
-    // Book ID 8 is Ruth, chapter 4, verse 17 -> "Ruth 4:17"
-    final refFinder = find.text('Ruth 4:17');
-    expect(refFinder, findsOneWidget);
-    await tester.tap(refFinder);
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 1600));
-
-    // Verify popped back to root
-    expect(find.byType(SimilarVersesPage), findsNothing);
-    expect(find.text('Open Similar'), findsOneWidget);
-
-    // Verify HomeManager received the search context
-    final searchCtx = homeManager.searchContextNotifier.value;
-    expect(searchCtx, isNotNull);
-    expect(searchCtx!.word.word, 'דָּוִד');
-    expect(searchCtx.root, 'דּוֹד');
-    expect(searchCtx.searchType, SearchType.root);
-    expect(
-      searchCtx.anchorReference,
-      const Reference(bookId: 8, chapter: 4, verse: 17),
-    );
-  });
-
-  testWidgets('tapping reference in exact mode records SearchType.exact', (
+  testWidgets('tapping reference pushes preview on the root navigator', (
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('en')],
-        home: Navigator(
-          onGenerateRoute: (settings) {
-            return MaterialPageRoute(
-              builder: (context) => Scaffold(
-                body: TextButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SimilarVersesPage(word: testWord),
-                      ),
-                    );
-                  },
-                  child: const Text('Open Similar'),
-                ),
-              ),
-            );
-          },
+      wrap(
+        Navigator(
+          onGenerateRoute: (settings) => MaterialPageRoute(
+            builder: (_) => SimilarVersesPage(word: testWord),
+          ),
         ),
       ),
     );
 
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Open Similar'));
-    await tester.pumpAndSettle();
-
-    // Switch to Exact mode
-    await tester.tap(find.text('Exact'));
-    await tester.pumpAndSettle();
+    final rootNavigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    final nestedNavigator = tester.state<NavigatorState>(
+      find.byType(Navigator).last,
+    );
+    expect(rootNavigator.canPop(), isFalse);
+    expect(nestedNavigator.canPop(), isFalse);
 
     await tester.tap(find.text('Ruth 4:17'));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(milliseconds: 1600));
 
-    final searchCtx = homeManager.searchContextNotifier.value;
-    expect(searchCtx, isNotNull);
-    expect(searchCtx!.searchType, SearchType.exact);
-    expect(searchCtx.root, 'דּוֹד');
-    expect(searchCtx.word.word, 'דָּוִד');
+    expect(find.byType(ReaderView), findsOneWidget);
+    expect(rootNavigator.canPop(), isTrue);
+    expect(nestedNavigator.canPop(), isFalse);
+    expect(
+      homeManager.reader.currentReference,
+      const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderView), findsNothing);
+    expect(find.byType(SimilarVersesPage), findsOneWidget);
+  });
+
+  testWidgets('back from preview preserves list scroll state', (tester) async {
+    hebrewGreekDatabase.references = [
+      for (var verse = 1; verse <= 30; verse++)
+        Reference(bookId: 8, chapter: 4, verse: verse),
+    ];
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SimilarVersesPage(word: testWord),
+                  ),
+                );
+              },
+              child: const Text('Open Similar'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open Similar'));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    final beforeOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    expect(beforeOffset, greaterThan(0));
+
+    await tester.tap(find.byIcon(Icons.arrow_outward).hitTestable().first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderView), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SimilarVersesPage), findsOneWidget);
+    final afterOffset = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    expect(afterOffset, beforeOffset);
   });
 }

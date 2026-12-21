@@ -127,4 +127,38 @@ void main() {
 
     expect(trackingReader.coveredCount, 1);
   });
+
+  testWidgets('RouteAware subscription pauses audio when a dialog covers it', (
+    tester,
+  ) async {
+    final observer = RouteObserver<Route<dynamic>>();
+    final trackingReader = _TrackingReader();
+    addTearDown(trackingReader.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        navigatorObservers: [observer],
+        home: Scaffold(
+          body: ReaderBody(
+            reader: trackingReader,
+            settings: settings,
+            routeObserver: observer,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final context = tester.element(find.byType(ReaderBody));
+    showDialog<void>(
+      context: context,
+      builder: (_) => const AlertDialog(content: Text('Word details')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Word details'), findsOneWidget);
+    expect(trackingReader.coveredCount, 1);
+  });
 }

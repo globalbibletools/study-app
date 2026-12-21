@@ -10,9 +10,7 @@ import 'package:gbt/ui/home/keypad/keypad_layer.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'word_details_dialog/floating_return_pill.dart';
 import 'home_manager.dart';
-import 'word_study_overlay_layer.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.routeObserver});
@@ -48,118 +46,53 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        manager.searchContextNotifier,
         manager.readingSessionViewModel,
         manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
         manager.appGuideManager.readingSessionGuideDismissedNotifier,
       ]),
       builder: (context, _) {
-        final hasActiveSearch = manager.searchContextNotifier.value != null;
-        return PopScope(
-          canPop: !hasActiveSearch,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (hasActiveSearch) {
-              manager.setWordStudyOverlayVisible(true);
-            }
-          },
-          child: Stack(
-            key: _guideOverlayKey,
-            children: [
-              ReaderView.root(
-                reader: manager.reader,
-                drawer: AppDrawer(
-                  onSettingsClosed: manager.notifySettingsChanged,
-                ),
-                bodyOverlays: _buildBodyOverlays(),
-                settingsVersion: manager.settingsVersionNotifier,
-                onReadingSessionButtonRectChanged: (rect) {
-                  manager
-                          .appGuideManager
-                          .readingSessionButtonSpotlightRect
-                          .value =
-                      rect;
-                },
-                showReadingCheckboxGuide:
-                    manager.appGuideManager.shouldShowReadingCheckboxGuide,
-                scrollingEnabled: !manager.appGuideManager.anyGuideShown(),
-                onReadingCheckboxGuideRectChanged: (rect) {
-                  manager.appGuideManager.checkBoxSpotlightRect.value = rect;
-                },
-                onReadingCheckboxGuideCompleted:
-                    manager.appGuideManager.dismissReadingCheckboxGuide,
-                onKeypadReset: () {
-                  if (manager.inputModeNotifier.value !=
-                      ReferenceInputMode.none) {
-                    manager.resetKeypad();
-                  }
-                },
-                routeObserver: widget.routeObserver,
+        return Stack(
+          key: _guideOverlayKey,
+          children: [
+            ReaderView.root(
+              reader: manager.reader,
+              drawer: AppDrawer(
+                onSettingsClosed: manager.notifySettingsChanged,
               ),
-              _buildGuideOverlay(),
-              _buildWordStudyOverlay(),
-            ],
-          ),
+              bodyOverlays: _buildBodyOverlays(),
+              settingsVersion: manager.settingsVersionNotifier,
+              onReadingSessionButtonRectChanged: (rect) {
+                manager
+                        .appGuideManager
+                        .readingSessionButtonSpotlightRect
+                        .value =
+                    rect;
+              },
+              showReadingCheckboxGuide:
+                  manager.appGuideManager.shouldShowReadingCheckboxGuide,
+              scrollingEnabled: !manager.appGuideManager.anyGuideShown(),
+              onReadingCheckboxGuideRectChanged: (rect) {
+                manager.appGuideManager.checkBoxSpotlightRect.value = rect;
+              },
+              onReadingCheckboxGuideCompleted:
+                  manager.appGuideManager.dismissReadingCheckboxGuide,
+              onKeypadReset: () {
+                if (manager.inputModeNotifier.value !=
+                    ReferenceInputMode.none) {
+                  manager.resetKeypad();
+                }
+              },
+              routeObserver: widget.routeObserver,
+            ),
+            _buildGuideOverlay(),
+          ],
         );
       },
     );
   }
 
   List<Widget> _buildBodyOverlays() {
-    return [
-      ListenableBuilder(
-        listenable: manager.reader.audioPlayerViewModel,
-        builder: (context, _) {
-          final searchContext = manager.searchContextNotifier.value;
-          if (searchContext == null) return const SizedBox.shrink();
-          final bottomPadding = manager.reader.audioPlayerViewModel.isVisible
-              ? 180.0
-              : 16.0;
-          return Positioned(
-            bottom: bottomPadding,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              top: false,
-              child: Center(
-                child: FloatingReturnPill(contextData: searchContext),
-              ),
-            ),
-          );
-        },
-      ),
-      KeypadLayer(manager: manager),
-    ];
-  }
-
-  Widget _buildWordStudyOverlay() {
-    return ListenableBuilder(
-      listenable: manager.wordStudySessionNotifier,
-      builder: (context, _) {
-        final session = manager.wordStudySessionNotifier.value;
-        if (session == null) return const SizedBox.shrink();
-
-        return Positioned.fill(
-          child: ListenableBuilder(
-            listenable: session.isOverlayVisibleNotifier,
-            builder: (context, _) {
-              final isVisible = session.isOverlayVisible;
-              return Offstage(
-                key: const Key('word_study_offstage'),
-                offstage: !isVisible,
-                child: TickerMode(
-                  enabled: isVisible,
-                  child: WordStudyOverlayLayer(
-                    session: session,
-                    manager: manager,
-                  ),
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
+    return [KeypadLayer(manager: manager)];
   }
 
   Widget _buildGuideOverlay() {

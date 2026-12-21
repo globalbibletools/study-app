@@ -66,9 +66,11 @@ class _ReaderViewState extends State<ReaderView> {
   void initState() {
     super.initState();
     if (_isPreview) {
-      _ephemeralReader = ReaderViewModel.ephemeral(
+      final reader = ReaderViewModel.ephemeral(
         initialReference: widget.initialReference!,
       );
+      reader.flashVerse(widget.initialReference!);
+      _ephemeralReader = reader;
     }
   }
 

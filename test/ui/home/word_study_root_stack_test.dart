@@ -1,0 +1,422 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
+import 'package:gbt/app_state.dart';
+import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/common/word.dart';
+import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
+import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
+import 'package:gbt/reader/ui/reader_body.dart';
+import 'package:gbt/reader/ui/reader_view.dart';
+import 'package:gbt/services/app_guide/app_guide_manager.dart';
+import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/services/download/download.dart';
+import 'package:gbt/services/gloss/gloss_database.dart';
+import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/lexicon/database.dart';
+import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
+import 'package:gbt/ui/home/word_details_dialog/word_details_dialog.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:scripture/scripture.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../fixtures/bible_navigation_fixture.dart';
+import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_messenger_view_model.dart';
+
+class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
+  @override
+  Future<String?> strongsCodeRoot(String strongsCode) async =>
+      strongsCode.startsWith('G') ? 'λεγω' : 'דּוֹד';
+
+  @override
+  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async => [
+    const Reference(bookId: 8, chapter: 4, verse: 17),
+    const Reference(bookId: 43, chapter: 3, verse: 16),
+  ];
+
+  @override
+  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async => [
+    const Reference(bookId: 8, chapter: 4, verse: 17),
+  ];
+
+  @override
+  Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async {
+    if (bookId == 8 && chapter == 4) {
+      return [_ruthWord(const Reference(bookId: 8, chapter: 4, verse: 17))];
+    }
+    if (bookId == 43 && chapter == 3) {
+      return [_johnWord(const Reference(bookId: 43, chapter: 3, verse: 16))];
+    }
+    return const [];
+  }
+
+  @override
+  Future<List<HebrewGreekWord>> wordsForVerse(
+    Reference reference, {
+    bool includeStrongs = false,
+  }) async => [
+    if (reference.bookId == 43) _johnWord(reference) else _ruthWord(reference),
+  ];
+
+  @override
+  Future<HebrewGreekWord?> getWordForId(String wordId) async {
+    if (wordId == 'w-john') {
+      return _johnWord(const Reference(bookId: 43, chapter: 3, verse: 16));
+    }
+    if (wordId == 'w-ruth') {
+      return _ruthWord(const Reference(bookId: 8, chapter: 4, verse: 17));
+    }
+    return null;
+  }
+
+  @override
+  Future<(String, String)?> getStrongsAndGrammar(String wordId) async =>
+      wordId == 'w-john' ? ('G3056', 'N-ms') : ('H1732', 'Np-ms');
+
+  HebrewGreekWord _ruthWord(Reference reference) => HebrewGreekWord(
+    id: 'w-ruth',
+    reference: reference,
+    text: 'דָּוִד',
+    strongsCode: 'H1732',
+  );
+
+  HebrewGreekWord _johnWord(Reference reference) => HebrewGreekWord(
+    id: 'w-john',
+    reference: reference,
+    text: 'λόγος',
+    strongsCode: 'G3056',
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeGlossService implements GlossService {
+  @override
+  Future<GlossResult?> glossForId({
+    required String wordId,
+    void Function(String)? onDatabaseMissing,
+  }) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeLexiconsDatabase implements LexiconsDatabase {
+  @override
+  Future<List<LexiconMeaning>> getMeaningsForStrongs(String strongs) async =>
+      [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeResourceService implements ResourceService {
+  @override
+  Future<bool> resourceExists(ResourceType type, String id) async => false;
+
+  @override
+  Future<String> getResourceLocalPath(ResourceType type, String id) async =>
+      '/mock/$id.db';
+
+  @override
+  Future<List<Resource>> getResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) async => [];
+
+  @override
+  void addResourceChangeListener(
+    ResourceType type,
+    void Function(ResourceType type, String id) listener,
+  ) {}
+
+  @override
+  void removeResourceChangeListener(
+    ResourceType type,
+    void Function(ResourceType type, String id) listener,
+  ) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeDownloadService implements DownloadService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeBibleService implements BibleService {
+  @override
+  ResourceLanguageTextDirection get currentTextDirection =>
+      ResourceLanguageTextDirection.ltr;
+  @override
+  String? get currentBibleId => 'test_bible';
+  @override
+  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
+  @override
+  void removeBibleResourceChangeListener(
+    BibleResourceChangeListener listener,
+  ) {}
+  @override
+  Future<bool> bibleExists(String bibleId) async => true;
+  @override
+  Future<List<UsfmLine>> getChapter(
+    int bookId,
+    int chapter, {
+    void Function(String bibleId)? onDatabaseMissing,
+  }) async => [];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeReadingSessionViewModel implements ReadingSessionViewModel {
+  void Function(Reference)? navigationTarget;
+  @override
+  void attachNavigationTarget(void Function(Reference)? navigateTo) {
+    navigationTarget = navigateTo;
+  }
+
+  @override
+  void dispose() {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeAppGuideManager implements AppGuideManager {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _wrap(Widget home) {
+  return MaterialApp(
+    theme: lightTheme,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: const [Locale('en')],
+    home: home,
+  );
+}
+
+Offset _findWordCenter(WidgetTester tester, String wordId) {
+  final render = tester.renderObject<RenderHebrewGreekText>(
+    find.byType(HebrewGreekText),
+  );
+  for (double y = 1; y < render.size.height; y += 4) {
+    for (double x = 1; x < render.size.width; x += 4) {
+      final result = BoxHitTestResult();
+      if (!render.hitTest(result, position: Offset(x, y))) continue;
+      final entry = result.path.last;
+      if (entry is HebrewGreekWordHitTestEntry && entry.wordId == wordId) {
+        return render.localToGlobal(entry.wordRenderer.rect!.center);
+      }
+    }
+  }
+  throw TestFailure('Could not find a hit test point for word $wordId');
+}
+
+Future<void> _pumpChapter(
+  WidgetTester tester, {
+  required ReaderViewModel reader,
+}) async {
+  await tester.pumpWidget(
+    _wrap(
+      Scaffold(
+        body: HebrewGreekChapter(
+          bookId: 8,
+          chapter: 4,
+          fontSize: 20,
+          verseLayout: VerseLayout.paragraph,
+          reader: reader,
+          readerChapterViewModel: reader.chapterViewModel(8, 4),
+          chapterViewModel: null,
+          audioHighlightNotifier: reader.audioPlayerViewModel.reference,
+          flashHighlightNotifier: reader.flashedReference,
+          flashedWordId: reader.flashedWordId,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await getIt.reset();
+
+    final settings = UserSettings();
+    await settings.init();
+    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<DownloadService>(FakeDownloadService());
+    getIt.registerSingleton<ResourceService>(FakeResourceService());
+    getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<HebrewGreekDatabase>(FakeHebrewGreekDatabase());
+    getIt.registerSingleton<GlossService>(FakeGlossService());
+    getIt.registerSingleton<LexiconsDatabase>(FakeLexiconsDatabase());
+    getIt.registerSingleton<BibleService>(FakeBibleService());
+    getIt.registerSingleton<ReadingSessionViewModel>(
+      FakeReadingSessionViewModel(),
+    );
+    getIt.registerSingleton<AppGuideManager>(FakeAppGuideManager());
+    getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
+    getIt.registerSingleton<AppState>(AppState());
+    getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
+  });
+
+  tearDown(() async {
+    await getIt.reset();
+  });
+
+  testWidgets('word study dialogs and previews stack on the root navigator '
+      'and flash on their own reader', (tester) async {
+    const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
+    final rootReader = ReaderViewModel.ephemeral(
+      initialReference: originalReference,
+    );
+    addTearDown(rootReader.dispose);
+    final originalPosition = rootReader.position;
+
+    await _pumpChapter(tester, reader: rootReader);
+
+    await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WordDetailsDialog), findsOneWidget);
+    expect(find.text('דָּוִד'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.list));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimilarVersesPage), findsOneWidget);
+
+    await tester.tap(find.text('John 3:16'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderView), findsOneWidget);
+    final previewReader = tester
+        .widget<ReaderBody>(find.byType(ReaderBody))
+        .reader;
+
+    await tester.longPressAt(_findWordCenter(tester, 'w-john'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(WordDetailsDialog, skipOffstage: false),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(WordDetailsDialog).last,
+        matching: find.text('λόγος'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(previewReader.flashedWordId.value, 'w-john');
+    expect(find.byType(ReaderView), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderView), findsNothing);
+    expect(find.byType(SimilarVersesPage), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SimilarVersesPage), findsNothing);
+    expect(find.byType(WordDetailsDialog), findsOneWidget);
+    expect(find.text('דָּוִד'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(WordDetailsDialog), findsNothing);
+    expect(rootReader.flashedWordId.value, 'w-ruth');
+    expect(rootReader.currentReference, originalReference);
+    expect(rootReader.position, originalPosition);
+
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(rootReader.flashedWordId.value, isNull);
+  });
+
+  testWidgets(
+    'barrier dismiss closes only the word study dialog and flashes the word',
+    (tester) async {
+      const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
+      final rootReader = ReaderViewModel.ephemeral(
+        initialReference: originalReference,
+      );
+      addTearDown(rootReader.dispose);
+
+      await _pumpChapter(tester, reader: rootReader);
+
+      await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WordDetailsDialog), findsOneWidget);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WordDetailsDialog), findsNothing);
+      expect(rootReader.flashedWordId.value, 'w-ruth');
+      expect(rootReader.currentReference, originalReference);
+      expect(find.byType(HebrewGreekChapter), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 1600));
+      expect(rootReader.flashedWordId.value, isNull);
+    },
+  );
+
+  testWidgets('preview reader does not create a session or persist', (
+    tester,
+  ) async {
+    const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
+    final rootReader = ReaderViewModel.ephemeral(
+      initialReference: originalReference,
+    );
+    addTearDown(rootReader.dispose);
+
+    await _pumpChapter(tester, reader: rootReader);
+    await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.list));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('John 3:16'));
+    await tester.pumpAndSettle();
+
+    final previewBody = tester.widget<ReaderBody>(find.byType(ReaderBody));
+    expect(previewBody.reader.session, isNull);
+    expect(
+      previewBody.reader.currentReference,
+      const Reference(bookId: 43, chapter: 3, verse: 16),
+    );
+    expect(find.byType(ReadingSessionHud), findsNothing);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderView), findsNothing);
+  });
+}

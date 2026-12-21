@@ -2,13 +2,12 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
-import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/parallel_translations_sheet.dart';
 
@@ -17,18 +16,9 @@ import 'similar_verse_manager.dart';
 enum SearchType { root, exact }
 
 class SimilarVersesPage extends StatefulWidget {
-  const SimilarVersesPage({
-    super.key,
-    required this.word,
-    this.wordId,
-    this.anchorReference,
-    this.initialScrollOffset,
-  });
+  const SimilarVersesPage({super.key, required this.word});
 
   final WordDetails word;
-  final String? wordId;
-  final Reference? anchorReference;
-  final double? initialScrollOffset;
 
   @override
   State<SimilarVersesPage> createState() => _SimilarVersesPageState();
@@ -36,7 +26,6 @@ class SimilarVersesPage extends StatefulWidget {
 
 class _SimilarVersesPageState extends State<SimilarVersesPage> {
   final manager = SimilarVerseManager();
-  final _homeManager = getIt<HomeManager>();
   late final ScrollController _scrollController;
   SearchType _searchType = SearchType.root;
 
@@ -46,9 +35,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
   @override
   void initState() {
     super.initState();
-    _scrollController = ScrollController(
-      initialScrollOffset: widget.initialScrollOffset ?? 0.0,
-    );
+    _scrollController = ScrollController();
     manager.init(widget.word);
   }
 
@@ -60,24 +47,13 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
     super.dispose();
   }
 
-  void _jumpToContext(Reference reference) {
+  void _openPreview(Reference reference) {
     WordPopup.dismissActive();
-    final contextData = OccurrenceSearchContext(
-      word: widget.word,
-      wordId: widget.wordId,
-      root: manager.rootNotifier.value,
-      searchType: _searchType,
-      anchorReference: reference,
-      scrollOffset: _scrollController.hasClients
-          ? _scrollController.offset
-          : 0.0,
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ReaderView.preview(reference: reference),
+      ),
     );
-    _homeManager.jumpToContextReference(contextData);
-    if (_homeManager.wordStudySessionNotifier.value != null) {
-      _homeManager.setWordStudyOverlayVisible(false);
-    } else {
-      Navigator.popUntil(context, (route) => route.isFirst);
-    }
   }
 
   @override
@@ -182,7 +158,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                               ),
                           formattedReference: formattedReference,
                           textDirection: _textDirection,
-                          onReferenceTapped: () => _jumpToContext(reference),
+                          onReferenceTapped: () => _openPreview(reference),
                           parallelVerses: manager.getParallelVersesFor(
                             reference,
                           ),

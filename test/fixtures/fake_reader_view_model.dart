@@ -6,7 +6,7 @@ class FakeReaderViewModel extends Fake implements ReaderViewModel {
   final navigatedReferences = <Reference>[];
 
   @override
-  void navigateTo(Reference ref, {bool animated = false, bool hard = true}) {
+  void navigateTo(Reference ref, {bool animated = false}) {
     navigatedReferences.add(ref);
   }
 }

@@ -67,13 +67,6 @@ class SyncPosition {
 
 const double _syncTolerance = 0.005;
 
-@immutable
-class HardNavigation {
-  const HardNavigation(this.reference);
-
-  final Reference reference;
-}
-
 class ReaderViewModel extends ChangeNotifier {
   ReaderViewModel.root({
     required UserSettings settings,
@@ -118,11 +111,6 @@ class ReaderViewModel extends ChangeNotifier {
   AudioPlayerViewModel get audio => audioPlayerViewModel;
 
   ReadingSessionViewModel? get session => _session;
-
-  final StreamController<HardNavigation> _hardNavigationController =
-      StreamController<HardNavigation>.broadcast(sync: true);
-
-  Stream<HardNavigation> get hardNavigation => _hardNavigationController.stream;
 
   final ValueNotifier<Reference> anchor;
 
@@ -193,8 +181,13 @@ class ReaderViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void navigateTo(Reference ref, {bool animated = false, bool hard = true}) {
-    _navigate(ref, animated: animated, hard: hard, persist: true);
+  void navigateTo(Reference ref, {bool animated = false}) {
+    clearActiveSource();
+    _writeChapterAnchor(ref);
+    _seek(ref, animated: animated);
+    if (_settings != null) {
+      unawaited(_persistReference(ref));
+    }
     audioPlayerViewModel.pause();
     audioPlayerViewModel.jumpTo(ref);
   }
@@ -218,25 +211,6 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   Future<void> onCovered() => audioPlayerViewModel.pause();
-
-  void previewReference(Reference ref) {
-    _navigate(ref, animated: false, hard: false, persist: false);
-  }
-
-  void _navigate(
-    Reference ref, {
-    required bool animated,
-    required bool hard,
-    required bool persist,
-  }) {
-    clearActiveSource();
-    _writeChapterAnchor(ref);
-    _seek(ref, animated: animated);
-    if (persist && _settings != null) {
-      unawaited(_persistReference(ref));
-    }
-    if (hard) _hardNavigationController.add(HardNavigation(ref));
-  }
 
   void seekTo(Reference ref, {bool animated = false}) {
     clearActiveSource();
@@ -411,7 +385,6 @@ class ReaderViewModel extends ChangeNotifier {
     _flashTimer = null;
     _wordFlashTimer?.cancel();
     _wordFlashTimer = null;
-    unawaited(_hardNavigationController.close());
     anchor.removeListener(_onAnchorChanged);
     for (final viewModel in _chapterViewModels.values) {
       viewModel.dispose();

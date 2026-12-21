@@ -15,10 +15,11 @@ import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:gbt/ui/home/word_details_dialog/word_details_dialog.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 
 class VerseNumberTapNotification extends Notification {
   final int bookId;
@@ -40,6 +41,7 @@ class HebrewGreekChapter extends StatefulWidget {
     required this.chapter,
     required this.fontSize,
     required this.verseLayout,
+    required this.reader,
     required this.readerChapterViewModel,
     required this.chapterViewModel,
     required this.audioHighlightNotifier,
@@ -53,6 +55,7 @@ class HebrewGreekChapter extends StatefulWidget {
   final int chapter;
   final double fontSize;
   final VerseLayout verseLayout;
+  final ReaderViewModel reader;
   final ReaderChapterViewModel readerChapterViewModel;
   final ReadingSessionChapterViewModel? chapterViewModel;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
@@ -74,9 +77,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   // Keyed so the chapter title can be measured and attributed to verse 1.
   final _titleKey = GlobalKey();
 
-  final _homeManager = getIt.isRegistered<HomeManager>()
-      ? getIt<HomeManager>()
-      : null;
   final _messenger = getIt<MessengerViewModel>();
 
   ReaderChapterViewModel get _chapterViewModel => widget.readerChapterViewModel;
@@ -357,10 +357,17 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   }
 
   Future<void> _showWordDetails(String wordId) async {
-    _homeManager!.startWordStudy(
-      wordId: wordId,
-      isRtl: ReaderSettingsViewModel.isHebrew(widget.bookId),
+    await showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      builder: (context) => WordDetailsDialog(
+        wordId: wordId,
+        isRtl: ReaderSettingsViewModel.isHebrew(widget.bookId),
+      ),
     );
+    if (!mounted) return;
+    widget.reader.flashWord(wordId);
   }
 
   void _copyVerseToClipboard(BuildContext context, int verse) {
