@@ -7,14 +7,14 @@ import 'package:gbt/ui/home/appbar/drawer.dart';
 import 'package:gbt/audio/audio_player.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
-import 'package:gbt/ui/home/panel_area/panel_area.dart';
+import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/ui/home/keypad/keypad_layer.dart';
 import 'package:gbt/reading_plan/ui/reading_sheet.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'appbar/appbar.dart';
+import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'word_details_dialog/floating_return_pill.dart';
 import 'home_manager.dart';
 import 'word_study_overlay_layer.dart';
@@ -137,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             listenable: manager.reader,
             builder: (context, _) {
               final ref = manager.reader.currentReference;
-              return HomeAppBar(
+              return ReaderAppBar(
                 referenceChooserKey: manager.chooserKey,
                 displayBookId: ref?.bookId ?? 1,
                 displayChapter: ref?.chapter ?? 1,
@@ -182,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         Listener(
           onPointerDown: _handlePointerDown,
           behavior: HitTestBehavior.translucent,
-          child: BiblePanelArea(manager: manager),
+          child: ReaderBody(manager: manager),
         ),
         ListenableBuilder(
           listenable: Listenable.merge([

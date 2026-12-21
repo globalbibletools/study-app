@@ -3,7 +3,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
+import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
 
 import 'bible_chapter.dart';

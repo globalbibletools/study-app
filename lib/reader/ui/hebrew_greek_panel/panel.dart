@@ -6,9 +6,9 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
+import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
-import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/chapter.dart';
+import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
 
 class HebrewGreekPanel extends StatefulWidget {
   const HebrewGreekPanel({

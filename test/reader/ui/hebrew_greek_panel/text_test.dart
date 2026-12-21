@@ -3,7 +3,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/text.dart';
+import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

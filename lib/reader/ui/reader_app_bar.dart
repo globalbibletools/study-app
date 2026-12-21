@@ -6,9 +6,9 @@ import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
-import 'reference_chooser/reference_chooser.dart';
+import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 
-class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
+class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int displayBookId;
   final int displayChapter;
   final int displayVerse;
@@ -24,7 +24,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final _resourceService = getIt<ResourceService>();
 
-  HomeAppBar({
+  ReaderAppBar({
     super.key,
     required this.displayBookId,
     required this.displayChapter,
