@@ -8,13 +8,13 @@ import 'package:scripture/scripture_core.dart' as core;
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/reader/reader_chapter_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
-
-import 'bible_chapter_manager.dart';
 
 class BibleChapter extends StatefulWidget {
   const BibleChapter({
@@ -22,9 +22,10 @@ class BibleChapter extends StatefulWidget {
     required this.bookId,
     required this.chapter,
     required this.verseLayout,
+    required this.reader,
+    required this.readerChapterViewModel,
     this.fontSize = 20.0,
     this.settingsVersion = 0,
-    this.onResourceUnavailable,
   });
 
   final int bookId;
@@ -32,15 +33,14 @@ class BibleChapter extends StatefulWidget {
   final double fontSize;
   final VerseLayout verseLayout;
   final int settingsVersion;
-  final VoidCallback? onResourceUnavailable;
+  final ReaderViewModel reader;
+  final ReaderChapterViewModel readerChapterViewModel;
 
   @override
   State<BibleChapter> createState() => _BibleChapterState();
 }
 
 class _BibleChapterState extends State<BibleChapter> {
-  final manager = BibleChapterManager();
-
   // Keyed so the chapter title can be measured and attributed to verse 1.
   final GlobalKey _titleKey = GlobalKey();
 
@@ -57,24 +57,19 @@ class _BibleChapterState extends State<BibleChapter> {
   void didUpdateWidget(covariant BibleChapter oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.bookId != oldWidget.bookId ||
-        widget.chapter != oldWidget.chapter) {
+        widget.chapter != oldWidget.chapter ||
+        widget.readerChapterViewModel != oldWidget.readerChapterViewModel) {
       _publishGeometry(null);
       _loadChapterData();
     } else if (widget.settingsVersion != oldWidget.settingsVersion &&
-        manager.bibleChanged) {
+        widget.readerChapterViewModel.bibleChanged) {
       _publishGeometry(null);
       _loadChapterData();
     }
   }
 
-  @override
-  void dispose() {
-    manager.dispose();
-    super.dispose();
-  }
-
   void _loadChapterData() {
-    manager.loadChapterData(
+    widget.readerChapterViewModel.loadTranslation(
       widget.bookId,
       widget.chapter,
       onDatabaseMissing: _handleMissingBible,
@@ -96,7 +91,7 @@ class _BibleChapterState extends State<BibleChapter> {
     } else {
       // The user declined the download, or it failed / was cancelled.
       // Close the panel instead of leaving it stuck in a loading state.
-      widget.onResourceUnavailable?.call();
+      widget.reader.closeBiblePanel();
     }
   }
 
@@ -118,19 +113,19 @@ class _BibleChapterState extends State<BibleChapter> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<UsfmLine>>(
-      valueListenable: manager.textNotifier,
+    return ValueListenableBuilder<List<UsfmLine>?>(
+      valueListenable: widget.readerChapterViewModel.translation,
       builder: (context, verseLines, child) {
-        _verseLines = verseLines;
         final textTheme = Theme.of(context).textTheme;
 
-        if (verseLines.isEmpty) {
+        if (verseLines == null || verseLines.isEmpty) {
           _publishGeometry(null);
           return const SizedBox(
             height: 200,
             child: Center(child: Spinner(size: 36)),
           );
         }
+        _verseLines = verseLines;
 
         final Widget verses;
 
@@ -188,7 +183,10 @@ class _BibleChapterState extends State<BibleChapter> {
                   ),
                   const SizedBox(height: 10),
                   Directionality(
-                    textDirection: manager.textDirection.toTextDirection,
+                    textDirection: widget
+                        .readerChapterViewModel
+                        .textDirection
+                        .toTextDirection,
                     child: verses,
                   ),
                 ],
@@ -426,7 +424,10 @@ class _BibleChapterState extends State<BibleChapter> {
       verseLines: verseLines,
       selectionController: ScriptureSelectionController(),
       onFootnoteTapped: (footnote) {
-        _showFootnoteDialog(footnote, manager.textDirection.toTextDirection);
+        _showFootnoteDialog(
+          footnote,
+          widget.readerChapterViewModel.textDirection.toTextDirection,
+        );
       },
       onWordTapped: (id) => debug("Tapped word $id"),
       onSelectionRequested: (wordId) {},

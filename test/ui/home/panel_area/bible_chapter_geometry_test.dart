@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
+import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -13,10 +18,13 @@ import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../fixtures/fake_audio_service.dart';
+
 class _FakeBibleService implements BibleService {
   _FakeBibleService(this.lines);
 
   final List<UsfmLine> lines;
+  int chapterLoads = 0;
 
   @override
   ResourceLanguageTextDirection get currentTextDirection =>
@@ -41,7 +49,10 @@ class _FakeBibleService implements BibleService {
     int bookId,
     int chapter, {
     void Function(String bibleId)? onDatabaseMissing,
-  }) async => lines;
+  }) async {
+    chapterLoads++;
+    return lines;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -74,8 +85,13 @@ void main() {
 
     final settings = UserSettings();
     await settings.init();
+    await settings.setCurrentBible('test_bible');
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<BibleService>(_FakeBibleService(_lines()));
+    getIt.registerSingleton<BibleNavigation>(
+      BibleNavigation.withCounts({(1, 1): 31}),
+    );
+    getIt.registerSingleton<AudioService>(FakeAudioService());
   });
 
   tearDown(() async {
@@ -87,6 +103,10 @@ void main() {
     VerseLayout layout,
   ) async {
     ChapterGeometry? publishedGeometry;
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+    addTearDown(reader.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -99,7 +119,13 @@ void main() {
               publishedGeometry = notification.geometry;
               return false;
             },
-            child: BibleChapter(bookId: 1, chapter: 1, verseLayout: layout),
+            child: BibleChapter(
+              bookId: 1,
+              chapter: 1,
+              verseLayout: layout,
+              reader: reader,
+              readerChapterViewModel: reader.chapterViewModel(1, 1),
+            ),
           ),
         ),
       ),
@@ -152,4 +178,44 @@ void main() {
       expectValidGeometry(geometry);
     },
   );
+
+  testWidgets('remounting the same chapter reuses cached translation', (
+    tester,
+  ) async {
+    final bibleService = getIt<BibleService>() as _FakeBibleService;
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+    addTearDown(reader.dispose);
+    final chapter = reader.chapterViewModel(1, 1);
+
+    Widget chapterWidget() {
+      return MaterialApp(
+        theme: lightTheme,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BibleChapter(
+            bookId: 1,
+            chapter: 1,
+            verseLayout: VerseLayout.paragraph,
+            reader: reader,
+            readerChapterViewModel: chapter,
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(chapterWidget());
+    await tester.pumpAndSettle();
+    expect(bibleService.chapterLoads, 1);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(chapterWidget());
+    await tester.pumpAndSettle();
+    expect(bibleService.chapterLoads, 1);
+    expect(find.byType(Spinner), findsNothing);
+  });
 }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:scripture/scripture.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_languages.dart';
@@ -58,7 +57,6 @@ class WordStudySession {
 }
 
 class HomeManager {
-  final textParagraphNotifier = ValueNotifier<List<UsfmLine>>([]);
   final settingsVersionNotifier = ValueNotifier<int>(0);
   final searchContextNotifier = ValueNotifier<OccurrenceSearchContext?>(null);
   final wordStudySessionNotifier = ValueNotifier<WordStudySession?>(null);
@@ -165,14 +163,6 @@ class HomeManager {
     reader.togglePanelState();
   }
 
-  Future<void> requestText() async {
-    final content = await _bibleService.getChapter(
-      currentBookId,
-      currentChapter,
-    );
-    textParagraphNotifier.value = content;
-  }
-
   /// Navigates the reader to [reference] with all hard-navigation
   /// side effects (dismiss overlays, pause audio, persist chapter).
   void jumpToReference(Reference reference) {
@@ -246,7 +236,6 @@ class HomeManager {
 
     _hardNavigationSubscription?.cancel();
     reader.dispose();
-    textParagraphNotifier.dispose();
     settingsVersionNotifier.dispose();
     inputModeNotifier.dispose();
     enabledDigitsNotifier.dispose();

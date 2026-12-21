@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/panel_area/common/infinite_scroll_view.dart';
 import 'package:gbt/ui/home/common/zoom_wrapper.dart';
 import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/chapter.dart';
-import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/panel_manager.dart';
 
 class HebrewGreekPanel extends StatefulWidget {
   const HebrewGreekPanel({
@@ -41,7 +43,8 @@ class HebrewGreekPanel extends StatefulWidget {
 }
 
 class HebrewGreekPanelState extends State<HebrewGreekPanel> {
-  final _manager = HebrewGreekPanelManager();
+  final _settingsViewModel = getIt<ReaderSettingsViewModel>();
+  final _sessionViewModel = getIt<ReadingSessionViewModel>();
   late int _activeBookId;
   int _lockedZoomBookId = 1;
   final GlobalKey<InfiniteScrollViewState> _scrollKey = GlobalKey();
@@ -51,7 +54,6 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
     super.initState();
     _activeBookId = widget.bookId;
     _lockedZoomBookId = widget.bookId;
-    _manager.currentBookId = _activeBookId;
   }
 
   @override
@@ -59,7 +61,6 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
     super.didUpdateWidget(oldWidget);
     if (widget.bookId != oldWidget.bookId) {
       _activeBookId = widget.bookId;
-      _manager.currentBookId = _activeBookId;
     }
     if (widget.settingsVersion != oldWidget.settingsVersion) {
       refreshFromSettings();
@@ -67,41 +68,34 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
   }
 
   void refreshFromSettings() {
-    _manager.refreshFromSettings();
-  }
-
-  @override
-  void dispose() {
-    _manager.dispose();
-    super.dispose();
+    _settingsViewModel.refreshFromSettings();
   }
 
   void _onVisibleBookChanged(int bookId) {
     _activeBookId = bookId;
-    _manager.currentBookId = bookId;
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _manager.sessionViewModel,
+      listenable: _sessionViewModel,
       builder: (context, child) {
-        final sessionViewModel = _manager.sessionViewModel;
         return ValueListenableBuilder<VerseLayout>(
-          valueListenable: _manager.verseLayoutNotifier,
+          valueListenable: _settingsViewModel.verseLayout,
           builder: (context, verseLayout, child) {
             return ValueListenableBuilder<double>(
-              valueListenable: _manager.hebrewScaleNotifier,
+              valueListenable: _settingsViewModel.hebrewFontScale,
               builder: (context, hebrewScale, child) {
                 return ValueListenableBuilder<double>(
-                  valueListenable: _manager.greekScaleNotifier,
+                  valueListenable: _settingsViewModel.greekFontScale,
                   builder: (context, greekScale, child) {
                     return ZoomWrapper(
-                      initialScale: _manager.isHebrew(_activeBookId)
+                      initialScale:
+                          ReaderSettingsViewModel.isHebrew(_activeBookId)
                           ? hebrewScale
                           : greekScale,
                       getInitialScale: () =>
-                          _manager.isHebrew(_lockedZoomBookId)
+                          ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
                           ? hebrewScale
                           : greekScale,
                       onZoomStart: (focalPoint) {
@@ -113,10 +107,8 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                           _lockedZoomBookId = _activeBookId;
                         }
                       },
-                      onScaleChanged: (newScale) => _manager.handleZoomForBook(
-                        _lockedZoomBookId,
-                        newScale,
-                      ),
+                      onScaleChanged: (newScale) => _settingsViewModel
+                          .handleZoomForBook(_lockedZoomBookId, newScale),
                       builder: (context, scale) {
                         return InfiniteScrollView(
                           key: _scrollKey,
@@ -126,12 +118,13 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                           scrollingEnabled: widget.scrollingEnabled,
                           onVisibleBookChanged: _onVisibleBookChanged,
                           chapterBuilder: (context, bookId, chapter) {
-                            final chapterIsHebrew = _manager.isHebrew(bookId);
+                            final chapterIsHebrew =
+                                ReaderSettingsViewModel.isHebrew(bookId);
                             final chapterScale = chapterIsHebrew
                                 ? hebrewScale
                                 : greekScale;
                             final fontSize =
-                                _manager.baseFontSize * chapterScale;
+                                _settingsViewModel.baseFontSize * chapterScale;
 
                             return HebrewGreekChapter(
                               key: ValueKey('page-$bookId-$chapter'),
@@ -144,7 +137,9 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                               flashedWordId: widget.flashedWordId,
                               fontSize: fontSize,
                               verseLayout: verseLayout,
-                              chapterViewModel: sessionViewModel
+                              readerChapterViewModel: widget.reader
+                                  .chapterViewModel(bookId, chapter),
+                              chapterViewModel: _sessionViewModel
                                   .chapterViewModel(bookId, chapter),
                               onReadingCheckboxGuideRectChanged:
                                   bookId == widget.bookId &&

@@ -568,4 +568,46 @@ void main() {
       expect(viewModel.displayReference, _verse);
     },
   );
+
+  group('chapter view models', () {
+    test('create-or-get returns the same view model for the same key', () {
+      final first = viewModel.chapterViewModel(1, 2);
+      final second = viewModel.chapterViewModel(1, 2);
+
+      expect(second, same(first));
+      expect(viewModel.chapterViewModel(1, 3), isNot(same(first)));
+    });
+
+    test('evicts and disposes chapters outside the anchor +/- 1', () {
+      final chapter1 = viewModel.chapterViewModel(1, 1);
+      final chapter2 = viewModel.chapterViewModel(1, 2);
+      final chapter3 = viewModel.chapterViewModel(1, 3);
+      final chapter4 = viewModel.chapterViewModel(1, 4);
+      final otherBook = viewModel.chapterViewModel(2, 1);
+
+      viewModel.navigateTo(const Reference(bookId: 1, chapter: 3, verse: 1));
+
+      expect(viewModel.chapterViewModel(1, 2), same(chapter2));
+      expect(viewModel.chapterViewModel(1, 3), same(chapter3));
+      expect(viewModel.chapterViewModel(1, 4), same(chapter4));
+      expect(viewModel.chapterViewModel(1, 1), isNot(same(chapter1)));
+      expect(viewModel.chapterViewModel(2, 1), isNot(same(otherBook)));
+      expect(
+        () => chapter1.hebrewGreekWords.addListener(() {}),
+        throwsFlutterError,
+      );
+    });
+
+    test('dispose disposes all cached chapter view models', () {
+      final reader = ReaderViewModel.ephemeral(initialReference: _verse);
+      final chapter = reader.chapterViewModel(1, 2);
+
+      reader.dispose();
+
+      expect(
+        () => chapter.hebrewGreekWords.addListener(() {}),
+        throwsFlutterError,
+      );
+    });
+  });
 }

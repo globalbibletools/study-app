@@ -8,6 +8,8 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reader/reader_chapter_view_model.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -15,7 +17,6 @@ import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/home/panel_area/common/verse_sync_layout.dart';
-import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/chapter_manager.dart';
 import 'package:gbt/ui/home/panel_area/hebrew_greek_panel/text.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -39,6 +40,7 @@ class HebrewGreekChapter extends StatefulWidget {
     required this.chapter,
     required this.fontSize,
     required this.verseLayout,
+    required this.readerChapterViewModel,
     required this.chapterViewModel,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
@@ -51,6 +53,7 @@ class HebrewGreekChapter extends StatefulWidget {
   final int chapter;
   final double fontSize;
   final VerseLayout verseLayout;
+  final ReaderChapterViewModel readerChapterViewModel;
   final ReadingSessionChapterViewModel? chapterViewModel;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
   final VoidCallback? onReadingCheckboxGuideCompleted;
@@ -63,8 +66,6 @@ class HebrewGreekChapter extends StatefulWidget {
 }
 
 class HebrewGreekChapterState extends State<HebrewGreekChapter> {
-  final manager = HebrewGreekChapterManager();
-
   final _textController = HebrewGreekTextController();
 
   // GlobalKey to track the HebrewGreekText widget's position relative to the HebrewGreekChapter
@@ -78,10 +79,12 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
       : null;
   final _messenger = getIt<MessengerViewModel>();
 
+  ReaderChapterViewModel get _chapterViewModel => widget.readerChapterViewModel;
+
   @override
   void initState() {
     super.initState();
-    manager.loadChapterData(widget.bookId, widget.chapter);
+    _chapterViewModel.loadHebrewGreek(widget.bookId, widget.chapter);
 
     _textController.setSpotlightUpdatedCalllback(
       _reportReadingCheckboxGuideRect,
@@ -105,19 +108,14 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
     super.didUpdateWidget(oldWidget);
     // If Flutter reuses this widget for a new chapter, fetch the new chapter's data.
     if (widget.bookId != oldWidget.bookId ||
-        widget.chapter != oldWidget.chapter) {
-      manager.loadChapterData(widget.bookId, widget.chapter);
+        widget.chapter != oldWidget.chapter ||
+        widget.readerChapterViewModel != oldWidget.readerChapterViewModel) {
+      _chapterViewModel.loadHebrewGreek(widget.bookId, widget.chapter);
     }
   }
 
-  @override
-  void dispose() {
-    manager.dispose();
-    super.dispose();
-  }
-
   ChapterGeometry? _computeGeometry() {
-    if (manager.textNotifier.value.isEmpty) return null;
+    if (_chapterViewModel.hebrewGreekWords.value.isEmpty) return null;
 
     final textGeometry = _textController.geometry;
     if (textGeometry == null) return null;
@@ -172,7 +170,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
     ReadingSessionChapterViewModel? chapterViewModel,
   ) {
     return ValueListenableBuilder<List<HebrewGreekWord>>(
-      valueListenable: manager.textNotifier,
+      valueListenable: _chapterViewModel.hebrewGreekWords,
       builder: (context, words, child) {
         if (words.isEmpty) return const SizedBox();
 
@@ -217,7 +215,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
               checkedVersesRevision: chapterViewModel?.revision ?? 0,
               spotlightVerse: spotlightVerse,
               controller: _textController,
-              textDirection: manager.isRtl(widget.bookId)
+              textDirection: ReaderSettingsViewModel.isHebrew(widget.bookId)
                   ? TextDirection.rtl
                   : TextDirection.ltr,
               textStyle: hebrewGreekTheme.headlineSmall!.copyWith(
@@ -251,7 +249,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                 color: theme.colorScheme.onInverseSurface,
               ),
               popupWordProvider: (wordId) {
-                return manager.getPopupTextForId(
+                return _chapterViewModel.getPopupTextForId(
                   wordId,
                   (langCode) => _handleMissingGloss(langCode),
                 );
@@ -361,12 +359,12 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   Future<void> _showWordDetails(String wordId) async {
     _homeManager!.startWordStudy(
       wordId: wordId,
-      isRtl: manager.isRtl(widget.bookId),
+      isRtl: ReaderSettingsViewModel.isHebrew(widget.bookId),
     );
   }
 
   void _copyVerseToClipboard(BuildContext context, int verse) {
-    final text = manager.getVerseText(verse);
+    final text = _chapterViewModel.getVerseText(verse);
     if (text.isEmpty) return;
 
     Clipboard.setData(ClipboardData(text: text));

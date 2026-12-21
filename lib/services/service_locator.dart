@@ -4,6 +4,7 @@ import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
@@ -77,6 +78,9 @@ void setupServiceLocator() {
   );
   getIt.registerLazySingleton<AppGuideManager>(() => AppGuideManager());
   getIt.registerLazySingleton<ChangelogService>(() => ChangelogService());
+  getIt.registerLazySingleton<ReaderSettingsViewModel>(
+    () => ReaderSettingsViewModel(),
+  );
   getIt.registerLazySingleton<HomeManager>(() => HomeManager());
   getIt.registerLazySingleton<MessengerViewModel>(() => MessengerViewModel());
 }

@@ -95,7 +95,6 @@ class BiblePanelArea extends StatelessWidget {
                       reader: manager.reader,
                       settingsVersion: settingsVersion,
                       scrollingEnabled: !disableScrolling,
-                      onResourceUnavailable: manager.closeBiblePanel,
                     ),
                   ),
                 ],
