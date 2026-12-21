@@ -1,18 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_dialog.dart';
-import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/l10n/book_names.dart';
-import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/home/appbar/drawer.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
 import 'package:gbt/ui/home/keypad/keypad_layer.dart';
-import 'package:gbt/reading_plan/ui/reading_sheet.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/logging/log.dart' as log;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'word_details_dialog/floating_return_pill.dart';
@@ -30,7 +25,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final manager = getIt<HomeManager>();
-  final _readerSettings = getIt<ReaderSettingsViewModel>();
   final _guideOverlayKey = GlobalKey();
 
   @override
@@ -74,14 +68,11 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               ReaderView.root(
                 reader: manager.reader,
-                settings: _readerSettings,
-                title: _buildTitle,
                 drawer: AppDrawer(
                   onSettingsClosed: manager.notifySettingsChanged,
                 ),
                 bodyOverlays: _buildBodyOverlays(),
                 settingsVersion: manager.settingsVersionNotifier,
-                onToggleReadingSession: () => toggleReadingSession(context),
                 onReadingSessionButtonRectChanged: (rect) {
                   manager
                           .appGuideManager
@@ -111,30 +102,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildTitle(BuildContext context, Reference? reference) {
-    return ReferenceChooser(
-      key: manager.chooserKey,
-      currentBookName: bookNameFromId(context, reference?.bookId ?? 1),
-      currentBookId: reference?.bookId ?? 1,
-      currentChapter: reference?.chapter ?? 1,
-      currentVerse: reference?.verse ?? 1,
-      onChapterSelected: (bookId, chapter) => manager.reader.navigateTo(
-        Reference(bookId: bookId, chapter: chapter, verse: 1),
-      ),
-      onVerseSelected: (verse) {
-        manager.reader.seekTo(
-          Reference(
-            bookId: reference?.bookId ?? 1,
-            chapter: reference?.chapter ?? 1,
-            verse: verse,
-          ),
-        );
-      },
-      onInputModeChanged: manager.setInputMode,
-      onAvailableDigitsChanged: manager.setEnabledDigits,
     );
   }
 
@@ -263,26 +230,5 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
-  }
-
-  Future<void> toggleReadingSession(BuildContext context) async {
-    if (manager.readingSessionViewModel.hasActiveSession) {
-      try {
-        await manager.readingSessionViewModel.endSession();
-      } catch (error, stackTrace) {
-        log.error(
-          'Failed to end reading session '
-          '${manager.readingSessionViewModel.sessionId}',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    } else {
-      _openSheet(context);
-    }
-  }
-
-  void _openSheet(BuildContext context) {
-    ReadingSheet.navigateTo(context);
   }
 }

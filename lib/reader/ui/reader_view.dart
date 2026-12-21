@@ -1,20 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
+import 'package:gbt/services/service_locator.dart';
 
-class ReaderView extends StatelessWidget {
+class ReaderView extends StatefulWidget {
   const ReaderView.root({
     super.key,
     required this.reader,
-    required this.settings,
-    required this.title,
     this.drawer,
     this.bodyOverlays = const <Widget>[],
     required this.settingsVersion,
-    required this.onToggleReadingSession,
     this.onReadingSessionButtonRectChanged,
     this.showReadingCheckboxGuide = false,
     this.scrollingEnabled = true,
@@ -22,15 +21,26 @@ class ReaderView extends StatelessWidget {
     this.onReadingCheckboxGuideCompleted,
     this.onKeypadReset,
     this.routeObserver,
-  });
+  }) : initialReference = null;
 
-  final ReaderViewModel reader;
-  final ReaderSettingsViewModel settings;
-  final ReaderTitleBuilder title;
+  const ReaderView.preview({super.key, required Reference reference})
+    : initialReference = reference,
+      reader = null,
+      drawer = null,
+      bodyOverlays = const <Widget>[],
+      settingsVersion = null,
+      onReadingSessionButtonRectChanged = null,
+      showReadingCheckboxGuide = false,
+      scrollingEnabled = true,
+      onReadingCheckboxGuideRectChanged = null,
+      onReadingCheckboxGuideCompleted = null,
+      onKeypadReset = null,
+      routeObserver = null;
+
+  final ReaderViewModel? reader;
   final Widget? drawer;
   final List<Widget> bodyOverlays;
-  final ValueListenable<int> settingsVersion;
-  final VoidCallback onToggleReadingSession;
+  final ValueListenable<int>? settingsVersion;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool showReadingCheckboxGuide;
   final bool scrollingEnabled;
@@ -38,38 +48,78 @@ class ReaderView extends StatelessWidget {
   final VoidCallback? onReadingCheckboxGuideCompleted;
   final VoidCallback? onKeypadReset;
   final RouteObserver<Route<dynamic>>? routeObserver;
+  final Reference? initialReference;
+
+  @override
+  State<ReaderView> createState() => _ReaderViewState();
+}
+
+class _ReaderViewState extends State<ReaderView> {
+  final _settings = getIt<ReaderSettingsViewModel>();
+  ReaderViewModel? _ephemeralReader;
+
+  bool get _isPreview => widget.initialReference != null;
+
+  ReaderViewModel get _reader => _ephemeralReader ?? widget.reader!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isPreview) {
+      _ephemeralReader = ReaderViewModel.ephemeral(
+        initialReference: widget.initialReference!,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _ephemeralReader?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_isPreview) {
+      return Scaffold(
+        appBar: ReaderAppBar.ephemeral(
+          reader: _reader,
+          reference: widget.initialReference!,
+        ),
+        body: ReaderBody(reader: _reader, settings: _settings),
+      );
+    }
+
+    final reader = widget.reader!;
     return Scaffold(
-      appBar: ReaderAppBar(
+      appBar: ReaderAppBar.root(
         reader: reader,
-        title: title,
-        onToggleReadingSession: onToggleReadingSession,
-        onReadingSessionButtonRectChanged: onReadingSessionButtonRectChanged,
+        onReadingSessionButtonRectChanged:
+            widget.onReadingSessionButtonRectChanged,
       ),
-      drawer: drawer,
+      drawer: widget.drawer,
       body: Stack(
         children: [
           Listener(
             onPointerDown: (_) {
               FocusManager.instance.primaryFocus?.unfocus();
-              onKeypadReset?.call();
+              widget.onKeypadReset?.call();
             },
             behavior: HitTestBehavior.translucent,
             child: ReaderBody(
               reader: reader,
-              settings: settings,
-              routeObserver: routeObserver,
-              settingsVersion: settingsVersion,
-              showReadingCheckboxGuide: showReadingCheckboxGuide,
-              scrollingEnabled: scrollingEnabled,
+              settings: _settings,
+              routeObserver: widget.routeObserver,
+              settingsVersion: widget.settingsVersion,
+              showReadingCheckboxGuide: widget.showReadingCheckboxGuide,
+              scrollingEnabled: widget.scrollingEnabled,
               onReadingCheckboxGuideRectChanged:
-                  onReadingCheckboxGuideRectChanged,
-              onReadingCheckboxGuideCompleted: onReadingCheckboxGuideCompleted,
+                  widget.onReadingCheckboxGuideRectChanged,
+              onReadingCheckboxGuideCompleted:
+                  widget.onReadingCheckboxGuideCompleted,
             ),
           ),
-          ...bodyOverlays,
+          ...widget.bodyOverlays,
         ],
       ),
     );
