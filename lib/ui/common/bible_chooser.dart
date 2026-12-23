@@ -26,8 +26,6 @@ Future<bool> chooseBible(BuildContext context) async {
     for (final r in resources) BibleOption(r.id, r.resourceName),
   ];
 
-  final previousBibleId = settings.currentBible;
-
   final selected = await showDialog<BibleOption>(
     context: context,
     builder: (context) => SimpleDialog(
@@ -42,23 +40,18 @@ Future<bool> chooseBible(BuildContext context) async {
   );
 
   if (selected == null) return false;
-
-  if (selected.id != previousBibleId) {
-    await settings.setCurrentBible(selected.id);
-  }
-
   if (!context.mounted) return false;
+
   final success = await ResourceUIHelper().ensureResource(
     context,
     ResourceType.bible,
     selected.id,
   );
+  if (!context.mounted) return false;
+  if (!success) return false;
 
-  if (!success) {
-    // Revert to whatever was selected before so we don't point at a Bible
-    // that isn't usable.
-    await settings.setCurrentBible(previousBibleId);
-    return false;
+  if (selected.id != settings.currentBible) {
+    await settings.setCurrentBible(selected.id);
   }
 
   return true;
