@@ -31,7 +31,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
-import 'package:gbt/word_details/views/word_study_view.dart';
+import 'package:gbt/word_details/ui/word_study_view.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';

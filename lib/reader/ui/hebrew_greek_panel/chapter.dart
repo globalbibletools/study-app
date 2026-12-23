@@ -18,7 +18,7 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/word_study_sheet.dart';
+import 'package:gbt/word_details/ui/word_study_sheet.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 
 class VerseNumberTapNotification extends Notification {

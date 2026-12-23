@@ -4,7 +4,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/views/word_study_view.dart';
+import 'package:gbt/word_details/ui/word_study_view.dart';
 import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 

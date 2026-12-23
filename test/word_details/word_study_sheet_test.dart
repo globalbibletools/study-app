@@ -32,8 +32,8 @@ import 'package:gbt/ui/home/word_details_dialog/similar_verses/parallel_translat
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/views/word_study_view.dart';
-import 'package:gbt/word_details/word_study_sheet.dart';
+import 'package:gbt/word_details/ui/word_study_view.dart';
+import 'package:gbt/word_details/ui/word_study_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/bible_navigation_fixture.dart';

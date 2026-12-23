@@ -9,7 +9,6 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/model.dart';
 import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,22 +46,16 @@ class _WordStudyViewState extends State<WordStudyView> {
 
         return Scaffold(
           appBar: _buildAppBar(context, wordDetails),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    if (wordDetails.grammar.isNotEmpty)
-                      _buildGrammar(wordDetails),
-                    _buildGloss(wordDetails),
-                    _buildLexiconSection(context),
-                  ],
-                ),
-              ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                if (wordDetails.grammar.isNotEmpty) _buildGrammar(wordDetails),
+                _buildGloss(wordDetails),
+                _buildLexiconSection(context),
+              ],
             ),
           ),
         );

@@ -32,7 +32,7 @@ import '../../../../fixtures/bible_navigation_fixture.dart';
 import '../../../../fixtures/fake_audio_service.dart';
 import '../../../../fixtures/fake_messenger_view_model.dart';
 
-import 'package:gbt/word_details/model.dart';
+import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 
 class FakeHebrewGreekDatabase implements HebrewGreekDatabase {

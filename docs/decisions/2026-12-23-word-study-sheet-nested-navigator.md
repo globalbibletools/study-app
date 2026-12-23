@@ -31,8 +31,9 @@ the whole app.
    the superseded record: dismissing the sheet flashes the long-pressed word on
    the reader that opened it, preview flashes its initial verse, and there is no
    session or original-reference restore behavior.
-4. **Word study owns its slice and model.** `WordStudyView`,
-   `WordStudyViewModel`, and `WordDetails` live under `lib/word_details/`.
+4. **Word study owns its slice and model.** `WordStudyView` and
+   `WordStudySheet` live under `lib/word_details/ui/`; `WordStudyViewModel`
+   with `WordDetails` lives under `lib/word_details/`.
    `ZoomWrapper` moves to the shared design components so the slice does not
    import from the home slice.
 
@@ -44,7 +45,7 @@ the whole app.
   meanings before the sheet opens; missing words render empty defaults and omit
   grammar, while missing meanings render the existing empty lexicon.
 - `SimilarVersesPage` and its manager stay in the home slice for this change
-  and import `WordDetails` from the new slice.
+  and import `WordDetails` from `word_study_view_model.dart`.
 - `showParallelTranslationsSheet` forces the root navigator so it opens above
   the nested sheet.
 
