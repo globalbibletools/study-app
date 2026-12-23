@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/design/elements/Button.dart';
@@ -43,6 +42,7 @@ class _WordStudyViewState extends State<WordStudyView> {
       listenable: viewModel,
       builder: (context, child) {
         return Scaffold(
+          backgroundColor: Colors.transparent,
           appBar: _buildAppBar(context),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -50,7 +50,7 @@ class _WordStudyViewState extends State<WordStudyView> {
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                if (viewModel.grammar.isNotEmpty) _buildGrammar(),
+                if (viewModel.formattedGrammar.isNotEmpty) _buildGrammar(),
                 _buildGloss(),
                 _buildLexiconSection(context),
               ],
@@ -63,6 +63,10 @@ class _WordStudyViewState extends State<WordStudyView> {
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       centerTitle: true,
       leading: Button.icon(
         icon: Icons.arrow_back,
@@ -106,70 +110,10 @@ class _WordStudyViewState extends State<WordStudyView> {
   }
 
   Widget _buildGrammar() {
-    final theme = Theme.of(context);
-    final grammarStyle = theme.textTheme.bodyMedium!;
-    final grammarHighlightStyle = grammarStyle.copyWith(
-      color: theme.colorScheme.primary,
-    );
-    return FittedBox(
-      child: SelectableText.rich(
-        _buildTappableGrammar(
-          viewModel.grammar,
-          grammarStyle,
-          grammarHighlightStyle,
-        ),
-      ),
-    );
-  }
-
-  TextSpan _buildTappableGrammar(
-    String grammar,
-    TextStyle defaultStyle,
-    TextStyle highlightStyle,
-  ) {
-    final List<TextSpan> spans = [];
-    final separatorPattern = RegExp(r'[|,]');
-
-    grammar.splitMapJoin(
-      separatorPattern,
-      onMatch: (Match match) {
-        final separator = match.group(0)!;
-        spans.add(TextSpan(text: separator, style: defaultStyle));
-        return '';
-      },
-      onNonMatch: (String nonMatch) {
-        if (nonMatch.isEmpty) return '';
-        spans.add(
-          TextSpan(
-            text: nonMatch,
-            style: highlightStyle,
-            recognizer: TapGestureRecognizer()
-              ..onTap = () {
-                final grammar = nonMatch.trim();
-                final expansion = viewModel.expandGrammar(grammar);
-                final dialogStyle = Theme.of(context).textTheme.headlineLarge!;
-                _showGrammarExpansionDialog(expansion, dialogStyle);
-              },
-          ),
-        );
-        return '';
-      },
-    );
-
-    return TextSpan(children: spans);
-  }
-
-  void _showGrammarExpansionDialog(String grammarExpansion, TextStyle style) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return Dialog(
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Text(grammarExpansion, style: style),
-          ),
-        );
-      },
+    return SelectableText(
+      viewModel.formattedGrammar,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodySmall,
     );
   }
 
@@ -178,7 +122,7 @@ class _WordStudyViewState extends State<WordStudyView> {
       return const SizedBox.shrink();
     }
 
-    final style = Theme.of(context).textTheme.headlineLarge!;
+    final style = Theme.of(context).textTheme.bodyMedium!;
     if (!viewModel.glossIsAi) {
       return FittedBox(
         child: SelectableText(
@@ -220,14 +164,14 @@ class _WordStudyViewState extends State<WordStudyView> {
         final theme = Theme.of(context);
         final textTheme = theme.textTheme;
         final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
-        final bodyStyle = TypeScale.scaled(textTheme.headlineLarge!, scale);
+        final bodyStyle = TypeScale.scaled(textTheme.bodyMedium!, scale);
         final boldStyle = bodyStyle.copyWith(fontWeight: TypeScale.bold);
         final secondaryStyle = bodyStyle.copyWith(
           color: textTheme.bodyMedium?.color?.withValues(alpha: 0.9),
         );
         final lemmaStyle = TypeScale.scaled(
-          hebrewGreekTheme.headlineLarge!,
-          scale * 1.5,
+          hebrewGreekTheme.bodyMedium!,
+          scale,
         );
 
         return Column(

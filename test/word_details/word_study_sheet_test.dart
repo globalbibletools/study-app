@@ -65,6 +65,16 @@ class _SheetHost extends StatelessWidget {
   }
 }
 
+SelectableText _selectableText(WidgetTester tester, String text) {
+  return tester.widget<SelectableText>(
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is SelectableText &&
+          (widget.data == text || widget.textSpan?.toPlainText() == text),
+    ),
+  );
+}
+
 Widget _wrap(Widget home) {
   return MaterialApp(
     theme: lightTheme,
@@ -109,7 +119,7 @@ void main() {
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..word = hebrewWord
-      ..strongsAndGrammar = ('H1732', 'Np-ms');
+      ..strongsAndGrammar = ('H1732', 'N-mp');
     glossService = FakeGlossService()
       ..gloss = const GlossResult(
         gloss: 'David',
@@ -119,12 +129,12 @@ void main() {
     lexiconsDatabase = FakeLexiconsDatabase()
       ..meanings = [
         LexiconMeaning(
-          lexId: 1000,
+          lexId: 1000000000,
           grammar: 'proper noun',
           lemma: 'דָּוִד',
           definitionShort: 'King David',
           comments: 'A king of Israel',
-          glosses: 'David',
+          glosses: 'King',
         ),
       ];
     messenger = FakeMessengerViewModel();
@@ -172,12 +182,64 @@ void main() {
     expect(title.overflow, TextOverflow.ellipsis);
     expect(title.textDirection, TextDirection.rtl);
 
+    final viewScaffold = tester.widget<Scaffold>(
+      find.descendant(
+        of: find.byType(WordStudyView),
+        matching: find.byType(Scaffold),
+      ),
+    );
+    expect(viewScaffold.backgroundColor, Colors.transparent);
+    final appBar = tester.widget<AppBar>(
+      find.descendant(
+        of: find.byType(WordStudyView),
+        matching: find.byType(AppBar),
+      ),
+    );
+    expect(appBar.backgroundColor, Colors.transparent);
+
     expect(find.byIcon(Icons.list), findsOneWidget);
     expect(find.byIcon(Icons.copy), findsNothing);
     expect(find.byIcon(Icons.check), findsNothing);
     expect(find.byType(SparkleIconWidget), findsOneWidget);
-    expect(find.text('David'), findsNWidgets(2));
+
+    final grammar = _selectableText(tester, 'noun: masculine plural');
+    expect(grammar.style?.fontSize, 12);
+    await tester.tap(find.text('noun: masculine plural'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+
+    final gloss = _selectableText(tester, 'David');
+    expect(gloss.style?.fontSize, 14);
+    expect(find.text('King'), findsOneWidget);
     expect(find.text('A king of Israel'), findsOneWidget);
+  });
+
+  testWidgets('lexicon text is bodyMedium scaled by the settings multiplier', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.5});
+    settings = UserSettings();
+    await settings.init();
+    getIt.unregister<UserSettings>();
+    getIt.registerSingleton<UserSettings>(settings);
+
+    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
+
+    final lemma = _selectableText(tester, 'דָּוִד');
+    final lemmaGrammar = _selectableText(tester, '(proper noun)');
+    final glosses = _selectableText(tester, 'King');
+    final definition = _selectableText(tester, 'King David');
+    final comments = _selectableText(tester, 'A king of Israel');
+    final wordGloss = _selectableText(tester, 'David');
+
+    expect(lemma.style?.fontSize, 21);
+    expect(lemmaGrammar.style?.fontSize, 21);
+    expect(glosses.style?.fontSize, 21);
+    expect(definition.style?.fontSize, 21);
+    expect(comments.style?.fontSize, 21);
+    expect(wordGloss.style?.fontSize, 14);
   });
 
   testWidgets('Greek word title uses left-to-right direction', (tester) async {
@@ -304,6 +366,13 @@ void main() {
 
     expect(find.byType(SimilarVersesPage), findsOneWidget);
     expect(find.byType(ModalBottomSheet), findsOneWidget);
+    final similarScaffold = tester.widget<Scaffold>(
+      find.descendant(
+        of: find.byType(SimilarVersesPage),
+        matching: find.byType(Scaffold),
+      ),
+    );
+    expect(similarScaffold.backgroundColor, Colors.transparent);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

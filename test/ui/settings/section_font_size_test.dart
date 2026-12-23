@@ -113,7 +113,8 @@ void main() {
 
       expect(find.byType(Slider), findsNothing);
       expect(settings.writesFor(entry.target), 1);
-      expect(settings.scaleFor(entry.target), 1.5);
+      final expectedScale = entry.target == _Target.lexicon ? 30 / 14 : 1.5;
+      expect(settings.scaleFor(entry.target), closeTo(expectedScale, 1e-9));
       expect(find.text('30'), findsOneWidget);
       for (final other in _Target.values.where((t) => t != entry.target)) {
         expect(settings.writesFor(other), 0);
@@ -132,7 +133,8 @@ void main() {
     expect(find.byType(Slider), findsNothing);
     expect(settings.writesFor(_Target.hebrew), 0);
     expect(settings.scaleFor(_Target.hebrew), 1.0);
-    expect(find.text('20'), findsNWidgets(4));
+    expect(find.text('20'), findsNWidgets(3));
+    expect(find.text('14'), findsOneWidget);
   });
 
   testWidgets('dismissing the dialog persists nothing', (tester) async {

@@ -170,14 +170,41 @@ void main() {
     expect(notifications, 0);
   });
 
-  test('expandGrammar expands Hebrew and Greek grammar codes', () async {
+  test('formattedGrammar expands tokens and preserves separators', () async {
+    hebrewGreekDatabase.strongsAndGrammar = ('H1732', 'Prep-b, Art | N-ms');
+
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
 
-    expect(viewModel.expandGrammar('N-csc'), contains('noun'));
     expect(
-      viewModel.expandGrammar('N....NFS'),
-      'noun: nominative feminine singular',
+      viewModel.formattedGrammar,
+      'preposition: prefix beth ("in, with, by"), article | '
+      'noun: masculine singular',
     );
+  });
+
+  test(
+    'formattedGrammar expands Greek and falls back for unknown tokens',
+    () async {
+      hebrewGreekDatabase.strongsAndGrammar = ('G3056', 'N....NFS');
+
+      final greek = await WordStudyViewModel.create('w-ruth');
+      addTearDown(greek.dispose);
+      expect(greek.formattedGrammar, 'noun: nominative feminine singular');
+
+      hebrewGreekDatabase.strongsAndGrammar = ('H1732', 'Np-ms');
+      final unknown = await WordStudyViewModel.create('w-ruth');
+      addTearDown(unknown.dispose);
+      expect(unknown.formattedGrammar, 'Np-ms');
+    },
+  );
+
+  test('formattedGrammar hides empty grammar', () async {
+    hebrewGreekDatabase.strongsAndGrammar = ('H1732', '   ');
+
+    final viewModel = await WordStudyViewModel.create('w-ruth');
+    addTearDown(viewModel.dispose);
+
+    expect(viewModel.formattedGrammar, isEmpty);
   });
 }

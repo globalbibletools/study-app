@@ -65,7 +65,12 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         title: ValueListenableBuilder(
           valueListenable: manager.rootNotifier,
           builder: (context, root, child) {

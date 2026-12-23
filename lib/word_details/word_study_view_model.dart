@@ -99,9 +99,25 @@ class WordStudyViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  String expandGrammar(String grammar) {
-    final code = grammar.trim();
-    return parseSrgntGrammar(code) ?? parseHebrewGrammar(code) ?? code;
+  String get formattedGrammar {
+    if (_grammar.trim().isEmpty) return '';
+    return _grammar.splitMapJoin(
+      RegExp(r'[|,]'),
+      onMatch: (match) => match[0]!,
+      onNonMatch: _expandGrammarPart,
+    );
+  }
+
+  String _expandGrammarPart(String part) {
+    final token = part.trim();
+    if (token.isEmpty) return part;
+
+    final leading = part.length - part.trimLeft().length;
+    final trailing = part.length - part.trimRight().length;
+    final expanded =
+        parseSrgntGrammar(token) ?? parseHebrewGrammar(token) ?? token;
+    return '${part.substring(0, leading)}$expanded'
+        '${part.substring(part.length - trailing)}';
   }
 
   bool _disposed = false;
