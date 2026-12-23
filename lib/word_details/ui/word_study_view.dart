@@ -42,7 +42,6 @@ class _WordStudyViewState extends State<WordStudyView> {
       listenable: viewModel,
       builder: (context, child) {
         return Scaffold(
-          backgroundColor: Colors.transparent,
           appBar: _buildAppBar(context),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -63,10 +62,6 @@ class _WordStudyViewState extends State<WordStudyView> {
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
       centerTitle: true,
       leading: Button.icon(
         icon: Icons.arrow_back,

@@ -28,6 +28,42 @@ void main() {
     expect(handle, findsOneWidget);
   });
 
+  testWidgets('child inherits a transparent scaffold and flat app bar', (
+    tester,
+  ) async {
+    late ThemeData childTheme;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          scaffoldBackgroundColor: const Color(0xFF123456),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xFF654321),
+            elevation: 4,
+            scrolledUnderElevation: 8,
+            surfaceTintColor: Color(0xFFABCDEF),
+          ),
+        ),
+        home: Scaffold(
+          body: ModalBottomSheet(
+            heightFactor: 0.5,
+            child: Builder(
+              builder: (context) {
+                childTheme = Theme.of(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(childTheme.scaffoldBackgroundColor, Colors.transparent);
+    expect(childTheme.appBarTheme.backgroundColor, Colors.transparent);
+    expect(childTheme.appBarTheme.elevation, 0);
+    expect(childTheme.appBarTheme.scrolledUnderElevation, 0);
+    expect(childTheme.appBarTheme.surfaceTintColor, Colors.transparent);
+  });
+
   testWidgets('show completes with the result when the sheet is popped', (
     tester,
   ) async {

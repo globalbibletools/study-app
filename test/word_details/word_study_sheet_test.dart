@@ -182,20 +182,9 @@ void main() {
     expect(title.overflow, TextOverflow.ellipsis);
     expect(title.textDirection, TextDirection.rtl);
 
-    final viewScaffold = tester.widget<Scaffold>(
-      find.descendant(
-        of: find.byType(WordStudyView),
-        matching: find.byType(Scaffold),
-      ),
-    );
-    expect(viewScaffold.backgroundColor, Colors.transparent);
-    final appBar = tester.widget<AppBar>(
-      find.descendant(
-        of: find.byType(WordStudyView),
-        matching: find.byType(AppBar),
-      ),
-    );
-    expect(appBar.backgroundColor, Colors.transparent);
+    final sheetTheme = Theme.of(tester.element(find.byType(WordStudyView)));
+    expect(sheetTheme.scaffoldBackgroundColor, Colors.transparent);
+    expect(sheetTheme.appBarTheme.backgroundColor, Colors.transparent);
 
     expect(find.byIcon(Icons.list), findsOneWidget);
     expect(find.byIcon(Icons.copy), findsNothing);
@@ -366,13 +355,10 @@ void main() {
 
     expect(find.byType(SimilarVersesPage), findsOneWidget);
     expect(find.byType(ModalBottomSheet), findsOneWidget);
-    final similarScaffold = tester.widget<Scaffold>(
-      find.descendant(
-        of: find.byType(SimilarVersesPage),
-        matching: find.byType(Scaffold),
-      ),
+    final similarTheme = Theme.of(
+      tester.element(find.byType(SimilarVersesPage)),
     );
-    expect(similarScaffold.backgroundColor, Colors.transparent);
+    expect(similarTheme.scaffoldBackgroundColor, Colors.transparent);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
