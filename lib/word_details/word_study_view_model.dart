@@ -31,8 +31,25 @@ class WordStudyViewModel extends ChangeNotifier {
     return viewModel;
   }
 
-  WordDetails _wordDetails = const WordDetails.empty();
-  WordDetails get wordDetails => _wordDetails;
+  String _word = '';
+  String get word => _word;
+
+  String _gloss = '';
+  String get gloss => _gloss;
+
+  bool _glossIsAi = false;
+  bool get glossIsAi => _glossIsAi;
+
+  TextDirection _glossTextDirection = TextDirection.ltr;
+  TextDirection get glossTextDirection => _glossTextDirection;
+
+  String _strongsCode = '';
+  String get strongsCode => _strongsCode;
+
+  String _grammar = '';
+  String get grammar => _grammar;
+
+  bool get isRtl => _strongsCode.startsWith('H');
 
   List<LexiconMeaning> _lexiconMeanings = const [];
   List<LexiconMeaning> get lexiconMeanings => _lexiconMeanings;
@@ -43,8 +60,7 @@ class WordStudyViewModel extends ChangeNotifier {
     final word = await _hebrewGreekDb.getWordForId(wordId);
     if (word == null) {
       if (_disposed) return;
-      _wordDetails = const WordDetails.empty();
-      _lexiconMeanings = const [];
+      _reset();
       return;
     }
 
@@ -57,16 +73,24 @@ class WordStudyViewModel extends ChangeNotifier {
         : await _lexiconDb.getMeaningsForStrongs(strongsCode);
     if (_disposed) return;
 
-    _wordDetails = WordDetails(
-      word: word.text,
-      gloss: gloss?.gloss ?? '',
-      glossIsAi: gloss?.isAiGenerated ?? false,
-      glossTextDirection:
-          gloss?.textDirection.toTextDirection ?? TextDirection.ltr,
-      strongsCode: strongsCode,
-      grammar: grammar,
-    );
+    _word = word.text;
+    _gloss = gloss?.gloss ?? '';
+    _glossIsAi = gloss?.isAiGenerated ?? false;
+    _glossTextDirection =
+        gloss?.textDirection.toTextDirection ?? TextDirection.ltr;
+    _strongsCode = strongsCode;
+    _grammar = grammar;
     _lexiconMeanings = meanings;
+  }
+
+  void _reset() {
+    _word = '';
+    _gloss = '';
+    _glossIsAi = false;
+    _glossTextDirection = TextDirection.ltr;
+    _strongsCode = '';
+    _grammar = '';
+    _lexiconMeanings = const [];
   }
 
   Future<void> saveFontScale(double scale) async {
@@ -87,34 +111,4 @@ class WordStudyViewModel extends ChangeNotifier {
     _disposed = true;
     super.dispose();
   }
-}
-
-class WordDetails {
-  const WordDetails({
-    required this.word,
-    required this.gloss,
-    required this.glossIsAi,
-    required this.glossTextDirection,
-    required this.strongsCode,
-    required this.grammar,
-  });
-
-  const WordDetails.empty()
-    : word = '',
-      gloss = '',
-      glossIsAi = false,
-      glossTextDirection = TextDirection.ltr,
-      strongsCode = '',
-      grammar = '';
-
-  final String word;
-  final String gloss;
-
-  final bool glossIsAi;
-  final TextDirection glossTextDirection;
-
-  final String strongsCode;
-  final String grammar;
-
-  bool get isRtl => strongsCode.startsWith('H');
 }

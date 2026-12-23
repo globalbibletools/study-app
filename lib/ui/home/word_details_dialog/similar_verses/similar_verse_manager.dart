@@ -10,7 +10,6 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
-import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 
 class SimilarVerseManager {
@@ -26,17 +25,21 @@ class SimilarVerseManager {
   final Map<String, Map<Reference, String>> _parallelVerseCache = {};
   final Map<String, TextDirection> _translationDirections = {};
 
-  Future<void> init(WordDetails word) async {
-    rootNotifier.value = await _db.strongsCodeRoot(word.strongsCode);
-    await search(word, SearchType.root);
+  Future<void> init(String word, String strongsCode) async {
+    rootNotifier.value = await _db.strongsCodeRoot(strongsCode);
+    await search(word, strongsCode, SearchType.root);
   }
 
-  Future<void> search(WordDetails word, SearchType searchType) async {
+  Future<void> search(
+    String word,
+    String strongsCode,
+    SearchType searchType,
+  ) async {
     List<Reference> references;
     if (searchType == SearchType.root) {
-      references = await _db.allVersesForStrongsCode(word.strongsCode);
+      references = await _db.allVersesForStrongsCode(strongsCode);
     } else {
-      references = await _db.searchExactMatchNoPunctuation(word.word);
+      references = await _db.searchExactMatchNoPunctuation(word);
     }
     similarVersesNotifier.value = references;
     await reloadParallelVerses();
@@ -135,40 +138,50 @@ class SimilarVerseManager {
 
   bool isWordHighlighted(
     HebrewGreekWord word,
-    WordDetails pressedWord,
+    String pressedWord,
+    String pressedStrongsCode,
     SearchType searchType,
   ) {
     if (searchType == SearchType.exact) {
-      return removePunctuation(word.text) ==
-          removePunctuation(pressedWord.word);
+      return removePunctuation(word.text) == removePunctuation(pressedWord);
     } else {
-      return word.strongsCode == pressedWord.strongsCode;
+      return word.strongsCode == pressedStrongsCode;
     }
   }
 
   Future<TextSpan> getVerseContent(
     Reference reference,
-    WordDetails word,
+    String word,
+    String strongsCode,
     SearchType searchType,
     Color highlightColor,
     double fontSize,
   ) async {
     final List<HebrewGreekWord> words = await getVerseWords(reference);
-    return _formatVerse(words, word, searchType, highlightColor, fontSize);
+    return _formatVerse(
+      words,
+      word,
+      strongsCode,
+      searchType,
+      highlightColor,
+      fontSize,
+    );
   }
 
   static const maqaph = '־';
 
   TextSpan _formatVerse(
     List<HebrewGreekWord> words,
-    WordDetails pressedWord,
+    String pressedWord,
+    String pressedStrongsCode,
     SearchType searchType,
     Color highlightColor,
     double fontSize,
   ) {
     final spans = <TextSpan>[];
     for (final word in words) {
-      final color = isWordHighlighted(word, pressedWord, searchType)
+      final color =
+          isWordHighlighted(word, pressedWord, pressedStrongsCode, searchType)
           ? highlightColor
           : null;
 

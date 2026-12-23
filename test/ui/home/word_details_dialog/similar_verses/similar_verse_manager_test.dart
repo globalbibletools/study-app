@@ -1,5 +1,3 @@
-import 'dart:ui' show TextDirection;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
@@ -7,7 +5,6 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verse_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,14 +71,8 @@ void main() {
   late UserSettings settings;
   late SimilarVerseManager manager;
 
-  const testWord = WordDetails(
-    word: 'דָּוִד',
-    gloss: 'David',
-    glossIsAi: false,
-    glossTextDirection: TextDirection.ltr,
-    strongsCode: 'H1732',
-    grammar: 'Np-ms',
-  );
+  const testWord = 'דָּוִד';
+  const testStrongsCode = 'H1732';
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -101,7 +92,7 @@ void main() {
   });
 
   test('init searches by root and sets rootNotifier', () async {
-    await manager.init(testWord);
+    await manager.init(testWord, testStrongsCode);
 
     expect(manager.rootNotifier.value, 'דּוֹד');
     expect(manager.similarVersesNotifier.value.length, 2);
@@ -112,8 +103,8 @@ void main() {
   });
 
   test('search with exact matches exact word without punctuation', () async {
-    await manager.init(testWord);
-    await manager.search(testWord, SearchType.exact);
+    await manager.init(testWord, testStrongsCode);
+    await manager.search(testWord, testStrongsCode, SearchType.exact);
 
     expect(manager.similarVersesNotifier.value.length, 1);
     expect(
@@ -130,8 +121,24 @@ void main() {
       strongsCode: 'H1732',
     );
 
-    expect(manager.isWordHighlighted(word, testWord, SearchType.root), isTrue);
-    expect(manager.isWordHighlighted(word, testWord, SearchType.exact), isTrue);
+    expect(
+      manager.isWordHighlighted(
+        word,
+        testWord,
+        testStrongsCode,
+        SearchType.root,
+      ),
+      isTrue,
+    );
+    expect(
+      manager.isWordHighlighted(
+        word,
+        testWord,
+        testStrongsCode,
+        SearchType.exact,
+      ),
+      isTrue,
+    );
 
     final otherWord = HebrewGreekWord(
       id: 'w2',
@@ -140,11 +147,21 @@ void main() {
       strongsCode: 'H8010',
     );
     expect(
-      manager.isWordHighlighted(otherWord, testWord, SearchType.root),
+      manager.isWordHighlighted(
+        otherWord,
+        testWord,
+        testStrongsCode,
+        SearchType.root,
+      ),
       isFalse,
     );
     expect(
-      manager.isWordHighlighted(otherWord, testWord, SearchType.exact),
+      manager.isWordHighlighted(
+        otherWord,
+        testWord,
+        testStrongsCode,
+        SearchType.exact,
+      ),
       isFalse,
     );
   });

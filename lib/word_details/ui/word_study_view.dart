@@ -42,18 +42,16 @@ class _WordStudyViewState extends State<WordStudyView> {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, child) {
-        final wordDetails = viewModel.wordDetails;
-
         return Scaffold(
-          appBar: _buildAppBar(context, wordDetails),
+          appBar: _buildAppBar(context),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
-                if (wordDetails.grammar.isNotEmpty) _buildGrammar(wordDetails),
-                _buildGloss(wordDetails),
+                if (viewModel.grammar.isNotEmpty) _buildGrammar(),
+                _buildGloss(),
                 _buildLexiconSection(context),
               ],
             ),
@@ -63,10 +61,7 @@ class _WordStudyViewState extends State<WordStudyView> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar(
-    BuildContext context,
-    WordDetails wordDetails,
-  ) {
+  PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
       centerTitle: true,
       leading: Button.icon(
@@ -75,11 +70,11 @@ class _WordStudyViewState extends State<WordStudyView> {
         onPressed: () => Navigator.of(context).maybePop(),
       ),
       title: GestureDetector(
-        onTap: wordDetails.word.isEmpty ? null : () => _copyWord(wordDetails),
+        onTap: viewModel.word.isEmpty ? null : _copyWord,
         child: Text(
-          wordDetails.word,
+          viewModel.word,
           key: const ValueKey('wordStudyTitle'),
-          textDirection: wordDetails.isRtl
+          textDirection: viewModel.isRtl
               ? TextDirection.rtl
               : TextDirection.ltr,
           maxLines: 1,
@@ -92,7 +87,10 @@ class _WordStudyViewState extends State<WordStudyView> {
           icon: Icons.list,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => SimilarVersesPage(word: wordDetails),
+              builder: (_) => SimilarVersesPage(
+                word: viewModel.word,
+                strongsCode: viewModel.strongsCode,
+              ),
             ),
           ),
         ),
@@ -100,14 +98,14 @@ class _WordStudyViewState extends State<WordStudyView> {
     );
   }
 
-  Future<void> _copyWord(WordDetails wordDetails) async {
-    if (wordDetails.word.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: wordDetails.word));
+  Future<void> _copyWord() async {
+    if (viewModel.word.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: viewModel.word));
     if (!mounted) return;
     _messenger.showSuccess(AppLocalizations.of(context)!.wordCopied);
   }
 
-  Widget _buildGrammar(WordDetails wordDetails) {
+  Widget _buildGrammar() {
     final theme = Theme.of(context);
     final grammarStyle = theme.textTheme.bodyMedium!;
     final grammarHighlightStyle = grammarStyle.copyWith(
@@ -116,7 +114,7 @@ class _WordStudyViewState extends State<WordStudyView> {
     return FittedBox(
       child: SelectableText.rich(
         _buildTappableGrammar(
-          wordDetails.grammar,
+          viewModel.grammar,
           grammarStyle,
           grammarHighlightStyle,
         ),
@@ -175,18 +173,18 @@ class _WordStudyViewState extends State<WordStudyView> {
     );
   }
 
-  Widget _buildGloss(WordDetails wordDetails) {
-    if (wordDetails.gloss.isEmpty) {
+  Widget _buildGloss() {
+    if (viewModel.gloss.isEmpty) {
       return const SizedBox.shrink();
     }
 
     final style = Theme.of(context).textTheme.headlineLarge!;
-    if (!wordDetails.glossIsAi) {
+    if (!viewModel.glossIsAi) {
       return FittedBox(
         child: SelectableText(
-          wordDetails.gloss,
+          viewModel.gloss,
           textAlign: TextAlign.center,
-          textDirection: wordDetails.glossTextDirection,
+          textDirection: viewModel.glossTextDirection,
           style: style,
         ),
       );
@@ -196,7 +194,7 @@ class _WordStudyViewState extends State<WordStudyView> {
     return FittedBox(
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        textDirection: wordDetails.glossTextDirection,
+        textDirection: viewModel.glossTextDirection,
         children: [
           SparkleIconWidget(
             size: iconSize,
@@ -204,9 +202,9 @@ class _WordStudyViewState extends State<WordStudyView> {
           ),
           SizedBox(width: iconSize * 0.35),
           SelectableText(
-            wordDetails.gloss,
+            viewModel.gloss,
             textAlign: TextAlign.center,
-            textDirection: wordDetails.glossTextDirection,
+            textDirection: viewModel.glossTextDirection,
             style: style,
           ),
         ],

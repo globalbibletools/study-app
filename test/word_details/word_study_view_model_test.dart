@@ -71,13 +71,13 @@ void main() {
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
 
-    expect(viewModel.wordDetails.word, 'דָּוִד');
-    expect(viewModel.wordDetails.gloss, 'David');
-    expect(viewModel.wordDetails.glossIsAi, isTrue);
-    expect(viewModel.wordDetails.glossTextDirection, TextDirection.ltr);
-    expect(viewModel.wordDetails.strongsCode, 'H1732');
-    expect(viewModel.wordDetails.grammar, 'Np-ms');
-    expect(viewModel.wordDetails.isRtl, isTrue);
+    expect(viewModel.word, 'דָּוִד');
+    expect(viewModel.gloss, 'David');
+    expect(viewModel.glossIsAi, isTrue);
+    expect(viewModel.glossTextDirection, TextDirection.ltr);
+    expect(viewModel.strongsCode, 'H1732');
+    expect(viewModel.grammar, 'Np-ms');
+    expect(viewModel.isRtl, isTrue);
     expect(viewModel.lexiconMeanings, hasLength(1));
     expect(viewModel.lexiconMeanings.single.lemma, 'דָּוִד');
     expect(lexiconsDatabase.requestedStrongs, 'H1732');
@@ -91,13 +91,13 @@ void main() {
     final viewModel = await WordStudyViewModel.create('missing');
     addTearDown(viewModel.dispose);
 
-    expect(viewModel.wordDetails.word, isEmpty);
-    expect(viewModel.wordDetails.gloss, isEmpty);
-    expect(viewModel.wordDetails.glossIsAi, isFalse);
-    expect(viewModel.wordDetails.glossTextDirection, TextDirection.ltr);
-    expect(viewModel.wordDetails.strongsCode, isEmpty);
-    expect(viewModel.wordDetails.grammar, isEmpty);
-    expect(viewModel.wordDetails.isRtl, isFalse);
+    expect(viewModel.word, isEmpty);
+    expect(viewModel.gloss, isEmpty);
+    expect(viewModel.glossIsAi, isFalse);
+    expect(viewModel.glossTextDirection, TextDirection.ltr);
+    expect(viewModel.strongsCode, isEmpty);
+    expect(viewModel.grammar, isEmpty);
+    expect(viewModel.isRtl, isFalse);
     expect(viewModel.lexiconMeanings, isEmpty);
     expect(lexiconsDatabase.requestedStrongs, isNull);
   });
@@ -110,8 +110,8 @@ void main() {
       final viewModel = await WordStudyViewModel.create('w-ruth');
       addTearDown(viewModel.dispose);
 
-      expect(viewModel.wordDetails.word, 'דָּוִד');
-      expect(viewModel.wordDetails.grammar, 'Np-ms');
+      expect(viewModel.word, 'דָּוִד');
+      expect(viewModel.grammar, 'Np-ms');
       expect(viewModel.lexiconMeanings, isEmpty);
     },
   );
@@ -122,8 +122,8 @@ void main() {
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
 
-    expect(viewModel.wordDetails.word, 'דָּוִד');
-    expect(viewModel.wordDetails.strongsCode, isEmpty);
+    expect(viewModel.word, 'דָּוִד');
+    expect(viewModel.strongsCode, isEmpty);
     expect(viewModel.lexiconMeanings, isEmpty);
     expect(lexiconsDatabase.requestedStrongs, isNull);
   });
