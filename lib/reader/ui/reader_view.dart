@@ -12,7 +12,6 @@ class ReaderView extends StatefulWidget {
     super.key,
     required this.reader,
     this.drawer,
-    this.bodyOverlays = const <Widget>[],
     required this.settingsVersion,
     this.onReadingSessionButtonRectChanged,
     this.showReadingCheckboxGuide = false,
@@ -26,7 +25,6 @@ class ReaderView extends StatefulWidget {
     : initialReference = reference,
       reader = null,
       drawer = null,
-      bodyOverlays = const <Widget>[],
       settingsVersion = null,
       onReadingSessionButtonRectChanged = null,
       showReadingCheckboxGuide = false,
@@ -37,7 +35,6 @@ class ReaderView extends StatefulWidget {
 
   final ReaderViewModel? reader;
   final Widget? drawer;
-  final List<Widget> bodyOverlays;
   final ValueListenable<int>? settingsVersion;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool showReadingCheckboxGuide;
@@ -97,28 +94,23 @@ class _ReaderViewState extends State<ReaderView> {
             widget.onReadingSessionButtonRectChanged,
       ),
       drawer: widget.drawer,
-      body: Stack(
-        children: [
-          Listener(
-            onPointerDown: (_) {
-              FocusManager.instance.primaryFocus?.unfocus();
-            },
-            behavior: HitTestBehavior.translucent,
-            child: ReaderBody(
-              reader: reader,
-              settings: _settings,
-              routeObserver: widget.routeObserver,
-              settingsVersion: widget.settingsVersion,
-              showReadingCheckboxGuide: widget.showReadingCheckboxGuide,
-              scrollingEnabled: widget.scrollingEnabled,
-              onReadingCheckboxGuideRectChanged:
-                  widget.onReadingCheckboxGuideRectChanged,
-              onReadingCheckboxGuideCompleted:
-                  widget.onReadingCheckboxGuideCompleted,
-            ),
-          ),
-          ...widget.bodyOverlays,
-        ],
+      body: Listener(
+        onPointerDown: (_) {
+          FocusManager.instance.primaryFocus?.unfocus();
+        },
+        behavior: HitTestBehavior.translucent,
+        child: ReaderBody(
+          reader: reader,
+          settings: _settings,
+          routeObserver: widget.routeObserver,
+          settingsVersion: widget.settingsVersion,
+          showReadingCheckboxGuide: widget.showReadingCheckboxGuide,
+          scrollingEnabled: widget.scrollingEnabled,
+          onReadingCheckboxGuideRectChanged:
+              widget.onReadingCheckboxGuideRectChanged,
+          onReadingCheckboxGuideCompleted:
+              widget.onReadingCheckboxGuideCompleted,
+        ),
       ),
     );
   }
