@@ -139,6 +139,7 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                           flashedWordId: widget.flashedWordId,
                           fontSize: fontSize,
                           verseLayout: verseLayout,
+                          reader: widget.reader,
                           readerChapterViewModel: widget.reader
                               .chapterViewModel(bookId, chapter),
                           chapterViewModel: session?.chapterViewModel(

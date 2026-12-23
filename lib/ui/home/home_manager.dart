@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/common/reference.dart';
@@ -10,55 +8,9 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
-
-class OccurrenceSearchContext {
-  final WordDetails word;
-  final String? wordId;
-  final String? root;
-  final SearchType searchType;
-  final Reference anchorReference;
-  final double scrollOffset;
-
-  const OccurrenceSearchContext({
-    required this.word,
-    this.wordId,
-    this.root,
-    required this.searchType,
-    required this.anchorReference,
-    this.scrollOffset = 0.0,
-  });
-}
-
-class WordStudySession {
-  final String wordId;
-  final bool isRtl;
-  final Reference originalReference;
-  final isOverlayVisibleNotifier = ValueNotifier<bool>(true);
-  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-
-  WordStudySession({
-    required this.wordId,
-    required this.isRtl,
-    required this.originalReference,
-    bool isOverlayVisible = true,
-  }) {
-    isOverlayVisibleNotifier.value = isOverlayVisible;
-  }
-
-  bool get isOverlayVisible => isOverlayVisibleNotifier.value;
-  set isOverlayVisible(bool value) => isOverlayVisibleNotifier.value = value;
-
-  void dispose() {
-    isOverlayVisibleNotifier.dispose();
-  }
-}
 
 class HomeManager {
   final settingsVersionNotifier = ValueNotifier<int>(0);
-  final searchContextNotifier = ValueNotifier<OccurrenceSearchContext?>(null);
-  final wordStudySessionNotifier = ValueNotifier<WordStudySession?>(null);
 
   final _bibleService = getIt<BibleService>();
   final _settings = getIt<UserSettings>();
@@ -68,17 +20,12 @@ class HomeManager {
 
   late final ReaderViewModel reader;
 
-  StreamSubscription<HardNavigation>? _hardNavigationSubscription;
-
   HomeManager() {
     reader = ReaderViewModel.root(
       settings: _settings,
       session: readingSessionViewModel,
     );
     _bibleService.addBibleResourceChangeListener(_onBibleResourceChanged);
-    _hardNavigationSubscription = reader.hardNavigation.listen(
-      _onHardNavigation,
-    );
   }
 
   Future<void> _onBibleResourceChanged(String bibleId) async {
@@ -93,11 +40,6 @@ class HomeManager {
 
   int get currentBookId => reader.currentReference?.bookId ?? 1;
   int get currentChapter => reader.currentReference?.chapter ?? 1;
-
-  void _onHardNavigation(HardNavigation _) {
-    dismissWordStudySession(keepCurrentLocation: true);
-    clearSearchContext();
-  }
 
   Future<void> checkOnboarding(BuildContext context) async {
     if (_settings.hasSetLocale) return;
@@ -124,81 +66,15 @@ class HomeManager {
     reader.togglePanelState();
   }
 
-  /// Navigates the reader to [reference] with all hard-navigation
-  /// side effects (dismiss overlays, pause audio, persist chapter).
+  /// Navigates the reader to [reference] and persists the chapter.
   void jumpToReference(Reference reference) {
     reader.navigateTo(reference);
   }
 
-  /// Starts a new word study session, preserving the original reading reference.
-  void startWordStudy({required String wordId, required bool isRtl}) {
-    if (wordStudySessionNotifier.value != null) {
-      dismissWordStudySession(keepCurrentLocation: true);
-    }
-    wordStudySessionNotifier.value = WordStudySession(
-      wordId: wordId,
-      isRtl: isRtl,
-      originalReference:
-          reader.currentReference ??
-          const Reference(bookId: 1, chapter: 1, verse: 1),
-    );
-  }
-
-  /// Toggles visibility of the word study offstage overlay layer.
-  void setWordStudyOverlayVisible(bool visible) {
-    final session = wordStudySessionNotifier.value;
-    if (session != null) {
-      session.isOverlayVisible = visible;
-    }
-  }
-
-  /// Ends the word study session and cleans up resources.
-  ///
-  /// If [keepCurrentLocation] is false, restores the reader to the original
-  /// reference where the word was initially long-pressed.
-  /// If true (e.g. user tapped 'x' on return pill or navigated explicitly),
-  /// keeps the reader at its current location and persists it to user settings.
-  void dismissWordStudySession({required bool keepCurrentLocation}) {
-    final session = wordStudySessionNotifier.value;
-    if (session == null) return;
-
-    if (!keepCurrentLocation) {
-      final wordIdToFlash = session.wordId;
-      reader.navigateTo(session.originalReference, hard: false);
-      reader.flashWord(wordIdToFlash);
-    } else {
-      unawaited(reader.persistCurrentChapter());
-    }
-
-    session.dispose();
-    wordStudySessionNotifier.value = null;
-    searchContextNotifier.value = null;
-  }
-
-  /// Sets the active search context, navigates the reader to the context verse,
-  /// and mounts the floating return pill.
-  void jumpToContextReference(OccurrenceSearchContext context) {
-    searchContextNotifier.value = context;
-    final ref = context.anchorReference;
-
-    // Temporary preview: do not persist the visited chapter.
-    reader.previewReference(ref);
-    reader.flashVerse(ref);
-  }
-
-  /// Clears the active search context and unmounts the floating return pill.
-  void clearSearchContext() {
-    searchContextNotifier.value = null;
-  }
-
   void dispose() {
-    dismissWordStudySession(keepCurrentLocation: true);
     _bibleService.removeBibleResourceChangeListener(_onBibleResourceChanged);
 
-    _hardNavigationSubscription?.cancel();
     reader.dispose();
     settingsVersionNotifier.dispose();
-    wordStudySessionNotifier.dispose();
-    searchContextNotifier.dispose();
   }
 }

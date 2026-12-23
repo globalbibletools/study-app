@@ -8,6 +8,7 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
+import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
 import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
@@ -78,7 +79,10 @@ void main() {
     await getIt.reset();
   });
 
-  testWidgets('preview renders reference and pops cleanly', (tester) async {
+  testWidgets('preview renders reference, flashes it, and pops cleanly', (
+    tester,
+  ) async {
+    const previewReference = Reference(bookId: 43, chapter: 3, verse: 16);
     await tester.pumpWidget(
       _wrap(
         Builder(
@@ -88,9 +92,8 @@ void main() {
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const ReaderView.preview(
-                        reference: Reference(bookId: 43, chapter: 3, verse: 16),
-                      ),
+                      builder: (_) =>
+                          const ReaderView.preview(reference: previewReference),
                     ),
                   );
                 },
@@ -115,6 +118,13 @@ void main() {
     expect(find.byType(ReadingSessionHud), findsNothing);
     expect(find.byType(GoalReachedOverlay), findsNothing);
     expect(find.byType(BookCompletedOverlay), findsNothing);
+
+    final previewBody = tester.widget<ReaderBody>(find.byType(ReaderBody));
+    expect(previewBody.reader.currentReference, previewReference);
+    expect(previewBody.reader.flashedReference.value, previewReference);
+
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(previewBody.reader.flashedReference.value, isNull);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();

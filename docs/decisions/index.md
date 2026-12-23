@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-21 [Word Study and Preview on the Root Navigator](2026-12-21-word-study-and-preview-on-root-navigator.md) [In Review]
 * 2026-11-28 [Typography System](2026-11-28-typography-system.md) [In Review]
 * 2026-11-27 [Design Token Mechanism](2026-11-27-design-token-mechanism.md) [In Review]
 * 2026-11-27 [Shared Design Foundation](2026-11-27-shared-design-foundation.md) [In Review]

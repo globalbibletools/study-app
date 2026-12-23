@@ -18,12 +18,16 @@ class WordDetailsDialogManager extends ChangeNotifier {
 
   WordDetails? wordDetails;
   List<LexiconMeaning> lexiconMeanings = [];
+  bool _disposed = false;
 
   Future<void> init(String wordId) async {
-    wordDetails = await _getWordDetails(wordId);
-    lexiconMeanings = await _lexiconDb.getMeaningsForStrongs(
-      wordDetails!.strongsCode,
+    final details = await _getWordDetails(wordId);
+    final meanings = await _lexiconDb.getMeaningsForStrongs(
+      details.strongsCode,
     );
+    if (_disposed) return;
+    wordDetails = details;
+    lexiconMeanings = meanings;
     notifyListeners();
   }
 
@@ -47,12 +51,19 @@ class WordDetailsDialogManager extends ChangeNotifier {
 
   Future<void> saveFontScale(double scale) async {
     await _settings.setWordDetailsFontScale(scale);
+    if (_disposed) return;
     notifyListeners();
   }
 
   String expandGrammar(String grammar) {
     final code = grammar.trim();
     return parseSrgntGrammar(code) ?? parseHebrewGrammar(code) ?? code;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

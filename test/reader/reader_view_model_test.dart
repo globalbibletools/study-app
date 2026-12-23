@@ -157,17 +157,6 @@ void main() {
       expect(settings.saveCalls, 1);
     });
 
-    test('previewReference does not persist', () {
-      viewModel.previewReference(_verse);
-
-      expect(viewModel.currentReference, _verse);
-      expect(
-        settings.currentReference,
-        const Reference(bookId: 1, chapter: 1, verse: 1),
-      );
-      expect(settings.saveCalls, 0);
-    });
-
     test('keeps the anchor when the chapter does not change', () {
       viewModel.navigateTo(_verse);
       viewModel.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 9));
@@ -204,35 +193,6 @@ void main() {
       viewModel.navigateTo(const Reference(bookId: 1, chapter: 3, verse: 1));
       expect(settings.saveCalls, 3);
     });
-
-    test('navigateTo after a preview still persists the reference', () {
-      viewModel.previewReference(_verse);
-      expect(settings.saveCalls, 0);
-
-      viewModel.navigateTo(_verse);
-      expect(settings.currentReference, _verse);
-      expect(settings.saveCalls, 1);
-    });
-
-    test('emits a hard navigation by default', () {
-      final events = <HardNavigation>[];
-      final subscription = viewModel.hardNavigation.listen(events.add);
-      addTearDown(subscription.cancel);
-
-      viewModel.navigateTo(_verse);
-
-      expect(events.single.reference, _verse);
-    });
-
-    test('does not emit hard navigation when hard is false', () {
-      final events = <HardNavigation>[];
-      final subscription = viewModel.hardNavigation.listen(events.add);
-      addTearDown(subscription.cancel);
-
-      viewModel.navigateTo(_verse, hard: false);
-
-      expect(events, isEmpty);
-    });
   });
 
   group('seekTo', () {
@@ -243,16 +203,6 @@ void main() {
       expect(viewModel.displayReference, _verse);
       expect(viewModel.lastUpdateIsSeek, isTrue);
       expect(viewModel.lastUpdateAnimated, isFalse);
-    });
-
-    test('does not emit a hard navigation', () {
-      final events = <HardNavigation>[];
-      final subscription = viewModel.hardNavigation.listen(events.add);
-      addTearDown(subscription.cancel);
-
-      viewModel.seekTo(_verse);
-
-      expect(events, isEmpty);
     });
 
     test('clears the active source so manual seeks supersede a drag', () {
@@ -495,21 +445,15 @@ void main() {
     });
   });
 
-  test(
-    'persistCurrentChapter persists the current reference including verse',
-    () async {
-      viewModel.previewReference(_verse);
-      expect(settings.saveCalls, 0);
+  test('persistCurrentChapter does not duplicate a saved reference', () async {
+    viewModel.navigateTo(_verse);
+    expect(settings.saveCalls, 1);
 
-      await viewModel.persistCurrentChapter();
+    await viewModel.persistCurrentChapter();
 
-      expect(settings.currentReference, _verse);
-      expect(settings.saveCalls, 1);
-
-      await viewModel.persistCurrentChapter();
-      expect(settings.saveCalls, 1);
-    },
-  );
+    expect(settings.currentReference, _verse);
+    expect(settings.saveCalls, 1);
+  });
 
   test('panel toggles reanchor and flip the panel state', () {
     viewModel.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
