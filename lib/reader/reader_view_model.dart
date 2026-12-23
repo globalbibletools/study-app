@@ -76,21 +76,35 @@ class ReaderViewModel extends ChangeNotifier {
          settings: settings,
          session: session,
          initialReference: settings.currentReference,
+         initialBible: settings.currentBible,
        );
 
-  ReaderViewModel.ephemeral({required Reference initialReference})
-    : this._(settings: null, session: null, initialReference: initialReference);
+  ReaderViewModel.ephemeral({
+    required Reference initialReference,
+    String initialBible = UserSettings.defaultCurrentBible,
+  }) : this._(
+         settings: null,
+         session: null,
+         initialReference: initialReference,
+         initialBible: initialBible,
+       );
 
   ReaderViewModel._({
     required UserSettings? settings,
     required ReadingSessionViewModel? session,
     required Reference initialReference,
+    required String initialBible,
   }) : _settings = settings,
        _session = session,
+       _currentBible = initialBible,
        audioPlayerViewModel = AudioPlayerViewModel(),
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
+
+    _currentBibleSubscription = settings?.currentBibleChanges.listen(
+      _onCurrentBibleChanged,
+    );
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -108,12 +122,36 @@ class ReaderViewModel extends ChangeNotifier {
 
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
+  StreamSubscription<String>? _currentBibleSubscription;
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
 
   ReadingSessionViewModel? get session => _session;
 
   final ValueNotifier<Reference> anchor;
+
+  String _currentBible;
+  String get currentBible => _currentBible;
+
+  void _onCurrentBibleChanged(String bibleId) {
+    if (bibleId == _currentBible) return;
+    _currentBible = bibleId;
+    for (final viewModel in _chapterViewModels.values) {
+      viewModel.invalidateTranslation();
+    }
+    notifyListeners();
+  }
+
+  void reloadChaptersForBible(String bibleId) {
+    if (bibleId != _currentBible) return;
+    var invalidated = false;
+    for (final viewModel in _chapterViewModels.values) {
+      if (viewModel.invalidateTranslation(bibleId: bibleId)) {
+        invalidated = true;
+      }
+    }
+    if (invalidated) notifyListeners();
+  }
 
   final Map<(int, int), ReaderChapterViewModel> _chapterViewModels = {};
 
@@ -400,6 +438,8 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
+    _currentBibleSubscription?.cancel();
+    _currentBibleSubscription = null;
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;

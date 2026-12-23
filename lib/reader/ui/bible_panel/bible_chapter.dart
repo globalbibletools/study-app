@@ -25,14 +25,12 @@ class BibleChapter extends StatefulWidget {
     required this.reader,
     required this.readerChapterViewModel,
     this.fontSize = 20.0,
-    this.settingsVersion = 0,
   });
 
   final int bookId;
   final int chapter;
   final double fontSize;
   final VerseLayout verseLayout;
-  final int settingsVersion;
   final ReaderViewModel reader;
   final ReaderChapterViewModel readerChapterViewModel;
 
@@ -50,30 +48,49 @@ class _BibleChapterState extends State<BibleChapter> {
   @override
   void initState() {
     super.initState();
+    widget.reader.addListener(_onReaderChanged);
     _loadChapterData();
   }
 
   @override
   void didUpdateWidget(covariant BibleChapter oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.reader != oldWidget.reader) {
+      oldWidget.reader.removeListener(_onReaderChanged);
+      widget.reader.addListener(_onReaderChanged);
+    }
     if (widget.bookId != oldWidget.bookId ||
         widget.chapter != oldWidget.chapter ||
         widget.readerChapterViewModel != oldWidget.readerChapterViewModel) {
       _publishGeometry(null);
       _loadChapterData();
-    } else if (widget.settingsVersion != oldWidget.settingsVersion &&
-        widget.readerChapterViewModel.bibleChanged) {
+    } else if (widget.readerChapterViewModel.translationNeedsReload) {
       _publishGeometry(null);
       _loadChapterData();
     }
+  }
+
+  void _onReaderChanged() {
+    if (!mounted || !widget.readerChapterViewModel.translationNeedsReload) {
+      return;
+    }
+    _publishGeometry(null);
+    _loadChapterData();
   }
 
   void _loadChapterData() {
     widget.readerChapterViewModel.loadTranslation(
       widget.bookId,
       widget.chapter,
+      bibleId: widget.reader.currentBible,
       onDatabaseMissing: _handleMissingBible,
     );
+  }
+
+  @override
+  void dispose() {
+    widget.reader.removeListener(_onReaderChanged);
+    super.dispose();
   }
 
   Future<void> _handleMissingBible(String bibleId) async {

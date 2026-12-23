@@ -10,8 +10,6 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 
 class HomeManager {
-  final settingsVersionNotifier = ValueNotifier<int>(0);
-
   final _bibleService = getIt<BibleService>();
   final _settings = getIt<UserSettings>();
   final readingSessionViewModel = getIt<ReadingSessionViewModel>();
@@ -29,13 +27,15 @@ class HomeManager {
   }
 
   Future<void> _onBibleResourceChanged(String bibleId) async {
-    if (_settings.currentBible != bibleId) return;
+    if (reader.currentBible != bibleId) return;
 
     if (!await _bibleService.bibleExists(bibleId)) {
+      final previous = _settings.currentBible;
       await _settings.clearCurrentBible();
+      if (_settings.currentBible != previous) return;
     }
 
-    notifySettingsChanged();
+    reader.reloadChaptersForBible(bibleId);
   }
 
   int get currentBookId => reader.currentReference?.bookId ?? 1;
@@ -52,10 +52,6 @@ class HomeManager {
     await _settings.setLocale(isSupported ? systemLocale.languageCode : 'en');
 
     _appState.init();
-  }
-
-  void notifySettingsChanged() {
-    settingsVersionNotifier.value++;
   }
 
   void closeBiblePanel() {
@@ -75,6 +71,5 @@ class HomeManager {
     _bibleService.removeBibleResourceChangeListener(_onBibleResourceChanged);
 
     reader.dispose();
-    settingsVersionNotifier.dispose();
   }
 }

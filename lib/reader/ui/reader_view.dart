@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -6,13 +5,13 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 
 class ReaderView extends StatefulWidget {
   const ReaderView.root({
     super.key,
     required this.reader,
     this.drawer,
-    required this.settingsVersion,
     this.onReadingSessionButtonRectChanged,
     this.showReadingCheckboxGuide = false,
     this.scrollingEnabled = true,
@@ -25,7 +24,6 @@ class ReaderView extends StatefulWidget {
     : initialReference = reference,
       reader = null,
       drawer = null,
-      settingsVersion = null,
       onReadingSessionButtonRectChanged = null,
       showReadingCheckboxGuide = false,
       scrollingEnabled = true,
@@ -35,7 +33,6 @@ class ReaderView extends StatefulWidget {
 
   final ReaderViewModel? reader;
   final Widget? drawer;
-  final ValueListenable<int>? settingsVersion;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool showReadingCheckboxGuide;
   final bool scrollingEnabled;
@@ -62,6 +59,7 @@ class _ReaderViewState extends State<ReaderView> {
     if (_isPreview) {
       final reader = ReaderViewModel.ephemeral(
         initialReference: widget.initialReference!,
+        initialBible: getIt<UserSettings>().currentBible,
       );
       reader.flashVerse(widget.initialReference!);
       _ephemeralReader = reader;
@@ -103,7 +101,6 @@ class _ReaderViewState extends State<ReaderView> {
           reader: reader,
           settings: _settings,
           routeObserver: widget.routeObserver,
-          settingsVersion: widget.settingsVersion,
           showReadingCheckboxGuide: widget.showReadingCheckboxGuide,
           scrollingEnabled: widget.scrollingEnabled,
           onReadingCheckboxGuideRectChanged:

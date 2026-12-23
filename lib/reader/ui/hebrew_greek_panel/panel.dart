@@ -19,7 +19,6 @@ class HebrewGreekPanel extends StatefulWidget {
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
     required this.flashedWordId,
-    required this.settingsVersion,
     this.scrollingEnabled = true,
     required this.showReadingCheckboxGuide,
     this.onReadingCheckboxGuideRectChanged,
@@ -33,7 +32,6 @@ class HebrewGreekPanel extends StatefulWidget {
   final ValueListenable<Reference?> audioHighlightNotifier;
   final ValueListenable<Reference?> flashHighlightNotifier;
   final ValueListenable<String?> flashedWordId;
-  final int settingsVersion;
   final bool scrollingEnabled;
   final bool showReadingCheckboxGuide;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
@@ -61,13 +59,6 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
     if (widget.bookId != oldWidget.bookId) {
       _activeBookId = widget.bookId;
     }
-    if (widget.settingsVersion != oldWidget.settingsVersion) {
-      refreshFromSettings();
-    }
-  }
-
-  void refreshFromSettings() {
-    widget.settings.refreshFromSettings();
   }
 
   void _onVisibleBookChanged(int bookId) {

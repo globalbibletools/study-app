@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:gbt/common/reference.dart';
@@ -28,6 +29,7 @@ class UserSettings {
   static const _isHebrewSearchKey = 'isHebrewSearch';
   static const _useSystemKeyboardKey = 'useSystemKeyboard';
   static const _currentBible = 'currentBible';
+  static const defaultCurrentBible = 'eng_bsb';
   static const _downloadLangKey = 'downloadLang';
   static const _verseLayout = "verseLayout";
   static const _hasSeenReadingCheckboxGuideKey = '_hasSeenReadingCheckboxGuide';
@@ -127,16 +129,29 @@ class UserSettings {
     await _prefs.setBool(_useSystemKeyboardKey, value);
   }
 
+  final _currentBibleChanges = StreamController<String>.broadcast();
+
+  Stream<String> get currentBibleChanges => _currentBibleChanges.stream;
+
   String get currentBible {
-    return _prefs.getString(_currentBible) ?? 'eng_bsb';
+    return _prefs.getString(_currentBible) ?? defaultCurrentBible;
   }
 
   Future<void> setCurrentBible(String bibleId) async {
+    final previous = currentBible;
     await _prefs.setString(_currentBible, bibleId);
+    if (bibleId != previous) {
+      _currentBibleChanges.add(bibleId);
+    }
   }
 
   Future<void> clearCurrentBible() async {
+    final previous = currentBible;
     await _prefs.remove(_currentBible);
+    final next = currentBible;
+    if (next != previous) {
+      _currentBibleChanges.add(next);
+    }
   }
 
   String? get downloadLang {

@@ -4,7 +4,10 @@ import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/services/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:scripture/scripture.dart';
 
 import '../fixtures/fake_audio_service.dart';
 import '../ui/home/common/fake_user_settings.dart';
@@ -14,6 +17,39 @@ const _verse = Reference(bookId: 1, chapter: 2, verse: 4);
 SyncPosition _positionFor(Reference ref, {double t = 0}) {
   final anchor = Anchor(ref, AnchorEnd.start);
   return SyncPosition(anchor, anchor, t);
+}
+
+class _FakeBibleService implements BibleService {
+  final requestedBibleIds = <String>[];
+
+  @override
+  ResourceLanguageTextDirection get currentTextDirection =>
+      ResourceLanguageTextDirection.ltr;
+
+  @override
+  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
+
+  @override
+  void removeBibleResourceChangeListener(
+    BibleResourceChangeListener listener,
+  ) {}
+
+  @override
+  Future<bool> bibleExists(String bibleId) async => true;
+
+  @override
+  Future<List<UsfmLine>> getChapter(
+    int bookId,
+    int chapter, {
+    required String bibleId,
+    void Function(String bibleId)? onDatabaseMissing,
+  }) async {
+    requestedBibleIds.add(bibleId);
+    return [];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeReadingSessionViewModel extends Fake
@@ -28,6 +64,7 @@ class _FakeReadingSessionViewModel extends Fake
 
 void main() {
   late FakeUserSettings settings;
+  late _FakeBibleService bibleService;
   late _FakeReadingSessionViewModel session;
   late ReaderViewModel viewModel;
 
@@ -35,6 +72,8 @@ void main() {
     await getIt.reset();
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
     getIt.registerSingleton<AudioService>(FakeAudioService());
+    bibleService = _FakeBibleService();
+    getIt.registerSingleton<BibleService>(bibleService);
     settings = FakeUserSettings();
     session = _FakeReadingSessionViewModel();
     viewModel = ReaderViewModel.root(settings: settings, session: session);
@@ -93,6 +132,63 @@ void main() {
       reader.dispose();
       expect(localSession.navigationTarget, isNull);
     });
+  });
+
+  group('current Bible', () {
+    test('seeds from settings and follows the settings stream', () async {
+      final seeded = FakeUserSettings(currentBible: 'seeded_bible');
+      final reader = ReaderViewModel.root(settings: seeded, session: session);
+      addTearDown(reader.dispose);
+
+      expect(reader.currentBible, 'seeded_bible');
+
+      var notifications = 0;
+      reader.addListener(() => notifications++);
+
+      await seeded.setCurrentBible('next_bible');
+      await pumpEventQueue();
+
+      expect(reader.currentBible, 'next_bible');
+      expect(notifications, 1);
+
+      await seeded.setCurrentBible('next_bible');
+      await pumpEventQueue();
+
+      expect(reader.currentBible, 'next_bible');
+      expect(notifications, 1);
+    });
+
+    test(
+      'change invalidates only chapters that requested translation',
+      () async {
+        final requested = viewModel.chapterViewModel(1, 1);
+        final unrequested = viewModel.chapterViewModel(1, 2);
+        await requested.loadTranslation(1, 1, bibleId: 'eng_bsb');
+
+        await settings.setCurrentBible('spa_blm');
+        await pumpEventQueue();
+
+        expect(viewModel.currentBible, 'spa_blm');
+        expect(requested.translationNeedsReload, isTrue);
+        expect(unrequested.translationNeedsReload, isFalse);
+        expect(bibleService.requestedBibleIds, ['eng_bsb']);
+      },
+    );
+
+    test(
+      'reloadChaptersForBible invalidates matching requested chapters',
+      () async {
+        final matching = viewModel.chapterViewModel(1, 1);
+        final other = viewModel.chapterViewModel(1, 2);
+        await matching.loadTranslation(1, 1, bibleId: 'eng_bsb');
+        await other.loadTranslation(1, 2, bibleId: 'spa_blm');
+
+        viewModel.reloadChaptersForBible('eng_bsb');
+
+        expect(matching.translationNeedsReload, isTrue);
+        expect(other.translationNeedsReload, isFalse);
+      },
+    );
   });
 
   group('ephemeral', () {

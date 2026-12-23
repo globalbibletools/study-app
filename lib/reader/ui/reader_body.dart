@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/audio/audio_player.dart';
 import 'package:gbt/common/reference.dart';
@@ -17,7 +16,6 @@ class ReaderBody extends StatefulWidget {
     required this.reader,
     required this.settings,
     this.routeObserver,
-    this.settingsVersion,
     this.showReadingCheckboxGuide = false,
     this.scrollingEnabled = true,
     this.onReadingCheckboxGuideRectChanged,
@@ -27,7 +25,6 @@ class ReaderBody extends StatefulWidget {
   final ReaderViewModel reader;
   final ReaderSettingsViewModel settings;
   final RouteObserver<Route<dynamic>>? routeObserver;
-  final ValueListenable<int>? settingsVersion;
   final bool showReadingCheckboxGuide;
   final bool scrollingEnabled;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
@@ -80,16 +77,10 @@ class _ReaderBodyState extends State<ReaderBody> with RouteAware {
         return true;
       },
       child: ListenableBuilder(
-        listenable: Listenable.merge([
-          reader.anchor,
-          reader,
-          ?widget.settingsVersion,
-          ?session,
-        ]),
+        listenable: Listenable.merge([reader.anchor, reader, ?session]),
         builder: (context, _) {
           final anchor = reader.anchor.value;
           final isSinglePanel = reader.isSinglePanel;
-          final settingsVersion = widget.settingsVersion?.value ?? 0;
           final shouldOffsetForProgress =
               session != null && session.hasActiveSession && session.hudVisible;
 
@@ -112,7 +103,6 @@ class _ReaderBodyState extends State<ReaderBody> with RouteAware {
                         reader.audioPlayerViewModel.reference,
                     flashHighlightNotifier: reader.flashedReference,
                     flashedWordId: reader.flashedWordId,
-                    settingsVersion: settingsVersion,
                     scrollingEnabled: widget.scrollingEnabled,
                     showReadingCheckboxGuide: widget.showReadingCheckboxGuide,
                     onReadingCheckboxGuideRectChanged:
@@ -130,7 +120,6 @@ class _ReaderBodyState extends State<ReaderBody> with RouteAware {
                       chapter: anchor.chapter,
                       reader: reader,
                       settings: widget.settings,
-                      settingsVersion: settingsVersion,
                       scrollingEnabled: widget.scrollingEnabled,
                     ),
                   ),

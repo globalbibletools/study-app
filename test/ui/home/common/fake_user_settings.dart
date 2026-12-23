@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
 /// Minimal [UserSettings] double for view-model tests: only the reading
-/// position persistence API is needed, and it records writes so tests can
-/// assert on dedupe behaviour.
+/// position and current Bible persistence API is needed, and it records
+/// writes so tests can assert on dedupe behaviour.
 class FakeUserSettings extends UserSettings {
-  FakeUserSettings({int bookId = 1, int chapter = 1, int verse = 1})
-    : _reference = Reference(bookId: bookId, chapter: chapter, verse: verse);
+  FakeUserSettings({
+    int bookId = 1,
+    int chapter = 1,
+    int verse = 1,
+    String currentBible = UserSettings.defaultCurrentBible,
+  }) : _reference = Reference(bookId: bookId, chapter: chapter, verse: verse),
+       _currentBible = currentBible;
 
   Reference _reference;
 
@@ -19,5 +26,26 @@ class FakeUserSettings extends UserSettings {
   Future<void> setCurrentReference(Reference ref) async {
     _reference = ref;
     saveCalls++;
+  }
+
+  String _currentBible;
+  final _currentBibleChanges = StreamController<String>.broadcast();
+
+  @override
+  String get currentBible => _currentBible;
+
+  @override
+  Stream<String> get currentBibleChanges => _currentBibleChanges.stream;
+
+  @override
+  Future<void> setCurrentBible(String bibleId) async {
+    if (_currentBible == bibleId) return;
+    _currentBible = bibleId;
+    _currentBibleChanges.add(bibleId);
+  }
+
+  @override
+  Future<void> clearCurrentBible() async {
+    await setCurrentBible(UserSettings.defaultCurrentBible);
   }
 }
