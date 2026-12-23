@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -52,43 +53,69 @@ class _FontSizeSectionState extends State<FontSizeSection> {
     setState(() {});
   }
 
-  Future<void> _showFontSizeDialog(
+  Future<void> _editFontSize({
+    required double currentValue,
+    required String previewText,
+    required Future<void> Function(double) onSave,
+  }) async {
+    final value = await _showFontSizeDialog(
+      context,
+      currentValue: currentValue,
+      previewText: previewText,
+    );
+    if (value == null || value == currentValue) return;
+    await onSave(value);
+  }
+
+  Future<double?> _showFontSizeDialog(
     BuildContext context, {
     required double currentValue,
     required String previewText,
-    required Function(double) onChanged,
-  }) async {
-    await showDialog(
+  }) {
+    return showDialog<double>(
       context: context,
-      builder: (context) => AlertDialog(
-        content: SizedBox(
-          height: 150,
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              return Column(
-                children: [
-                  const Spacer(),
-                  Text(previewText, style: TextStyle(fontSize: currentValue)),
-                  const Spacer(),
-                  Slider(
-                    value: currentValue,
-                    min: minFontSize,
-                    max: maxFontSize,
-                    divisions: (maxFontSize - minFontSize).toInt(),
-                    label: currentValue.toStringAsFixed(1),
-                    onChanged: (value) {
-                      setState(() {
-                        onChanged(value);
-                        currentValue = value;
-                      });
-                    },
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
+      builder: (context) {
+        var value = currentValue;
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final l10n = AppLocalizations.of(context)!;
+            return AlertDialog(
+              content: SizedBox(
+                height: 150,
+                child: Column(
+                  children: [
+                    const Spacer(),
+                    Text(previewText, style: TextStyle(fontSize: value)),
+                    const Spacer(),
+                    Slider(
+                      value: value,
+                      min: minFontSize,
+                      max: maxFontSize,
+                      divisions: (maxFontSize - minFontSize).toInt(),
+                      label: value.toStringAsFixed(1),
+                      onChanged: (newValue) {
+                        setDialogState(() {
+                          value = newValue;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                Button.ghost(
+                  text: l10n.cancel,
+                  onPressed: () => Navigator.pop(context),
+                ),
+                Button.filled(
+                  text: l10n.save,
+                  onPressed: () => Navigator.pop(context, value),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -104,11 +131,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
           trailing: Text('${hebrewTextSize.toInt()}'),
           contentPadding: const EdgeInsets.only(left: 32, right: 16),
           onTap: () {
-            _showFontSizeDialog(
-              context,
+            _editFontSize(
               previewText: 'א',
               currentValue: hebrewTextSize,
-              onChanged: setHebrewTextSize,
+              onSave: setHebrewTextSize,
             );
           },
         ),
@@ -117,11 +143,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
           trailing: Text('${greekTextSize.toInt()}'),
           contentPadding: const EdgeInsets.only(left: 32, right: 16),
           onTap: () {
-            _showFontSizeDialog(
-              context,
+            _editFontSize(
               previewText: 'α',
               currentValue: greekTextSize,
-              onChanged: setGreekTextSize,
+              onSave: setGreekTextSize,
             );
           },
         ),
@@ -130,11 +155,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
           trailing: Text('${bibleTextSize.toInt()}'),
           contentPadding: const EdgeInsets.only(left: 32, right: 16),
           onTap: () {
-            _showFontSizeDialog(
-              context,
+            _editFontSize(
               previewText: 'A a',
               currentValue: bibleTextSize,
-              onChanged: setBibleTextSize,
+              onSave: setBibleTextSize,
             );
           },
         ),
@@ -143,11 +167,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
           trailing: Text('${lexiconTextSize.toInt()}'),
           contentPadding: const EdgeInsets.only(left: 32, right: 16),
           onTap: () {
-            _showFontSizeDialog(
-              context,
+            _editFontSize(
               previewText: 'A a',
               currentValue: lexiconTextSize,
-              onChanged: setLexiconTextSize,
+              onSave: setLexiconTextSize,
             );
           },
         ),
