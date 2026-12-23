@@ -66,6 +66,7 @@ class SyncPosition {
 }
 
 const double _syncTolerance = 0.005;
+const Duration _scrollPersistDebounce = Duration(milliseconds: 400);
 
 class ReaderViewModel extends ChangeNotifier {
   ReaderViewModel.root({
@@ -158,6 +159,8 @@ class ReaderViewModel extends ChangeNotifier {
 
   Reference? _lastSavedReference;
 
+  Timer? _scrollPersistTimer;
+
   bool _lastUpdateAnimated = false;
 
   bool get lastUpdateAnimated => _lastUpdateAnimated;
@@ -185,9 +188,7 @@ class ReaderViewModel extends ChangeNotifier {
     clearActiveSource();
     _writeChapterAnchor(ref);
     _seek(ref, animated: animated);
-    if (_settings != null) {
-      unawaited(_persistReference(ref));
-    }
+    _flushCurrentReferencePersist();
     audioPlayerViewModel.pause();
     audioPlayerViewModel.jumpTo(ref);
   }
@@ -255,10 +256,8 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   void _persistSeek(Reference ref, {required bool animated}) {
-    final changed = _seek(ref, animated: animated);
-    if (changed && _settings != null) {
-      unawaited(_persistReference(ref));
-    }
+    _seek(ref, animated: animated);
+    _flushCurrentReferencePersist();
   }
 
   bool _seek(Reference ref, {required bool animated}) {
@@ -284,7 +283,7 @@ class ReaderViewModel extends ChangeNotifier {
       animated: false,
       isSeek: false,
     );
-    if (changed) _persistCurrentReference();
+    if (changed) _scheduleCurrentReferencePersist();
   }
 
   void reanchorToCurrentReference() {
@@ -292,7 +291,11 @@ class ReaderViewModel extends ChangeNotifier {
     if (ref != null) _writeChapterAnchor(ref);
   }
 
-  Future<void> persistCurrentChapter() => _persistCurrentReference();
+  Future<void> persistCurrentChapter() {
+    _scrollPersistTimer?.cancel();
+    _scrollPersistTimer = null;
+    return _persistCurrentReference();
+  }
 
   void _writeChapterAnchor(Reference ref) {
     final current = anchor.value;
@@ -331,6 +334,22 @@ class ReaderViewModel extends ChangeNotifier {
 
     notifyListeners();
     return true;
+  }
+
+  void _scheduleCurrentReferencePersist() {
+    if (_settings == null) return;
+    _scrollPersistTimer?.cancel();
+    _scrollPersistTimer = Timer(_scrollPersistDebounce, () {
+      _scrollPersistTimer = null;
+      unawaited(_persistCurrentReference());
+    });
+  }
+
+  void _flushCurrentReferencePersist() {
+    _scrollPersistTimer?.cancel();
+    _scrollPersistTimer = null;
+    if (_settings == null) return;
+    unawaited(_persistCurrentReference());
   }
 
   Future<void> _persistCurrentReference() {
@@ -380,6 +399,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _flushCurrentReferencePersist();
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;
