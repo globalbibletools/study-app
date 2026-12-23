@@ -2,11 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_dialog.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
-import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/home/appbar/drawer.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
-import 'package:gbt/ui/home/keypad/keypad_layer.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -59,7 +57,6 @@ class _HomeScreenState extends State<HomeScreen> {
               drawer: AppDrawer(
                 onSettingsClosed: manager.notifySettingsChanged,
               ),
-              bodyOverlays: _buildBodyOverlays(),
               settingsVersion: manager.settingsVersionNotifier,
               onReadingSessionButtonRectChanged: (rect) {
                 manager
@@ -76,12 +73,6 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               onReadingCheckboxGuideCompleted:
                   manager.appGuideManager.dismissReadingCheckboxGuide,
-              onKeypadReset: () {
-                if (manager.inputModeNotifier.value !=
-                    ReferenceInputMode.none) {
-                  manager.resetKeypad();
-                }
-              },
               routeObserver: widget.routeObserver,
             ),
             _buildGuideOverlay(),
@@ -89,10 +80,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       },
     );
-  }
-
-  List<Widget> _buildBodyOverlays() {
-    return [KeypadLayer(manager: manager)];
   }
 
   Widget _buildGuideOverlay() {

@@ -19,7 +19,6 @@ class ReaderView extends StatefulWidget {
     this.scrollingEnabled = true,
     this.onReadingCheckboxGuideRectChanged,
     this.onReadingCheckboxGuideCompleted,
-    this.onKeypadReset,
     this.routeObserver,
   }) : initialReference = null;
 
@@ -34,7 +33,6 @@ class ReaderView extends StatefulWidget {
       scrollingEnabled = true,
       onReadingCheckboxGuideRectChanged = null,
       onReadingCheckboxGuideCompleted = null,
-      onKeypadReset = null,
       routeObserver = null;
 
   final ReaderViewModel? reader;
@@ -46,7 +44,6 @@ class ReaderView extends StatefulWidget {
   final bool scrollingEnabled;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
   final VoidCallback? onReadingCheckboxGuideCompleted;
-  final VoidCallback? onKeypadReset;
   final RouteObserver<Route<dynamic>>? routeObserver;
   final Reference? initialReference;
 
@@ -105,7 +102,6 @@ class _ReaderViewState extends State<ReaderView> {
           Listener(
             onPointerDown: (_) {
               FocusManager.instance.primaryFocus?.unfocus();
-              widget.onKeypadReset?.call();
             },
             behavior: HitTestBehavior.translucent,
             child: ReaderBody(
