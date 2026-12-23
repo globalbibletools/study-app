@@ -64,120 +64,129 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: ValueListenableBuilder(
-          valueListenable: manager.rootNotifier,
-          builder: (context, root, child) {
-            if (root == null) return const SizedBox();
-            return Text(
-              root,
-              style: context.scriptureTypography.hebrewGreek.titleLarge,
-            );
-          },
-        ),
-        actions: [
-          Button.icon(
-            icon: Icons.table_rows_outlined,
-            text: l10n.parallelTranslations,
-            onPressed: () => showParallelTranslationsSheet(
-              context,
-              onChanged: () => manager.reloadParallelVerses(),
-            ),
+    return Column(
+      children: [
+        AppBar(
+          primary: false,
+          title: ValueListenableBuilder(
+            valueListenable: manager.rootNotifier,
+            builder: (context, root, child) {
+              if (root == null) return const SizedBox();
+              return Text(
+                root,
+                style: context.scriptureTypography.hebrewGreek.titleLarge,
+              );
+            },
           ),
-        ],
-      ),
-      body: Directionality(
-        textDirection: _textDirection,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: CupertinoSegmentedControl<SearchType>(
-                children: {
-                  SearchType.root: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Text(l10n.root),
-                  ),
-                  SearchType.exact: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Text(l10n.exact),
-                  ),
-                },
-                onValueChanged: (SearchType value) {
-                  setState(() {
-                    _searchType = value;
-                  });
-                  manager.search(widget.word, widget.strongsCode, value);
-                },
-                groupValue: _searchType,
-              ),
-            ),
-            Expanded(
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  manager.similarVersesNotifier,
-                  manager.parallelVersesRevisionNotifier,
-                ]),
-                builder: (context, child) {
-                  final verseList = manager.similarVersesNotifier.value;
-
-                  return NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      if (notification is ScrollStartNotification ||
-                          notification is ScrollUpdateNotification) {
-                        WordPopup.dismissActive();
-                      }
-                      return false;
-                    },
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      itemCount: verseList.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Center(
-                            child: Text(
-                              l10n.resultsCount(verseList.length),
-                              style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).textTheme.bodyLarge?.color?.withAlpha(178),
-                                fontSize: 20,
-                              ),
-                              // TODO: Support app language text direction after adding Arabic
-                              textDirection: TextDirection.ltr,
-                            ),
-                          );
-                        }
-                        final referenceIndex = index - 1;
-                        final reference = verseList[referenceIndex];
-                        final formattedReference = _formatReference(reference);
-                        return VerseListItem(
-                          key: ValueKey(reference),
-                          wordsFuture: manager.getVerseWords(reference),
-                          highlightPredicate: (word) =>
-                              manager.isWordHighlighted(
-                                word,
-                                widget.word,
-                                widget.strongsCode,
-                                _searchType,
-                              ),
-                          formattedReference: formattedReference,
-                          textDirection: _textDirection,
-                          onReferenceTapped: () => _openPreview(reference),
-                          parallelVerses: manager.getParallelVersesFor(
-                            reference,
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                },
+          actions: [
+            Button.icon(
+              icon: Icons.table_rows_outlined,
+              text: l10n.parallelTranslations,
+              onPressed: () => showParallelTranslationsSheet(
+                context,
+                onChanged: () => manager.reloadParallelVerses(),
               ),
             ),
           ],
         ),
-      ),
+        Expanded(
+          child: Directionality(
+            textDirection: _textDirection,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0),
+                  child: CupertinoSegmentedControl<SearchType>(
+                    children: {
+                      SearchType.root: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: Text(l10n.root),
+                      ),
+                      SearchType.exact: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: Text(l10n.exact),
+                      ),
+                    },
+                    onValueChanged: (SearchType value) {
+                      setState(() {
+                        _searchType = value;
+                      });
+                      manager.search(widget.word, widget.strongsCode, value);
+                    },
+                    groupValue: _searchType,
+                  ),
+                ),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([
+                      manager.similarVersesNotifier,
+                      manager.parallelVersesRevisionNotifier,
+                    ]),
+                    builder: (context, child) {
+                      final verseList = manager.similarVersesNotifier.value;
+
+                      return NotificationListener<ScrollNotification>(
+                        onNotification: (notification) {
+                          if (notification is ScrollStartNotification ||
+                              notification is ScrollUpdateNotification) {
+                            WordPopup.dismissActive();
+                          }
+                          return false;
+                        },
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          itemCount: verseList.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Center(
+                                child: Text(
+                                  l10n.resultsCount(verseList.length),
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.color
+                                        ?.withAlpha(178),
+                                    fontSize: 20,
+                                  ),
+                                  // TODO: Support app language text direction after adding Arabic
+                                  textDirection: TextDirection.ltr,
+                                ),
+                              );
+                            }
+                            final referenceIndex = index - 1;
+                            final reference = verseList[referenceIndex];
+                            final formattedReference = _formatReference(
+                              reference,
+                            );
+                            return VerseListItem(
+                              key: ValueKey(reference),
+                              wordsFuture: manager.getVerseWords(reference),
+                              highlightPredicate: (word) =>
+                                  manager.isWordHighlighted(
+                                    word,
+                                    widget.word,
+                                    widget.strongsCode,
+                                    _searchType,
+                                  ),
+                              formattedReference: formattedReference,
+                              textDirection: _textDirection,
+                              onReferenceTapped: () => _openPreview(reference),
+                              parallelVerses: manager.getParallelVersesFor(
+                                reference,
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

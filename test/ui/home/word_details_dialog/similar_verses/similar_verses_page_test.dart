@@ -230,7 +230,7 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('en')],
-      home: home,
+      home: Material(child: home),
     );
   }
 
@@ -303,9 +303,11 @@ void main() {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => SimilarVersesPage(
-                      word: testWord,
-                      strongsCode: testStrongsCode,
+                    builder: (_) => Material(
+                      child: SimilarVersesPage(
+                        word: testWord,
+                        strongsCode: testStrongsCode,
+                      ),
                     ),
                   ),
                 );

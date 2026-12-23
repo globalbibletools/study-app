@@ -182,6 +182,13 @@ void main() {
     expect(title.overflow, TextOverflow.ellipsis);
     expect(title.textDirection, TextDirection.rtl);
 
+    expect(
+      find.descendant(
+        of: find.byType(WordStudyView),
+        matching: find.byType(Scaffold),
+      ),
+      findsNothing,
+    );
     final sheetTheme = Theme.of(tester.element(find.byType(WordStudyView)));
     expect(sheetTheme.scaffoldBackgroundColor, Colors.transparent);
     expect(sheetTheme.appBarTheme.backgroundColor, Colors.transparent);
@@ -355,6 +362,13 @@ void main() {
 
     expect(find.byType(SimilarVersesPage), findsOneWidget);
     expect(find.byType(ModalBottomSheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SimilarVersesPage),
+        matching: find.byType(Scaffold),
+      ),
+      findsNothing,
+    );
     final similarTheme = Theme.of(
       tester.element(find.byType(SimilarVersesPage)),
     );

@@ -41,20 +41,24 @@ class _WordStudyViewState extends State<WordStudyView> {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, child) {
-        return Scaffold(
-          appBar: _buildAppBar(context),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 8,
-              children: [
-                if (viewModel.formattedGrammar.isNotEmpty) _buildGrammar(),
-                _buildGloss(),
-                _buildLexiconSection(context),
-              ],
+        return Column(
+          children: [
+            _buildAppBar(context),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (viewModel.formattedGrammar.isNotEmpty) _buildGrammar(),
+                    _buildGloss(),
+                    _buildLexiconSection(context),
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -62,6 +66,7 @@ class _WordStudyViewState extends State<WordStudyView> {
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
+      primary: false,
       centerTitle: true,
       leading: Button.icon(
         icon: Icons.arrow_back,

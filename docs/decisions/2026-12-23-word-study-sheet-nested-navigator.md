@@ -36,6 +36,10 @@ the whole app.
    owns the loaded word state under `lib/word_details/`.
    `ZoomWrapper` moves to the shared design components so the slice does not
    import from the home slice.
+5. **Sheet content does not use a `Scaffold`.** `ModalBottomSheet` provides the
+   `Material` surface, `SafeArea`, and a transparent scaffold and flat app-bar
+   theme. Nested sheet views lay out an app bar and body in a `Column`, matching
+   the reading plan panels, so they do not paint over the sheet background.
 
 # Implementation Notes
 
