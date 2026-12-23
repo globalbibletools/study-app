@@ -140,6 +140,21 @@ void main() {
         expect(settings.saveCalls, 0);
       },
     );
+
+    testWidgets('scroll reports schedule no persistence timer', (tester) async {
+      final reader = ReaderViewModel.ephemeral(initialReference: _verse);
+      addTearDown(reader.dispose);
+
+      reader.setActiveSource('panel');
+      const nextVerse = Reference(bookId: 1, chapter: 2, verse: 5);
+      reader.reportPosition(
+        'panel',
+        _positionFor(nextVerse),
+        display: nextVerse,
+      );
+
+      expect(reader.currentReference, nextVerse);
+    });
   });
 
   group('navigateTo', () {
@@ -292,17 +307,58 @@ void main() {
       expect(viewModel.anchor.value, originalAnchor);
     });
 
-    test('persists the display verse from scrolling', () {
+    testWidgets(
+      'updates live state immediately and persists after the debounce',
+      (tester) async {
+        viewModel.setActiveSource('panel');
+        viewModel.reportPosition(
+          'panel',
+          _positionFor(_verse),
+          display: _verse,
+        );
+
+        expect(viewModel.position, _positionFor(_verse));
+        expect(viewModel.displayReference, _verse);
+        expect(viewModel.currentReference, _verse);
+        expect(settings.saveCalls, 0);
+
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(settings.saveCalls, 0);
+
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(settings.currentReference, _verse);
+        expect(settings.saveCalls, 1);
+      },
+    );
+
+    testWidgets('coalesces scroll reports to the latest reference', (
+      tester,
+    ) async {
       viewModel.setActiveSource('panel');
       viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(settings.saveCalls, 0);
 
-      expect(settings.currentReference, _verse);
+      const nextVerse = Reference(bookId: 1, chapter: 2, verse: 5);
+      viewModel.reportPosition(
+        'panel',
+        _positionFor(nextVerse),
+        display: nextVerse,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(settings.saveCalls, 0);
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(settings.currentReference, nextVerse);
       expect(settings.saveCalls, 1);
     });
 
-    test('dedupes the same verse and persists when the verse changes', () {
+    testWidgets('dedupes the same verse and persists when the verse changes', (
+      tester,
+    ) async {
       viewModel.setActiveSource('panel');
       viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 400));
       expect(settings.saveCalls, 1);
 
       // A different scroll position in the same verse is still a new report,
@@ -312,6 +368,7 @@ void main() {
         _positionFor(_verse, t: 0.25),
         display: _verse,
       );
+      await tester.pump(const Duration(milliseconds: 400));
       expect(settings.saveCalls, 1);
 
       const nextVerse = Reference(bookId: 1, chapter: 2, verse: 5);
@@ -320,21 +377,137 @@ void main() {
         _positionFor(nextVerse),
         display: nextVerse,
       );
+      await tester.pump(const Duration(milliseconds: 400));
       expect(settings.currentReference, nextVerse);
       expect(settings.saveCalls, 2);
     });
 
-    test('keeps the anchor chapter-scoped while persisting verse reports', () {
-      viewModel.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 1));
-      viewModel.setActiveSource('panel');
+    testWidgets(
+      'keeps the anchor chapter-scoped while persisting verse reports',
+      (tester) async {
+        viewModel.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 1));
+        viewModel.setActiveSource('panel');
 
-      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+        viewModel.reportPosition(
+          'panel',
+          _positionFor(_verse),
+          display: _verse,
+        );
 
-      expect(
-        viewModel.anchor.value,
-        const Reference(bookId: 1, chapter: 2, verse: 1),
+        expect(
+          viewModel.anchor.value,
+          const Reference(bookId: 1, chapter: 2, verse: 1),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(settings.currentReference, _verse);
+      },
+    );
+
+    testWidgets('dispose cancels and flushes the pending persist', (
+      tester,
+    ) async {
+      final localSettings = FakeUserSettings();
+      final local = ReaderViewModel.root(
+        settings: localSettings,
+        session: _FakeReadingSessionViewModel(),
       );
+
+      local.setActiveSource('panel');
+      local.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(localSettings.saveCalls, 0);
+
+      local.dispose();
+      expect(localSettings.currentReference, _verse);
+      expect(localSettings.saveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(localSettings.saveCalls, 1);
+    });
+  });
+
+  group('pending scroll persist flush', () {
+    testWidgets('navigateTo cancels and flushes immediately', (tester) async {
+      viewModel.setActiveSource('panel');
+      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(settings.saveCalls, 0);
+
+      const target = Reference(bookId: 1, chapter: 3, verse: 1);
+      viewModel.navigateTo(target);
+      expect(settings.currentReference, target);
+      expect(settings.saveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(settings.currentReference, target);
+      expect(settings.saveCalls, 1);
+    });
+
+    testWidgets('seekTo cancels and flushes immediately', (tester) async {
+      viewModel.setActiveSource('panel');
+      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(settings.saveCalls, 0);
+
+      const target = Reference(bookId: 1, chapter: 2, verse: 7);
+      viewModel.seekTo(target);
+      expect(settings.currentReference, target);
+      expect(settings.saveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(settings.currentReference, target);
+      expect(settings.saveCalls, 1);
+    });
+
+    testWidgets('seekTo an already-current reference still flushes', (
+      tester,
+    ) async {
+      viewModel.setActiveSource('panel');
+      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(settings.saveCalls, 0);
+
+      viewModel.seekTo(_verse);
       expect(settings.currentReference, _verse);
+      expect(settings.saveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(settings.saveCalls, 1);
+    });
+
+    testWidgets('audio reference changes cancel and flush immediately', (
+      tester,
+    ) async {
+      viewModel.setActiveSource('panel');
+      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(settings.saveCalls, 0);
+
+      viewModel.clearActiveSource();
+      const target = Reference(bookId: 1, chapter: 2, verse: 8);
+      viewModel.audioPlayerViewModel.reference.value = target;
+      expect(settings.currentReference, target);
+      expect(settings.saveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(settings.currentReference, target);
+      expect(settings.saveCalls, 1);
+    });
+
+    testWidgets('persistCurrentChapter cancels and flushes immediately', (
+      tester,
+    ) async {
+      viewModel.setActiveSource('panel');
+      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(settings.saveCalls, 0);
+
+      await viewModel.persistCurrentChapter();
+      expect(settings.currentReference, _verse);
+      expect(settings.saveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(settings.saveCalls, 1);
     });
   });
 
