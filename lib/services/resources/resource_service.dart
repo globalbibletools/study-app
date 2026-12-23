@@ -1,5 +1,7 @@
 import 'package:gbt/services/logging/log.dart';
+
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/download/cancel_token.dart';

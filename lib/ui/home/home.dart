@@ -54,10 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             ReaderView.root(
               reader: manager.reader,
-              drawer: AppDrawer(
-                onSettingsClosed: manager.notifySettingsChanged,
-              ),
-              settingsVersion: manager.settingsVersionNotifier,
+              drawer: AppDrawer(),
               onReadingSessionButtonRectChanged: (rect) {
                 manager
                         .appGuideManager

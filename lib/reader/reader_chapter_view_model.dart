@@ -6,7 +6,6 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 
@@ -14,7 +13,6 @@ class ReaderChapterViewModel {
   late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   late final _glossService = getIt<GlossService>();
   late final _bibleService = getIt<BibleService>();
-  late final _settings = getIt<UserSettings>();
 
   final _hebrewGreekWordsNotifier = ValueNotifier<List<HebrewGreekWord>>([]);
   ValueListenable<List<HebrewGreekWord>> get hebrewGreekWords =>
@@ -27,16 +25,27 @@ class ReaderChapterViewModel {
       ResourceLanguageTextDirection.ltr;
   ResourceLanguageTextDirection get textDirection => _textDirection;
 
-  bool get bibleChanged =>
-      _settings.currentBible != _bibleService.currentBibleId;
-
   bool _disposed = false;
   int _chapterLoadToken = 0;
   bool _hebrewGreekLoading = false;
   bool _hebrewGreekLoaded = false;
   int _translationLoadToken = 0;
+  bool _translationRequested = false;
+  bool _translationInvalidated = false;
   bool _translationLoaded = false;
   String? _translationBibleId;
+
+  bool get translationNeedsReload =>
+      _translationRequested && _translationInvalidated;
+
+  bool invalidateTranslation({String? bibleId}) {
+    if (_disposed || !_translationRequested) return false;
+    if (bibleId != null && _translationBibleId != bibleId) return false;
+    _translationInvalidated = true;
+    _translationLoaded = false;
+    _translationLoadToken++;
+    return true;
+  }
 
   Future<void> loadHebrewGreek(int bookId, int chapter) async {
     if (_disposed || _hebrewGreekLoading || _hebrewGreekLoaded) return;
@@ -53,25 +62,26 @@ class ReaderChapterViewModel {
   Future<void> loadTranslation(
     int bookId,
     int chapter, {
+    required String bibleId,
     void Function(String bibleId)? onDatabaseMissing,
   }) async {
     if (_disposed) return;
-    final targetBibleId = _settings.currentBible;
-    if (_translationLoaded &&
-        !bibleChanged &&
-        _translationBibleId == targetBibleId) {
+    _translationRequested = true;
+    _translationInvalidated = false;
+    if (_translationLoaded && _translationBibleId == bibleId) {
       return;
     }
 
-    _translationBibleId = targetBibleId;
+    _translationBibleId = bibleId;
     final token = ++_translationLoadToken;
     var databaseMissing = false;
     final lines = await _bibleService.getChapter(
       bookId,
       chapter,
-      onDatabaseMissing: (bibleId) {
+      bibleId: bibleId,
+      onDatabaseMissing: (missingBibleId) {
         databaseMissing = true;
-        onDatabaseMissing?.call(bibleId);
+        onDatabaseMissing?.call(missingBibleId);
       },
     );
     if (_disposed || token != _translationLoadToken) return;

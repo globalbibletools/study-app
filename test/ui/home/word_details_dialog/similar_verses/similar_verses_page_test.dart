@@ -132,8 +132,6 @@ class FakeBibleService implements BibleService {
   ResourceLanguageTextDirection get currentTextDirection =>
       ResourceLanguageTextDirection.ltr;
   @override
-  String? get currentBibleId => 'test_bible';
-  @override
   void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
   @override
   void removeBibleResourceChangeListener(
@@ -145,6 +143,7 @@ class FakeBibleService implements BibleService {
   Future<List<UsfmLine>> getChapter(
     int bookId,
     int chapter, {
+    required String bibleId,
     void Function(String bibleId)? onDatabaseMissing,
   }) async => [];
   @override

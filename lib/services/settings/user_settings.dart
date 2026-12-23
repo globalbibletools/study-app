@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:gbt/common/reference.dart';
@@ -6,6 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'settings_migrations.dart';
 
 enum VerseLayout { paragraph, versePerLine }
+
+class SettingsChange {
+  const SettingsChange(this.key, this.value);
+
+  final String key;
+  final Object? value;
+
+  @override
+  String toString() => 'SettingsChange($key, $value)';
+}
 
 class UserSettings {
   late SharedPreferences _prefs;
@@ -27,7 +38,8 @@ class UserSettings {
   static const _glossLangKey = 'glossLang';
   static const _isHebrewSearchKey = 'isHebrewSearch';
   static const _useSystemKeyboardKey = 'useSystemKeyboard';
-  static const _currentBible = 'currentBible';
+  static const currentBibleKey = 'currentBible';
+  static const defaultCurrentBible = 'eng_bsb';
   static const _downloadLangKey = 'downloadLang';
   static const _verseLayout = "verseLayout";
   static const _hasSeenReadingCheckboxGuideKey = '_hasSeenReadingCheckboxGuide';
@@ -36,16 +48,46 @@ class UserSettings {
   static const _legacyDailyGoalKey = 'rsDailyGoal';
   static const _lastSeenChangelogVersionKey = 'lastSeenChangelogVersion';
 
+  final _changes = StreamController<SettingsChange>.broadcast();
+
+  Stream<SettingsChange> get changes => _changes.stream;
+
+  Future<void> _update<T>(
+    String key,
+    T Function() read,
+    Future<void> Function() write,
+  ) async {
+    final previous = read();
+    await write();
+    final next = read();
+    if (!_sameValue(previous, next)) {
+      _changes.add(SettingsChange(key, next));
+    }
+  }
+
+  static bool _sameValue(Object? a, Object? b) {
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
+
   String? get themeMode {
     return _prefs.getString(_themeModeKey);
   }
 
-  Future<void> setThemeMode(String? value) async {
-    if (value == null) {
-      await _prefs.remove(_themeModeKey);
-      return;
-    }
-    await _prefs.setString(_themeModeKey, value);
+  Future<void> setThemeMode(String? value) {
+    return _update(_themeModeKey, () => themeMode, () async {
+      if (value == null) {
+        await _prefs.remove(_themeModeKey);
+        return;
+      }
+      await _prefs.setString(_themeModeKey, value);
+    });
   }
 
   bool get hasSetLocale => _prefs.containsKey(_localeKey);
@@ -57,37 +99,55 @@ class UserSettings {
     return Reference(bookId: bookId, chapter: chapter, verse: verse);
   }
 
-  Future<void> setCurrentReference(Reference ref) async {
-    await _prefs.setInt(_currentBookIdKey, ref.bookId);
-    await _prefs.setInt(_currentChapterKey, ref.chapter);
-    await _prefs.setInt(_currentVerseKey, ref.verse);
+  Future<void> setCurrentReference(Reference ref) {
+    return _update(_currentChapterKey, () => currentReference, () async {
+      await _prefs.setInt(_currentBookIdKey, ref.bookId);
+      await _prefs.setInt(_currentChapterKey, ref.chapter);
+      await _prefs.setInt(_currentVerseKey, ref.verse);
+    });
   }
 
   double get baseFontSize => 20.0;
 
   double get hebrewFontScale => _prefs.getDouble(_hebrewFontScaleKey) ?? 1.0;
 
-  Future<void> setHebrewFontScale(double scale) async {
-    await _prefs.setDouble(_hebrewFontScaleKey, scale);
+  Future<void> setHebrewFontScale(double scale) {
+    return _update(
+      _hebrewFontScaleKey,
+      () => hebrewFontScale,
+      () => _prefs.setDouble(_hebrewFontScaleKey, scale),
+    );
   }
 
   double get greekFontScale => _prefs.getDouble(_greekFontScaleKey) ?? 1.0;
 
-  Future<void> setGreekFontScale(double scale) async {
-    await _prefs.setDouble(_greekFontScaleKey, scale);
+  Future<void> setGreekFontScale(double scale) {
+    return _update(
+      _greekFontScaleKey,
+      () => greekFontScale,
+      () => _prefs.setDouble(_greekFontScaleKey, scale),
+    );
   }
 
   double get bibleFontScale => _prefs.getDouble(_bibleFontScaleKey) ?? 1.0;
 
-  Future<void> setBibleFontScale(double scale) async {
-    await _prefs.setDouble(_bibleFontScaleKey, scale);
+  Future<void> setBibleFontScale(double scale) {
+    return _update(
+      _bibleFontScaleKey,
+      () => bibleFontScale,
+      () => _prefs.setDouble(_bibleFontScaleKey, scale),
+    );
   }
 
   double get wordDetailsFontScale =>
       _prefs.getDouble(_wordDetailsFontScaleKey) ?? 1.0;
 
-  Future<void> setWordDetailsFontScale(double scale) async {
-    await _prefs.setDouble(_wordDetailsFontScaleKey, scale);
+  Future<void> setWordDetailsFontScale(double scale) {
+    return _update(
+      _wordDetailsFontScaleKey,
+      () => wordDetailsFontScale,
+      () => _prefs.setDouble(_wordDetailsFontScaleKey, scale),
+    );
   }
 
   Locale get locale {
@@ -95,84 +155,120 @@ class UserSettings {
     return Locale(localeCode);
   }
 
-  Future<void> setLocale(String? localeCode) async {
-    if (localeCode == null) {
-      await _prefs.remove(_localeKey);
-    } else {
-      await _prefs.setString(_localeKey, localeCode);
-    }
+  Future<void> setLocale(String? localeCode) {
+    return _update(_localeKey, () => _prefs.getString(_localeKey), () async {
+      if (localeCode == null) {
+        await _prefs.remove(_localeKey);
+      } else {
+        await _prefs.setString(_localeKey, localeCode);
+      }
+    });
   }
 
   String get glossLang {
     return _prefs.getString(_glossLangKey) ?? 'eng';
   }
 
-  Future<void> setGlossLang(String code) async {
-    await _prefs.setString(_glossLangKey, code);
+  Future<void> setGlossLang(String code) {
+    return _update(
+      _glossLangKey,
+      () => glossLang,
+      () => _prefs.setString(_glossLangKey, code),
+    );
   }
 
   bool get isHebrewSearch {
     return _prefs.getBool(_isHebrewSearchKey) ?? true;
   }
 
-  Future<void> setIsHebrewSearch(bool value) async {
-    await _prefs.setBool(_isHebrewSearchKey, value);
+  Future<void> setIsHebrewSearch(bool value) {
+    return _update(
+      _isHebrewSearchKey,
+      () => isHebrewSearch,
+      () => _prefs.setBool(_isHebrewSearchKey, value),
+    );
   }
 
   bool get shouldUseSystemKeyboard {
     return _prefs.getBool(_useSystemKeyboardKey) ?? false;
   }
 
-  Future<void> setUseSystemKeyboard(bool value) async {
-    await _prefs.setBool(_useSystemKeyboardKey, value);
+  Future<void> setUseSystemKeyboard(bool value) {
+    return _update(
+      _useSystemKeyboardKey,
+      () => shouldUseSystemKeyboard,
+      () => _prefs.setBool(_useSystemKeyboardKey, value),
+    );
   }
 
   String get currentBible {
-    return _prefs.getString(_currentBible) ?? 'eng_bsb';
+    return _prefs.getString(currentBibleKey) ?? defaultCurrentBible;
   }
 
-  Future<void> setCurrentBible(String bibleId) async {
-    await _prefs.setString(_currentBible, bibleId);
+  Future<void> setCurrentBible(String bibleId) {
+    return _update(
+      currentBibleKey,
+      () => currentBible,
+      () => _prefs.setString(currentBibleKey, bibleId),
+    );
   }
 
-  Future<void> clearCurrentBible() async {
-    await _prefs.remove(_currentBible);
+  Future<void> clearCurrentBible() {
+    return _update(
+      currentBibleKey,
+      () => currentBible,
+      () => _prefs.remove(currentBibleKey),
+    );
   }
 
   String? get downloadLang {
     return _prefs.getString(_downloadLangKey);
   }
 
-  Future<void> setDownloadLang(String? code) async {
-    if (code == null) {
-      await _prefs.remove(_downloadLangKey);
-    } else {
-      await _prefs.setString(_downloadLangKey, code);
-    }
+  Future<void> setDownloadLang(String? code) {
+    return _update(_downloadLangKey, () => downloadLang, () async {
+      if (code == null) {
+        await _prefs.remove(_downloadLangKey);
+      } else {
+        await _prefs.setString(_downloadLangKey, code);
+      }
+    });
   }
 
   VerseLayout get verseLayout {
     return VerseLayout.values[_prefs.getInt(_verseLayout) ?? 0];
   }
 
-  Future<void> setVerseLayout(VerseLayout value) async {
-    await _prefs.setInt(_verseLayout, value.index);
+  Future<void> setVerseLayout(VerseLayout value) {
+    return _update(
+      _verseLayout,
+      () => verseLayout,
+      () => _prefs.setInt(_verseLayout, value.index),
+    );
   }
 
   bool get hasSeenReadingCheckboxGuide {
     return _prefs.getBool(_hasSeenReadingCheckboxGuideKey) ?? false;
   }
 
-  Future<void> setHasSeenReadingCheckboxGuide(bool value) async {
-    await _prefs.setBool(_hasSeenReadingCheckboxGuideKey, value);
+  Future<void> setHasSeenReadingCheckboxGuide(bool value) {
+    return _update(
+      _hasSeenReadingCheckboxGuideKey,
+      () => hasSeenReadingCheckboxGuide,
+      () => _prefs.setBool(_hasSeenReadingCheckboxGuideKey, value),
+    );
   }
 
   bool get hasSeenReadingSessionGuide {
     return _prefs.getBool(_hasSeenReadingSessionGuideKey) ?? false;
   }
 
-  Future<void> setHasSeenReadingSessionGuide(bool value) async {
-    await _prefs.setBool(_hasSeenReadingSessionGuideKey, value);
+  Future<void> setHasSeenReadingSessionGuide(bool value) {
+    return _update(
+      _hasSeenReadingSessionGuideKey,
+      () => hasSeenReadingSessionGuide,
+      () => _prefs.setBool(_hasSeenReadingSessionGuideKey, value),
+    );
   }
 
   /// The daily goal stored by the pre-reading-plan reading session settings.
@@ -181,23 +277,35 @@ class UserSettings {
     return _prefs.getString(_legacyDailyGoalKey);
   }
 
-  Future<void> clearLegacyDailyGoal() async {
-    await _prefs.remove(_legacyDailyGoalKey);
+  Future<void> clearLegacyDailyGoal() {
+    return _update(
+      _legacyDailyGoalKey,
+      () => legacyDailyGoal,
+      () => _prefs.remove(_legacyDailyGoalKey),
+    );
   }
 
   String? get lastSeenChangelogVersion {
     return _prefs.getString(_lastSeenChangelogVersionKey);
   }
 
-  Future<void> setLastSeenChangelogVersion(String value) async {
-    await _prefs.setString(_lastSeenChangelogVersionKey, value);
+  Future<void> setLastSeenChangelogVersion(String value) {
+    return _update(
+      _lastSeenChangelogVersionKey,
+      () => lastSeenChangelogVersion,
+      () => _prefs.setString(_lastSeenChangelogVersionKey, value),
+    );
   }
 
   List<String> get occurrenceParallelBibles {
     return _prefs.getStringList(_occurrenceParallelBiblesKey) ?? const [];
   }
 
-  Future<void> setOccurrenceParallelBibles(List<String> bibles) async {
-    await _prefs.setStringList(_occurrenceParallelBiblesKey, bibles);
+  Future<void> setOccurrenceParallelBibles(List<String> bibles) {
+    return _update(
+      _occurrenceParallelBiblesKey,
+      () => occurrenceParallelBibles,
+      () => _prefs.setStringList(_occurrenceParallelBiblesKey, bibles),
+    );
   }
 }

@@ -3,16 +3,14 @@ import 'package:scripture/scripture.dart';
 import 'package:gbt/services/bible/bible_database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
 
 typedef BibleResourceChangeListener = void Function(String bibleId);
 
 class BibleService {
-  final _settings = getIt<UserSettings>();
   final _resourceService = getIt<ResourceService>();
 
   BibleDatabase? _db;
-  String? currentBibleId;
+  String? _openBibleId;
   ResourceLanguage? _currentLanguage;
 
   ResourceLanguageTextDirection get currentTextDirection =>
@@ -36,8 +34,7 @@ class BibleService {
   }
 
   void _onBibleResourceChanged(ResourceType type, String id) {
-    // Only the currently-open bible's cache can be stale.
-    if (currentBibleId == null || id != currentBibleId) return;
+    if (_openBibleId == null || id != _openBibleId) return;
 
     _close();
 
@@ -57,12 +54,10 @@ class BibleService {
   Future<List<UsfmLine>> getChapter(
     int bookId,
     int chapter, {
+    required String bibleId,
     void Function(String bibleId)? onDatabaseMissing,
   }) async {
-    final bibleId = _settings.currentBible;
-
-    // Ensure the active database matches the current bible.
-    if (currentBibleId != bibleId) {
+    if (_openBibleId != bibleId) {
       try {
         await _openForBible(bibleId);
       } on ResourceMissingException {
@@ -87,14 +82,14 @@ class BibleService {
     await _close();
 
     _db = await BibleDatabase.open(path);
-    currentBibleId = bibleId;
+    _openBibleId = bibleId;
     _currentLanguage = language;
   }
 
   Future<void> _close() async {
     final db = _db;
     _db = null;
-    currentBibleId = null;
+    _openBibleId = null;
     _currentLanguage = null;
     if (db != null) {
       await db.close();

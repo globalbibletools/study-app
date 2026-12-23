@@ -6,6 +6,7 @@ import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
 enum AnchorEnd { start, end }
@@ -87,10 +88,14 @@ class ReaderViewModel extends ChangeNotifier {
     required Reference initialReference,
   }) : _settings = settings,
        _session = session,
+       _currentBible =
+           settings?.currentBible ?? getIt<UserSettings>().currentBible,
        audioPlayerViewModel = AudioPlayerViewModel(),
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
+
+    _settingsSubscription = settings?.changes.listen(_onSettingsChanged);
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -108,12 +113,38 @@ class ReaderViewModel extends ChangeNotifier {
 
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
+  StreamSubscription<SettingsChange>? _settingsSubscription;
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
 
   ReadingSessionViewModel? get session => _session;
 
   final ValueNotifier<Reference> anchor;
+
+  String _currentBible;
+  String get currentBible => _currentBible;
+
+  void _onSettingsChanged(SettingsChange change) {
+    if (change.key != UserSettings.currentBibleKey) return;
+    final bibleId = change.value;
+    if (bibleId is! String || bibleId == _currentBible) return;
+    _currentBible = bibleId;
+    for (final viewModel in _chapterViewModels.values) {
+      viewModel.invalidateTranslation();
+    }
+    notifyListeners();
+  }
+
+  void reloadChaptersForBible(String bibleId) {
+    if (bibleId != _currentBible) return;
+    var invalidated = false;
+    for (final viewModel in _chapterViewModels.values) {
+      if (viewModel.invalidateTranslation(bibleId: bibleId)) {
+        invalidated = true;
+      }
+    }
+    if (invalidated) notifyListeners();
+  }
 
   final Map<(int, int), ReaderChapterViewModel> _chapterViewModels = {};
 
@@ -400,6 +431,8 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
+    _settingsSubscription?.cancel();
+    _settingsSubscription = null;
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;

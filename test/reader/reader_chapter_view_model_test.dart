@@ -35,15 +35,12 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
 }
 
 class _FakeBibleService implements BibleService {
-  _FakeBibleService({required this.bibleId, required this.linesByChapter});
+  _FakeBibleService({required this.linesByChapter});
 
-  final String bibleId;
   final Map<(int, int), List<UsfmLine>> linesByChapter;
   final loadCounts = <(int, int), int>{};
+  final requestedBibleIds = <String>[];
   bool missing = false;
-
-  @override
-  String? get currentBibleId => bibleId;
 
   @override
   ResourceLanguageTextDirection get currentTextDirection =>
@@ -64,10 +61,12 @@ class _FakeBibleService implements BibleService {
   Future<List<UsfmLine>> getChapter(
     int bookId,
     int chapter, {
+    required String bibleId,
     void Function(String bibleId)? onDatabaseMissing,
   }) async {
     final key = (bookId, chapter);
     loadCounts[key] = (loadCounts[key] ?? 0) + 1;
+    requestedBibleIds.add(bibleId);
     if (missing) {
       onDatabaseMissing?.call(bibleId);
       return [];
@@ -126,10 +125,7 @@ void main() {
     await settings.setCurrentBible('test_bible');
 
     hebrewGreekDb = _FakeHebrewGreekDatabase({(1, 2): _words(2, verse: 1)});
-    bibleService = _FakeBibleService(
-      bibleId: 'test_bible',
-      linesByChapter: {(1, 2): _lines()},
-    );
+    bibleService = _FakeBibleService(linesByChapter: {(1, 2): _lines()});
 
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
@@ -173,12 +169,46 @@ void main() {
       final viewModel = ReaderChapterViewModel();
       addTearDown(viewModel.dispose);
 
-      await viewModel.loadTranslation(1, 2);
-      await viewModel.loadTranslation(1, 2);
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
 
       expect(bibleService.loadCounts[(1, 2)], 1);
       expect(viewModel.translation.value, hasLength(1));
-      expect(viewModel.bibleChanged, isFalse);
+      expect(bibleService.requestedBibleIds, ['test_bible']);
+    });
+
+    test('reloads when a different bible id is requested', () async {
+      final viewModel = ReaderChapterViewModel();
+      addTearDown(viewModel.dispose);
+
+      await viewModel.loadTranslation(1, 2, bibleId: 'first_bible');
+      await viewModel.loadTranslation(1, 2, bibleId: 'second_bible');
+
+      expect(bibleService.loadCounts[(1, 2)], 2);
+      expect(bibleService.requestedBibleIds, ['first_bible', 'second_bible']);
+    });
+
+    test('invalidation forces a reload for the same bible id', () async {
+      final viewModel = ReaderChapterViewModel();
+      addTearDown(viewModel.dispose);
+
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+      expect(bibleService.loadCounts[(1, 2)], 1);
+
+      expect(viewModel.invalidateTranslation(bibleId: 'test_bible'), isTrue);
+      expect(viewModel.translationNeedsReload, isTrue);
+
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+      expect(bibleService.loadCounts[(1, 2)], 2);
+      expect(viewModel.translationNeedsReload, isFalse);
+    });
+
+    test('invalidation ignores chapters that never requested translation', () {
+      final viewModel = ReaderChapterViewModel();
+      addTearDown(viewModel.dispose);
+
+      expect(viewModel.invalidateTranslation(), isFalse);
+      expect(viewModel.translationNeedsReload, isFalse);
     });
 
     test('retries after a missing database is resolved', () async {
@@ -190,13 +220,14 @@ void main() {
       await viewModel.loadTranslation(
         1,
         2,
+        bibleId: 'test_bible',
         onDatabaseMissing: (_) => missingCalls++,
       );
       expect(missingCalls, 1);
       expect(viewModel.translation.value, isEmpty);
 
       bibleService.missing = false;
-      await viewModel.loadTranslation(1, 2);
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
 
       expect(bibleService.loadCounts[(1, 2)], 2);
       expect(viewModel.translation.value, hasLength(1));

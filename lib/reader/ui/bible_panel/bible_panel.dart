@@ -14,7 +14,6 @@ class BiblePanel extends StatefulWidget {
     required this.chapter,
     required this.reader,
     required this.settings,
-    required this.settingsVersion,
     this.scrollingEnabled = true,
   });
 
@@ -22,7 +21,6 @@ class BiblePanel extends StatefulWidget {
   final int chapter;
   final ReaderViewModel reader;
   final ReaderSettingsViewModel settings;
-  final int settingsVersion;
   final bool scrollingEnabled;
 
   @override
@@ -30,21 +28,6 @@ class BiblePanel extends StatefulWidget {
 }
 
 class BiblePanelState extends State<BiblePanel> {
-  /// Re-reads the font scale from persisted settings into the notifier.
-  void refreshFromSettings() {
-    widget.settings.refreshFromSettings();
-  }
-
-  @override
-  void didUpdateWidget(covariant BiblePanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    // Check if settings version changed
-    if (widget.settingsVersion != oldWidget.settingsVersion) {
-      refreshFromSettings();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<VerseLayout>(
@@ -73,7 +56,6 @@ class BiblePanelState extends State<BiblePanel> {
                         chapter: ch,
                         fontSize: fontSize,
                         verseLayout: verseLayout,
-                        settingsVersion: widget.settingsVersion,
                         reader: widget.reader,
                         readerChapterViewModel: widget.reader.chapterViewModel(
                           bId,

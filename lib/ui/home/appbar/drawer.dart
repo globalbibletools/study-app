@@ -9,9 +9,8 @@ import 'package:gbt/ui/search/search.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
 
 class AppDrawer extends StatelessWidget {
-  AppDrawer({super.key, required this.onSettingsClosed});
+  AppDrawer({super.key});
 
-  final VoidCallback onSettingsClosed;
   final _resourceService = getIt<ResourceService>();
 
   @override
@@ -44,7 +43,6 @@ class AppDrawer extends StatelessWidget {
                   context,
                   MaterialPageRoute(builder: (context) => const SettingsPage()),
                 );
-                onSettingsClosed();
               },
             ),
             ListTile(
