@@ -4,12 +4,13 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 
 class ReaderView extends StatefulWidget {
   const ReaderView.root({
     super.key,
-    required this.reader,
     this.drawer,
     this.onReadingSessionButtonRectChanged,
     this.showReadingCheckboxGuide = false,
@@ -21,7 +22,6 @@ class ReaderView extends StatefulWidget {
 
   const ReaderView.preview({super.key, required Reference reference})
     : initialReference = reference,
-      reader = null,
       drawer = null,
       onReadingSessionButtonRectChanged = null,
       showReadingCheckboxGuide = false,
@@ -30,7 +30,6 @@ class ReaderView extends StatefulWidget {
       onReadingCheckboxGuideCompleted = null,
       routeObserver = null;
 
-  final ReaderViewModel? reader;
   final Widget? drawer;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool showReadingCheckboxGuide;
@@ -46,11 +45,11 @@ class ReaderView extends StatefulWidget {
 
 class _ReaderViewState extends State<ReaderView> {
   final _settings = getIt<ReaderSettingsViewModel>();
-  ReaderViewModel? _ephemeralReader;
+  final _userSettings = getIt<UserSettings>();
+  final _readingSession = getIt<ReadingSessionViewModel>();
+  late final ReaderViewModel _reader;
 
   bool get _isPreview => widget.initialReference != null;
-
-  ReaderViewModel get _reader => _ephemeralReader ?? widget.reader!;
 
   @override
   void initState() {
@@ -60,13 +59,18 @@ class _ReaderViewState extends State<ReaderView> {
         initialReference: widget.initialReference!,
       );
       reader.flashVerse(widget.initialReference!);
-      _ephemeralReader = reader;
+      _reader = reader;
+    } else {
+      _reader = ReaderViewModel.root(
+        settings: _userSettings,
+        session: _readingSession,
+      );
     }
   }
 
   @override
   void dispose() {
-    _ephemeralReader?.dispose();
+    _reader.dispose();
     super.dispose();
   }
 
@@ -82,10 +86,9 @@ class _ReaderViewState extends State<ReaderView> {
       );
     }
 
-    final reader = widget.reader!;
     return Scaffold(
       appBar: ReaderAppBar.root(
-        reader: reader,
+        reader: _reader,
         onReadingSessionButtonRectChanged:
             widget.onReadingSessionButtonRectChanged,
       ),
@@ -96,7 +99,7 @@ class _ReaderViewState extends State<ReaderView> {
         },
         behavior: HitTestBehavior.translucent,
         child: ReaderBody(
-          reader: reader,
+          reader: _reader,
           settings: _settings,
           routeObserver: widget.routeObserver,
           showReadingCheckboxGuide: widget.showReadingCheckboxGuide,

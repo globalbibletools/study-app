@@ -5,7 +5,6 @@ import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/ui/home/appbar/drawer.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
-import 'package:gbt/services/service_locator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'home_manager.dart';
@@ -20,7 +19,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final manager = getIt<HomeManager>();
+  final manager = HomeManager();
   final _guideOverlayKey = GlobalKey();
 
   @override
@@ -53,7 +52,6 @@ class _HomeScreenState extends State<HomeScreen> {
           key: _guideOverlayKey,
           children: [
             ReaderView.root(
-              reader: manager.reader,
               drawer: AppDrawer(),
               onReadingSessionButtonRectChanged: (rect) {
                 manager

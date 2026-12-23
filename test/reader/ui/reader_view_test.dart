@@ -10,16 +10,18 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
+import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
 import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
+import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
-import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,7 +45,66 @@ class _FakeResourceService extends Fake implements ResourceService {
       ValueNotifier(const OutdatedResourceCounts());
 }
 
-class _FakeHomeManager extends Fake implements HomeManager {}
+class _FakeReadingSessionViewModel extends ChangeNotifier
+    implements ReadingSessionViewModel {
+  bool disposed = false;
+  void Function(Reference)? navigationTarget;
+
+  @override
+  bool get hasActiveSession => false;
+
+  @override
+  bool get hudVisible => false;
+
+  @override
+  SessionRuntime? get sessionRuntime => null;
+
+  @override
+  ReadingPlanConfig? get planConfig => null;
+
+  @override
+  ReadingSessionChapterViewModel? chapterViewModel(int bookId, int chapter) =>
+      null;
+
+  @override
+  void attachNavigationTarget(void Function(Reference)? navigateTo) {
+    navigationTarget = navigateTo;
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+    super.dispose();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBibleService extends Fake implements BibleService {
+  final listeners = <BibleResourceChangeListener>[];
+  int addListenerCalls = 0;
+  int removeListenerCalls = 0;
+
+  @override
+  ResourceLanguageTextDirection get currentTextDirection =>
+      ResourceLanguageTextDirection.ltr;
+
+  @override
+  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {
+    addListenerCalls++;
+    listeners.add(listener);
+  }
+
+  @override
+  void removeBibleResourceChangeListener(BibleResourceChangeListener listener) {
+    removeListenerCalls++;
+    listeners.remove(listener);
+  }
+
+  @override
+  Future<bool> bibleExists(String bibleId) async => true;
+}
 
 Widget _wrap(Widget child) {
   return MaterialApp(
@@ -69,7 +130,10 @@ void main() {
     getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
     getIt.registerSingleton<ResourceService>(_FakeResourceService());
-    getIt.registerSingleton<HomeManager>(_FakeHomeManager());
+    getIt.registerSingleton<ReadingSessionViewModel>(
+      _FakeReadingSessionViewModel(),
+    );
+    getIt.registerSingleton<BibleService>(_FakeBibleService());
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -166,6 +230,37 @@ void main() {
 
     expect(find.text('Genesis 1:1'), findsOneWidget);
     expect(find.text('John 3:16'), findsNothing);
+  });
+
+  testWidgets('root view owns and disposes its reader and listener', (
+    tester,
+  ) async {
+    final session =
+        getIt<ReadingSessionViewModel>() as _FakeReadingSessionViewModel;
+    final bibleService = getIt<BibleService>() as _FakeBibleService;
+
+    await tester.pumpWidget(_wrap(const ReaderView.root()));
+    await tester.pump();
+
+    expect(bibleService.addListenerCalls, 1);
+    expect(bibleService.listeners, hasLength(1));
+    expect(session.navigationTarget, isNotNull);
+
+    final body = tester.widget<ReaderBody>(find.byType(ReaderBody));
+    expect(body.reader.session, same(session));
+    expect(
+      body.reader.currentReference,
+      const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    expect(bibleService.removeListenerCalls, 1);
+    expect(bibleService.listeners, isEmpty);
+    expect(session.navigationTarget, isNull);
+    expect(session.disposed, isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
