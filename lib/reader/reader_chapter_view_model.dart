@@ -21,6 +21,10 @@ class ReaderChapterViewModel {
   final _translationNotifier = ValueNotifier<List<UsfmLine>?>(null);
   ValueListenable<List<UsfmLine>?> get translation => _translationNotifier;
 
+  final _translationUnavailableNotifier = ValueNotifier<bool>(false);
+  ValueListenable<bool> get translationUnavailable =>
+      _translationUnavailableNotifier;
+
   ResourceLanguageTextDirection _textDirection =
       ResourceLanguageTextDirection.ltr;
   ResourceLanguageTextDirection get textDirection => _textDirection;
@@ -63,7 +67,6 @@ class ReaderChapterViewModel {
     int bookId,
     int chapter, {
     required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
   }) async {
     if (_disposed) return;
     _translationRequested = true;
@@ -74,30 +77,22 @@ class ReaderChapterViewModel {
 
     _translationBibleId = bibleId;
     final token = ++_translationLoadToken;
-    var databaseMissing = false;
+    _translationUnavailableNotifier.value = false;
     final lines = await _bibleService.getChapter(
       bookId,
       chapter,
       bibleId: bibleId,
-      onDatabaseMissing: (missingBibleId) {
-        databaseMissing = true;
-        onDatabaseMissing?.call(missingBibleId);
-      },
     );
     if (_disposed || token != _translationLoadToken) return;
     _translationNotifier.value = lines;
     _textDirection = _bibleService.currentTextDirection;
-    _translationLoaded = !databaseMissing;
+    final unavailable = lines.isEmpty;
+    _translationUnavailableNotifier.value = unavailable;
+    _translationLoaded = !unavailable;
   }
 
-  Future<WordPopup?> getPopupTextForId(
-    String wordId,
-    void Function(String)? onGlossDownloadNeeded,
-  ) async {
-    final gloss = await _glossService.glossForId(
-      wordId: wordId,
-      onDatabaseMissing: onGlossDownloadNeeded,
-    );
+  Future<WordPopup?> getPopupTextForId(String wordId) async {
+    final gloss = await _glossService.glossForId(wordId: wordId);
     if (gloss == null || gloss.gloss.isEmpty) return null;
     return WordPopup(
       text: gloss.gloss,
@@ -133,5 +128,6 @@ class ReaderChapterViewModel {
     _translationLoadToken++;
     _hebrewGreekWordsNotifier.dispose();
     _translationNotifier.dispose();
+    _translationUnavailableNotifier.dispose();
   }
 }

@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/ui/settings/section_gloss_language.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,18 +26,15 @@ class _RecordingSettings extends UserSettings {
 }
 
 class _FakeResourceService implements ResourceService {
-  _FakeResourceService({
-    required this.resources,
-    Set<String>? available,
-    Set<String>? failing,
-  }) : available = available ?? {},
-       failing = failing ?? {};
+  _FakeResourceService({required this.resources, Set<String>? available})
+    : available = available ?? {};
 
   final List<Resource> resources;
   Set<String> available;
-  Set<String> failing;
-  final List<String> downloads = [];
-  Completer<void>? downloadGate;
+  Object? acquireError;
+  Completer<void>? acquireGate;
+  final List<String> acquisitions = [];
+  final List<bool> respectDeclineCacheCalls = [];
 
   @override
   Future<List<Resource>> getResourcesByType(
@@ -56,18 +51,18 @@ class _FakeResourceService implements ResourceService {
   }
 
   @override
-  Future<void> downloadResource(
-    ResourceType resourceType,
+  Future<void> acquireResource(
+    ResourceType type,
     String id, {
-    ValueChanged<double>? onProgress,
-    required CancelToken cancelToken,
+    bool respectDeclineCache = true,
   }) async {
-    downloads.add(id);
-    if (downloadGate != null) await downloadGate!.future;
-    if (failing.contains('${resourceType.name}:$id')) {
-      throw Exception('download failed');
-    }
-    available.add('${resourceType.name}:$id');
+    final key = '${type.name}:$id';
+    acquisitions.add(key);
+    respectDeclineCacheCalls.add(respectDeclineCache);
+    if (available.contains(key)) return;
+    if (acquireGate != null) await acquireGate!.future;
+    if (acquireError != null) throw acquireError!;
+    available.add(key);
   }
 
   @override
@@ -117,7 +112,6 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    ResourceDownloadPromptDialog.resetDeclineTracking();
     settings = _RecordingSettings('eng');
     resourceService = _FakeResourceService(resources: resources);
     messenger = _RecordingMessenger();
@@ -127,7 +121,6 @@ void main() {
   });
 
   tearDown(() async {
-    ResourceDownloadPromptDialog.resetDeclineTracking();
     await getIt.reset();
   });
 
@@ -141,57 +134,54 @@ void main() {
 
     expect(settings.glossWrites, ['spa']);
     expect(settings.glossLang, 'spa');
+    expect(resourceService.respectDeclineCacheCalls, [true]);
   });
 
-  testWidgets('cancelling the download leaves the previous gloss language', (
+  testWidgets('declining the download leaves the previous gloss language', (
     tester,
   ) async {
+    resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+      ResourceType.gloss,
+      'spa',
+    );
+
     await _pumpSection(tester);
     await _selectGloss(tester, 'Spanish');
 
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    await tester.tap(find.text(l10n.cancel));
-    await tester.pumpAndSettle();
-
     expect(settings.glossWrites, isEmpty);
     expect(settings.glossLang, 'eng');
+    expect(messenger.errors, isEmpty);
   });
 
   testWidgets('download failure leaves the previous gloss language', (
     tester,
   ) async {
-    resourceService.failing = {'gloss:spa'};
+    resourceService.acquireError = const ResourceAcquisitionFailedException(
+      ResourceType.gloss,
+      'spa',
+    );
 
     await _pumpSection(tester);
     await _selectGloss(tester, 'Spanish');
 
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    await tester.tap(find.text(l10n.download));
-    await tester.pumpAndSettle();
-
-    expect(messenger.errors, hasLength(1));
     expect(settings.glossWrites, isEmpty);
     expect(settings.glossLang, 'eng');
+    expect(messenger.errors, isEmpty);
   });
 
   testWidgets('does not write the setting while the download is in progress', (
     tester,
   ) async {
-    resourceService.downloadGate = Completer<void>();
+    resourceService.acquireGate = Completer<void>();
 
     await _pumpSection(tester);
     await _selectGloss(tester, 'Spanish');
 
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    await tester.tap(find.text(l10n.download));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(resourceService.downloads, ['spa']);
+    expect(resourceService.acquisitions, ['gloss:spa']);
     expect(settings.glossWrites, isEmpty);
     expect(settings.glossLang, 'eng');
 
-    resourceService.downloadGate!.complete();
+    resourceService.acquireGate!.complete();
     await tester.pumpAndSettle();
 
     expect(settings.glossWrites, ['spa']);

@@ -10,10 +10,8 @@ import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 
 class BibleChapter extends StatefulWidget {
@@ -49,6 +47,9 @@ class _BibleChapterState extends State<BibleChapter> {
   void initState() {
     super.initState();
     widget.reader.addListener(_onReaderChanged);
+    widget.readerChapterViewModel.translationUnavailable.addListener(
+      _onTranslationUnavailableChanged,
+    );
     _loadChapterData();
   }
 
@@ -58,6 +59,14 @@ class _BibleChapterState extends State<BibleChapter> {
     if (widget.reader != oldWidget.reader) {
       oldWidget.reader.removeListener(_onReaderChanged);
       widget.reader.addListener(_onReaderChanged);
+    }
+    if (widget.readerChapterViewModel != oldWidget.readerChapterViewModel) {
+      oldWidget.readerChapterViewModel.translationUnavailable.removeListener(
+        _onTranslationUnavailableChanged,
+      );
+      widget.readerChapterViewModel.translationUnavailable.addListener(
+        _onTranslationUnavailableChanged,
+      );
     }
     if (widget.bookId != oldWidget.bookId ||
         widget.chapter != oldWidget.chapter ||
@@ -83,33 +92,23 @@ class _BibleChapterState extends State<BibleChapter> {
       widget.bookId,
       widget.chapter,
       bibleId: widget.reader.currentBible,
-      onDatabaseMissing: _handleMissingBible,
     );
+  }
+
+  void _onTranslationUnavailableChanged() {
+    if (!mounted) return;
+    if (widget.readerChapterViewModel.translationUnavailable.value) {
+      widget.reader.closeBiblePanel();
+    }
   }
 
   @override
   void dispose() {
     widget.reader.removeListener(_onReaderChanged);
-    super.dispose();
-  }
-
-  Future<void> _handleMissingBible(String bibleId) async {
-    final success = await ResourceUIHelper().ensureResource(
-      context,
-      ResourceType.bible,
-      bibleId,
+    widget.readerChapterViewModel.translationUnavailable.removeListener(
+      _onTranslationUnavailableChanged,
     );
-
-    if (!mounted) return;
-
-    if (success) {
-      // Retry the chapter load now that the bible is downloaded.
-      _loadChapterData();
-    } else {
-      // The user declined the download, or it failed / was cancelled.
-      // Close the panel instead of leaving it stuck in a loading state.
-      widget.reader.closeBiblePanel();
-    }
+    super.dispose();
   }
 
   void _publishGeometry(ChapterGeometry? geometry) {

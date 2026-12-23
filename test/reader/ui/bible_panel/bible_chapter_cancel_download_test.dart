@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
@@ -7,77 +9,42 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
 import '../../../fixtures/fake_messenger_view_model.dart';
 
-class _FakeBibleService implements BibleService {
-  int chapterLoads = 0;
-
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
-
-  @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
-
-  @override
-  Future<bool> bibleExists(String bibleId) async => true;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
-  }) async {
-    chapterLoads++;
-    onDatabaseMissing?.call('test_bible');
-    return [
-      UsfmLine(
-        bookChapterVerse: 1001001,
-        text: 'In the beginning God created the heavens and the earth.',
-        format: ParagraphFormat.p,
-      ),
-    ];
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _FakeResourceService implements ResourceService {
-  bool downloadStarted = false;
+  bool available = false;
+  int acquireCalls = 0;
+  Completer<void>? acquireGate;
+  Object? acquireError;
 
   @override
-  Future<bool> resourceExists(ResourceType resourceType, String id) async {
-    return false;
+  Future<bool> resourceExists(ResourceType type, String id) async => available;
+
+  @override
+  Future<String> getResourceLocalPath(ResourceType type, String id) async {
+    if (!available) throw ResourceMissingException(type, id);
+    return '/mock/$id.db';
   }
 
   @override
-  Future<void> downloadResource(
-    ResourceType resourceType,
+  Future<void> acquireResource(
+    ResourceType type,
     String id, {
-    ValueChanged<double>? onProgress,
-    required CancelToken cancelToken,
+    bool respectDeclineCache = true,
   }) async {
-    downloadStarted = true;
-    await Future<void>.delayed(const Duration(seconds: 1));
+    acquireCalls++;
+    if (acquireGate != null) await acquireGate!.future;
+    if (acquireError != null) throw acquireError!;
+    available = true;
   }
 
   @override
@@ -99,7 +66,6 @@ class _FakeResourceService implements ResourceService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late _FakeBibleService bibleService;
   late _FakeResourceService resourceService;
   late FakeMessengerViewModel messenger;
 
@@ -109,13 +75,12 @@ void main() {
 
     final settings = UserSettings();
     await settings.init();
-    bibleService = _FakeBibleService();
     resourceService = _FakeResourceService();
     messenger = FakeMessengerViewModel();
 
     getIt.registerSingleton<UserSettings>(settings);
-    getIt.registerSingleton<BibleService>(bibleService);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<BibleService>(BibleService());
     getIt.registerSingleton<MessengerViewModel>(messenger);
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),
@@ -127,9 +92,13 @@ void main() {
     await getIt.reset();
   });
 
-  testWidgets('cancelling an in-progress download closes the bible panel', (
-    tester,
-  ) async {
+  testWidgets('a declined acquisition closes the bible panel', (tester) async {
+    resourceService.acquireGate = Completer<void>();
+    resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+      ResourceType.bible,
+      'eng_bsb',
+    );
+
     final reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
@@ -152,23 +121,17 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
 
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    await tester.tap(find.widgetWithText(FilledButton, l10n.download));
-    await tester.pumpAndSettle();
+    expect(resourceService.acquireCalls, 1);
+    expect(reader.isSinglePanel, isFalse);
 
-    expect(resourceService.downloadStarted, isTrue);
-    expect(find.byIcon(Icons.close), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.close));
-    await tester.pumpAndSettle();
-
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
+    resourceService.acquireGate!.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
 
     expect(reader.isSinglePanel, isTrue);
-    expect(bibleService.chapterLoads, 1);
     expect(messenger.messages, isEmpty);
   });
 }

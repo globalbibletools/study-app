@@ -17,6 +17,7 @@ class BibleService {
       _currentLanguage?.textDirection ?? ResourceLanguageTextDirection.ltr;
 
   final List<BibleResourceChangeListener> _resourceChangeListeners = [];
+  final _pendingOpens = <String, Future<bool>>{};
 
   BibleService() {
     _resourceService.addResourceChangeListener(
@@ -55,18 +56,58 @@ class BibleService {
     int bookId,
     int chapter, {
     required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
+    bool acquire = true,
   }) async {
-    if (_openBibleId != bibleId) {
-      try {
-        await _openForBible(bibleId);
-      } on ResourceMissingException {
-        onDatabaseMissing?.call(bibleId);
-        return [];
-      }
+    final opened = await _ensureOpenForBible(bibleId, acquire: acquire);
+    if (!opened) return [];
+
+    final db = _db;
+    if (db == null || _openBibleId != bibleId) return [];
+    return db.getChapter(bookId, chapter);
+  }
+
+  Future<bool> _ensureOpenForBible(String bibleId, {required bool acquire}) {
+    if (_openBibleId == bibleId && _db != null) return Future.value(true);
+
+    final pending = _pendingOpens[bibleId];
+    if (pending != null) return pending;
+
+    final future = _openWithAcquisition(bibleId, acquire: acquire).whenComplete(
+      () {
+        _pendingOpens.remove(bibleId);
+      },
+    );
+    _pendingOpens[bibleId] = future;
+    return future;
+  }
+
+  Future<bool> _openWithAcquisition(
+    String bibleId, {
+    required bool acquire,
+  }) async {
+    if (await _tryOpenForBible(bibleId)) return true;
+    if (!acquire) return false;
+
+    try {
+      await _resourceService.acquireResource(
+        ResourceType.bible,
+        bibleId,
+        respectDeclineCache: false,
+      );
+    } on ResourceAcquisitionException {
+      return false;
     }
 
-    return _db!.getChapter(bookId, chapter);
+    return _tryOpenForBible(bibleId);
+  }
+
+  Future<bool> _tryOpenForBible(String bibleId) async {
+    try {
+      await _openForBible(bibleId);
+      return true;
+    } on ResourceMissingException {
+      return false;
+    }
   }
 
   Future<void> _openForBible(String bibleId) async {

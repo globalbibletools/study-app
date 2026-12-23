@@ -9,6 +9,7 @@ import 'package:gbt/services/database/database_factory.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/common/resource_acquisition_ui.dart';
 import 'package:gbt/ui/home/home.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -63,6 +64,7 @@ class _GbtStudyAppState extends State<GbtStudyApp> {
       listenable: appState,
       builder: (context, child) {
         return MaterialApp(
+          navigatorKey: rootNavigatorKey,
           title: 'Global Bible Tools',
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

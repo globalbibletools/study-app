@@ -8,12 +8,14 @@ import 'package:gbt/services/download/cancel_token.dart';
 import 'package:gbt/services/download/download.dart';
 import 'package:gbt/services/resources/remote_asset_service.dart';
 import 'package:gbt/services/resources/resource.dart';
+import 'package:gbt/services/resources/resource_acquisition.dart';
 import 'package:gbt/services/resources/resource_database.dart';
 import 'package:gbt/services/resources/resource_language.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
 export 'package:gbt/services/resources/resource.dart';
+export 'package:gbt/services/resources/resource_acquisition.dart';
 export 'package:gbt/services/resources/resource_language.dart';
 export 'package:gbt/services/resources/resource_database.dart' show PathMatcher;
 
@@ -72,10 +74,17 @@ class ResourceService {
     ),
   };
 
-  final _downloadService = getIt<DownloadService>();
-  final _assetService = getIt<RemoteAssetService>();
+  static const _declineRepromptDelay = Duration(hours: 1);
+
+  final DownloadService _downloadService;
+  final RemoteAssetService _assetService;
+  final ResourceAcquisitionUi _acquisitionUi;
+  final DateTime Function() _clock;
 
   final ResourceDatabase _resourceDatabase = ResourceDatabase();
+
+  final _declinedAt = <String, DateTime>{};
+  final _inFlightAcquisitions = <String, Future<void>>{};
 
   final outdatedResourceCounts = ValueNotifier<OutdatedResourceCounts>(
     const OutdatedResourceCounts(),
@@ -131,7 +140,13 @@ class ResourceService {
     _listeners[type]?.notifyResourceListeners(type, id);
   }
 
-  ResourceService() {
+  ResourceService({
+    required ResourceAcquisitionUi acquisitionUi,
+    DateTime Function()? clock,
+  }) : _acquisitionUi = acquisitionUi,
+       _clock = clock ?? DateTime.now,
+       _downloadService = getIt<DownloadService>(),
+       _assetService = getIt<RemoteAssetService>() {
     _recomputeOutdatedCounts();
   }
 
@@ -227,6 +242,99 @@ class ResourceService {
 
     _notifyTypeResourceChange(resourceType);
     _notifyResourceChange(resourceType, id);
+  }
+
+  Future<void> acquireResource(
+    ResourceType type,
+    String id, {
+    bool respectDeclineCache = true,
+  }) {
+    final key = _acquisitionKey(type, id);
+    final pending = _inFlightAcquisitions[key];
+    if (pending != null) return pending;
+
+    final future =
+        _acquireResource(
+          type,
+          id,
+          respectDeclineCache: respectDeclineCache,
+        ).whenComplete(() {
+          _inFlightAcquisitions.remove(key);
+        });
+    _inFlightAcquisitions[key] = future;
+    return future;
+  }
+
+  Future<void> _acquireResource(
+    ResourceType type,
+    String id, {
+    required bool respectDeclineCache,
+  }) async {
+    final key = _acquisitionKey(type, id);
+    if (await resourceExists(type, id)) return;
+
+    if (respectDeclineCache && _wasDeclinedRecently(key)) {
+      throw ResourceAcquisitionDeclinedException(type, id);
+    }
+
+    final resources = await getResourcesByType(type);
+    Resource? resource;
+    for (final candidate in resources) {
+      if (candidate.id == id) {
+        resource = candidate;
+        break;
+      }
+    }
+    if (resource == null) {
+      throw ResourceAcquisitionFailedException(
+        type,
+        id,
+        message: 'Resource is not in the catalog',
+      );
+    }
+
+    final request = ResourceAcquisitionRequest(
+      type: type,
+      id: id,
+      displayName: resource.resourceName.isNotEmpty
+          ? resource.resourceName
+          : resource.id,
+      sizeBytes: resource.installableDetails?.size,
+      download: (progress, cancelToken) => downloadResource(
+        type,
+        id,
+        onProgress: (value) => progress.value = value,
+        cancelToken: cancelToken,
+      ),
+    );
+
+    ResourceAcquisitionOutcome outcome;
+    try {
+      outcome = await _acquisitionUi(request);
+    } on DownloadCanceledException {
+      outcome = ResourceAcquisitionOutcome.declined;
+    } catch (e) {
+      throw ResourceAcquisitionFailedException(type, id, cause: e);
+    }
+
+    switch (outcome) {
+      case ResourceAcquisitionOutcome.acquired:
+        _declinedAt.remove(key);
+        return;
+      case ResourceAcquisitionOutcome.declined:
+        _declinedAt[key] = _clock();
+        throw ResourceAcquisitionDeclinedException(type, id);
+      case ResourceAcquisitionOutcome.failed:
+        throw ResourceAcquisitionFailedException(type, id);
+    }
+  }
+
+  String _acquisitionKey(ResourceType type, String id) => '${type.name}:$id';
+
+  bool _wasDeclinedRecently(String key) {
+    final declinedAt = _declinedAt[key];
+    if (declinedAt == null) return false;
+    return _clock().difference(declinedAt) < _declineRepromptDelay;
   }
 
   Future<void> downloadResource(

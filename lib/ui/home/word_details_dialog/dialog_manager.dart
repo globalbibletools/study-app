@@ -33,7 +33,10 @@ class WordDetailsDialogManager extends ChangeNotifier {
 
   Future<WordDetails> _getWordDetails(String wordId) async {
     final word = await _hebrewGreekDb.getWordForId(wordId);
-    final gloss = await _glossService.glossForId(wordId: wordId);
+    final gloss = await _glossService.glossForId(
+      wordId: wordId,
+      acquire: false,
+    );
     final (strongs, grammar) =
         await _hebrewGreekDb.getStrongsAndGrammar(wordId) ?? ('', '');
     return WordDetails(

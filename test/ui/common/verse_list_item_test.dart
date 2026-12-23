@@ -18,7 +18,7 @@ class FakeGlossService implements GlossService {
   @override
   Future<GlossResult?> glossForId({
     required String wordId,
-    void Function(String)? onDatabaseMissing,
+    bool acquire = true,
   }) async {
     return glosses[wordId];
   }
