@@ -29,8 +29,9 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
-import 'package:gbt/ui/home/word_details_dialog/word_details_dialog.dart';
+import 'package:gbt/word_details/views/word_study_view.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -293,7 +294,7 @@ void main() {
     await getIt.reset();
   });
 
-  testWidgets('word study dialogs and previews stack on the root navigator '
+  testWidgets('word study sheets and previews stack on the root navigator '
       'and flash on their own reader', (tester) async {
     const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
     final rootReader = ReaderViewModel.ephemeral(
@@ -306,7 +307,8 @@ void main() {
 
     await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
     await tester.pumpAndSettle();
-    expect(find.byType(WordDetailsDialog), findsOneWidget);
+    expect(find.byType(WordStudyView), findsOneWidget);
+    expect(find.byType(ModalBottomSheet), findsOneWidget);
     expect(find.text('דָּוִד'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.list));
@@ -322,19 +324,16 @@ void main() {
 
     await tester.longPressAt(_findWordCenter(tester, 'w-john'));
     await tester.pumpAndSettle();
-    expect(
-      find.byType(WordDetailsDialog, skipOffstage: false),
-      findsNWidgets(2),
-    );
+    expect(find.byType(WordStudyView, skipOffstage: false), findsNWidgets(2));
     expect(
       find.descendant(
-        of: find.byType(WordDetailsDialog).last,
+        of: find.byType(WordStudyView).last,
         matching: find.text('λόγος'),
       ),
       findsOneWidget,
     );
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(previewReader.flashedWordId.value, 'w-john');
     expect(find.byType(ReaderView), findsOneWidget);
@@ -347,12 +346,13 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(SimilarVersesPage), findsNothing);
-    expect(find.byType(WordDetailsDialog), findsOneWidget);
+    expect(find.byType(WordStudyView), findsOneWidget);
     expect(find.text('דָּוִד'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.byType(WordDetailsDialog), findsNothing);
+    expect(find.byType(WordStudyView), findsNothing);
+    expect(find.byType(ModalBottomSheet), findsNothing);
     expect(rootReader.flashedWordId.value, 'w-ruth');
     expect(rootReader.currentReference, originalReference);
     expect(rootReader.position, originalPosition);
@@ -362,7 +362,7 @@ void main() {
   });
 
   testWidgets(
-    'barrier dismiss closes only the word study dialog and flashes the word',
+    'barrier dismiss closes only the word study sheet and flashes the word',
     (tester) async {
       const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
       final rootReader = ReaderViewModel.ephemeral(
@@ -374,12 +374,12 @@ void main() {
 
       await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
       await tester.pumpAndSettle();
-      expect(find.byType(WordDetailsDialog), findsOneWidget);
+      expect(find.byType(WordStudyView), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
-      expect(find.byType(WordDetailsDialog), findsNothing);
+      expect(find.byType(WordStudyView), findsNothing);
       expect(rootReader.flashedWordId.value, 'w-ruth');
       expect(rootReader.currentReference, originalReference);
       expect(find.byType(HebrewGreekChapter), findsOneWidget);

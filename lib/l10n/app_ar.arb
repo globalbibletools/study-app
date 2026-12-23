@@ -61,6 +61,7 @@
     "audioNotAvailableForChapter": "الصوت غير متوفر لسفر {book} الإصحاح {chapter}",
     "unknownAudioError": "خطأ غير معروف في الصوت",
     "verseCopied": "تم نسخ الآية إلى الحافظة",
+    "wordCopied": "تم نسخ الكلمة إلى الحافظة",
     "downloads": "التنزيلات",
     "allLanguages": "كل اللغات",
     "backupRestore": "النسخ الاحتياطي/الاستعادة",

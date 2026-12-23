@@ -265,6 +265,10 @@
   "@verseCopied": {
     "description": "Snackbar message when a verse is copied"
   },
+  "wordCopied": "Word copied to clipboard",
+  "@wordCopied": {
+    "description": "Message shown when a word is copied"
+  },
   "downloads": "Downloads",
   "@downloads": {
     "description": "Title for the Download Manager screen"

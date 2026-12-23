@@ -3,7 +3,7 @@
 - Date: 2026-12-21
 - Status: In Review
 - Supersedes: None
-- Superseded By: None
+- Superseded By: [Word Study Sheet and Nested Navigator](2026-12-23-word-study-sheet-nested-navigator.md) (word-study navigation clauses)
 
 # Context
 
@@ -18,6 +18,10 @@ session. A preview is ordinary navigation, not a temporary replacement of the
 root reader.
 
 # Decisions
+
+> Word-study navigation in decisions 1, 2, and the nested-navigator removal in
+> decision 5 is superseded by [Word Study Sheet and Nested Navigator](2026-12-23-word-study-sheet-nested-navigator.md).
+> Preview on the root navigator and flash behavior remain in force.
 
 1. **Word study dialogs are ordinary modal routes on the root navigator.**
    Long-pressing a word in any reader opens `WordDetailsDialog` through

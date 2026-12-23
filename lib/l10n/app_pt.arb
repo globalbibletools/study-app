@@ -61,6 +61,7 @@
     "audioNotAvailableForChapter": "Áudio não disponível para {book} {chapter}",
     "unknownAudioError": "Erro de áudio desconhecido",
     "verseCopied": "Versículo copiado para a área de transferência",
+    "wordCopied": "Palavra copiada para a área de transferência",
     "downloads": "Downloads",
     "allLanguages": "Todos os idiomas",
     "backupRestore": "Backup/restauração",

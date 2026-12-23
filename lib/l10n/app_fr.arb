@@ -61,6 +61,7 @@
     "audioNotAvailableForChapter": "Audio non disponible pour {book} {chapter}",
     "unknownAudioError": "Erreur audio inconnue",
     "verseCopied": "Verset copié dans le presse-papiers",
+    "wordCopied": "Mot copié dans le presse-papiers",
     "downloads": "Téléchargements",
     "allLanguages": "Toutes les langues",
     "backupRestore": "Sauvegarde/restauration",

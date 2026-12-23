@@ -10,7 +10,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
-import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
+import 'package:gbt/word_details/model.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 
 class SimilarVerseManager {

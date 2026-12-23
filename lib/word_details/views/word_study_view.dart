@@ -1,94 +1,68 @@
-import 'dart:async';
-
 import 'package:flutter/gestures.dart';
-import 'package:gbt/design/elements/Button.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
+import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
-import 'package:gbt/ui/home/common/zoom_wrapper.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
-import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:gbt/word_details/model.dart';
+import 'package:gbt/word_details/word_study_view_model.dart';
+import 'package:material_ui/material_ui.dart';
 
-class WordDetailsDialog extends StatefulWidget {
-  const WordDetailsDialog({
-    super.key,
-    required this.wordId,
-    required this.isRtl,
-  });
+class WordStudyView extends StatefulWidget {
+  const WordStudyView({super.key, required this.viewModel});
 
-  final String wordId;
-  final bool isRtl;
+  final WordStudyViewModel viewModel;
 
   @override
-  State<WordDetailsDialog> createState() => _WordDetailsDialogState();
+  State<WordStudyView> createState() => _WordStudyViewState();
 }
 
-class _WordDetailsDialogState extends State<WordDetailsDialog> {
-  final manager = WordDetailsDialogManager();
-  bool _isCopied = false;
+class _WordStudyViewState extends State<WordStudyView> {
+  late final WordStudyViewModel viewModel;
+  final _messenger = getIt<MessengerViewModel>();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    manager.init(widget.wordId);
-    // Note: Styles are now defined inside the build method to react to scaling
+  void initState() {
+    super.initState();
+    viewModel = widget.viewModel;
   }
 
   @override
   void dispose() {
-    manager.dispose();
+    viewModel.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: manager,
+      listenable: viewModel,
       builder: (context, child) {
-        final wordDetails = manager.wordDetails;
-        if (wordDetails == null) return const SizedBox();
+        final wordDetails = viewModel.wordDetails;
 
-        final theme = Theme.of(context);
-        final textTheme = theme.textTheme;
-        final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
-        final grammarStyle = textTheme.bodyMedium!;
-        final grammarHighlightStyle = grammarStyle.copyWith(
-          color: theme.colorScheme.primary,
-        );
-        final glossStyle = textTheme.headlineLarge!;
-
-        return AlertDialog(
-          contentPadding: const EdgeInsets.fromLTRB(0, 0, 0, 24.0),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Stack(
-              alignment: AlignmentDirectional.topCenter,
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: [
-                      _buildHebrewGreekWord(
-                        wordDetails,
-                        hebrewGreekTheme.displayMedium!,
-                      ),
-                      _buildGrammar(
-                        wordDetails,
-                        grammarStyle,
-                        grammarHighlightStyle,
-                      ),
-                      _buildActionButtons(context, wordDetails),
-                      _buildGloss(wordDetails, glossStyle),
-                      _buildLexiconSection(),
-                    ],
-                  ),
+        return Scaffold(
+          appBar: _buildAppBar(context, wordDetails),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24.0, 24.0, 24.0, 0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (wordDetails.grammar.isNotEmpty)
+                      _buildGrammar(wordDetails),
+                    _buildGloss(wordDetails),
+                    _buildLexiconSection(context),
+                  ],
                 ),
-                _buildCloseButton(context),
-              ],
+              ),
             ),
           ),
         );
@@ -96,29 +70,62 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     );
   }
 
-  // Pass style as parameter
-  FittedBox _buildHebrewGreekWord(WordDetails wordDetails, TextStyle style) {
-    return FittedBox(
-      child: SelectableText(
-        wordDetails.word,
-        textAlign: TextAlign.center,
-        style: style,
+  PreferredSizeWidget _buildAppBar(
+    BuildContext context,
+    WordDetails wordDetails,
+  ) {
+    return AppBar(
+      centerTitle: true,
+      leading: Button.icon(
+        icon: Icons.arrow_back,
+        text: MaterialLocalizations.of(context).backButtonTooltip,
+        onPressed: () => Navigator.of(context).maybePop(),
       ),
+      title: GestureDetector(
+        onTap: wordDetails.word.isEmpty ? null : () => _copyWord(wordDetails),
+        child: Text(
+          wordDetails.word,
+          key: const ValueKey('wordStudyTitle'),
+          textDirection: wordDetails.isRtl
+              ? TextDirection.rtl
+              : TextDirection.ltr,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: context.scriptureTypography.hebrewGreek.titleLarge,
+        ),
+      ),
+      actions: [
+        Button.icon(
+          icon: Icons.list,
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SimilarVersesPage(word: wordDetails),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
-  // Pass styles as parameters
-  FittedBox _buildGrammar(
-    WordDetails wordDetails,
-    TextStyle defaultStyle,
-    TextStyle highlightStyle,
-  ) {
+  Future<void> _copyWord(WordDetails wordDetails) async {
+    if (wordDetails.word.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: wordDetails.word));
+    if (!mounted) return;
+    _messenger.showSuccess(AppLocalizations.of(context)!.wordCopied);
+  }
+
+  Widget _buildGrammar(WordDetails wordDetails) {
+    final theme = Theme.of(context);
+    final grammarStyle = theme.textTheme.bodyMedium!;
+    final grammarHighlightStyle = grammarStyle.copyWith(
+      color: theme.colorScheme.primary,
+    );
     return FittedBox(
       child: SelectableText.rich(
         _buildTappableGrammar(
           wordDetails.grammar,
-          defaultStyle,
-          highlightStyle,
+          grammarStyle,
+          grammarHighlightStyle,
         ),
       ),
     );
@@ -148,8 +155,7 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
             recognizer: TapGestureRecognizer()
               ..onTap = () {
                 final grammar = nonMatch.trim();
-                final expansion = manager.expandGrammar(grammar);
-                // We recreate the dialog style locally since it's a new dialog
+                final expansion = viewModel.expandGrammar(grammar);
                 final dialogStyle = Theme.of(context).textTheme.headlineLarge!;
                 _showGrammarExpansionDialog(expansion, dialogStyle);
               },
@@ -176,75 +182,12 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     );
   }
 
-  Widget _buildActionButtons(BuildContext context, WordDetails wordDetails) {
-    final theme = Theme.of(context);
-    final iconColor = theme.colorScheme.primary;
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Button.icon(
-          icon: Icons.list,
-          onPressed: () {
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) => SimilarVersesPage(word: wordDetails),
-              ),
-            );
-          },
-        ),
-        const SizedBox(width: 24),
-        IconButton(
-          icon: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            transitionBuilder: (Widget child, Animation<double> animation) {
-              return ScaleTransition(scale: animation, child: child);
-            },
-            child: Icon(
-              _isCopied ? Icons.check : Icons.copy,
-              key: ValueKey<bool>(_isCopied),
-              color: _isCopied ? Colors.green : iconColor,
-            ),
-          ),
-          onPressed: () => _handleCopy(wordDetails.word),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _handleCopy(String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    setState(() {
-      _isCopied = true;
-    });
-    await Future.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
-    setState(() {
-      _isCopied = false;
-    });
-  }
-
-  Widget _buildCloseButton(BuildContext context) {
-    return Positioned(
-      top: 0,
-      right: 0,
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Button.icon(
-          icon: Icons.close,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGloss(WordDetails wordDetails, TextStyle style) {
+  Widget _buildGloss(WordDetails wordDetails) {
     if (wordDetails.gloss.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    final style = Theme.of(context).textTheme.headlineLarge!;
     if (!wordDetails.glossIsAi) {
       return FittedBox(
         child: SelectableText(
@@ -278,10 +221,10 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     );
   }
 
-  Widget _buildLexiconSection() {
+  Widget _buildLexiconSection(BuildContext context) {
     return ZoomWrapper(
-      initialScale: manager.initialFontScale,
-      onScaleChanged: manager.saveFontScale,
+      initialScale: viewModel.initialFontScale,
+      onScaleChanged: viewModel.saveFontScale,
       builder: (context, scale) {
         final theme = Theme.of(context);
         final textTheme = theme.textTheme;
@@ -317,7 +260,7 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
     TextStyle lemmaStyle,
   ) {
     final rows = <Widget>[];
-    final meanings = manager.lexiconMeanings;
+    final meanings = viewModel.lexiconMeanings;
     int oldLemmaId = 0;
     int meaningNumber = 0;
     for (final meaning in meanings) {
@@ -325,11 +268,7 @@ class _WordDetailsDialogState extends State<WordDetailsDialog> {
         rows.add(
           Row(
             children: [
-              SelectableText(
-                meaning.lemma,
-                // Lemma is slightly larger than body
-                style: lemmaStyle,
-              ),
+              SelectableText(meaning.lemma, style: lemmaStyle),
               SizedBox(width: 8),
               if (meaning.grammar != null)
                 SelectableText('(${meaning.grammar})', style: secondaryStyle),
