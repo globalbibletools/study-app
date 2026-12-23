@@ -86,16 +86,17 @@ class _GlossLanguageSectionState extends State<GlossLanguageSection> {
     );
 
     if (selected == null || selected.id == previousCode) return;
-
-    await setGlossLang(selected.id);
-
     if (!mounted) return;
 
-    await ResourceUIHelper().ensureResource(
+    final success = await ResourceUIHelper().ensureResource(
       context,
       ResourceType.gloss,
       selected.id,
     );
+    if (!mounted) return;
+    if (!success) return;
+
+    await setGlossLang(selected.id);
   }
 
   @override
