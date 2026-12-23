@@ -20,7 +20,6 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/lexicon/database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/resources/resource_service.dart';
-import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 import 'settings/user_settings.dart';
@@ -81,6 +80,5 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<ReaderSettingsViewModel>(
     () => ReaderSettingsViewModel(),
   );
-  getIt.registerLazySingleton<HomeManager>(() => HomeManager());
   getIt.registerLazySingleton<MessengerViewModel>(() => MessengerViewModel());
 }

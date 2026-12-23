@@ -22,21 +22,35 @@ SyncPosition _positionFor(Reference ref, {double t = 0}) {
 
 class _FakeBibleService implements BibleService {
   final requestedBibleIds = <String>[];
+  final listeners = <BibleResourceChangeListener>[];
+  int addListenerCalls = 0;
+  int removeListenerCalls = 0;
+  bool bibleExistsResult = true;
+
+  void emitBibleResourceChanged(String bibleId) {
+    for (final listener in List.of(listeners)) {
+      listener(bibleId);
+    }
+  }
 
   @override
   ResourceLanguageTextDirection get currentTextDirection =>
       ResourceLanguageTextDirection.ltr;
 
   @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
+  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {
+    addListenerCalls++;
+    listeners.add(listener);
+  }
 
   @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
+  void removeBibleResourceChangeListener(BibleResourceChangeListener listener) {
+    removeListenerCalls++;
+    listeners.remove(listener);
+  }
 
   @override
-  Future<bool> bibleExists(String bibleId) async => true;
+  Future<bool> bibleExists(String bibleId) async => bibleExistsResult;
 
   @override
   Future<List<UsfmLine>> getChapter(
@@ -56,10 +70,16 @@ class _FakeBibleService implements BibleService {
 class _FakeReadingSessionViewModel extends Fake
     implements ReadingSessionViewModel {
   void Function(Reference)? navigationTarget;
+  bool disposed = false;
 
   @override
   void attachNavigationTarget(void Function(Reference)? navigateTo) {
     navigationTarget = navigateTo;
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
   }
 }
 
@@ -191,6 +211,53 @@ void main() {
         expect(other.translationNeedsReload, isFalse);
       },
     );
+
+    test('root attaches the Bible resource listener until dispose', () {
+      final localSession = _FakeReadingSessionViewModel();
+      final addsBefore = bibleService.addListenerCalls;
+      final removesBefore = bibleService.removeListenerCalls;
+      final reader = ReaderViewModel.root(
+        settings: settings,
+        session: localSession,
+      );
+
+      expect(bibleService.addListenerCalls, addsBefore + 1);
+      expect(bibleService.listeners, hasLength(addsBefore + 1));
+
+      reader.dispose();
+
+      expect(bibleService.removeListenerCalls, removesBefore + 1);
+      expect(bibleService.listeners, hasLength(addsBefore));
+      expect(localSession.disposed, isFalse);
+    });
+
+    test('resource changes reload matching current Bible chapters', () async {
+      final chapter = viewModel.chapterViewModel(1, 1);
+      await chapter.loadTranslation(1, 1, bibleId: settings.currentBible);
+
+      bibleService.emitBibleResourceChanged('other_bible');
+      await pumpEventQueue();
+      expect(chapter.translationNeedsReload, isFalse);
+
+      bibleService.emitBibleResourceChanged(settings.currentBible);
+      await pumpEventQueue();
+      expect(chapter.translationNeedsReload, isTrue);
+    });
+
+    test('a missing current Bible clears the setting', () async {
+      final localSettings = FakeUserSettings(currentBible: 'missing_bible');
+      final reader = ReaderViewModel.root(
+        settings: localSettings,
+        session: _FakeReadingSessionViewModel(),
+      );
+      addTearDown(reader.dispose);
+      bibleService.bibleExistsResult = false;
+
+      bibleService.emitBibleResourceChanged('missing_bible');
+      await pumpEventQueue();
+
+      expect(localSettings.currentBible, UserSettings.defaultCurrentBible);
+    });
   });
 
   group('ephemeral', () {
@@ -203,6 +270,18 @@ void main() {
       expect(reader.currentReference, _verse);
       expect(reader.anchor.value, _verse);
       expect(reader.lastUpdateIsSeek, isTrue);
+    });
+
+    test('does not attach the Bible resource listener', () {
+      final addsBefore = bibleService.addListenerCalls;
+      final removesBefore = bibleService.removeListenerCalls;
+      final reader = ReaderViewModel.ephemeral(initialReference: _verse);
+
+      expect(bibleService.addListenerCalls, addsBefore);
+
+      reader.dispose();
+
+      expect(bibleService.removeListenerCalls, removesBefore);
     });
 
     test(

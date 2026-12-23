@@ -23,7 +23,6 @@ import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
-import 'package:gbt/ui/home/home_manager.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -182,7 +181,6 @@ class FakeGlossService implements GlossService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late HomeManager homeManager;
   late FakeHebrewGreekDatabase hebrewGreekDatabase;
 
   const testWord = WordDetails(
@@ -218,13 +216,6 @@ void main() {
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
-
-    homeManager = HomeManager();
-    getIt.registerSingleton<HomeManager>(homeManager);
-  });
-
-  tearDown(() {
-    homeManager.dispose();
   });
 
   Widget wrap(Widget home) {
@@ -281,10 +272,6 @@ void main() {
     expect(find.byType(ReaderView), findsOneWidget);
     expect(rootNavigator.canPop(), isTrue);
     expect(nestedNavigator.canPop(), isFalse);
-    expect(
-      homeManager.reader.currentReference,
-      const Reference(bookId: 1, chapter: 1, verse: 1),
-    );
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();

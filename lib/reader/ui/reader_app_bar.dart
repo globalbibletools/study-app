@@ -6,10 +6,10 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_sheet.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
-import 'package:gbt/ui/home/home_manager.dart';
 
 class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   ReaderAppBar.root({
@@ -18,7 +18,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onReadingSessionButtonRectChanged,
   }) : _isRoot = true,
        _initialReference = null,
-       _homeManager = getIt<HomeManager>();
+       _readingSessionViewModel = getIt<ReadingSessionViewModel>();
 
   ReaderAppBar.ephemeral({
     super.key,
@@ -27,13 +27,13 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }) : _isRoot = false,
        _initialReference = reference,
        onReadingSessionButtonRectChanged = null,
-       _homeManager = null;
+       _readingSessionViewModel = null;
 
   final ReaderViewModel reader;
   final ValueChanged<Rect?>? onReadingSessionButtonRectChanged;
   final bool _isRoot;
   final Reference? _initialReference;
-  final HomeManager? _homeManager;
+  final ReadingSessionViewModel? _readingSessionViewModel;
   final _resourceService = getIt<ResourceService>();
 
   @override
@@ -139,14 +139,13 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Future<void> _toggleReadingSession(BuildContext context) async {
-    final manager = _homeManager!;
-    if (manager.readingSessionViewModel.hasActiveSession) {
+    final viewModel = _readingSessionViewModel!;
+    if (viewModel.hasActiveSession) {
       try {
-        await manager.readingSessionViewModel.endSession();
+        await viewModel.endSession();
       } catch (error, stackTrace) {
         log.error(
-          'Failed to end reading session '
-          '${manager.readingSessionViewModel.sessionId}',
+          'Failed to end reading session ${viewModel.sessionId}',
           error: error,
           stackTrace: stackTrace,
         );
