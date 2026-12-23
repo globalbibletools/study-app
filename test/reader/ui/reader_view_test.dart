@@ -42,16 +42,7 @@ class _FakeResourceService extends Fake implements ResourceService {
       ValueNotifier(const OutdatedResourceCounts());
 }
 
-class _FakeHomeManager extends Fake implements HomeManager {
-  @override
-  final chooserKey = GlobalKey<ReferenceChooserState>();
-
-  @override
-  void setInputMode(ReferenceInputMode mode) {}
-
-  @override
-  void setEnabledDigits(Set<int> digits) {}
-}
+class _FakeHomeManager extends Fake implements HomeManager {}
 
 Widget _wrap(Widget child) {
   return MaterialApp(

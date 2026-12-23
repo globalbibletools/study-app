@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/l10n/book_names.dart';
@@ -6,6 +7,7 @@ import 'package:gbt/services/service_locator.dart';
 
 import 'book_selector.dart';
 import 'number_selector.dart';
+import 'numeric_keypad.dart';
 
 enum ReferenceInputMode { none, book, chapter, verse }
 
@@ -16,8 +18,6 @@ class ReferenceChooser extends StatefulWidget {
   final int currentVerse;
   final Function(int bookId, int chapter) onChapterSelected;
   final Function(int verse) onVerseSelected;
-  final ValueChanged<ReferenceInputMode> onInputModeChanged;
-  final ValueChanged<Set<int>>? onAvailableDigitsChanged;
 
   const ReferenceChooser({
     super.key,
@@ -27,8 +27,6 @@ class ReferenceChooser extends StatefulWidget {
     required this.currentVerse,
     required this.onChapterSelected,
     required this.onVerseSelected,
-    required this.onInputModeChanged,
-    this.onAvailableDigitsChanged,
   });
 
   @override
@@ -46,7 +44,9 @@ class ReferenceChooserState extends State<ReferenceChooser> {
   final _verseController = TextEditingController();
 
   ReferenceInputMode _currentMode = ReferenceInputMode.none;
+  Set<int> _enabledDigits = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
   int? _confirmedBookId;
+  OverlayEntry? _keypadEntry;
 
   int get _chapterBookId => _confirmedBookId ?? widget.currentBookId;
 
@@ -61,6 +61,17 @@ class ReferenceChooserState extends State<ReferenceChooser> {
 
     _chapterController.addListener(_updateAvailableDigits);
     _verseController.addListener(_updateAvailableDigits);
+
+    _bookFocus.addListener(_onFocusChanged);
+    _chapterFocus.addListener(_onFocusChanged);
+    _verseFocus.addListener(_onFocusChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final entry = OverlayEntry(builder: _buildKeypad);
+      _keypadEntry = entry;
+      Overlay.of(context).insert(entry);
+    });
   }
 
   /// Intercepts physical keyboard events (MacOS/Windows/iPad)
@@ -146,9 +157,7 @@ class ReferenceChooserState extends State<ReferenceChooser> {
     // 3. If book or chapter changed, recalculate allowed digits for the virtual keyboard
     if (widget.currentBookId != oldWidget.currentBookId ||
         widget.currentChapter != oldWidget.currentChapter) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _updateAvailableDigits();
-      });
+      _updateAvailableDigits();
     }
   }
 
@@ -161,7 +170,6 @@ class ReferenceChooserState extends State<ReferenceChooser> {
         _confirmedBookId = null;
       }
     });
-    widget.onInputModeChanged(mode);
 
     if (mode == ReferenceInputMode.chapter) {
       _chapterController.clear();
@@ -172,8 +180,20 @@ class ReferenceChooserState extends State<ReferenceChooser> {
       _verseFocus.requestFocus();
     }
 
+    _rebuildKeypad();
+    _updateAvailableDigits();
+  }
+
+  void _onFocusChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateAvailableDigits();
+      if (!mounted) return;
+      if (_currentMode == ReferenceInputMode.none) return;
+      if (_bookFocus.hasFocus ||
+          _chapterFocus.hasFocus ||
+          _verseFocus.hasFocus) {
+        return;
+      }
+      _resetAllInternal();
     });
   }
 
@@ -182,15 +202,14 @@ class ReferenceChooserState extends State<ReferenceChooser> {
     setState(() {
       _currentMode = ReferenceInputMode.none;
       _confirmedBookId = null;
+      _enabledDigits = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     });
-    widget.onInputModeChanged(ReferenceInputMode.none);
-    widget.onAvailableDigitsChanged?.call({0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+    _rebuildKeypad();
   }
 
   void _updateAvailableDigits() {
-    if (widget.onAvailableDigitsChanged == null || !mounted) return;
+    if (!mounted) return;
 
-    // 1. Calculate the allowed digits (this part is fine to do sync)
     final Set<int> allowed;
 
     if (_currentMode == ReferenceInputMode.none ||
@@ -222,13 +241,51 @@ class ReferenceChooserState extends State<ReferenceChooser> {
       allowed = result;
     }
 
-    // 2. Schedule the notification for the NEXT frame.
-    // This prevents the "setState() called during build" error.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        widget.onAvailableDigitsChanged?.call(allowed);
-      }
-    });
+    if (allowed.length == _enabledDigits.length &&
+        allowed.containsAll(_enabledDigits)) {
+      return;
+    }
+    _enabledDigits = allowed;
+    _rebuildKeypad();
+  }
+
+  void _rebuildKeypad() {
+    if (_keypadEntry == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _keypadEntry?.markNeedsBuild();
+      });
+    } else {
+      _keypadEntry?.markNeedsBuild();
+    }
+  }
+
+  Widget _buildKeypad(BuildContext context) {
+    final isOpen =
+        _currentMode == ReferenceInputMode.chapter ||
+        _currentMode == ReferenceInputMode.verse;
+    return Positioned.fill(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: AnimatedSlide(
+          offset: isOpen ? Offset.zero : const Offset(0, 1),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          child: Material(
+            elevation: 16,
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: NumericKeypad(
+              isLastInput: _currentMode == ReferenceInputMode.verse,
+              enabledDigits: _enabledDigits,
+              onDigit: handleDigit,
+              onBackspace: handleBackspace,
+              onSubmit: handleSubmit,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void resetAll() {
@@ -238,6 +295,11 @@ class ReferenceChooserState extends State<ReferenceChooser> {
 
   @override
   void dispose() {
+    _keypadEntry?.remove();
+    _keypadEntry = null;
+    _bookFocus.removeListener(_onFocusChanged);
+    _chapterFocus.removeListener(_onFocusChanged);
+    _verseFocus.removeListener(_onFocusChanged);
     _bookFocus.dispose();
     _chapterFocus.dispose();
     _verseFocus.dispose();
