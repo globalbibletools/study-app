@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 import 'package:scripture/scripture.dart';
 
 import '../fixtures/fake_audio_service.dart';
@@ -75,6 +76,7 @@ void main() {
     bibleService = _FakeBibleService();
     getIt.registerSingleton<BibleService>(bibleService);
     settings = FakeUserSettings();
+    getIt.registerSingleton<UserSettings>(settings);
     session = _FakeReadingSessionViewModel();
     viewModel = ReaderViewModel.root(settings: settings, session: session);
   });

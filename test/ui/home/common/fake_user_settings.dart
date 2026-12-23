@@ -29,19 +29,19 @@ class FakeUserSettings extends UserSettings {
   }
 
   String _currentBible;
-  final _currentBibleChanges = StreamController<String>.broadcast();
+  final _changes = StreamController<SettingsChange>.broadcast();
 
   @override
   String get currentBible => _currentBible;
 
   @override
-  Stream<String> get currentBibleChanges => _currentBibleChanges.stream;
+  Stream<SettingsChange> get changes => _changes.stream;
 
   @override
   Future<void> setCurrentBible(String bibleId) async {
     if (_currentBible == bibleId) return;
     _currentBible = bibleId;
-    _currentBibleChanges.add(bibleId);
+    _changes.add(SettingsChange(UserSettings.currentBibleKey, bibleId));
   }
 
   @override

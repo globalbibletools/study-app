@@ -6,6 +6,7 @@ import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
 enum AnchorEnd { start, end }
@@ -76,35 +77,25 @@ class ReaderViewModel extends ChangeNotifier {
          settings: settings,
          session: session,
          initialReference: settings.currentReference,
-         initialBible: settings.currentBible,
        );
 
-  ReaderViewModel.ephemeral({
-    required Reference initialReference,
-    String initialBible = UserSettings.defaultCurrentBible,
-  }) : this._(
-         settings: null,
-         session: null,
-         initialReference: initialReference,
-         initialBible: initialBible,
-       );
+  ReaderViewModel.ephemeral({required Reference initialReference})
+    : this._(settings: null, session: null, initialReference: initialReference);
 
   ReaderViewModel._({
     required UserSettings? settings,
     required ReadingSessionViewModel? session,
     required Reference initialReference,
-    required String initialBible,
   }) : _settings = settings,
        _session = session,
-       _currentBible = initialBible,
+       _currentBible =
+           settings?.currentBible ?? getIt<UserSettings>().currentBible,
        audioPlayerViewModel = AudioPlayerViewModel(),
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
 
-    _currentBibleSubscription = settings?.currentBibleChanges.listen(
-      _onCurrentBibleChanged,
-    );
+    _settingsSubscription = settings?.changes.listen(_onSettingsChanged);
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -122,7 +113,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
-  StreamSubscription<String>? _currentBibleSubscription;
+  StreamSubscription<SettingsChange>? _settingsSubscription;
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
 
@@ -133,8 +124,10 @@ class ReaderViewModel extends ChangeNotifier {
   String _currentBible;
   String get currentBible => _currentBible;
 
-  void _onCurrentBibleChanged(String bibleId) {
-    if (bibleId == _currentBible) return;
+  void _onSettingsChanged(SettingsChange change) {
+    if (change.key != UserSettings.currentBibleKey) return;
+    final bibleId = change.value;
+    if (bibleId is! String || bibleId == _currentBible) return;
     _currentBible = bibleId;
     for (final viewModel in _chapterViewModels.values) {
       viewModel.invalidateTranslation();
@@ -438,8 +431,8 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
-    _currentBibleSubscription?.cancel();
-    _currentBibleSubscription = null;
+    _settingsSubscription?.cancel();
+    _settingsSubscription = null;
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;

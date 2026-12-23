@@ -6,8 +6,10 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
+import '../../../ui/home/common/fake_user_settings.dart';
 
 const _chapterHeight = 100.0;
 
@@ -135,6 +137,7 @@ void main() {
       BibleNavigation.withCounts({(1, 1): 5, (1, 2): 5, (1, 3): 5}),
     );
     getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<UserSettings>(FakeUserSettings());
     reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );

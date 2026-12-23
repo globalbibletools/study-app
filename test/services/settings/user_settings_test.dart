@@ -13,34 +13,37 @@ void main() {
     await settings.init();
   });
 
-  test('emits on current Bible changes to every listener', () async {
-    final first = <String>[];
-    final second = <String>[];
-    settings.currentBibleChanges.listen(first.add);
-    settings.currentBibleChanges.listen(second.add);
+  test('emits current Bible changes to every listener', () async {
+    final first = <SettingsChange>[];
+    final second = <SettingsChange>[];
+    settings.changes.listen(first.add);
+    settings.changes.listen(second.add);
 
     await settings.setCurrentBible('spa_blm');
     await pumpEventQueue();
 
-    expect(first, ['spa_blm']);
-    expect(second, ['spa_blm']);
+    expect(first, hasLength(1));
+    expect(first.single.key, UserSettings.currentBibleKey);
+    expect(first.single.value, 'spa_blm');
+    expect(second.single.value, 'spa_blm');
   });
 
   test('does not emit when the current Bible value is unchanged', () async {
-    final events = <String>[];
-    settings.currentBibleChanges.listen(events.add);
+    final events = <SettingsChange>[];
+    settings.changes.listen(events.add);
 
     await settings.setCurrentBible(UserSettings.defaultCurrentBible);
     await settings.setCurrentBible('spa_blm');
     await settings.setCurrentBible('spa_blm');
     await pumpEventQueue();
 
-    expect(events, ['spa_blm']);
+    expect(events, hasLength(1));
+    expect(events.single.value, 'spa_blm');
   });
 
   test('clearing emits the default only when the value changes', () async {
-    final events = <String>[];
-    settings.currentBibleChanges.listen(events.add);
+    final events = <SettingsChange>[];
+    settings.changes.listen(events.add);
 
     await settings.clearCurrentBible();
     await settings.setCurrentBible('spa_blm');
@@ -48,7 +51,27 @@ void main() {
     await settings.clearCurrentBible();
     await pumpEventQueue();
 
-    expect(events, ['spa_blm', UserSettings.defaultCurrentBible]);
+    expect(events.map((event) => event.value), [
+      'spa_blm',
+      UserSettings.defaultCurrentBible,
+    ]);
     expect(settings.currentBible, UserSettings.defaultCurrentBible);
+  });
+
+  test('emits key and value for other settings when they change', () async {
+    final events = <SettingsChange>[];
+    settings.changes.listen(events.add);
+
+    await settings.setHebrewFontScale(1.5);
+    await settings.setHebrewFontScale(1.5);
+    await settings.setVerseLayout(VerseLayout.versePerLine);
+    await pumpEventQueue();
+
+    expect(events.map((event) => event.key), [
+      'hebrewFontScale',
+      'verseLayout',
+    ]);
+    expect(events.first.value, 1.5);
+    expect(events.last.value, VerseLayout.versePerLine);
   });
 }

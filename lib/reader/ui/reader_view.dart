@@ -5,7 +5,6 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
 
 class ReaderView extends StatefulWidget {
   const ReaderView.root({
@@ -59,7 +58,6 @@ class _ReaderViewState extends State<ReaderView> {
     if (_isPreview) {
       final reader = ReaderViewModel.ephemeral(
         initialReference: widget.initialReference!,
-        initialBible: getIt<UserSettings>().currentBible,
       );
       reader.flashVerse(widget.initialReference!);
       _ephemeralReader = reader;
