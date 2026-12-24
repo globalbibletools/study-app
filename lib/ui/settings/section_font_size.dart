@@ -10,11 +10,7 @@ enum _FontSurface { hebrew, greek, bible, lexicon }
 
 String formatFontScale(double scale) {
   final normalized = UserSettings.normalizeFontScale(scale);
-  final quarterIndex =
-      ((normalized - UserSettings.minFontScale) / UserSettings.fontScaleStep)
-          .round();
-  final digits = quarterIndex.isOdd ? 2 : 1;
-  return '${normalized.toStringAsFixed(digits)}x';
+  return '${normalized.toStringAsFixed(1)}x';
 }
 
 class FontSizeSection extends StatefulWidget {

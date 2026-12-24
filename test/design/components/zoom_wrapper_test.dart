@@ -66,14 +66,14 @@ void main() {
     await second.up();
     await tester.pump();
 
-    expect(changes, [1.25]);
+    expect(changes, [1.3]);
     expect(_visualScale(tester), 1.0);
   });
 
   testWidgets('pinch clamps to the maximum scale bound', (tester) async {
     final changes = <double>[];
     await tester.pumpWidget(
-      _wrap(initialScale: 1.75, onScaleChanged: changes.add),
+      _wrap(initialScale: 1.6, onScaleChanged: changes.add),
     );
 
     final center = tester.getCenter(find.byType(ZoomWrapper));
@@ -91,19 +91,19 @@ void main() {
     await second.moveBy(const Offset(100, 0));
     await tester.pump();
 
-    expect(_visualScale(tester), closeTo(2.0 / 1.75, 1e-6));
+    expect(_visualScale(tester), closeTo(1.7 / 1.6, 1e-6));
 
     await first.up();
     await second.up();
     await tester.pump();
 
-    expect(changes, [2.0]);
+    expect(changes, [1.7]);
   });
 
   testWidgets('pinch clamps to the minimum scale bound', (tester) async {
     final changes = <double>[];
     await tester.pumpWidget(
-      _wrap(initialScale: 0.75, onScaleChanged: changes.add),
+      _wrap(initialScale: 0.8, onScaleChanged: changes.add),
     );
 
     final center = tester.getCenter(find.byType(ZoomWrapper));
@@ -125,12 +125,12 @@ void main() {
     await second.moveBy(const Offset(-50, 0));
     await tester.pump();
 
-    expect(_visualScale(tester), closeTo(0.5 / 0.75, 1e-6));
+    expect(_visualScale(tester), closeTo(0.7 / 0.8, 1e-6));
 
     await first.up();
     await second.up();
     await tester.pump();
 
-    expect(changes, [0.5]);
+    expect(changes, [0.7]);
   });
 }

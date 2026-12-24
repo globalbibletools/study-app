@@ -116,14 +116,18 @@ void main() {
     await getIt.reset();
   });
 
-  test('formats scale values with at least one decimal', () {
-    expect(formatFontScale(0.5), '0.5x');
-    expect(formatFontScale(0.75), '0.75x');
+  test('formats scale values with one decimal', () {
+    expect(formatFontScale(0.7), '0.7x');
+    expect(formatFontScale(0.8), '0.8x');
+    expect(formatFontScale(0.9), '0.9x');
     expect(formatFontScale(1.0), '1.0x');
-    expect(formatFontScale(1.25), '1.25x');
+    expect(formatFontScale(1.1), '1.1x');
+    expect(formatFontScale(1.2), '1.2x');
+    expect(formatFontScale(1.3), '1.3x');
+    expect(formatFontScale(1.4), '1.4x');
     expect(formatFontScale(1.5), '1.5x');
-    expect(formatFontScale(1.75), '1.75x');
-    expect(formatFontScale(2.0), '2.0x');
+    expect(formatFontScale(1.6), '1.6x');
+    expect(formatFontScale(1.7), '1.7x');
   });
 
   for (final entry in _cases) {
@@ -139,12 +143,12 @@ void main() {
       expect(slider.value, 1.0);
       expect(slider.label, '1.0x');
 
-      await _setSlider(tester, 1.25);
-      await _setSlider(tester, 1.75);
-      await _setSlider(tester, 1.5);
+      await _setSlider(tester, 1.2);
+      await _setSlider(tester, 1.6);
+      await _setSlider(tester, 1.4);
 
       final preview = tester.widget<Text>(find.text(entry.preview));
-      expect(preview.style?.fontSize, entry.baseFontSize * 1.5);
+      expect(preview.style?.fontSize, entry.baseFontSize * 1.4);
       expect(settings.writesFor(entry.target), 0);
       expect(settings.scaleFor(entry.target), 1.0);
 
@@ -153,8 +157,8 @@ void main() {
 
       expect(find.byType(Slider), findsNothing);
       expect(settings.writesFor(entry.target), 1);
-      expect(settings.scaleFor(entry.target), 1.5);
-      expect(find.text('1.5x'), findsOneWidget);
+      expect(settings.scaleFor(entry.target), 1.4);
+      expect(find.text('1.4x'), findsOneWidget);
       expect(find.text('1.0x'), findsNWidgets(3));
       for (final other in _Target.values.where((t) => t != entry.target)) {
         expect(settings.writesFor(other), 0);
@@ -166,34 +170,34 @@ void main() {
     await _pumpSection(tester);
     await _openDialog(tester, 'Greek');
 
-    await _setSlider(tester, 1.1);
+    await _setSlider(tester, 1.12);
 
     final slider = tester.widget<Slider>(find.byType(Slider));
-    expect(slider.value, 1.0);
-    expect(slider.label, '1.0x');
-    expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 20.0);
+    expect(slider.value, 1.1);
+    expect(slider.label, '1.1x');
+    expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 22.0);
 
-    await _setSlider(tester, 1.3);
-    expect(tester.widget<Slider>(find.byType(Slider)).value, 1.25);
-    expect(tester.widget<Slider>(find.byType(Slider)).label, '1.25x');
-    expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 25.0);
+    await _setSlider(tester, 1.36);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1.4);
+    expect(tester.widget<Slider>(find.byType(Slider)).label, '1.4x');
+    expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 28.0);
   });
 
   testWidgets('existing off-grid values display clamped and snapped', (
     tester,
   ) async {
     settings
-      ..setRawScale(_Target.hebrew, 1.6)
+      ..setRawScale(_Target.hebrew, 1.08)
       ..setRawScale(_Target.greek, 0.2)
       ..setRawScale(_Target.bible, 3.0)
-      ..setRawScale(_Target.lexicon, 1.3);
+      ..setRawScale(_Target.lexicon, 1.34);
 
     await _pumpSection(tester);
 
-    expect(find.text('1.5x'), findsOneWidget);
-    expect(find.text('0.5x'), findsOneWidget);
-    expect(find.text('2.0x'), findsOneWidget);
-    expect(find.text('1.25x'), findsOneWidget);
+    expect(find.text('1.1x'), findsOneWidget);
+    expect(find.text('0.7x'), findsOneWidget);
+    expect(find.text('1.7x'), findsOneWidget);
+    expect(find.text('1.3x'), findsOneWidget);
   });
 
   testWidgets('cancel discards the previewed value', (tester) async {
@@ -235,7 +239,7 @@ void main() {
   });
 
   testWidgets('saving an off-grid-equivalent value is a no-op', (tester) async {
-    settings.setRawScale(_Target.hebrew, 1.6);
+    settings.setRawScale(_Target.hebrew, 1.64);
     await _pumpSection(tester);
     await _openDialog(tester, 'Hebrew');
 

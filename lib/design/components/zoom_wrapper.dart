@@ -46,7 +46,9 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
     final steps = ((clamped - widget.minScale) / UserSettings.fontScaleStep)
         .round();
     final snapped = widget.minScale + steps * UserSettings.fontScaleStep;
-    return snapped.clamp(widget.minScale, widget.maxScale);
+    return double.parse(
+      snapped.clamp(widget.minScale, widget.maxScale).toStringAsFixed(2),
+    );
   }
 
   Map<Type, GestureRecognizerFactory<GestureRecognizer>> get _zoomGesture {

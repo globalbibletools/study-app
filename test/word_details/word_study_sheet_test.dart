@@ -596,7 +596,7 @@ void main() {
   testWidgets('off-grid lexicon scale is clamped and snapped in the sheet', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.6});
+    SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.54});
     settings = UserSettings();
     await settings.init();
     getIt.unregister<UserSettings>();

@@ -109,18 +109,18 @@ class UserSettings {
 
   double get baseFontSize => 20.0;
 
-  static const double minFontScale = 0.5;
-  static const double maxFontScale = 2.0;
-  static const double fontScaleStep = 0.25;
-  static const int fontScaleDivisions = 6;
+  static const double minFontScale = 0.7;
+  static const double maxFontScale = 1.7;
+  static const double fontScaleStep = 0.1;
+  static const int fontScaleDivisions = 10;
 
   static double normalizeFontScale(double value) {
     if (!value.isFinite) return 1.0;
     final clamped = value.clamp(minFontScale, maxFontScale);
     final steps = ((clamped - minFontScale) / fontScaleStep).round();
-    return (minFontScale + steps * fontScaleStep).clamp(
-      minFontScale,
-      maxFontScale,
+    final snapped = minFontScale + steps * fontScaleStep;
+    return double.parse(
+      snapped.clamp(minFontScale, maxFontScale).toStringAsFixed(2),
     );
   }
 
