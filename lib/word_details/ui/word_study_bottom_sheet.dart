@@ -84,10 +84,11 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 8,
                   children: [
-                    if (viewModel.formattedGrammar.isNotEmpty) _buildGrammar(),
                     _buildGloss(),
+                    if (viewModel.formattedGrammar.isNotEmpty) _buildGrammar(),
                     _buildLexiconSection(context),
                   ],
                 ),
@@ -100,14 +101,30 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
   }
 
   Widget _buildHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final titleStyle =
+        theme.appBarTheme.titleTextStyle ?? theme.textTheme.titleLarge;
+    final prefix = viewModel.word.isEmpty
+        ? l10n.wordStudyTitlePrefix
+        : '${l10n.wordStudyTitlePrefix} ';
+
     return BottomSheetHeader(
-      title: Text(
-        viewModel.word,
+      title: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: prefix),
+            if (viewModel.word.isNotEmpty)
+              TextSpan(
+                text: viewModel.word,
+                style: context.scriptureTypography.hebrewGreek.titleLarge,
+              ),
+          ],
+        ),
         key: const ValueKey('wordStudyTitle'),
-        textDirection: viewModel.isRtl ? TextDirection.rtl : TextDirection.ltr,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: context.scriptureTypography.hebrewGreek.titleLarge,
+        style: titleStyle,
       ),
       actions: [
         Button.icon(
@@ -141,7 +158,7 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
   Widget _buildGrammar() {
     return SelectableText(
       viewModel.formattedGrammar,
-      textAlign: TextAlign.center,
+      textAlign: TextAlign.left,
       style: Theme.of(context).textTheme.bodySmall,
     );
   }
@@ -152,36 +169,32 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
     }
 
     final style = Theme.of(context).textTheme.bodyMedium!;
+    final gloss = SelectableText(
+      viewModel.gloss,
+      textAlign: TextAlign.left,
+      textDirection: viewModel.glossTextDirection,
+      style: style,
+    );
     if (!viewModel.glossIsAi) {
-      return FittedBox(
-        child: SelectableText(
-          viewModel.gloss,
-          textAlign: TextAlign.center,
-          textDirection: viewModel.glossTextDirection,
-          style: style,
-        ),
-      );
+      return gloss;
     }
 
     final iconSize = style.fontSize ?? 24;
-    return FittedBox(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        textDirection: viewModel.glossTextDirection,
-        children: [
-          SparkleIconWidget(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            top: iconSize * ((style.height ?? 1) - 1) / 2,
+          ),
+          child: SparkleIconWidget(
             size: iconSize,
             color: Theme.of(context).colorScheme.primary,
           ),
-          SizedBox(width: iconSize * 0.35),
-          SelectableText(
-            viewModel.gloss,
-            textAlign: TextAlign.center,
-            textDirection: viewModel.glossTextDirection,
-            style: style,
-          ),
-        ],
-      ),
+        ),
+        SizedBox(width: iconSize * 0.35),
+        Expanded(child: gloss),
+      ],
     );
   }
 

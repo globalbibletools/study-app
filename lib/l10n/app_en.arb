@@ -269,6 +269,10 @@
   "@wordCopied": {
     "description": "Message shown when a word is copied"
   },
+  "wordStudyTitlePrefix": "Word Study:",
+  "@wordStudyTitlePrefix": {
+    "description": "Title prefix for the word study bottom sheet, before the original word"
+  },
   "downloads": "Downloads",
   "@downloads": {
     "description": "Title for the Download Manager screen"

@@ -178,10 +178,9 @@ void main() {
     final title = tester.widget<Text>(
       find.byKey(const ValueKey('wordStudyTitle')),
     );
-    expect(title.data, 'דָּוִד');
+    expect(title.textSpan?.toPlainText(), 'Word Study: דָּוִד');
     expect(title.maxLines, 1);
     expect(title.overflow, TextOverflow.ellipsis);
-    expect(title.textDirection, TextDirection.rtl);
 
     expect(
       find.descendant(
@@ -213,12 +212,19 @@ void main() {
 
     final grammar = _selectableText(tester, 'noun: masculine plural');
     expect(grammar.style?.fontSize, 12);
-    await tester.tap(find.text('noun: masculine plural'));
-    await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(grammar.textAlign, TextAlign.left);
 
     final gloss = _selectableText(tester, 'David');
     expect(gloss.style?.fontSize, 14);
+    expect(gloss.textAlign, TextAlign.left);
+    expect(
+      tester.getTopLeft(find.text('David')).dy,
+      lessThan(tester.getTopLeft(find.text('noun: masculine plural')).dy),
+    );
+
+    await tester.tap(find.text('noun: masculine plural'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
     expect(find.text('King'), findsOneWidget);
     expect(find.text('A king of Israel'), findsOneWidget);
   });
@@ -251,7 +257,7 @@ void main() {
     expect(wordGloss.style?.fontSize, 14);
   });
 
-  testWidgets('Greek word title uses left-to-right direction', (tester) async {
+  testWidgets('Greek word title includes the original word', (tester) async {
     hebrewGreekDatabase
       ..word = greekWord
       ..strongsAndGrammar = ('G3056', 'N....NFS');
@@ -263,8 +269,7 @@ void main() {
     final title = tester.widget<Text>(
       find.byKey(const ValueKey('wordStudyTitle')),
     );
-    expect(title.data, 'λόγος');
-    expect(title.textDirection, TextDirection.ltr);
+    expect(title.textSpan?.toPlainText(), 'Word Study: λόγος');
   });
 
   testWidgets('copy icon copies the word and tapping the title does not', (
@@ -337,7 +342,7 @@ void main() {
     final title = tester.widget<Text>(
       find.byKey(const ValueKey('wordStudyTitle')),
     );
-    expect(title.data, isEmpty);
+    expect(title.textSpan?.toPlainText(), 'Word Study:');
     expect(find.byType(SelectableText), findsNothing);
 
     await tester.tap(find.byIcon(Icons.copy), warnIfMissed: false);

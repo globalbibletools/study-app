@@ -62,6 +62,7 @@
     "unknownAudioError": "خطأ غير معروف في الصوت",
     "verseCopied": "تم نسخ الآية إلى الحافظة",
     "wordCopied": "تم نسخ الكلمة إلى الحافظة",
+    "wordStudyTitlePrefix": "دراسة الكلمة:",
     "downloads": "التنزيلات",
     "allLanguages": "كل اللغات",
     "backupRestore": "النسخ الاحتياطي/الاستعادة",

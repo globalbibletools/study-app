@@ -309,7 +309,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WordStudyBottomSheet), findsOneWidget);
     expect(find.byType(ModalBottomSheet), findsOneWidget);
-    expect(find.text('דָּוִד'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('wordStudyTitle')))
+          .textSpan
+          ?.toPlainText(),
+      'Word Study: דָּוִד',
+    );
 
     await tester.tap(find.byIcon(Icons.list));
     await tester.pumpAndSettle();
@@ -328,13 +334,13 @@ void main() {
       find.byType(WordStudyBottomSheet, skipOffstage: false),
       findsNWidgets(2),
     );
-    expect(
+    final previewTitle = tester.widget<Text>(
       find.descendant(
         of: find.byType(WordStudyBottomSheet).last,
-        matching: find.text('λόγος'),
+        matching: find.byKey(const ValueKey('wordStudyTitle')),
       ),
-      findsOneWidget,
     );
+    expect(previewTitle.textSpan?.toPlainText(), 'Word Study: λόγος');
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -350,7 +356,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SimilarVersesPage), findsNothing);
     expect(find.byType(WordStudyBottomSheet), findsOneWidget);
-    expect(find.text('דָּוִד'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('wordStudyTitle')))
+          .textSpan
+          ?.toPlainText(),
+      'Word Study: דָּוִד',
+    );
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
