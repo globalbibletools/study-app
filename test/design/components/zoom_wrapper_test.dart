@@ -25,52 +25,162 @@ Widget _wrap({
   );
 }
 
-double _visualScale(WidgetTester tester) {
-  final transform = tester.widget<Transform>(
-    find
-        .descendant(
-          of: find.byType(ZoomWrapper),
-          matching: find.byType(Transform),
-        )
-        .first,
+Widget _wrapScrollable({
+  required ScrollController controller,
+  required ValueChanged<double> onScaleChanged,
+}) {
+  return MaterialApp(
+    home: Center(
+      child: ZoomWrapper(
+        initialScale: 1.0,
+        minScale: UserSettings.minFontScale,
+        maxScale: UserSettings.maxFontScale,
+        onScaleChanged: onScaleChanged,
+        builder: (context, textTheme) => SizedBox(
+          width: 200,
+          height: 200,
+          child: ListView.builder(
+            controller: controller,
+            itemCount: 40,
+            itemBuilder: (context, index) => SizedBox(
+              height: 40,
+              child: Text('item $index', style: textTheme.bodyMedium),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
-  return transform.transform.storage[0];
+}
+
+class _LiveZoomHarness extends StatefulWidget {
+  const _LiveZoomHarness({required this.initialScale});
+
+  final double initialScale;
+
+  @override
+  State<_LiveZoomHarness> createState() => _LiveZoomHarnessState();
+}
+
+class _LiveZoomHarnessState extends State<_LiveZoomHarness> {
+  late double _scale = widget.initialScale;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      theme: ThemeData(textTheme: TypeScale.textTheme),
+      home: Center(
+        child: ZoomWrapper(
+          initialScale: _scale,
+          minScale: UserSettings.minFontScale,
+          maxScale: UserSettings.maxFontScale,
+          onScaleChanged: (scale) => setState(() => _scale = scale),
+          builder: (context, textTheme) => SizedBox(
+            width: 200,
+            height: 200,
+            child: Text('body', style: textTheme.bodyMedium),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<(TestGesture, TestGesture)> _startPinch(
+  WidgetTester tester, {
+  double halfSpan = 50,
+}) async {
+  final center = tester.getCenter(find.byType(ZoomWrapper));
+  final first = await tester.startGesture(
+    center - Offset(halfSpan, 0),
+    pointer: 1,
+  );
+  final second = await tester.startGesture(
+    center + Offset(halfSpan, 0),
+    pointer: 2,
+  );
+  await tester.pump();
+  return (first, second);
 }
 
 void main() {
-  testWidgets('pinch stays continuous and commits on end', (tester) async {
+  testWidgets('pinch emits each crossed 0.1 step during the gesture', (
+    tester,
+  ) async {
     final changes = <double>[];
     await tester.pumpWidget(
       _wrap(initialScale: 1.0, onScaleChanged: changes.add),
     );
 
-    final center = tester.getCenter(find.byType(ZoomWrapper));
-    final first = await tester.startGesture(
-      center - const Offset(50, 0),
-      pointer: 1,
-    );
-    final second = await tester.startGesture(
-      center + const Offset(50, 0),
-      pointer: 2,
-    );
-    await tester.pump();
+    final (first, second) = await _startPinch(tester);
 
-    await first.moveBy(const Offset(-15, 0));
-    await second.moveBy(const Offset(15, 0));
-    await tester.pump();
+    for (var step = 0; step < 5; step++) {
+      await first.moveBy(const Offset(-5, 0));
+      await second.moveBy(const Offset(5, 0));
+      await tester.pump();
+    }
 
-    final visual = _visualScale(tester);
-    expect(visual, greaterThan(1.25));
-    expect(visual, lessThan(1.35));
-    expect(changes, isEmpty);
+    expect(changes, [1.1, 1.2, 1.3, 1.4, 1.5]);
+    expect(
+      changes,
+      everyElement(
+        predicate<double>(
+          (scale) => scale == UserSettings.normalizeFontScale(scale),
+        ),
+      ),
+    );
 
     await first.up();
     await second.up();
     await tester.pump();
 
-    expect(changes, hasLength(1));
-    expect(changes.single, closeTo(1.3, 0.02));
-    expect(_visualScale(tester), 1.0);
+    expect(changes, [1.1, 1.2, 1.3, 1.4, 1.5]);
+  });
+
+  testWidgets('pinch updates the rendered text at each step', (tester) async {
+    await tester.pumpWidget(const _LiveZoomHarness(initialScale: 1.0));
+    final baseFontSize = TypeScale.textTheme.bodyMedium!.fontSize!;
+
+    final (first, second) = await _startPinch(tester);
+
+    await first.moveBy(const Offset(-15, 0));
+    await second.moveBy(const Offset(15, 0));
+    await tester.pump();
+
+    final style = tester.widget<Text>(find.text('body')).style!;
+    expect(style.fontSize, closeTo(baseFontSize * 1.3, 1e-6));
+
+    await first.moveBy(const Offset(-10, 0));
+    await second.moveBy(const Offset(10, 0));
+    await tester.pump();
+
+    expect(
+      tester.widget<Text>(find.text('body')).style!.fontSize,
+      closeTo(baseFontSize * 1.5, 1e-6),
+    );
+
+    await first.up();
+    await second.up();
+    await tester.pump();
+  });
+
+  testWidgets('pinch within one step does not emit', (tester) async {
+    final changes = <double>[];
+    await tester.pumpWidget(
+      _wrap(initialScale: 1.0, onScaleChanged: changes.add),
+    );
+
+    final (first, second) = await _startPinch(tester);
+
+    await first.moveBy(const Offset(-2, 0));
+    await second.moveBy(const Offset(2, 0));
+    await tester.pump();
+
+    await first.up();
+    await second.up();
+    await tester.pump();
+
+    expect(changes, isEmpty);
   });
 
   testWidgets('pinch clamps to the maximum scale bound', (tester) async {
@@ -79,28 +189,19 @@ void main() {
       _wrap(initialScale: 1.4, onScaleChanged: changes.add),
     );
 
-    final center = tester.getCenter(find.byType(ZoomWrapper));
-    final first = await tester.startGesture(
-      center - const Offset(50, 0),
-      pointer: 1,
-    );
-    final second = await tester.startGesture(
-      center + const Offset(50, 0),
-      pointer: 2,
-    );
-    await tester.pump();
+    final (first, second) = await _startPinch(tester);
 
     await first.moveBy(const Offset(-100, 0));
     await second.moveBy(const Offset(100, 0));
     await tester.pump();
 
-    expect(_visualScale(tester), closeTo(1.5 / 1.4, 1e-6));
+    expect(changes, [1.5]);
 
     await first.up();
     await second.up();
     await tester.pump();
 
-    expect(changes.single, closeTo(1.5, 1e-9));
+    expect(changes, [1.5]);
   });
 
   testWidgets('pinch clamps to the minimum scale bound', (tester) async {
@@ -109,6 +210,50 @@ void main() {
       _wrap(initialScale: 0.9, onScaleChanged: changes.add),
     );
 
+    final (first, second) = await _startPinch(tester);
+
+    await first.moveBy(const Offset(50, 0));
+    await second.moveBy(const Offset(-40, 0));
+    await tester.pump();
+
+    expect(changes, [0.8]);
+
+    await first.up();
+    await second.up();
+    await tester.pump();
+
+    expect(changes, [0.8]);
+  });
+
+  testWidgets('one-finger drag scrolls without zooming', (tester) async {
+    final changes = <double>[];
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _wrapScrollable(controller: controller, onScaleChanged: changes.add),
+    );
+
+    final center = tester.getCenter(find.byType(ZoomWrapper));
+    final gesture = await tester.startGesture(center);
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, -60));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(controller.offset, greaterThan(0));
+    expect(changes, isEmpty);
+  });
+
+  testWidgets('pinch does not scroll the child view', (tester) async {
+    final changes = <double>[];
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _wrapScrollable(controller: controller, onScaleChanged: changes.add),
+    );
+
     final center = tester.getCenter(find.byType(ZoomWrapper));
     final first = await tester.startGesture(
       center - const Offset(50, 0),
@@ -120,21 +265,19 @@ void main() {
     );
     await tester.pump();
 
-    await first.moveBy(const Offset(-10, 0));
-    await second.moveBy(const Offset(10, 0));
+    await second.moveBy(const Offset(0, -30));
     await tester.pump();
-
-    await first.moveBy(const Offset(50, 0));
-    await second.moveBy(const Offset(-50, 0));
+    await second.moveBy(const Offset(0, -30));
     await tester.pump();
-
-    expect(_visualScale(tester), closeTo(0.8 / 0.9, 1e-6));
+    await first.moveBy(const Offset(0, 60));
+    await tester.pump();
 
     await first.up();
     await second.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(changes.single, closeTo(0.8, 1e-9));
+    expect(changes, isNotEmpty);
+    expect(controller.offset, 0);
   });
 
   testWidgets('builder receives a scaled text theme', (tester) async {
@@ -146,8 +289,11 @@ void main() {
           minScale: UserSettings.minFontScale,
           maxScale: UserSettings.maxFontScale,
           onScaleChanged: (_) {},
-          builder: (context, textTheme) =>
-              Text('body', style: textTheme.bodyMedium),
+          builder: (context, textTheme) => SizedBox(
+            width: 200,
+            height: 200,
+            child: Text('body', style: textTheme.bodyMedium),
+          ),
         ),
       ),
     );

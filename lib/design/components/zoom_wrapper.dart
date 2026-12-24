@@ -28,22 +28,18 @@ class ZoomWrapper extends StatefulWidget {
 }
 
 class _ZoomWrapperState extends State<ZoomWrapper> {
-  // The visual scale multiplier applied via Transform.scale during a pinch
-  // gesture. Resets to 1.0 after each gesture ends.
-  double _visualScale = 1.0;
-
-  // The alignment for the Transform.scale, calculated from the gesture's focal point.
-  Alignment _transformAlignment = Alignment.center;
-
-  // The absolute scale at the start of the current gesture.
   double _gestureStartAbsoluteScale = 1.0;
+  double _lastEmittedScale = 1.0;
 
   double get _currentInitialScale =>
       widget.getInitialScale?.call() ?? widget.initialScale;
 
-  double _clampScale(double scale) {
-    if (!scale.isFinite) return 1.0.clamp(widget.minScale, widget.maxScale);
-    return scale.clamp(widget.minScale, widget.maxScale);
+  double _normalizeScale(double value) {
+    return UserSettings.normalizeFontScale(
+      value,
+      min: widget.minScale,
+      max: widget.maxScale,
+    );
   }
 
   Map<Type, GestureRecognizerFactory<GestureRecognizer>> get _zoomGesture {
@@ -55,53 +51,23 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
               instance
                 ..onStart = (details) {
                   widget.onZoomStart?.call(details.localFocalPoint);
-                  _gestureStartAbsoluteScale = _clampScale(
+                  _gestureStartAbsoluteScale = _normalizeScale(
                     _currentInitialScale,
                   );
-                  _updateTransformAlignment(details.localFocalPoint);
+                  _lastEmittedScale = _gestureStartAbsoluteScale;
                 }
                 ..onUpdate = (details) {
-                  setState(() {
-                    _visualScale = details.scale.clamp(
-                      widget.minScale / _gestureStartAbsoluteScale,
-                      widget.maxScale / _gestureStartAbsoluteScale,
-                    );
-                  });
-                }
-                ..onEnd = (details) {
-                  final newAbsoluteScale = _clampScale(
-                    _gestureStartAbsoluteScale * _visualScale,
+                  final scale = _normalizeScale(
+                    _gestureStartAbsoluteScale * details.scale,
                   );
-                  if ((_visualScale - 1.0).abs() > 0.01) {
-                    widget.onScaleChanged(newAbsoluteScale);
+                  if (scale != _lastEmittedScale) {
+                    _lastEmittedScale = scale;
+                    widget.onScaleChanged(scale);
                   }
-                  setState(() {
-                    _visualScale = 1.0;
-                  });
                 };
             },
           ),
     };
-  }
-
-  void _updateTransformAlignment(Offset localFocalPoint) {
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null) return;
-    setState(() {
-      _transformAlignment = _calculateAlignment(
-        renderBox.size,
-        localFocalPoint,
-      );
-    });
-  }
-
-  Alignment _calculateAlignment(Size widgetSize, Offset focalPoint) {
-    final dx = focalPoint.dx.clamp(0.0, widgetSize.width);
-    final dy = focalPoint.dy.clamp(0.0, widgetSize.height);
-    return Alignment(
-      (dx / widgetSize.width) * 2 - 1,
-      (dy / widgetSize.height) * 2 - 1,
-    );
   }
 
   @override
@@ -113,11 +79,7 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
     return RawGestureDetector(
       gestures: _zoomGesture,
       behavior: HitTestBehavior.translucent,
-      child: Transform.scale(
-        scale: _visualScale,
-        alignment: _transformAlignment,
-        child: widget.builder(context, textTheme),
-      ),
+      child: widget.builder(context, textTheme),
     );
   }
 }
@@ -126,28 +88,11 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
 class CustomScaleGestureRecognizer extends ScaleGestureRecognizer {
   CustomScaleGestureRecognizer({super.debugOwner});
 
-  int _pointerCount = 0;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    _pointerCount++;
-  }
-
   @override
   void handleEvent(PointerEvent event) {
     super.handleEvent(event);
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
-      _pointerCount--;
-    }
-  }
-
-  @override
-  void rejectGesture(int pointer) {
-    if (_pointerCount >= 2) {
-      acceptGesture(pointer);
-    } else {
-      super.rejectGesture(pointer);
+    if (event is PointerDownEvent && pointerCount >= 2) {
+      resolve(GestureDisposition.accepted);
     }
   }
 }
