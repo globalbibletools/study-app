@@ -178,8 +178,11 @@ void main() {
     );
     addTearDown(viewModel.dispose);
 
+    expect(viewModel.searchRevision, 0);
+
     await viewModel.search(SearchType.exact);
     expect(viewModel.searchType, SearchType.exact);
+    expect(viewModel.searchRevision, 1);
     var page = viewModel.initialPage!;
     expect(
       page.results.map((result) => result.reference),
@@ -188,6 +191,7 @@ void main() {
 
     await viewModel.search(SearchType.root);
     expect(viewModel.searchType, SearchType.root);
+    expect(viewModel.searchRevision, 2);
     page = viewModel.initialPage!;
     expect(
       page.results.map((result) => result.reference),

@@ -153,6 +153,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
               ),
               Expanded(
                 child: VerseResultsList(
+                  key: ValueKey(viewModel.searchRevision),
                   loader: viewModel.loader,
                   initialPage: viewModel.initialPage,
                   textDirection: viewModel.isRtl

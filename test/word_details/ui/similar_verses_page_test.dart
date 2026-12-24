@@ -286,30 +286,31 @@ void main() {
     await tester.pumpWidget(wrap(SimilarVersesPage(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    final scrollable = tester.state<ScrollableState>(
-      find.byType(Scrollable).first,
-    );
+    ScrollPosition currentPosition() =>
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     for (var i = 0; i < 3; i++) {
-      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      final position = currentPosition();
+      position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
     }
-    expect(scrollable.position.pixels, greaterThan(500));
+    expect(currentPosition().pixels, greaterThan(500));
 
     await tester.tap(find.text('Exact'));
     await tester.pumpAndSettle();
     expect(viewModel.searchType, SearchType.exact);
-    expect(scrollable.position.pixels, 0);
+    expect(currentPosition().pixels, 0);
 
     for (var i = 0; i < 3; i++) {
-      scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+      final position = currentPosition();
+      position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
     }
-    expect(scrollable.position.pixels, greaterThan(500));
+    expect(currentPosition().pixels, greaterThan(500));
 
     await tester.tap(find.text('Root'));
     await tester.pumpAndSettle();
     expect(viewModel.searchType, SearchType.root);
-    expect(scrollable.position.pixels, 0);
+    expect(currentPosition().pixels, 0);
   });
 
   testWidgets('failed navigation shows error without opening page', (

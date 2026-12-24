@@ -61,6 +61,9 @@ class SimilarVersesViewModel extends ChangeNotifier {
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
 
+  int _searchRevision = 0;
+  int get searchRevision => _searchRevision;
+
   List<Resource> _availableBibles = const [];
   List<Resource> get availableBibles => UnmodifiableListView(_availableBibles);
 
@@ -241,6 +244,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
       );
 
       _searchType = searchType;
+      _searchRevision++;
       _initialPage = firstPage;
       _setState(() {
         _loader = loader;
