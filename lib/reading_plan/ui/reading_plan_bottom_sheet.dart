@@ -1,26 +1,61 @@
+import 'package:gbt/design/components/bottom_sheet_header.dart';
+import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_detail_panel.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_panel_view_model.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_view.dart';
+import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_detail_view.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_sheet_view_model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:material_ui/material_ui.dart';
 
-class ReadingPlanPanel extends StatefulWidget {
-  const ReadingPlanPanel({super.key, required this.viewModel});
+class ReadingPlanBottomSheet extends StatefulWidget {
+  const ReadingPlanBottomSheet({super.key, required this.viewModel});
 
-  final ReadingPlanPanelViewModel viewModel;
+  final ReadingPlanSheetViewModel viewModel;
+
+  static Future<void> show(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messengerViewModel = getIt<MessengerViewModel>();
+    ReadingPlanSheetViewModel viewModel;
+    try {
+      viewModel = await ReadingPlanSheetViewModel.create();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load reading plans',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      messengerViewModel.showError(l10n.errorLoadingContent);
+      return;
+    }
+
+    if (!context.mounted) {
+      viewModel.dispose();
+      return;
+    }
+
+    try {
+      await ModalBottomSheet.show<void>(
+        context,
+        builder: (sheetContext) => ReadingPlanBottomSheet(viewModel: viewModel),
+      );
+    } catch (_) {
+      viewModel.dispose();
+      rethrow;
+    }
+  }
 
   @override
-  ReadingPlanPanelState createState() => ReadingPlanPanelState();
+  State<ReadingPlanBottomSheet> createState() => _ReadingPlanBottomSheetState();
 }
 
-class ReadingPlanPanelState extends State<ReadingPlanPanel> {
-  late final ReadingPlanPanelViewModel viewModel;
+class _ReadingPlanBottomSheetState extends State<ReadingPlanBottomSheet> {
+  late final ReadingPlanSheetViewModel viewModel;
 
   @override
   void initState() {
@@ -42,9 +77,8 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
         final l10n = AppLocalizations.of(context)!;
         return Column(
           children: [
-            ReadingPlanAppBar(
+            BottomSheetHeader(
               title: Text(l10n.readingPlans),
-              onBack: () => Navigator.of(context).maybePop(),
               actions: [
                 Button.icon(
                   key: const ValueKey('openBackupRestoreButton'),
@@ -111,7 +145,7 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
   }
 
   Future<void> _createNewPlan(String defaultName) async {
-    await EditReadingPlanPanel.navigateToNew(context, defaultName);
+    await EditReadingPlanView.navigateToNew(context, defaultName);
 
     if (!mounted) return;
     await viewModel.refresh();
@@ -120,7 +154,7 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
   Future<void> _openPlanDetails(ReadingPlanSummary plan) async {
     final planId = plan.planId;
 
-    await ReadingPlanDetailPanel.navigateTo(context, planId);
+    await ReadingPlanDetailView.navigateTo(context, planId);
 
     if (!mounted) return;
     await viewModel.refresh();
@@ -129,7 +163,7 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
   Future<void> _editPlan(ReadingPlanSummary plan) async {
     final planId = plan.planId;
 
-    await EditReadingPlanPanel.navigateToExisting(context, planId);
+    await EditReadingPlanView.navigateToExisting(context, planId);
 
     if (!mounted) return;
     await viewModel.refresh();
@@ -152,7 +186,7 @@ class ReadingPlanPanelState extends State<ReadingPlanPanel> {
   }
 
   Future<void> _openBackupRestore() async {
-    await BackupRestorePanel.navigateTo(context);
+    await BackupRestoreView.navigateTo(context);
 
     if (!mounted) return;
     await viewModel.refresh();

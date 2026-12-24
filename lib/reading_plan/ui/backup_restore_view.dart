@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -22,8 +21,8 @@ typedef SaveBackupFileDialog =
       required Uint8List bytes,
     });
 
-class BackupRestorePanel extends StatefulWidget {
-  const BackupRestorePanel({
+class BackupRestoreView extends StatefulWidget {
+  const BackupRestoreView({
     super.key,
     required this.viewModel,
     required this.pickBackupFile,
@@ -57,9 +56,10 @@ class BackupRestorePanel extends StatefulWidget {
     }
 
     try {
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          builder: (_) => BackupRestorePanel(
+          fullscreenDialog: true,
+          builder: (_) => BackupRestoreView(
             viewModel: viewModel,
             pickBackupFile: _pickBackupFile,
             saveBackupFile: _saveBackupFile,
@@ -73,10 +73,10 @@ class BackupRestorePanel extends StatefulWidget {
   }
 
   @override
-  State<BackupRestorePanel> createState() => _BackupRestorePanelState();
+  State<BackupRestoreView> createState() => _BackupRestoreViewState();
 }
 
-class _BackupRestorePanelState extends State<BackupRestorePanel> {
+class _BackupRestoreViewState extends State<BackupRestoreView> {
   late final BackupRestoreViewModel viewModel;
   final _messenger = getIt<MessengerViewModel>();
 
@@ -269,47 +269,42 @@ class _BackupRestorePanelState extends State<BackupRestorePanel> {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
-        return Column(
-          children: [
-            ReadingPlanAppBar(
-              title: Text(l10n.backups),
-              centerTitle: false,
-              onBack: () => Navigator.of(context).maybePop(),
-              actions: [
-                Button.icon(
-                  key: const ValueKey('importBackupButton'),
-                  icon: Icons.file_upload,
-                  text: l10n.importBackup,
-                  isLoading:
-                      viewModel.pendingAction?.action ==
-                      BackupRestoreAction.import,
-                  onPressed: viewModel.isBusy ? null : _importBackup,
-                ),
-                Button.icon(
-                  key: const ValueKey('exportBackupButton'),
-                  icon: Icons.file_download,
-                  text: l10n.exportBackup,
-                  isLoading:
-                      viewModel.pendingAction?.action ==
-                      BackupRestoreAction.export,
-                  onPressed: viewModel.isBusy ? null : _exportBackup,
-                ),
+        return Scaffold(
+          appBar: AppBar(
+            centerTitle: false,
+            title: Text(l10n.backups),
+            actions: [
+              Button.icon(
+                key: const ValueKey('importBackupButton'),
+                icon: Icons.file_upload,
+                text: l10n.importBackup,
+                isLoading:
+                    viewModel.pendingAction?.action ==
+                    BackupRestoreAction.import,
+                onPressed: viewModel.isBusy ? null : _importBackup,
+              ),
+              Button.icon(
+                key: const ValueKey('exportBackupButton'),
+                icon: Icons.file_download,
+                text: l10n.exportBackup,
+                isLoading:
+                    viewModel.pendingAction?.action ==
+                    BackupRestoreAction.export,
+                onPressed: viewModel.isBusy ? null : _exportBackup,
+              ),
+            ],
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                Expanded(child: _backupList(l10n)),
+                _addBackupButton(l10n),
               ],
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [
-                    Expanded(child: _backupList(l10n)),
-                    _addBackupButton(l10n),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
         );
       },
     );

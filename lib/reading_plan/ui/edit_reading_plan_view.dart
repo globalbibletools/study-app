@@ -6,9 +6,8 @@ import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/ui/delete_reading_plan_confirm_dialog.dart';
-import 'package:gbt/reading_plan/ui/edit_book_list_panel.dart';
+import 'package:gbt/reading_plan/ui/edit_book_list_view.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -19,10 +18,10 @@ typedef NavigateToNewReadingPlanRoute =
 typedef NavigateToExistingReadingPlanRoute =
     Future<void> Function(BuildContext context, int planId);
 
-class EditReadingPlanPanel extends StatefulWidget {
+class EditReadingPlanView extends StatefulWidget {
   final EditReadingPlanViewModel viewModel;
 
-  const EditReadingPlanPanel({super.key, required this.viewModel});
+  const EditReadingPlanView({super.key, required this.viewModel});
 
   static Future<void> navigateToNew(BuildContext context, String name) {
     return _navigateTo(context, null, EditReadingPlanViewModel.createNew(name));
@@ -66,9 +65,10 @@ class EditReadingPlanPanel extends StatefulWidget {
     }
 
     try {
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          builder: (_) => EditReadingPlanPanel(viewModel: viewModel),
+          fullscreenDialog: true,
+          builder: (_) => EditReadingPlanView(viewModel: viewModel),
         ),
       );
     } catch (_) {
@@ -78,10 +78,10 @@ class EditReadingPlanPanel extends StatefulWidget {
   }
 
   @override
-  State<EditReadingPlanPanel> createState() => _EditReadingPlanPanelState();
+  State<EditReadingPlanView> createState() => _EditReadingPlanViewState();
 }
 
-class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
+class _EditReadingPlanViewState extends State<EditReadingPlanView> {
   late final EditReadingPlanViewModel viewModel;
   final _messenger = getIt<MessengerViewModel>();
 
@@ -102,34 +102,30 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
-        return Column(
-          children: [
-            _appBar(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  spacing: 16,
-                  children: [
-                    Expanded(child: _content()),
-                    _addPlanButton(),
-                  ],
-                ),
-              ),
+        return Scaffold(
+          appBar: _appBar(),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              spacing: 16,
+              children: [
+                Expanded(child: _content()),
+                _addPlanButton(),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
   }
 
-  Widget _appBar() {
+  AppBar _appBar() {
     final l10n = AppLocalizations.of(context)!;
-    return ReadingPlanAppBar(
+    return AppBar(
+      centerTitle: false,
       title: Text(
         viewModel.isExisting ? l10n.editReadingPlan : l10n.createReadingPlan,
       ),
-      onBack: () => Navigator.of(context).pop(),
       actions: [
         if (viewModel.isExisting)
           Button.icon(
@@ -231,7 +227,7 @@ class _EditReadingPlanPanelState extends State<EditReadingPlanPanel> {
   }
 
   Future<void> _openBookListEditor() async {
-    final result = await EditBookListPanel.navigateTo(
+    final result = await EditBookListView.navigateTo(
       context,
       viewModel.orderedBookIds,
     );

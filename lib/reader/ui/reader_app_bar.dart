@@ -7,7 +7,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_sheet.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_bottom_sheet.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 
@@ -151,7 +151,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
         );
       }
     } else {
-      ReadingSheet.navigateTo(context);
+      ReadingPlanBottomSheet.show(context);
     }
   }
 

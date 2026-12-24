@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/components/bottom_sheet_header.dart';
+import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
@@ -6,16 +10,20 @@ import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/session_repository.dart';
 import 'package:gbt/reading_plan/model.dart';
+import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
+import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_detail_panel.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_panel.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_panel_view_model.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_detail_view.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_view.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_bottom_sheet.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_sheet_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
@@ -31,6 +39,7 @@ void main() {
   late ReadingSessionViewModel sessionViewModel;
   late FakeMessengerViewModel messenger;
   late DateTime today;
+  late Directory tempDir;
 
   setUpAll(() {
     sqfliteFfiInit();
@@ -44,13 +53,25 @@ void main() {
     planService = stack.planService;
     sessionViewModel = stack.sessionViewModel;
     messenger = stack.messenger;
+    tempDir = await Directory.systemTemp.createTemp(
+      'reading_plan_bottom_sheet_',
+    );
+    final backupService = ReadingPlanBackupService(
+      backupDirectory: Directory(p.join(tempDir.path, 'backups')),
+    );
+    getIt.registerSingleton<ReadingPlanBackupService>(backupService);
 
     for (final plan in await database.readingPlans.list()) {
       await planService.deleteReadingPlan(plan.id);
     }
   });
 
-  tearDown(() => stack.dispose());
+  tearDown(() async {
+    await stack.dispose();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
 
   Future<int> createPlan({
     String name = 'Ruth',
@@ -104,11 +125,11 @@ void main() {
     }
   }
 
-  Future<ReadingPlanPanelViewModel> newViewModel() {
-    return ReadingPlanPanelViewModel.create();
+  Future<ReadingPlanSheetViewModel> newViewModel() {
+    return ReadingPlanSheetViewModel.create();
   }
 
-  Future<ReadingPlanPanelViewModel> newDirectViewModel() async {
+  Future<ReadingPlanSheetViewModel> newDirectViewModel() async {
     final viewModel = await newViewModel();
     addTearDown(viewModel.dispose);
     return viewModel;
@@ -142,13 +163,14 @@ void main() {
     fail('Timed out waiting for the widget to update.');
   }
 
-  Future<ReadingPlanPanelViewModel> pumpPanel(WidgetTester tester) async {
-    final viewModel = (await tester.runAsync(newViewModel))!;
-    await tester.pumpWidget(
-      buildApp(Scaffold(body: ReadingPlanPanel(viewModel: viewModel))),
+  Future<void> pumpSheet(WidgetTester tester) async {
+    await tester.pumpWidget(buildApp(const _SheetLauncher()));
+    await tester.tap(find.text('Open plans'));
+    await waitFor(
+      tester,
+      () => find.byType(ReadingPlanBottomSheet).evaluate().isNotEmpty,
     );
     await tester.pumpAndSettle();
-    return viewModel;
   }
 
   Future<List<String>> planNames() async {
@@ -161,7 +183,7 @@ void main() {
     testWidgets('shows the empty state and create button without plans', (
       tester,
     ) async {
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       expect(find.text('No reading plans.'), findsOneWidget);
       expect(find.text('Create your first plan below.'), findsOneWidget);
@@ -170,10 +192,46 @@ void main() {
     });
 
     testWidgets('shows the backup/restore action', (tester) async {
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
+      expect(find.byType(BottomSheetHeader), findsOneWidget);
       expect(find.byIcon(Icons.save_alt), findsOneWidget);
       expect(find.byTooltip('Backup/restore'), findsOneWidget);
+    });
+
+    testWidgets('is a simple sheet without scaffold, app bar, or back', (
+      tester,
+    ) async {
+      await pumpSheet(tester);
+
+      expect(find.byType(ModalBottomSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReadingPlanBottomSheet),
+          matching: find.byType(Scaffold),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ReadingPlanBottomSheet),
+          matching: find.byType(AppBar),
+        ),
+        findsNothing,
+      );
+      expect(find.byType(BackButton), findsNothing);
+      expect(find.byType(CloseButton), findsNothing);
+    });
+
+    testWidgets('back at the sheet root closes the sheet', (tester) async {
+      await pumpSheet(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReadingPlanBottomSheet), findsNothing);
+      expect(find.byType(ModalBottomSheet), findsNothing);
+      expect(find.text('Open plans'), findsOneWidget);
     });
 
     testWidgets('shows one card per plan', (tester) async {
@@ -182,7 +240,7 @@ void main() {
         await createPlan(name: 'Psalms', bookIds: const [19]);
       });
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       expect(find.byType(ReadingPlanCard), findsNWidgets(2));
       expect(find.text('Ruth'), findsOneWidget);
@@ -202,7 +260,7 @@ void main() {
         () => planService.setReadingPlanBookmark(bookmarkedId, true),
       );
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       expect(
         find.byKey(ValueKey('plan-bookmark-ribbon-$bookmarkedId')),
@@ -218,7 +276,7 @@ void main() {
       final planId = (await tester.runAsync(() => createPlan()))!;
       await tester.runAsync(() => seedDayProgress(planId, verses: 3));
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       expect(find.text('7 verses left today'), findsOneWidget);
     });
@@ -229,7 +287,7 @@ void main() {
       ))!;
       await tester.runAsync(() => seedDayProgress(planId, minutes: 18));
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       expect(find.text('12 minutes left today'), findsOneWidget);
     });
@@ -240,7 +298,7 @@ void main() {
       final planId = (await tester.runAsync(() => createPlan()))!;
       await tester.runAsync(() => seedDayProgress(planId, verses: 12));
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       final label = find.byKey(ValueKey('plan-daily-goal-$planId'));
       expect(label, findsOneWidget);
@@ -257,7 +315,7 @@ void main() {
       final planId = (await tester.runAsync(() => createPlan()))!;
       await tester.runAsync(() => seedVerseReads(planId, 8, count: 66));
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       final card = find.byType(ReadingPlanCard);
       final circle = tester.widget<ProgressCircle>(
@@ -271,7 +329,7 @@ void main() {
     testWidgets('shows edit but no delete action', (tester) async {
       await tester.runAsync(() => createPlan());
 
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       final card = find.byType(ReadingPlanCard);
       expect(
@@ -294,6 +352,29 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
       await expectLater(newViewModel(), throwsA(isA<Object>()));
+    });
+
+    testWidgets('show reports load errors without opening the sheet', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        stack.disposeDatabase();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+
+      await tester.pumpWidget(buildApp(const _SheetLauncher()));
+      await tester.tap(find.text('Open plans'));
+      await waitFor(tester, () => messenger.messages.isNotEmpty);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReadingPlanBottomSheet), findsNothing);
+      final l10n = AppLocalizations.of(
+        tester.element(find.text('Open plans')),
+      )!;
+      expect(messenger.messages.single.text, l10n.errorLoadingContent);
+
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
     });
 
     test('replaces the plan list with the latest database state', () async {
@@ -327,7 +408,7 @@ void main() {
       'does not notify when disposed while a refresh is in flight',
       () async {
         await createPlan(name: 'Dispose');
-        final viewModel = await ReadingPlanPanelViewModel.create();
+        final viewModel = await ReadingPlanSheetViewModel.create();
         var notifications = 0;
         viewModel.addListener(() => notifications++);
 
@@ -342,17 +423,32 @@ void main() {
 
   group('edit', () {
     testWidgets('creates a real plan and refreshes the list', (tester) async {
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       await tester.tap(find.text('Create New Plan'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isNotEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(EditReadingPlanView),
+          matching: find.byType(CloseButton),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byType(ReadingPlanBottomSheet, skipOffstage: false),
+        findsOneWidget,
+      );
 
-      final editor = tester.widget<EditReadingPlanPanel>(
-        find.byType(EditReadingPlanPanel),
+      final editor = tester.widget<EditReadingPlanView>(
+        find.byType(EditReadingPlanView),
       );
       editor.viewModel.setBooks([8]);
       await tester.pumpAndSettle();
@@ -361,7 +457,7 @@ void main() {
       await waitFor(
         tester,
         () =>
-            find.byType(EditReadingPlanPanel).evaluate().isEmpty &&
+            find.byType(EditReadingPlanView).evaluate().isEmpty &&
             find.text('New Plan').evaluate().isNotEmpty,
       );
 
@@ -371,21 +467,33 @@ void main() {
 
     testWidgets('edits a real plan and refreshes the list', (tester) async {
       await tester.runAsync(() => createPlan(name: 'Ruth'));
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isNotEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
+
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(EditReadingPlanView),
+          matching: find.byType(CloseButton),
+        ),
+        findsOneWidget,
+      );
 
       await tester.enterText(find.byType(TextFormField), 'Edited Ruth');
       await tester.tap(find.text('Update Reading Plan'));
       await waitFor(
         tester,
         () =>
-            find.byType(EditReadingPlanPanel).evaluate().isEmpty &&
+            find.byType(EditReadingPlanView).evaluate().isEmpty &&
             find.text('Edited Ruth').evaluate().isNotEmpty,
       );
 
@@ -399,15 +507,30 @@ void main() {
       tester,
     ) async {
       final planId = (await tester.runAsync(() => createPlan(name: 'Ruth')))!;
-      await pumpPanel(tester);
+      await pumpSheet(tester);
 
       await tester.tap(find.text('Ruth'));
       await waitFor(
         tester,
-        () => find.byType(ReadingPlanDetailPanel).evaluate().isNotEmpty,
+        () => find.byType(ReadingPlanDetailView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
-      expect(find.byType(ReadingPlanDetailPanel), findsOneWidget);
+      expect(find.byType(ReadingPlanDetailView), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byType(ReadingPlanDetailView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(ReadingPlanDetailView),
+          matching: find.byType(CloseButton),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byType(ReadingPlanBottomSheet, skipOffstage: false),
+        findsOneWidget,
+      );
 
       await tester.runAsync(() async {
         final plan = await database.readingPlans.getById(planId);
@@ -417,8 +540,8 @@ void main() {
       });
       await tester.tap(
         find.descendant(
-          of: find.byType(ReadingPlanDetailPanel),
-          matching: find.byIcon(Icons.arrow_back),
+          of: find.byType(ReadingPlanDetailView),
+          matching: find.byType(CloseButton),
         ),
       );
       await waitFor(
@@ -430,14 +553,130 @@ void main() {
     });
   });
 
-  group('resume', () {
-    testWidgets('starts a real session and closes the panel', (tester) async {
-      final planId = (await tester.runAsync(() => createPlan()))!;
-      final viewModel = (await tester.runAsync(newViewModel))!;
+  group('dialog navigation', () {
+    testWidgets(
+      'backup/restore opens above the sheet and refreshes on return',
+      (tester) async {
+        await pumpSheet(tester);
 
-      await tester.pumpWidget(buildApp(_PanelLauncher(viewModel: viewModel)));
-      await tester.tap(find.text('Open plans'));
+        await tester.tap(find.byIcon(Icons.save_alt));
+        await waitFor(
+          tester,
+          () => find.byType(BackupRestoreView).evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+
+        final route =
+            ModalRoute.of(tester.element(find.byType(BackupRestoreView)))!
+                as PageRoute<dynamic>;
+        expect(route.fullscreenDialog, isTrue);
+        expect(
+          find.descendant(
+            of: find.byType(BackupRestoreView),
+            matching: find.byType(CloseButton),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byType(ReadingPlanBottomSheet, skipOffstage: false),
+          findsOneWidget,
+        );
+
+        await tester.runAsync(() => createPlan(name: 'Restored Plan'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BackupRestoreView),
+            matching: find.byType(CloseButton),
+          ),
+        );
+        await waitFor(
+          tester,
+          () => find.text('Restored Plan').evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BackupRestoreView), findsNothing);
+        expect(find.byType(ReadingPlanBottomSheet), findsOneWidget);
+        expect(find.text('Restored Plan'), findsOneWidget);
+      },
+    );
+
+    testWidgets('edit from detail stays on the root stack above the sheet', (
+      tester,
+    ) async {
+      await tester.runAsync(() => createPlan(name: 'Ruth'));
+      await pumpSheet(tester);
+
+      await tester.tap(find.text('Ruth'));
+      await waitFor(
+        tester,
+        () => find.byType(ReadingPlanDetailView).evaluate().isNotEmpty,
+      );
       await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await waitFor(
+        tester,
+        () => find.byType(EditReadingPlanView).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byType(ReadingPlanDetailView, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.byType(ReadingPlanBottomSheet, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(EditReadingPlanView),
+          matching: find.byType(CloseButton),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(EditReadingPlanView),
+          matching: find.byType(CloseButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditReadingPlanView), findsNothing);
+      expect(find.byType(ReadingPlanDetailView), findsOneWidget);
+
+      await tester.runAsync(() async {
+        final plan = (await database.readingPlans.list()).single;
+        await database.readingPlans.commit(
+          plan.copyWith(planName: 'Renamed Ruth'),
+        );
+      });
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ReadingPlanDetailView),
+          matching: find.byType(CloseButton),
+        ),
+      );
+      await waitFor(
+        tester,
+        () => find.text('Renamed Ruth').evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReadingPlanDetailView), findsNothing);
+      expect(find.byType(ReadingPlanBottomSheet), findsOneWidget);
+      expect(find.text('Renamed Ruth'), findsOneWidget);
+    });
+  });
+
+  group('resume', () {
+    testWidgets('starts a real session and closes the sheet', (tester) async {
+      final planId = (await tester.runAsync(() => createPlan()))!;
+
+      await pumpSheet(tester);
 
       final resumeButton = find.byKey(ValueKey('plan-resume-$planId'));
       expect(resumeButton, findsOneWidget);
@@ -457,12 +696,44 @@ void main() {
       await tester.tapAt(Offset(buttonRect.center.dx, buttonRect.bottom - 2));
       await waitFor(
         tester,
-        () => find.byType(ReadingPlanPanel).evaluate().isEmpty,
+        () => find.byType(ReadingPlanBottomSheet).evaluate().isEmpty,
       );
 
       expect(find.text('Open plans'), findsOneWidget);
       expect(sessionViewModel.hasActiveSession, isTrue);
 
+      final sessions = await tester.runAsync(
+        () => database.session.listForDate(dateOnly(today), planId),
+      );
+      expect(sessions, hasLength(1));
+
+      stack.disposeSessionViewModel();
+    });
+
+    testWidgets('starting from detail unwinds detail and the sheet', (
+      tester,
+    ) async {
+      final planId = (await tester.runAsync(() => createPlan()))!;
+      await pumpSheet(tester);
+
+      await tester.tap(find.text('Ruth'));
+      await waitFor(
+        tester,
+        () => find.byType(ReadingPlanDetailView).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Start at Ruth 1:1'));
+      await waitFor(
+        tester,
+        () =>
+            find.byType(ReadingPlanDetailView).evaluate().isEmpty &&
+            find.byType(ReadingPlanBottomSheet).evaluate().isEmpty,
+      );
+
+      expect(find.byType(ModalBottomSheet), findsNothing);
+      expect(find.text('Open plans'), findsOneWidget);
+      expect(sessionViewModel.hasActiveSession, isTrue);
       final sessions = await tester.runAsync(
         () => database.session.listForDate(dateOnly(today), planId),
       );
@@ -485,24 +756,15 @@ void main() {
   });
 }
 
-class _PanelLauncher extends StatelessWidget {
-  const _PanelLauncher({required this.viewModel});
-
-  final ReadingPlanPanelViewModel viewModel;
+class _SheetLauncher extends StatelessWidget {
+  const _SheetLauncher();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
         child: ElevatedButton(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    Scaffold(body: ReadingPlanPanel(viewModel: viewModel)),
-              ),
-            );
-          },
+          onPressed: () => ReadingPlanBottomSheet.show(context),
           child: const Text('Open plans'),
         ),
       ),

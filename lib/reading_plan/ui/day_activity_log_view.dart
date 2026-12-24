@@ -6,7 +6,6 @@ import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -18,10 +17,10 @@ typedef NavigateToDayActivityLogRoute =
       required int readingPlanId,
     });
 
-class DayActivityLogPanel extends StatefulWidget {
+class DayActivityLogView extends StatefulWidget {
   final DayActivityLogViewModel viewModel;
 
-  const DayActivityLogPanel({super.key, required this.viewModel});
+  const DayActivityLogView({super.key, required this.viewModel});
 
   static Future<void> navigateTo(
     BuildContext context,
@@ -54,9 +53,10 @@ class DayActivityLogPanel extends StatefulWidget {
     }
 
     try {
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          builder: (context) => DayActivityLogPanel(viewModel: viewModel),
+          fullscreenDialog: true,
+          builder: (context) => DayActivityLogView(viewModel: viewModel),
         ),
       );
     } catch (_) {
@@ -66,10 +66,10 @@ class DayActivityLogPanel extends StatefulWidget {
   }
 
   @override
-  State<DayActivityLogPanel> createState() => _DayActivityLogPanelState();
+  State<DayActivityLogView> createState() => _DayActivityLogViewState();
 }
 
-class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
+class _DayActivityLogViewState extends State<DayActivityLogView> {
   late final DayActivityLogViewModel viewModel;
   final _messenger = getIt<MessengerViewModel>();
 
@@ -87,37 +87,30 @@ class _DayActivityLogPanelState extends State<DayActivityLogPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: ListenableBuilder(
-        listenable: viewModel,
-        builder: (context, _) {
-          return Column(
-            children: [
-              _appBar(),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    spacing: 16,
-                    children: [
-                      _totals(),
-                      Expanded(child: _readingSection()),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+    return ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: _appBar(),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              spacing: 16,
+              children: [
+                _totals(),
+                Expanded(child: _readingSection()),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _appBar() {
-    return ReadingPlanAppBar(
+  AppBar _appBar() {
+    return AppBar(
+      centerTitle: false,
       title: Text(_formatDate(viewModel.date)),
-      onBack: () => Navigator.of(context).pop(),
       actions: [
         Button.icon(
           key: const ValueKey('addManualSessionButton'),
