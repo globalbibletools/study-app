@@ -114,7 +114,7 @@ class UserSettings {
   static const double fontScaleStep = 0.1;
   static const int fontScaleDivisions = 7;
 
-  static double normalizeFontScale(double value) {
+  static double _normalizeFontScale(double value) {
     if (!value.isFinite) return 1.0;
     final clamped = value.clamp(minFontScale, maxFontScale);
     final steps = ((clamped - minFontScale) / fontScaleStep).round();
@@ -127,11 +127,11 @@ class UserSettings {
   double _readFontScale(String key) {
     final value = _prefs.get(key);
     if (value is! double) return 1.0;
-    return normalizeFontScale(value);
+    return _normalizeFontScale(value);
   }
 
   Future<void> _writeFontScale(String key, double scale) {
-    return _prefs.setDouble(key, normalizeFontScale(scale));
+    return _prefs.setDouble(key, _normalizeFontScale(scale));
   }
 
   double get hebrewFontScale => _readFontScale(_hebrewFontScaleKey);

@@ -89,30 +89,22 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                   minScale: UserSettings.minFontScale,
                   maxScale: UserSettings.maxFontScale,
                   onScaleChanged: viewModel.saveFontScale,
-                  builder: (context, scale) {
+                  builder: (context, textTheme) {
                     final theme = Theme.of(context);
-                    final textTheme = theme.textTheme;
                     final hebrewGreekTheme =
                         context.scriptureTypography.hebrewGreek;
-                    final bodyStyle = TypeScale.scaled(
-                      textTheme.bodyMedium!,
-                      scale,
-                    );
-                    final grammarStyle = TypeScale.scaled(
-                      textTheme.bodySmall!,
-                      scale,
-                    );
+                    final bodyStyle = textTheme.bodyMedium!;
+                    final grammarStyle = textTheme.bodySmall!;
                     final boldStyle = bodyStyle.copyWith(
                       fontWeight: TypeScale.bold,
                     );
                     final secondaryStyle = bodyStyle.copyWith(
-                      color: textTheme.bodyMedium?.color?.withValues(
+                      color: theme.textTheme.bodyMedium?.color?.withValues(
                         alpha: 0.9,
                       ),
                     );
-                    final lemmaStyle = TypeScale.scaled(
-                      hebrewGreekTheme.titleSmall!,
-                      scale,
+                    final lemmaStyle = hebrewGreekTheme.titleSmall!.copyWith(
+                      fontSize: textTheme.titleSmall!.fontSize,
                     );
                     final hasIntro =
                         viewModel.gloss.isNotEmpty ||

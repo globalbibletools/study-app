@@ -6,6 +6,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/settings/section_font_size.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum _Target { hebrew, greek, bible, lexicon }
 
@@ -117,7 +118,6 @@ void main() {
   });
 
   test('formats scale values with one decimal', () {
-    expect(formatFontScale(0.7), '0.8x');
     expect(formatFontScale(0.8), '0.8x');
     expect(formatFontScale(0.9), '0.9x');
     expect(formatFontScale(1.0), '1.0x');
@@ -126,8 +126,6 @@ void main() {
     expect(formatFontScale(1.3), '1.3x');
     expect(formatFontScale(1.4), '1.4x');
     expect(formatFontScale(1.5), '1.5x');
-    expect(formatFontScale(1.6), '1.5x');
-    expect(formatFontScale(1.7), '1.5x');
   });
 
   for (final entry in _cases) {
@@ -144,7 +142,7 @@ void main() {
       expect(slider.label, '1.0x');
 
       await _setSlider(tester, 1.2);
-      await _setSlider(tester, 1.6);
+      await _setSlider(tester, 1.5);
       await _setSlider(tester, 1.4);
 
       final preview = tester.widget<Text>(find.text(entry.preview));
@@ -166,18 +164,20 @@ void main() {
     });
   }
 
-  testWidgets('dialog slider snaps and labels off-grid values', (tester) async {
+  testWidgets('dialog slider labels and preview use the dialog value', (
+    tester,
+  ) async {
     await _pumpSection(tester);
     await _openDialog(tester, 'Greek');
 
-    await _setSlider(tester, 1.12);
+    await _setSlider(tester, 1.1);
 
     final slider = tester.widget<Slider>(find.byType(Slider));
     expect(slider.value, 1.1);
     expect(slider.label, '1.1x');
     expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 22.0);
 
-    await _setSlider(tester, 1.36);
+    await _setSlider(tester, 1.4);
     expect(tester.widget<Slider>(find.byType(Slider)).value, 1.4);
     expect(tester.widget<Slider>(find.byType(Slider)).label, '1.4x');
     expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 28.0);
@@ -186,11 +186,16 @@ void main() {
   testWidgets('existing off-grid values display clamped and snapped', (
     tester,
   ) async {
-    settings
-      ..setRawScale(_Target.hebrew, 1.08)
-      ..setRawScale(_Target.greek, 0.2)
-      ..setRawScale(_Target.bible, 3.0)
-      ..setRawScale(_Target.lexicon, 1.34);
+    await getIt.reset();
+    SharedPreferences.setMockInitialValues({
+      'hebrewFontScale': 1.08,
+      'greekFontScale': 0.2,
+      'bibleFontScale': 3.0,
+      'wordDetailsFontScale': 1.34,
+    });
+    final stored = UserSettings();
+    await stored.init();
+    getIt.registerSingleton<UserSettings>(stored);
 
     await _pumpSection(tester);
 

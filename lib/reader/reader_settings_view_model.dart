@@ -40,20 +40,19 @@ class ReaderSettingsViewModel {
   static bool isHebrew(int bookId) => bookId <= 39;
 
   void handleZoomForBook(int bookId, double newScale) {
-    final scale = UserSettings.normalizeFontScale(newScale);
     if (isHebrew(bookId)) {
-      _hebrewFontScaleNotifier.value = scale;
-      _settings.setHebrewFontScale(scale);
+      _settings.setHebrewFontScale(newScale);
+      _hebrewFontScaleNotifier.value = _settings.hebrewFontScale;
     } else {
-      _greekFontScaleNotifier.value = scale;
-      _settings.setGreekFontScale(scale);
+      _settings.setGreekFontScale(newScale);
+      _greekFontScaleNotifier.value = _settings.greekFontScale;
     }
   }
 
   Future<void> saveFontScale(double scale) async {
-    final normalized = UserSettings.normalizeFontScale(scale);
-    _bibleFontScaleNotifier.value = normalized;
-    await _settings.setBibleFontScale(normalized);
+    final pending = _settings.setBibleFontScale(scale);
+    _bibleFontScaleNotifier.value = _settings.bibleFontScale;
+    await pending;
   }
 
   void refreshFromSettings() {

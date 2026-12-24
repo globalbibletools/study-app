@@ -7,6 +7,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
 
 class HebrewGreekPanel extends StatefulWidget {
@@ -86,16 +87,13 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
               valueListenable: widget.settings.greekFontScale,
               builder: (context, greekScale, child) {
                 return ZoomWrapper(
-                  initialScale: UserSettings.normalizeFontScale(
-                    ReaderSettingsViewModel.isHebrew(_activeBookId)
-                        ? hebrewScale
-                        : greekScale,
-                  ),
-                  getInitialScale: () => UserSettings.normalizeFontScale(
-                    ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
-                        ? hebrewScale
-                        : greekScale,
-                  ),
+                  initialScale: ReaderSettingsViewModel.isHebrew(_activeBookId)
+                      ? hebrewScale
+                      : greekScale,
+                  getInitialScale: () =>
+                      ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
+                      ? hebrewScale
+                      : greekScale,
                   minScale: UserSettings.minFontScale,
                   maxScale: UserSettings.maxFontScale,
                   onZoomStart: (focalPoint) {
@@ -109,7 +107,7 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                   },
                   onScaleChanged: (newScale) => widget.settings
                       .handleZoomForBook(_lockedZoomBookId, newScale),
-                  builder: (context, scale) {
+                  builder: (context, textTheme) {
                     return InfiniteScrollView(
                       key: _scrollKey,
                       bookId: widget.bookId,
@@ -120,11 +118,15 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                       chapterBuilder: (context, bookId, chapter) {
                         final chapterIsHebrew =
                             ReaderSettingsViewModel.isHebrew(bookId);
-                        final chapterScale = UserSettings.normalizeFontScale(
-                          chapterIsHebrew ? hebrewScale : greekScale,
+                        final chapterScale = chapterIsHebrew
+                            ? hebrewScale
+                            : greekScale;
+                        final chapterTextTheme = TypeScale.scaledTextTheme(
+                          Theme.of(context).textTheme,
+                          chapterScale,
                         );
                         final fontSize =
-                            widget.settings.baseFontSize * chapterScale;
+                            chapterTextTheme.headlineSmall!.fontSize!;
 
                         return HebrewGreekChapter(
                           key: ValueKey('page-$bookId-$chapter'),

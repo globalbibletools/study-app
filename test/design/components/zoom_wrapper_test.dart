@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,8 +15,11 @@ Widget _wrap({
         minScale: UserSettings.minFontScale,
         maxScale: UserSettings.maxFontScale,
         onScaleChanged: onScaleChanged,
-        builder: (context, scale) =>
-            SizedBox(width: 200, height: 200, child: Text('scale $scale')),
+        builder: (context, textTheme) => SizedBox(
+          width: 200,
+          height: 200,
+          child: Text('body', style: textTheme.bodyMedium),
+        ),
       ),
     ),
   );
@@ -34,9 +38,7 @@ double _visualScale(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('pinch stays continuous and commits the snapped scale', (
-    tester,
-  ) async {
+  testWidgets('pinch stays continuous and commits on end', (tester) async {
     final changes = <double>[];
     await tester.pumpWidget(
       _wrap(initialScale: 1.0, onScaleChanged: changes.add),
@@ -66,7 +68,8 @@ void main() {
     await second.up();
     await tester.pump();
 
-    expect(changes, [1.3]);
+    expect(changes, hasLength(1));
+    expect(changes.single, closeTo(1.3, 0.02));
     expect(_visualScale(tester), 1.0);
   });
 
@@ -97,7 +100,7 @@ void main() {
     await second.up();
     await tester.pump();
 
-    expect(changes, [1.5]);
+    expect(changes.single, closeTo(1.5, 1e-9));
   });
 
   testWidgets('pinch clamps to the minimum scale bound', (tester) async {
@@ -131,6 +134,28 @@ void main() {
     await second.up();
     await tester.pump();
 
-    expect(changes, [0.8]);
+    expect(changes.single, closeTo(0.8, 1e-9));
+  });
+
+  testWidgets('builder receives a scaled text theme', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(textTheme: TypeScale.textTheme),
+        home: ZoomWrapper(
+          initialScale: 1.5,
+          minScale: UserSettings.minFontScale,
+          maxScale: UserSettings.maxFontScale,
+          onScaleChanged: (_) {},
+          builder: (context, textTheme) =>
+              Text('body', style: textTheme.bodyMedium),
+        ),
+      ),
+    );
+
+    final style = tester.widget<Text>(find.text('body')).style!;
+    final base = TypeScale.textTheme.bodyMedium!;
+    expect(style.fontSize, base.fontSize! * 1.5);
+    expect(style.height, base.height);
+    expect(style.fontWeight, base.fontWeight);
   });
 }

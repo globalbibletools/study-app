@@ -8,10 +8,7 @@ import 'package:gbt/services/service_locator.dart';
 
 enum _FontSurface { hebrew, greek, bible, lexicon }
 
-String formatFontScale(double scale) {
-  final normalized = UserSettings.normalizeFontScale(scale);
-  return '${normalized.toStringAsFixed(1)}x';
-}
+String formatFontScale(double scale) => '${scale.toStringAsFixed(1)}x';
 
 class FontSizeSection extends StatefulWidget {
   const FontSizeSection({super.key});
@@ -23,17 +20,13 @@ class FontSizeSection extends StatefulWidget {
 class _FontSizeSectionState extends State<FontSizeSection> {
   final _settings = getIt<UserSettings>();
 
-  double get _hebrewScale =>
-      UserSettings.normalizeFontScale(_settings.hebrewFontScale);
+  double get _hebrewScale => _settings.hebrewFontScale;
 
-  double get _greekScale =>
-      UserSettings.normalizeFontScale(_settings.greekFontScale);
+  double get _greekScale => _settings.greekFontScale;
 
-  double get _bibleScale =>
-      UserSettings.normalizeFontScale(_settings.bibleFontScale);
+  double get _bibleScale => _settings.bibleFontScale;
 
-  double get _lexiconScale =>
-      UserSettings.normalizeFontScale(_settings.wordDetailsFontScale);
+  double get _lexiconScale => _settings.wordDetailsFontScale;
 
   Future<void> _setHebrewScale(double scale) async {
     await _settings.setHebrewFontScale(scale);
@@ -98,9 +91,8 @@ class _FontSizeSectionState extends State<FontSizeSection> {
       surface: surface,
     );
     if (value == null) return;
-    final normalized = UserSettings.normalizeFontScale(value);
-    if (normalized == currentValue) return;
-    await onSave(normalized);
+    if ((value - currentValue).abs() < 0.000001) return;
+    await onSave(value);
   }
 
   Future<double?> _showFontScaleDialog(
@@ -111,7 +103,7 @@ class _FontSizeSectionState extends State<FontSizeSection> {
     return showDialog<double>(
       context: context,
       builder: (context) {
-        var value = UserSettings.normalizeFontScale(currentValue);
+        var value = currentValue;
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final l10n = AppLocalizations.of(context)!;
@@ -134,7 +126,7 @@ class _FontSizeSectionState extends State<FontSizeSection> {
                       label: formatFontScale(value),
                       onChanged: (newValue) {
                         setDialogState(() {
-                          value = UserSettings.normalizeFontScale(newValue);
+                          value = newValue;
                         });
                       },
                     ),

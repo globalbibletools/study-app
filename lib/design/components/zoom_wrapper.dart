@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +19,7 @@ class ZoomWrapper extends StatefulWidget {
   final double Function()? getInitialScale;
   final void Function(Offset focalPoint)? onZoomStart;
   final ValueChanged<double> onScaleChanged;
-  final Widget Function(BuildContext context, double scale) builder;
+  final Widget Function(BuildContext context, TextTheme textTheme) builder;
   final double minScale;
   final double maxScale;
 
@@ -40,15 +41,9 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
   double get _currentInitialScale =>
       widget.getInitialScale?.call() ?? widget.initialScale;
 
-  double _snapScale(double scale) {
+  double _clampScale(double scale) {
     if (!scale.isFinite) return 1.0.clamp(widget.minScale, widget.maxScale);
-    final clamped = scale.clamp(widget.minScale, widget.maxScale);
-    final steps = ((clamped - widget.minScale) / UserSettings.fontScaleStep)
-        .round();
-    final snapped = widget.minScale + steps * UserSettings.fontScaleStep;
-    return double.parse(
-      snapped.clamp(widget.minScale, widget.maxScale).toStringAsFixed(2),
-    );
+    return scale.clamp(widget.minScale, widget.maxScale);
   }
 
   Map<Type, GestureRecognizerFactory<GestureRecognizer>> get _zoomGesture {
@@ -60,7 +55,9 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
               instance
                 ..onStart = (details) {
                   widget.onZoomStart?.call(details.localFocalPoint);
-                  _gestureStartAbsoluteScale = _snapScale(_currentInitialScale);
+                  _gestureStartAbsoluteScale = _clampScale(
+                    _currentInitialScale,
+                  );
                   _updateTransformAlignment(details.localFocalPoint);
                 }
                 ..onUpdate = (details) {
@@ -72,7 +69,7 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
                   });
                 }
                 ..onEnd = (details) {
-                  final newAbsoluteScale = _snapScale(
+                  final newAbsoluteScale = _clampScale(
                     _gestureStartAbsoluteScale * _visualScale,
                   );
                   if ((_visualScale - 1.0).abs() > 0.01) {
@@ -109,13 +106,17 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = TypeScale.scaledTextTheme(
+      Theme.of(context).textTheme,
+      _currentInitialScale,
+    );
     return RawGestureDetector(
       gestures: _zoomGesture,
       behavior: HitTestBehavior.translucent,
       child: Transform.scale(
         scale: _visualScale,
         alignment: _transformAlignment,
-        child: widget.builder(context, _currentInitialScale),
+        child: widget.builder(context, textTheme),
       ),
     );
   }

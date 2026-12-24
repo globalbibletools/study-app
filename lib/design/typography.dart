@@ -32,6 +32,9 @@ abstract final class TypeScale {
   static TextStyle scaled(TextStyle style, double factor) =>
       style.copyWith(fontSize: (style.fontSize ?? 0) * factor);
 
+  static TextTheme scaledTextTheme(TextTheme theme, double factor) =>
+      theme.apply(fontSizeFactor: factor);
+
   static TextStyle atSize(TextStyle style, double fontSize) =>
       style.copyWith(fontSize: fontSize);
 }

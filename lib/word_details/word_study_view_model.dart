@@ -54,8 +54,7 @@ class WordStudyViewModel extends ChangeNotifier {
   List<LexiconMeaning> _lexiconMeanings = const [];
   List<LexiconMeaning> get lexiconMeanings => _lexiconMeanings;
 
-  double get initialFontScale =>
-      UserSettings.normalizeFontScale(_settings.wordDetailsFontScale);
+  double get initialFontScale => _settings.wordDetailsFontScale;
 
   Future<void> _load(String wordId) async {
     final word = await _hebrewGreekDb.getWordForId(wordId);
@@ -99,12 +98,12 @@ class WordStudyViewModel extends ChangeNotifier {
 
   Future<void> saveFontScale(double scale) async {
     final previous = initialFontScale;
-    await _settings.setWordDetailsFontScale(
-      UserSettings.normalizeFontScale(scale),
-    );
-    if (_disposed) return;
-    if (initialFontScale == previous) return;
-    notifyListeners();
+    final pending = _settings.setWordDetailsFontScale(scale);
+    final next = initialFontScale;
+    if (!_disposed && next != previous) {
+      notifyListeners();
+    }
+    await pending;
   }
 
   String get formattedGrammar {

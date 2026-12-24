@@ -126,7 +126,12 @@ migration evidence and sequence are in the
   `context.scriptureTypography.hebrewGreek` for Hebrew/Greek. The keyboard and
   reading word popup keep their literal `'sbl'`.
 - Use `TypeScale.scaled`/`atSize` for user-controlled text, including
-  `TextPainter`/`TextSpan` paths.
+  `TextPainter`/`TextSpan` paths. `ZoomWrapper` scales the ambient `TextTheme`
+  with `TypeScale.scaledTextTheme` and passes it to its builder so surfaces
+  select roles from it instead of scaling styles inline.
+- Font-scale normalization lives only in `UserSettings` getters and setters.
+  View models, widgets, and `ZoomWrapper` pass raw scales and read effective
+  values through settings.
 - `ReaderSettingsViewModel` subscribes to `UserSettings.changes` so settings
   saved on the settings page update the reader without a restart.
 - The bundled Noto families are variable TTFs registered without weight
