@@ -1,51 +1,29 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/components/bottom_sheet_header.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/word_details/similar_verses_view_model.dart';
 import 'package:gbt/word_details/ui/parallel_translations_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class FakeResourceService implements ResourceService {
-  final List<Resource> bibles;
-
-  FakeResourceService({required this.bibles});
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async => bibles;
-
-  @override
-  Future<bool> resourceExists(ResourceType type, String id) async => true;
-
-  @override
-  void addResourceChangeListener(
-    ResourceType type,
-    void Function(ResourceType type, String id) listener,
-  ) {}
-
-  @override
-  void removeResourceChangeListener(
-    ResourceType type,
-    void Function(ResourceType type, String id) listener,
-  ) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  const testWord = 'דָּוִד';
+  const testStrongsCode = 'H1732';
+
   late UserSettings settings;
+  late FakeResourceService resourceService;
 
   final testBibles = [
     Resource(
@@ -84,54 +62,61 @@ void main() {
 
     settings = UserSettings();
     await settings.init();
+    resourceService = FakeResourceService(bibles: testBibles);
     getIt.registerSingleton<UserSettings>(settings);
-    getIt.registerSingleton<ResourceService>(
-      FakeResourceService(bibles: testBibles),
+    getIt.registerSingleton<HebrewGreekDatabase>(
+      FakeWordStudyHebrewGreekDatabase(),
     );
+    getIt.registerSingleton<ResourceService>(resourceService);
   });
+
+  tearDown(() async {
+    await getIt.reset();
+  });
+
+  Widget wrap(Widget home) {
+    return MaterialApp(
+      theme: lightTheme,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('en')],
+      home: home,
+    );
+  }
+
+  Future<SimilarVersesViewModel> createViewModel() async {
+    return SimilarVersesViewModel.create(testWord, testStrongsCode);
+  }
 
   testWidgets('renders available translations and toggles selection', (
     tester,
   ) async {
-    bool changed = false;
+    final viewModel = await createViewModel();
+    addTearDown(viewModel.dispose);
+    await getIt.reset();
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('en')],
-        home: Scaffold(
-          body: ParallelTranslationsSheet(onChanged: () => changed = true),
-        ),
-      ),
+      wrap(Scaffold(body: ParallelTranslationsSheet(viewModel: viewModel))),
     );
-
     await tester.pumpAndSettle();
 
+    expect(find.byType(BottomSheetHeader), findsOneWidget);
     expect(find.text('Parallel Translations'), findsOneWidget);
     expect(find.text('Unlocked Literal Translation'), findsOneWidget);
     expect(find.text('Berean Standard Bible'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.text('Parallel Translations')).style?.fontFamily,
-      'Noto Serif',
-    );
 
-    // Initial state: none selected
     expect(settings.occurrenceParallelBibles, isEmpty);
 
-    // Tap first translation
     await tester.tap(find.text('Unlocked Literal Translation'));
     await tester.pumpAndSettle();
 
-    expect(changed, isTrue);
     expect(settings.occurrenceParallelBibles, ['eng_ult']);
+    expect(viewModel.isBibleSelected('eng_ult'), isTrue);
 
-    // Tap second translation
     await tester.tap(find.text('Berean Standard Bible'));
     await tester.pumpAndSettle();
 
@@ -140,10 +125,95 @@ void main() {
       containsAll(['eng_ult', 'eng_bsb']),
     );
 
-    // Tap first translation again to deselect
     await tester.tap(find.text('Unlocked Literal Translation'));
     await tester.pumpAndSettle();
 
     expect(settings.occurrenceParallelBibles, ['eng_bsb']);
+  });
+
+  testWidgets('acquisition decline leaves selection unchanged', (tester) async {
+    final notInstalled = Resource(
+      id: 'eng_ult',
+      type: ResourceType.bible,
+      resourceName: 'Unlocked Literal Translation',
+      installableDetails: const InstallableDetails(
+        serverState: ServerState.available,
+        serverUpdatedAt: '2023-01-01',
+        sha256: 'abc',
+        size: 1000,
+        url: 'http://example.com',
+        installState: InstallState.notInstalled,
+      ),
+    );
+    resourceService = FakeResourceService(
+      bibles: [notInstalled],
+      acquireFailure: const ResourceAcquisitionDeclinedException(
+        ResourceType.bible,
+        'eng_ult',
+      ),
+    );
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
+
+    final viewModel = await createViewModel();
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      wrap(Scaffold(body: ParallelTranslationsSheet(viewModel: viewModel))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.download), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.download));
+    await tester.pumpAndSettle();
+
+    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(viewModel.isBibleSelected('eng_ult'), isFalse);
+    expect(find.byIcon(Icons.download), findsOneWidget);
+  });
+
+  testWidgets('successful acquisition persists and refreshes install state', (
+    tester,
+  ) async {
+    final notInstalled = Resource(
+      id: 'eng_ult',
+      type: ResourceType.bible,
+      resourceName: 'Unlocked Literal Translation',
+      installableDetails: const InstallableDetails(
+        serverState: ServerState.available,
+        serverUpdatedAt: '2023-01-01',
+        sha256: 'abc',
+        size: 1000,
+        url: 'http://example.com',
+        installState: InstallState.notInstalled,
+      ),
+    );
+    resourceService = FakeResourceService(bibles: [notInstalled]);
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
+
+    final viewModel = await createViewModel();
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(
+      wrap(Scaffold(body: ParallelTranslationsSheet(viewModel: viewModel))),
+    );
+    await tester.pumpAndSettle();
+
+    final callsBefore = resourceService.getResourcesCalls;
+
+    await tester.tap(find.byIcon(Icons.download));
+    await tester.pumpAndSettle();
+
+    expect(resourceService.acquiredIds, ['eng_ult']);
+    expect(settings.occurrenceParallelBibles, ['eng_ult']);
+    expect(viewModel.isBibleSelected('eng_ult'), isTrue);
+    expect(resourceService.getResourcesCalls, greaterThan(callsBefore));
+    expect(
+      viewModel.availableBibles.single.installableDetails?.installState,
+      InstallState.installed,
+    );
+    expect(find.byIcon(Icons.download), findsNothing);
   });
 }

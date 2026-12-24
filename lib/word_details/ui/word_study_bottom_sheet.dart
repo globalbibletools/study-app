@@ -182,15 +182,11 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
     _messenger.showSuccess(AppLocalizations.of(context)!.wordCopied);
   }
 
-  void _openSimilarVerses() {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => SimilarVersesPage(
-          word: viewModel.word,
-          strongsCode: viewModel.strongsCode,
-        ),
-      ),
+  Future<void> _openSimilarVerses() {
+    return SimilarVersesPage.navigateTo(
+      context,
+      viewModel.word,
+      viewModel.strongsCode,
     );
   }
 

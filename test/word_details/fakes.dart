@@ -15,6 +15,9 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
   HebrewGreekWord? word;
   (String, String)? strongsAndGrammar;
   bool throwOnGetWord = false;
+  bool throwOnRoot = false;
+  bool throwOnReferences = false;
+  bool throwOnExact = false;
   String? root = 'דּוֹד';
   List<Reference> references = const [
     Reference(bookId: 8, chapter: 4, verse: 17),
@@ -35,15 +38,22 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
       strongsAndGrammar;
 
   @override
-  Future<String?> strongsCodeRoot(String strongsCode) async => root;
+  Future<String?> strongsCodeRoot(String strongsCode) async {
+    if (throwOnRoot) throw StateError('root failure');
+    return root;
+  }
 
   @override
-  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async =>
-      references;
+  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async {
+    if (throwOnReferences) throw StateError('references failure');
+    return references;
+  }
 
   @override
-  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async =>
-      exactReferences;
+  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async {
+    if (throwOnExact) throw StateError('exact failure');
+    return exactReferences;
+  }
 
   @override
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async =>
@@ -103,19 +113,77 @@ class FakeLexiconsDatabase implements LexiconsDatabase {
 }
 
 class FakeResourceService implements ResourceService {
+  FakeResourceService({
+    List<Resource>? bibles,
+    this.resourceExistsResult = false,
+    this.existingIds,
+    this.acquireFailure,
+    this.resourcesError,
+    this.language,
+  }) : bibles = bibles ?? [];
+
+  List<Resource> bibles;
+  bool resourceExistsResult;
+  Set<String>? existingIds;
+  Object? acquireFailure;
+  Object? resourcesError;
+  ResourceLanguage? language;
+  final Map<String, String> localPaths = {};
+  final List<String> acquiredIds = [];
+  int getResourcesCalls = 0;
+  int resourceExistsCalls = 0;
+
   @override
-  Future<bool> resourceExists(ResourceType type, String id) async => false;
+  Future<bool> resourceExists(ResourceType type, String id) async {
+    resourceExistsCalls++;
+    return existingIds?.contains(id) ?? resourceExistsResult;
+  }
 
   @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async =>
-      '/mock/$id.db';
+      localPaths[id] ?? '/mock/$id.db';
 
   @override
   Future<List<Resource>> getResourcesByType(
     ResourceType resourceType, {
     bool includeRemoved = true,
     String? langCode,
-  }) async => [];
+  }) async {
+    getResourcesCalls++;
+    final error = resourcesError;
+    if (error != null) throw error;
+    return bibles;
+  }
+
+  @override
+  Future<ResourceLanguage?> getLanguageForResource(
+    ResourceType type,
+    String id,
+  ) async => language;
+
+  @override
+  Future<void> acquireResource(
+    ResourceType type,
+    String id, {
+    bool respectDeclineCache = true,
+  }) async {
+    final error = acquireFailure;
+    if (error != null) throw error;
+    acquiredIds.add(id);
+    for (final bible in bibles) {
+      if (bible.id != id) continue;
+      final details = bible.installableDetails;
+      if (details == null) continue;
+      bible.installableDetails = InstallableDetails(
+        serverState: details.serverState,
+        serverUpdatedAt: details.serverUpdatedAt,
+        sha256: details.sha256,
+        size: details.size,
+        url: details.url,
+        installState: InstallState.installed,
+      );
+    }
+  }
 
   @override
   void addResourceChangeListener(

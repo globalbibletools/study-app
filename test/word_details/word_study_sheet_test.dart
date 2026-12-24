@@ -480,27 +480,39 @@ void main() {
     },
   );
 
-  testWidgets('parallel translations open on the root navigator above sheet', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
-    await tester.tap(find.text('open sheet'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'parallel translations open above similar verses and close returns',
+    (tester) async {
+      await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+      await tester.tap(find.text('open sheet'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.list));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.table_rows_outlined));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.list));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.table_rows_outlined));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(ParallelTranslationsSheet), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(ModalBottomSheet),
-        matching: find.byType(ParallelTranslationsSheet),
-      ),
-      findsNothing,
-    );
-  });
+      expect(find.byType(ParallelTranslationsSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ModalBottomSheet),
+          matching: find.byType(ParallelTranslationsSheet),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ParallelTranslationsSheet),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ParallelTranslationsSheet), findsNothing);
+      expect(find.byType(SimilarVersesPage), findsOneWidget);
+    },
+  );
 
   testWidgets('preview from similar verses opens on the root navigator', (
     tester,

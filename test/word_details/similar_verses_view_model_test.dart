@@ -1,0 +1,334 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show TextDirection;
+
+import 'package:database_builder/database_builder.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/common/word.dart';
+import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/word_details/similar_verses_view_model.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'fakes.dart';
+
+class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
+  final exactGate = Completer<void>();
+
+  @override
+  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async {
+    await exactGate.future;
+    return super.searchExactMatchNoPunctuation(word);
+  }
+}
+
+Resource _bible({
+  required String id,
+  String name = 'Translation',
+  InstallState installState = InstallState.installed,
+}) {
+  return Resource(
+    id: id,
+    type: ResourceType.bible,
+    resourceName: name,
+    creatorName: 'Creator',
+    installableDetails: InstallableDetails(
+      serverState: ServerState.available,
+      serverUpdatedAt: '2023-01-01',
+      sha256: 'abc',
+      size: 1000,
+      url: 'http://example.com',
+      installState: installState,
+    ),
+  );
+}
+
+Future<String> _createBibleDatabase(Directory dir, String id) async {
+  final path = p.join(dir.path, '$id.db');
+  final db = await openDatabase(
+    path,
+    version: 1,
+    onCreate: (db, version) async {
+      await db.execute('''
+        CREATE TABLE ${BibleSchema.bibleTextTable} (
+          ${BibleSchema.colId} INTEGER PRIMARY KEY AUTOINCREMENT,
+          ${BibleSchema.colReference} INTEGER NOT NULL,
+          ${BibleSchema.colText} TEXT NOT NULL,
+          ${BibleSchema.colFormat} TEXT NOT NULL
+        );
+      ''');
+      await db.insert(BibleSchema.bibleTextTable, {
+        BibleSchema.colReference: const Reference(
+          bookId: 8,
+          chapter: 4,
+          verse: 17,
+        ).toPackedInt,
+        BibleSchema.colText: 'Parallel verse text',
+        BibleSchema.colFormat: 'p',
+      });
+    },
+  );
+  await db.close();
+  return path;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const testWord = 'דָּוִד';
+  const testStrongsCode = 'H1732';
+  const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
+
+  late UserSettings settings;
+  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeResourceService resourceService;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await getIt.reset();
+
+    settings = UserSettings();
+    await settings.init();
+    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
+    resourceService = FakeResourceService();
+    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<ResourceService>(resourceService);
+  });
+
+  tearDown(() async {
+    await getIt.reset();
+  });
+
+  test('create loads root and initial root results', () async {
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    expect(viewModel.root, 'דּוֹד');
+    expect(viewModel.similarVerses, [ruth417]);
+    expect(viewModel.searchType, SearchType.root);
+    expect(viewModel.isRtl, isTrue);
+  });
+
+  test('create rethrows core root and result failures', () async {
+    hebrewGreekDatabase.throwOnRoot = true;
+    await expectLater(
+      SimilarVersesViewModel.create(testWord, testStrongsCode),
+      throwsA(isA<StateError>()),
+    );
+
+    hebrewGreekDatabase
+      ..throwOnRoot = false
+      ..throwOnReferences = true;
+    await expectLater(
+      SimilarVersesViewModel.create(testWord, testStrongsCode),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('create keeps translation load failures non-fatal', () async {
+    resourceService.resourcesError = StateError('resource failure');
+
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    expect(viewModel.root, 'דּוֹד');
+    expect(viewModel.similarVerses, [ruth417]);
+    expect(viewModel.availableBibles, isEmpty);
+  });
+
+  test('search switches between root and exact results', () async {
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    await viewModel.search(SearchType.exact);
+    expect(viewModel.searchType, SearchType.exact);
+    expect(viewModel.similarVerses, hebrewGreekDatabase.exactReferences);
+
+    await viewModel.search(SearchType.root);
+    expect(viewModel.searchType, SearchType.root);
+    expect(viewModel.similarVerses, hebrewGreekDatabase.references);
+  });
+
+  test('isWordHighlighted checks root or exact properly', () async {
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    final word = HebrewGreekWord(
+      id: 'w1',
+      reference: ruth417,
+      text: 'דָּוִד',
+      strongsCode: 'H1732',
+    );
+    expect(viewModel.isWordHighlighted(word, SearchType.root), isTrue);
+    expect(viewModel.isWordHighlighted(word, SearchType.exact), isTrue);
+
+    final otherWord = HebrewGreekWord(
+      id: 'w2',
+      reference: ruth417,
+      text: 'שְׁלֹמֹה',
+      strongsCode: 'H8010',
+    );
+    expect(viewModel.isWordHighlighted(otherWord, SearchType.root), isFalse);
+    expect(viewModel.isWordHighlighted(otherWord, SearchType.exact), isFalse);
+  });
+
+  test('create loads selected bibles and parallel verses', () async {
+    final tempDir = await Directory.systemTemp.createTemp('similar_verses_vm_');
+    addTearDown(() async {
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
+    });
+    final dbPath = await _createBibleDatabase(tempDir, 'eng_ult');
+
+    SharedPreferences.setMockInitialValues({
+      'occurrenceParallelBibles': ['eng_ult'],
+    });
+    settings = UserSettings();
+    await settings.init();
+    getIt.unregister<UserSettings>();
+    getIt.registerSingleton<UserSettings>(settings);
+
+    final bible = _bible(id: 'eng_ult', name: 'Unlocked Literal Translation');
+    resourceService = FakeResourceService(
+      bibles: [bible],
+      existingIds: {'eng_ult'},
+      language: ResourceLanguage(
+        code: 'eng',
+        name: 'English',
+        textDirection: ResourceLanguageTextDirection.rtl,
+      ),
+    );
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
+    resourceService.localPaths['eng_ult'] = dbPath;
+
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(() async {
+      viewModel.dispose();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    expect(viewModel.availableBibles, [bible]);
+    expect(viewModel.isBibleSelected('eng_ult'), isTrue);
+    final parallel = viewModel.getParallelVersesFor(ruth417);
+    expect(parallel, hasLength(1));
+    expect(parallel.single.bibleId, 'eng_ult');
+    expect(parallel.single.badge, 'ULT');
+    expect(parallel.single.text, 'Parallel verse text');
+    expect(parallel.single.textDirection, TextDirection.rtl);
+  });
+
+  test('toggleBible persists selection and refreshes resources', () async {
+    final bible = _bible(
+      id: 'eng_ult',
+      name: 'Unlocked Literal Translation',
+      installState: InstallState.notInstalled,
+    );
+    resourceService = FakeResourceService(bibles: [bible]);
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
+
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    await viewModel.toggleBible(bible);
+
+    expect(resourceService.acquiredIds, ['eng_ult']);
+    expect(viewModel.isBibleSelected('eng_ult'), isTrue);
+    expect(settings.occurrenceParallelBibles, ['eng_ult']);
+    expect(
+      viewModel.availableBibles.single.installableDetails?.installState,
+      InstallState.installed,
+    );
+    expect(notifications, 1);
+
+    await viewModel.toggleBible(bible);
+
+    expect(viewModel.isBibleSelected('eng_ult'), isFalse);
+    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(notifications, 2);
+  });
+
+  test('declined or failed acquisition leaves selection unchanged', () async {
+    final bible = _bible(
+      id: 'eng_ult',
+      installState: InstallState.notInstalled,
+    );
+    resourceService = FakeResourceService(
+      bibles: [bible],
+      acquireFailure: const ResourceAcquisitionDeclinedException(
+        ResourceType.bible,
+        'eng_ult',
+      ),
+    );
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
+
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    await viewModel.toggleBible(bible);
+
+    expect(viewModel.isBibleSelected('eng_ult'), isFalse);
+    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(notifications, 0);
+  });
+
+  test('in-flight command after dispose does not notify', () async {
+    final gated = _GatedHebrewGreekDatabase();
+    getIt.unregister<HebrewGreekDatabase>();
+    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    final search = viewModel.search(SearchType.exact);
+    viewModel.dispose();
+    gated.exactGate.complete();
+    await search;
+    await Future<void>.delayed(Duration.zero);
+
+    expect(notifications, 0);
+  });
+}
