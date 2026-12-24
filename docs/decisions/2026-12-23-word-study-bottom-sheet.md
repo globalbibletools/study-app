@@ -47,7 +47,7 @@ the sheet own a navigation stack it did not need.
 # Implementation Notes
 
 - `lib/reader/ui/hebrew_greek_panel/chapter.dart` awaits
-  `WordStudyBottomSheet.navigateTo` before flashing the word.
+  `WordStudyBottomSheet.show` before flashing the word.
 - `WordStudyViewModel.create` loads details, gloss, grammar, and lexicon
   meanings before the sheet opens; missing words render empty defaults and omit
   grammar, while missing meanings render the existing empty lexicon.

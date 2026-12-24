@@ -33,6 +33,10 @@ class ReadingPlanAppBar extends StatelessWidget implements PreferredSizeWidget {
       toolbarHeight: kToolbarHeight,
       leadingWidth: 56,
       actionsPadding: const EdgeInsets.only(right: 4),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       titleTextStyle: baseTitleStyle,
       leading: onBack == null
           ? null

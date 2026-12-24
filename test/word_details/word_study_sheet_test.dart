@@ -54,7 +54,7 @@ class _SheetHost extends StatelessWidget {
         child: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              await WordStudyBottomSheet.navigateTo(context, wordId);
+              await WordStudyBottomSheet.show(context, wordId);
               if (reader != null) reader!.flashWord(wordId);
             },
             child: const Text('open sheet'),

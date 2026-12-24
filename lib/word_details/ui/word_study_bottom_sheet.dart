@@ -20,7 +20,7 @@ class WordStudyBottomSheet extends StatefulWidget {
 
   final WordStudyViewModel viewModel;
 
-  static Future<void> navigateTo(BuildContext context, String wordId) async {
+  static Future<void> show(BuildContext context, String wordId) async {
     final l10n = AppLocalizations.of(context)!;
     final messengerViewModel = getIt<MessengerViewModel>();
     WordStudyViewModel viewModel;
@@ -139,10 +139,7 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final titleStyle =
-        theme.appBarTheme.titleTextStyle ?? theme.textTheme.titleLarge;
     final prefix = viewModel.word.isEmpty
         ? l10n.wordStudyTitlePrefix
         : '${l10n.wordStudyTitlePrefix} ';
@@ -162,7 +159,6 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
         key: const ValueKey('wordStudyTitle'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: titleStyle,
       ),
       actions: [
         Button.icon(
