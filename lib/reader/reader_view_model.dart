@@ -106,7 +106,8 @@ class ReaderViewModel extends ChangeNotifier {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
 
-    _settingsSubscription = settings?.changes.listen(_onSettingsChanged);
+    final settingsChanges = settings?.changes ?? getIt<UserSettings>().changes;
+    _settingsSubscription = settingsChanges.listen(_onSettingsChanged);
     _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
 
     final top = Anchor(ref, AnchorEnd.start);

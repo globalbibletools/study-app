@@ -5,86 +5,72 @@ import 'package:gbt/design/spacing.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/services/service_locator.dart';
 
-enum _FontSurface { hebrew, greek, bible, lexicon }
+enum FontSurface { hebrew, greek, bible, lexicon }
 
 String formatFontScale(double scale) => '${scale.toStringAsFixed(1)}x';
 
-class FontSizeSection extends StatefulWidget {
-  const FontSizeSection({super.key});
+typedef FontScaleChanged = Future<void> Function(double scale);
 
-  @override
-  State<FontSizeSection> createState() => _FontSizeSectionState();
-}
+class FontSizeSection extends StatelessWidget {
+  const FontSizeSection({
+    super.key,
+    required this.hebrewScale,
+    required this.greekScale,
+    required this.bibleScale,
+    required this.lexiconScale,
+    required this.onHebrewScaleChanged,
+    required this.onGreekScaleChanged,
+    required this.onBibleScaleChanged,
+    required this.onLexiconScaleChanged,
+  });
 
-class _FontSizeSectionState extends State<FontSizeSection> {
-  final _settings = getIt<UserSettings>();
+  final double hebrewScale;
+  final double greekScale;
+  final double bibleScale;
+  final double lexiconScale;
+  final FontScaleChanged onHebrewScaleChanged;
+  final FontScaleChanged onGreekScaleChanged;
+  final FontScaleChanged onBibleScaleChanged;
+  final FontScaleChanged onLexiconScaleChanged;
 
-  double get _hebrewScale => _settings.hebrewFontScale;
-
-  double get _greekScale => _settings.greekFontScale;
-
-  double get _bibleScale => _settings.bibleFontScale;
-
-  double get _lexiconScale => _settings.wordDetailsFontScale;
-
-  Future<void> _setHebrewScale(double scale) async {
-    await _settings.setHebrewFontScale(scale);
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _setGreekScale(double scale) async {
-    await _settings.setGreekFontScale(scale);
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _setBibleScale(double scale) async {
-    await _settings.setBibleFontScale(scale);
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _setLexiconScale(double scale) async {
-    await _settings.setWordDetailsFontScale(scale);
-    if (mounted) setState(() {});
-  }
-
-  String _previewWord(AppLocalizations l10n, _FontSurface surface) {
+  String _previewWord(AppLocalizations l10n, FontSurface surface) {
     return switch (surface) {
-      _FontSurface.hebrew => 'דָּבָר',
-      _FontSurface.greek => 'λόγος',
-      _FontSurface.bible || _FontSurface.lexicon => l10n.textSizePreviewWord,
+      FontSurface.hebrew => 'דָּבָר',
+      FontSurface.greek => 'λόγος',
+      FontSurface.bible || FontSurface.lexicon => l10n.textSizePreviewWord,
     };
   }
 
   TextStyle _previewStyle(
     BuildContext context,
-    _FontSurface surface,
+    FontSurface surface,
     double scale,
   ) {
     final theme = Theme.of(context);
     final scripture =
         theme.extension<ScriptureTypography>() ?? ScriptureTypography.light;
     return switch (surface) {
-      _FontSurface.hebrew || _FontSurface.greek => TypeScale.atSize(
+      FontSurface.hebrew || FontSurface.greek => TypeScale.atSize(
         scripture.hebrewGreek.headlineSmall!,
         20 * scale,
       ),
-      _FontSurface.bible => TypeScale.atSize(
+      FontSurface.bible => TypeScale.atSize(
         scripture.bible.headlineSmall!,
         20 * scale,
       ),
-      _FontSurface.lexicon => TypeScale.atSize(
+      FontSurface.lexicon => TypeScale.atSize(
         theme.textTheme.bodyMedium!,
         14 * scale,
       ),
     };
   }
 
-  Future<void> _editFontScale({
+  Future<void> _editFontScale(
+    BuildContext context, {
     required double currentValue,
-    required _FontSurface surface,
-    required Future<void> Function(double) onSave,
+    required FontSurface surface,
+    required FontScaleChanged onSave,
   }) async {
     final value = await _showFontScaleDialog(
       context,
@@ -99,7 +85,7 @@ class _FontSizeSectionState extends State<FontSizeSection> {
   Future<double?> _showFontScaleDialog(
     BuildContext context, {
     required double currentValue,
-    required _FontSurface surface,
+    required FontSurface surface,
   }) {
     return showDialog<double>(
       context: context,
@@ -151,6 +137,31 @@ class _FontSizeSectionState extends State<FontSizeSection> {
     );
   }
 
+  Widget _scaleTile(
+    BuildContext context, {
+    required String title,
+    required double scale,
+    required FontSurface surface,
+    required FontScaleChanged onSave,
+  }) {
+    return ListTile(
+      title: Text(title),
+      trailing: Text(formatFontScale(scale)),
+      contentPadding: const EdgeInsets.only(
+        left: Spacing.xl,
+        right: Spacing.md,
+      ),
+      onTap: () {
+        _editFontScale(
+          context,
+          currentValue: scale,
+          surface: surface,
+          onSave: onSave,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -158,65 +169,33 @@ class _FontSizeSectionState extends State<FontSizeSection> {
     return ExpansionTile(
       title: Text(l10n.textSize),
       children: [
-        ListTile(
-          title: Text(l10n.hebrewTextSize),
-          trailing: Text(formatFontScale(_hebrewScale)),
-          contentPadding: const EdgeInsets.only(
-            left: Spacing.xl,
-            right: Spacing.md,
-          ),
-          onTap: () {
-            _editFontScale(
-              currentValue: _hebrewScale,
-              surface: _FontSurface.hebrew,
-              onSave: _setHebrewScale,
-            );
-          },
+        _scaleTile(
+          context,
+          title: l10n.hebrewTextSize,
+          scale: hebrewScale,
+          surface: FontSurface.hebrew,
+          onSave: onHebrewScaleChanged,
         ),
-        ListTile(
-          title: Text(l10n.greekTextSize),
-          trailing: Text(formatFontScale(_greekScale)),
-          contentPadding: const EdgeInsets.only(
-            left: Spacing.xl,
-            right: Spacing.md,
-          ),
-          onTap: () {
-            _editFontScale(
-              currentValue: _greekScale,
-              surface: _FontSurface.greek,
-              onSave: _setGreekScale,
-            );
-          },
+        _scaleTile(
+          context,
+          title: l10n.greekTextSize,
+          scale: greekScale,
+          surface: FontSurface.greek,
+          onSave: onGreekScaleChanged,
         ),
-        ListTile(
-          title: Text(l10n.secondPanelTextSize),
-          trailing: Text(formatFontScale(_bibleScale)),
-          contentPadding: const EdgeInsets.only(
-            left: Spacing.xl,
-            right: Spacing.md,
-          ),
-          onTap: () {
-            _editFontScale(
-              currentValue: _bibleScale,
-              surface: _FontSurface.bible,
-              onSave: _setBibleScale,
-            );
-          },
+        _scaleTile(
+          context,
+          title: l10n.secondPanelTextSize,
+          scale: bibleScale,
+          surface: FontSurface.bible,
+          onSave: onBibleScaleChanged,
         ),
-        ListTile(
-          title: Text(l10n.lexiconTextSize),
-          trailing: Text(formatFontScale(_lexiconScale)),
-          contentPadding: const EdgeInsets.only(
-            left: Spacing.xl,
-            right: Spacing.md,
-          ),
-          onTap: () {
-            _editFontScale(
-              currentValue: _lexiconScale,
-              surface: _FontSurface.lexicon,
-              onSave: _setLexiconScale,
-            );
-          },
+        _scaleTile(
+          context,
+          title: l10n.lexiconTextSize,
+          scale: lexiconScale,
+          surface: FontSurface.lexicon,
+          onSave: onLexiconScaleChanged,
         ),
       ],
     );

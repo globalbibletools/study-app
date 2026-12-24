@@ -62,12 +62,11 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
               icon: Icons.splitscreen,
               onPressed: reader.togglePanelState,
             ),
-            if (_isRoot)
-              Button.icon(
-                icon: Icons.tune,
-                text: AppLocalizations.of(context)!.readerSettings,
-                onPressed: () => ReaderSettingsBottomSheet.show(context),
-              ),
+            Button.icon(
+              icon: Icons.tune,
+              text: AppLocalizations.of(context)!.readerSettings,
+              onPressed: () => ReaderSettingsBottomSheet.show(context),
+            ),
           ],
         );
       },

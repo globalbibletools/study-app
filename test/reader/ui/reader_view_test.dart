@@ -186,7 +186,8 @@ void main() {
     expect(find.byIcon(Icons.book_rounded), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     expect(find.byIcon(Icons.splitscreen), findsOneWidget);
-    expect(find.byIcon(Icons.tune), findsNothing);
+    expect(find.byIcon(Icons.tune), findsOneWidget);
+    expect(find.byTooltip('Reader Settings'), findsOneWidget);
     expect(find.byType(GlobalRectReporter), findsNothing);
     expect(find.byType(ReadingSessionHud), findsNothing);
     expect(find.byType(GoalReachedOverlay), findsNothing);
@@ -232,8 +233,14 @@ void main() {
     expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.byIcon(Icons.book_rounded), findsNothing);
-    expect(find.byIcon(Icons.tune), findsNothing);
+    expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byType(GlobalRectReporter), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderSettingsBottomSheet), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     reader.navigateTo(const Reference(bookId: 43, chapter: 3, verse: 16));
     await tester.pump();

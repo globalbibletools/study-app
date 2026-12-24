@@ -1,66 +1,38 @@
-import 'package:gbt/services/logging/log.dart';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/ui/common/bible_chooser.dart';
+import 'package:gbt/resources/resource.dart';
+import 'package:material_ui/material_ui.dart';
 
-class BibleSection extends StatefulWidget {
-  const BibleSection({super.key});
+class BibleSection extends StatelessWidget {
+  const BibleSection({
+    super.key,
+    required this.currentBibleName,
+    required this.bibleResources,
+    required this.onSelected,
+  });
 
-  @override
-  State<BibleSection> createState() => _BibleSectionState();
-}
+  final String currentBibleName;
+  final List<Resource> bibleResources;
+  final ValueChanged<String> onSelected;
 
-class _BibleSectionState extends State<BibleSection> {
-  final _settings = getIt<UserSettings>();
-  final _resourceService = getIt<ResourceService>();
+  Future<void> _chooseBible(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final textStyle = Theme.of(context).textTheme.bodyLarge;
 
-  List<BibleOption> bibleResources = [];
+    final selected = await showDialog<Resource>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.bibleTranslation),
+        children: bibleResources.map((resource) {
+          return SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, resource),
+            child: Text(resource.resourceName, style: textStyle),
+          );
+        }).toList(),
+      ),
+    );
 
-  @override
-  void initState() {
-    super.initState();
-    _initBibleResources();
-  }
-
-  Future<void> _initBibleResources() async {
-    try {
-      final resources = await _resourceService.getResourcesByType(
-        ResourceType.bible,
-      );
-      if (!mounted) return;
-      setState(() {
-        bibleResources = resources
-            .map((resource) => BibleOption(resource.id, resource.resourceName))
-            .toList();
-      });
-    } catch (err, stack) {
-      error(
-        'Failed to initialize bible resources',
-        error: err,
-        stackTrace: stack,
-      );
-    }
-  }
-
-  String get currentBibleId => _settings.currentBible;
-
-  String? get currentBibleName {
-    final code = currentBibleId;
-
-    try {
-      return bibleResources.firstWhere((r) => r.id == code).name;
-    } catch (err) {
-      return null;
-    }
-  }
-
-  Future<void> _chooseBible() async {
-    await chooseBible(context);
-    if (mounted) setState(() {});
+    if (selected == null) return;
+    onSelected(selected.id);
   }
 
   @override
@@ -70,11 +42,11 @@ class _BibleSectionState extends State<BibleSection> {
     return ListTile(
       title: Text(l10n.bibleTranslation),
       trailing: Text(
-        currentBibleName ?? l10n.notSet,
+        currentBibleName,
         style: Theme.of(context).textTheme.bodyMedium,
       ),
       onTap: () {
-        _chooseBible();
+        _chooseBible(context);
       },
     );
   }

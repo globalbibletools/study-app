@@ -1,76 +1,24 @@
-import 'package:gbt/services/logging/log.dart';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/resources/resource.dart';
+import 'package:material_ui/material_ui.dart';
 
-class GlossLanguageSection extends StatefulWidget {
-  const GlossLanguageSection({super.key});
+class GlossLanguageSection extends StatelessWidget {
+  const GlossLanguageSection({
+    super.key,
+    required this.currentLanguageName,
+    required this.glossResources,
+    required this.onSelected,
+  });
 
-  @override
-  State<GlossLanguageSection> createState() => _GlossLanguageSectionState();
-}
+  final String currentLanguageName;
+  final List<Resource> glossResources;
+  final ValueChanged<String> onSelected;
 
-class _GlossLanguageSectionState extends State<GlossLanguageSection> {
-  final _settings = getIt<UserSettings>();
-  final _resourceService = getIt<ResourceService>();
-
-  List<GlossLanguageOption> glossResources = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _initGlossResources();
-  }
-
-  Future<void> _initGlossResources() async {
-    try {
-      final resources = await _resourceService.getResourcesByType(
-        ResourceType.gloss,
-      );
-      if (!mounted) return;
-      setState(() {
-        glossResources = resources
-            .map(
-              (resource) =>
-                  GlossLanguageOption(resource.id, resource.resourceName),
-            )
-            .toList();
-      });
-    } catch (err, stack) {
-      error(
-        'Failed to initialize gloss resources',
-        error: err,
-        stackTrace: stack,
-      );
-    }
-  }
-
-  String get currentGlossLangCode => _settings.glossLang;
-
-  String? get currentGlossLangName {
-    final code = currentGlossLangCode;
-
-    try {
-      return glossResources.firstWhere((r) => r.id == code).name;
-    } catch (err) {
-      return null;
-    }
-  }
-
-  Future<void> setGlossLang(String code) async {
-    await _settings.setGlossLang(code);
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _chooseGlossLanguage() async {
+  Future<void> _chooseGlossLanguage(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final textStyle = Theme.of(context).textTheme.bodyLarge;
-    final previousCode = currentGlossLangCode;
 
-    final selected = await showDialog<GlossLanguageOption>(
+    final selected = await showDialog<Resource>(
       context: context,
       builder: (BuildContext context) {
         return SimpleDialog(
@@ -78,24 +26,15 @@ class _GlossLanguageSectionState extends State<GlossLanguageSection> {
           children: glossResources.map((resource) {
             return SimpleDialogOption(
               onPressed: () => Navigator.pop(context, resource),
-              child: Text(resource.name, style: textStyle),
+              child: Text(resource.resourceName, style: textStyle),
             );
           }).toList(),
         );
       },
     );
 
-    if (selected == null || selected.id == previousCode) return;
-    if (!mounted) return;
-
-    try {
-      await _resourceService.acquireResource(ResourceType.gloss, selected.id);
-    } on ResourceAcquisitionException {
-      return;
-    }
-    if (!mounted) return;
-
-    await setGlossLang(selected.id);
+    if (selected == null) return;
+    onSelected(selected.id);
   }
 
   @override
@@ -105,19 +44,12 @@ class _GlossLanguageSectionState extends State<GlossLanguageSection> {
     return ListTile(
       title: Text(l10n.glossLanguage),
       trailing: Text(
-        currentGlossLangName ?? l10n.notSet,
+        currentLanguageName,
         style: Theme.of(context).textTheme.bodyMedium,
       ),
       onTap: () {
-        _chooseGlossLanguage();
+        _chooseGlossLanguage(context);
       },
     );
   }
-}
-
-class GlossLanguageOption {
-  String id;
-  String name;
-
-  GlossLanguageOption(this.id, this.name);
 }

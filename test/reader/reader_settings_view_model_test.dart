@@ -1,8 +1,87 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _RecordingSettings extends UserSettings {
+  _RecordingSettings({
+    String glossLang = 'eng',
+    String currentBible = UserSettings.defaultCurrentBible,
+  }) : _glossLang = glossLang,
+       _currentBible = currentBible;
+
+  String _glossLang;
+  String _currentBible;
+
+  final List<String> glossWrites = [];
+  final List<String> bibleWrites = [];
+
+  @override
+  String get glossLang => _glossLang;
+
+  @override
+  Future<void> setGlossLang(String code) async {
+    glossWrites.add(code);
+    _glossLang = code;
+  }
+
+  @override
+  String get currentBible => _currentBible;
+
+  @override
+  Future<void> setCurrentBible(String bibleId) async {
+    bibleWrites.add(bibleId);
+    _currentBible = bibleId;
+  }
+}
+
+class _FakeResourceService implements ResourceService {
+  _FakeResourceService({required this.resources, Set<String>? available})
+    : available = available ?? {};
+
+  final List<Resource> resources;
+  Set<String> available;
+  Object? acquireError;
+  Completer<void>? acquireGate;
+  final List<String> acquisitions = [];
+  final List<bool> respectDeclineCacheCalls = [];
+
+  @override
+  Future<List<Resource>> getResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) async {
+    return resources.where((r) => r.type == resourceType).toList();
+  }
+
+  @override
+  Future<bool> resourceExists(ResourceType resourceType, String id) async {
+    return available.contains('${resourceType.name}:$id');
+  }
+
+  @override
+  Future<void> acquireResource(
+    ResourceType type,
+    String id, {
+    bool respectDeclineCache = true,
+  }) async {
+    final key = '${type.name}:$id';
+    acquisitions.add(key);
+    respectDeclineCacheCalls.add(respectDeclineCache);
+    if (available.contains(key)) return;
+    if (acquireGate != null) await acquireGate!.future;
+    if (acquireError != null) throw acquireError!;
+    available.add(key);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -79,5 +158,225 @@ void main() {
     expect(viewModel.greekFontScale.value, 1.1);
     expect(viewModel.bibleFontScale.value, 1.5);
     expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
+  });
+
+  test('loads stale settings clamped and snapped', () async {
+    SharedPreferences.setMockInitialValues({
+      'hebrewFontScale': 1.08,
+      'greekFontScale': 0.2,
+      'bibleFontScale': 3.0,
+      'wordDetailsFontScale': 1.34,
+    });
+    final staleSettings = UserSettings();
+    await staleSettings.init();
+    final stale = ReaderSettingsViewModel(settings: staleSettings);
+    addTearDown(stale.dispose);
+
+    expect(stale.hebrewFontScale.value, 1.1);
+    expect(stale.greekFontScale.value, 0.8);
+    expect(stale.bibleFontScale.value, 1.5);
+    expect(stale.lexiconFontScale.value, 1.3);
+  });
+
+  test('updates every moved setting through the shared view model', () async {
+    await viewModel.setHebrewFontScale(1.2);
+    await viewModel.setGreekFontScale(1.3);
+    await viewModel.setBibleFontScale(1.4);
+    await viewModel.setLexiconFontScale(1.5);
+    await viewModel.setVerseLayout(VerseLayout.versePerLine);
+
+    expect(viewModel.hebrewFontScale.value, 1.2);
+    expect(viewModel.greekFontScale.value, 1.3);
+    expect(viewModel.bibleFontScale.value, 1.4);
+    expect(viewModel.lexiconFontScale.value, 1.5);
+    expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
+    expect(settings.hebrewFontScale, 1.2);
+    expect(settings.greekFontScale, 1.3);
+    expect(settings.bibleFontScale, 1.4);
+    expect(settings.wordDetailsFontScale, 1.5);
+    expect(settings.verseLayout, VerseLayout.versePerLine);
+  });
+
+  group('resources and selections', () {
+    late _RecordingSettings recordingSettings;
+    late _FakeResourceService resourceService;
+    late ReaderSettingsViewModel resourceViewModel;
+
+    final resources = [
+      Resource(id: 'eng_bsb', type: ResourceType.bible, resourceName: 'BSB'),
+      Resource(
+        id: 'spa_blm',
+        type: ResourceType.bible,
+        resourceName: 'Spanish',
+      ),
+      Resource(id: 'eng', type: ResourceType.gloss, resourceName: 'English'),
+      Resource(id: 'spa', type: ResourceType.gloss, resourceName: 'Spanish'),
+    ];
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      recordingSettings = _RecordingSettings(glossLang: 'eng');
+      await recordingSettings.init();
+      resourceService = _FakeResourceService(resources: resources);
+      resourceViewModel = ReaderSettingsViewModel(
+        settings: recordingSettings,
+        resourceService: resourceService,
+      );
+    });
+
+    tearDown(() {
+      resourceViewModel.dispose();
+    });
+
+    test('loads resources and resolves current names', () async {
+      await resourceViewModel.refreshResources();
+
+      expect(resourceViewModel.bibleResources, hasLength(2));
+      expect(resourceViewModel.glossResources, hasLength(2));
+      expect(resourceViewModel.currentBibleName, 'BSB');
+      expect(resourceViewModel.currentGlossLanguageName, 'English');
+    });
+
+    test(
+      'commits the selected bible after the resource is available',
+      () async {
+        resourceService.available = {'bible:spa_blm'};
+
+        final selected = await resourceViewModel.selectBible('spa_blm');
+
+        expect(selected, isTrue);
+        expect(recordingSettings.bibleWrites, ['spa_blm']);
+        expect(recordingSettings.currentBible, 'spa_blm');
+        expect(resourceService.respectDeclineCacheCalls, [false]);
+      },
+    );
+
+    test('declining the bible download leaves the previous bible', () async {
+      resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+        ResourceType.bible,
+        'spa_blm',
+      );
+
+      final selected = await resourceViewModel.selectBible('spa_blm');
+
+      expect(selected, isFalse);
+      expect(recordingSettings.bibleWrites, isEmpty);
+      expect(recordingSettings.currentBible, UserSettings.defaultCurrentBible);
+    });
+
+    test('bible download failure leaves the previous bible', () async {
+      resourceService.acquireError = const ResourceAcquisitionFailedException(
+        ResourceType.bible,
+        'spa_blm',
+      );
+
+      final selected = await resourceViewModel.selectBible('spa_blm');
+
+      expect(selected, isFalse);
+      expect(recordingSettings.bibleWrites, isEmpty);
+    });
+
+    test('does not write bible while its download is in progress', () async {
+      resourceService.acquireGate = Completer<void>();
+
+      final pending = resourceViewModel.selectBible('spa_blm');
+      await pumpEventQueue();
+
+      expect(resourceService.acquisitions, ['bible:spa_blm']);
+      expect(recordingSettings.bibleWrites, isEmpty);
+
+      resourceService.acquireGate!.complete();
+      expect(await pending, isTrue);
+
+      expect(recordingSettings.bibleWrites, ['spa_blm']);
+    });
+
+    test('reselecting the same bible produces no settings change', () async {
+      resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+        ResourceType.bible,
+        'eng_bsb',
+      );
+      recordingSettings = _RecordingSettings(
+        glossLang: 'eng',
+        currentBible: 'eng_bsb',
+      );
+      await recordingSettings.init();
+      resourceViewModel.dispose();
+      resourceViewModel = ReaderSettingsViewModel(
+        settings: recordingSettings,
+        resourceService: resourceService,
+      );
+
+      final selected = await resourceViewModel.selectBible('eng_bsb');
+
+      expect(selected, isFalse);
+      expect(recordingSettings.bibleWrites, isEmpty);
+      expect(resourceService.acquisitions, ['bible:eng_bsb']);
+    });
+
+    test(
+      'commits the gloss language after the resource is available',
+      () async {
+        resourceService.available = {'gloss:spa'};
+
+        final selected = await resourceViewModel.selectGlossLang('spa');
+
+        expect(selected, isTrue);
+        expect(recordingSettings.glossWrites, ['spa']);
+        expect(recordingSettings.glossLang, 'spa');
+        expect(resourceService.respectDeclineCacheCalls, [true]);
+      },
+    );
+
+    test('declining the gloss download leaves the previous language', () async {
+      resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+        ResourceType.gloss,
+        'spa',
+      );
+
+      final selected = await resourceViewModel.selectGlossLang('spa');
+
+      expect(selected, isFalse);
+      expect(recordingSettings.glossWrites, isEmpty);
+      expect(recordingSettings.glossLang, 'eng');
+    });
+
+    test('gloss download failure leaves the previous language', () async {
+      resourceService.acquireError = const ResourceAcquisitionFailedException(
+        ResourceType.gloss,
+        'spa',
+      );
+
+      final selected = await resourceViewModel.selectGlossLang('spa');
+
+      expect(selected, isFalse);
+      expect(recordingSettings.glossWrites, isEmpty);
+      expect(recordingSettings.glossLang, 'eng');
+    });
+
+    test('does not write gloss while its download is in progress', () async {
+      resourceService.acquireGate = Completer<void>();
+
+      final pending = resourceViewModel.selectGlossLang('spa');
+      await pumpEventQueue();
+
+      expect(resourceService.acquisitions, ['gloss:spa']);
+      expect(recordingSettings.glossWrites, isEmpty);
+
+      resourceService.acquireGate!.complete();
+      expect(await pending, isTrue);
+
+      expect(recordingSettings.glossWrites, ['spa']);
+      expect(recordingSettings.glossLang, 'spa');
+    });
+
+    test('reselecting the same gloss language does nothing', () async {
+      final selected = await resourceViewModel.selectGlossLang('eng');
+
+      expect(selected, isFalse);
+      expect(resourceService.acquisitions, isEmpty);
+      expect(recordingSettings.glossWrites, isEmpty);
+      expect(recordingSettings.glossLang, 'eng');
+    });
   });
 }
