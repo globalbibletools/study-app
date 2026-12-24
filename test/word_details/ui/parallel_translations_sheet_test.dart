@@ -8,7 +8,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/parallel_translations_sheet.dart';
+import 'package:gbt/word_details/ui/parallel_translations_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeResourceService implements ResourceService {
