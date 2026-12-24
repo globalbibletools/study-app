@@ -38,9 +38,17 @@ class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
   final loadGate = Completer<void>();
 
   @override
-  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async {
+  Future<List<Reference>> versesForStrongsCodePage(
+    String strongsCode, {
+    required int offset,
+    required int limit,
+  }) async {
     await loadGate.future;
-    return super.allVersesForStrongsCode(strongsCode);
+    return super.versesForStrongsCodePage(
+      strongsCode,
+      offset: offset,
+      limit: limit,
+    );
   }
 }
 

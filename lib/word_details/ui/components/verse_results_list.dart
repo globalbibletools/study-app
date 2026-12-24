@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
@@ -15,38 +17,134 @@ class VerseResultsList extends StatefulWidget {
     super.key,
     required this.loader,
     required this.textDirection,
+    this.initialPage,
     this.onReferenceTapped,
+    this.pageSize = defaultVerseResultsPageSize,
   });
 
   final VerseResultsLoader loader;
   final TextDirection textDirection;
+  final VerseResultsPage? initialPage;
   final void Function(Reference reference)? onReferenceTapped;
+  final int pageSize;
 
   @override
   State<VerseResultsList> createState() => _VerseResultsListState();
 }
 
+class _LoadedPage {
+  const _LoadedPage({
+    required this.start,
+    required this.end,
+    required this.results,
+  });
+
+  final int start;
+  final int end;
+  final List<VerseResult> results;
+}
+
+class _WindowItem {
+  const _WindowItem({required this.offset, required this.result});
+
+  final int offset;
+  final VerseResult result;
+}
+
+class _Anchor {
+  const _Anchor({required this.offset, required this.top});
+
+  final int offset;
+  final double top;
+}
+
+class _TrackedVerseResult extends StatefulWidget {
+  const _TrackedVerseResult({
+    super.key,
+    required this.offset,
+    required this.onBuilt,
+    required this.onUnbuilt,
+    required this.child,
+  });
+
+  final int offset;
+  final void Function(int offset, BuildContext context) onBuilt;
+  final void Function(int offset, BuildContext context) onUnbuilt;
+  final Widget child;
+
+  @override
+  State<_TrackedVerseResult> createState() => _TrackedVerseResultState();
+}
+
+class _TrackedVerseResultState extends State<_TrackedVerseResult> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onBuilt(widget.offset, context);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrackedVerseResult oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.offset != widget.offset) {
+      widget.onUnbuilt(oldWidget.offset, context);
+      widget.onBuilt(widget.offset, context);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.onUnbuilt(widget.offset, context);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _VerseResultsListState extends State<VerseResultsList> {
+  static const _bufferPages = 1;
+
   final _scrollController = ScrollController();
   final _wordsFutures = <Reference, Future<List<HebrewGreekWord>>>{};
+  final _pages = <_LoadedPage>[];
+  final _builtOffsets = <int>{};
+  final _rowContexts = <int, BuildContext>{};
 
-  List<VerseResult> _results = const [];
+  List<_WindowItem> _items = const [];
+  int _totalCount = 0;
+  int? _previousCursor;
   int? _nextCursor;
-  bool _hasMore = false;
-  bool _isLoading = true;
+  bool _isLoadingInitial = false;
+  bool _isLoadingForward = false;
+  bool _isLoadingBackward = false;
+  bool _isReloading = false;
   int _generation = 0;
+  bool _evaluationScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_reload(showLoading: false));
+    final initialPage = widget.initialPage;
+    if (initialPage != null) {
+      _applyInitialPage(initialPage);
+      _scheduleEvaluation();
+    } else {
+      _isLoadingInitial = true;
+      unawaited(_loadInitial());
+    }
   }
 
   @override
   void didUpdateWidget(covariant VerseResultsList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.loader != widget.loader) {
-      unawaited(_reload());
+      final initialPage = widget.initialPage;
+      if (initialPage != null) {
+        _resetWithInitialPage(initialPage);
+      } else {
+        unawaited(_reloadCurrentWindow());
+      }
     }
   }
 
@@ -57,28 +155,51 @@ class _VerseResultsListState extends State<VerseResultsList> {
     super.dispose();
   }
 
-  Future<void> _reload({bool showLoading = true}) async {
-    final generation = ++_generation;
-    if (showLoading) {
-      setState(() {
-        _results = const [];
-        _nextCursor = null;
-        _hasMore = false;
-        _isLoading = true;
-        _wordsFutures.clear();
-      });
+  void _applyInitialPage(VerseResultsPage page) {
+    _totalCount = page.totalCount;
+    _pages.clear();
+    if (page.results.isNotEmpty) {
+      _pages.add(
+        _LoadedPage(
+          start: 0,
+          end: page.results.length,
+          results: List.unmodifiable(page.results),
+        ),
+      );
     }
+    _isLoadingInitial = false;
+    _isLoadingForward = false;
+    _isLoadingBackward = false;
+    _isReloading = false;
+    _wordsFutures.clear();
+    _syncFromPages();
+  }
 
+  void _resetWithInitialPage(VerseResultsPage page) {
+    _generation++;
+    _applyInitialPage(page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+      _scheduleEvaluation();
+    });
+  }
+
+  Future<void> _loadInitial() async {
+    final generation = ++_generation;
     try {
-      final page = await widget.loader(null);
+      final page = await widget.loader(
+        cursor: null,
+        limit: widget.pageSize,
+        direction: VerseResultsDirection.forward,
+      );
       if (!mounted || generation != _generation) return;
-      _wordsFutures.clear();
       setState(() {
-        _results = List.unmodifiable(page.results);
-        _nextCursor = page.nextCursor;
-        _hasMore = page.nextCursor != null;
-        _isLoading = false;
+        _applyInitialPage(page);
       });
+      _scheduleEvaluation();
     } catch (error, stackTrace) {
       log.error(
         'Error loading verse results',
@@ -87,28 +208,155 @@ class _VerseResultsListState extends State<VerseResultsList> {
       );
       if (!mounted || generation != _generation) return;
       setState(() {
-        _isLoading = false;
-        _hasMore = false;
+        _isLoadingInitial = false;
       });
     }
   }
 
-  Future<void> _loadNextPage() async {
-    if (_isLoading || !_hasMore) return;
+  Future<void> _reloadCurrentWindow() async {
+    final generation = ++_generation;
+    _isReloading = true;
+    _isLoadingForward = false;
+    _isLoadingBackward = false;
+    if (_pages.isEmpty) {
+      _isLoadingInitial = true;
+    }
+
+    final ranges = [
+      for (final page in _pages) (start: page.start, end: page.end),
+    ];
+
+    try {
+      final newPages = <_LoadedPage>[];
+      int? newTotalCount;
+
+      if (ranges.isEmpty) {
+        final page = await widget.loader(
+          cursor: null,
+          limit: widget.pageSize,
+          direction: VerseResultsDirection.forward,
+        );
+        if (!mounted || generation != _generation) return;
+        newTotalCount = page.totalCount;
+        if (page.results.isNotEmpty) {
+          newPages.add(
+            _LoadedPage(
+              start: 0,
+              end: page.results.length,
+              results: List.unmodifiable(page.results),
+            ),
+          );
+        }
+      } else {
+        for (final range in ranges) {
+          final length = range.end - range.start;
+          if (length <= 0) continue;
+          final page = await widget.loader(
+            cursor: range.start,
+            limit: length,
+            direction: VerseResultsDirection.forward,
+          );
+          if (!mounted || generation != _generation) return;
+          newTotalCount = page.totalCount;
+          if (page.results.isEmpty) continue;
+          newPages.add(
+            _LoadedPage(
+              start: range.start,
+              end: range.start + page.results.length,
+              results: List.unmodifiable(page.results),
+            ),
+          );
+        }
+        if (newPages.isEmpty) {
+          final page = await widget.loader(
+            cursor: null,
+            limit: widget.pageSize,
+            direction: VerseResultsDirection.forward,
+          );
+          if (!mounted || generation != _generation) return;
+          newTotalCount = page.totalCount;
+          if (page.results.isNotEmpty) {
+            newPages.add(
+              _LoadedPage(
+                start: 0,
+                end: page.results.length,
+                results: List.unmodifiable(page.results),
+              ),
+            );
+          }
+        }
+      }
+
+      if (!mounted || generation != _generation) return;
+      final anchor = _captureAnchor();
+      setState(() {
+        _isReloading = false;
+        _isLoadingInitial = false;
+        _pages
+          ..clear()
+          ..addAll(newPages);
+        _totalCount = newTotalCount ?? _totalCount;
+        _wordsFutures.clear();
+        _syncFromPages();
+      });
+      _restoreAnchor(anchor);
+      _scheduleEvaluation();
+    } catch (error, stackTrace) {
+      log.error(
+        'Error reloading verse results',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _isReloading = false;
+        _isLoadingInitial = false;
+      });
+    }
+  }
+
+  Future<void> _loadForward() async {
+    if (_isReloading ||
+        _isLoadingInitial ||
+        _isLoadingForward ||
+        _nextCursor == null) {
+      return;
+    }
     final generation = _generation;
+    final cursor = _nextCursor!;
+    final limit = widget.pageSize;
     setState(() {
-      _isLoading = true;
+      _isLoadingForward = true;
     });
 
     try {
-      final page = await widget.loader(_nextCursor);
+      final page = await widget.loader(
+        cursor: cursor,
+        limit: limit,
+        direction: VerseResultsDirection.forward,
+      );
       if (!mounted || generation != _generation) return;
+      if (page.results.isEmpty) {
+        setState(() {
+          _isLoadingForward = false;
+          if (_nextCursor == cursor) {
+            _nextCursor = null;
+          }
+        });
+        return;
+      }
+
+      final record = _LoadedPage(
+        start: cursor,
+        end: cursor + page.results.length,
+        results: List.unmodifiable(page.results),
+      );
       setState(() {
-        _results = [..._results, ...page.results];
-        _nextCursor = page.nextCursor;
-        _hasMore = page.nextCursor != null;
-        _isLoading = false;
+        _isLoadingForward = false;
+        _totalCount = page.totalCount;
+        _addPage(record);
       });
+      _scheduleEvaluation();
     } catch (error, stackTrace) {
       log.error(
         'Error loading next verse results page',
@@ -117,19 +365,290 @@ class _VerseResultsListState extends State<VerseResultsList> {
       );
       if (!mounted || generation != _generation) return;
       setState(() {
-        _isLoading = false;
+        _isLoadingForward = false;
       });
     }
   }
+
+  Future<void> _loadBackward() async {
+    if (_isReloading ||
+        _isLoadingInitial ||
+        _isLoadingBackward ||
+        _previousCursor == null) {
+      return;
+    }
+    final generation = _generation;
+    final cursor = _previousCursor!;
+    final limit = widget.pageSize;
+    setState(() {
+      _isLoadingBackward = true;
+    });
+
+    try {
+      final page = await widget.loader(
+        cursor: cursor,
+        limit: limit,
+        direction: VerseResultsDirection.backward,
+      );
+      if (!mounted || generation != _generation) return;
+      if (page.results.isEmpty) {
+        setState(() {
+          _isLoadingBackward = false;
+          if (_previousCursor == cursor) {
+            _previousCursor = null;
+          }
+        });
+        return;
+      }
+
+      final start = cursor - page.results.length;
+      final record = _LoadedPage(
+        start: start,
+        end: cursor,
+        results: List.unmodifiable(page.results),
+      );
+      final position = _scrollPosition;
+      final oldPixels = position?.pixels;
+      final oldMaxScrollExtent = position?.maxScrollExtent;
+
+      setState(() {
+        _isLoadingBackward = false;
+        _totalCount = page.totalCount;
+        _addPage(record);
+      });
+
+      if (position != null && oldPixels != null && oldMaxScrollExtent != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
+          final newPosition = _scrollController.position;
+          final delta = newPosition.maxScrollExtent - oldMaxScrollExtent;
+          final target = (oldPixels + delta).clamp(
+            0.0,
+            newPosition.maxScrollExtent,
+          );
+          if ((newPosition.pixels - target).abs() > 0.5) {
+            newPosition.jumpTo(target);
+          }
+          _scheduleEvaluation();
+        });
+      }
+      _scheduleEvaluation();
+    } catch (error, stackTrace) {
+      log.error(
+        'Error loading previous verse results page',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _isLoadingBackward = false;
+      });
+    }
+  }
+
+  void _addPage(_LoadedPage page) {
+    _pages.add(page);
+    _pages.sort((a, b) => a.start.compareTo(b.start));
+    _syncFromPages();
+  }
+
+  void _syncFromPages() {
+    final items = <_WindowItem>[];
+    for (final page in _pages) {
+      for (var i = 0; i < page.results.length; i++) {
+        items.add(_WindowItem(offset: page.start + i, result: page.results[i]));
+      }
+    }
+    _items = List.unmodifiable(items);
+    _previousCursor = _pages.isNotEmpty && _pages.first.start > 0
+        ? _pages.first.start
+        : null;
+    _nextCursor = _pages.isNotEmpty && _pages.last.end < _totalCount
+        ? _pages.last.end
+        : null;
+  }
+
+  void _forgetPage(_LoadedPage page) {
+    for (final result in page.results) {
+      _wordsFutures.remove(result.reference);
+    }
+  }
+
+  void _removeFrontPages(int count) {
+    final position = _scrollPosition;
+    final oldPixels = position?.pixels;
+    final oldMaxScrollExtent = position?.maxScrollExtent;
+
+    setState(() {
+      final removed = _pages.sublist(0, count);
+      _pages.removeRange(0, count);
+      for (final page in removed) {
+        _forgetPage(page);
+      }
+      _syncFromPages();
+    });
+
+    if (position != null && oldPixels != null && oldMaxScrollExtent != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        final newPosition = _scrollController.position;
+        final delta = newPosition.maxScrollExtent - oldMaxScrollExtent;
+        final target = (oldPixels + delta).clamp(
+          0.0,
+          newPosition.maxScrollExtent,
+        );
+        if ((newPosition.pixels - target).abs() > 0.5) {
+          newPosition.jumpTo(target);
+        }
+        _scheduleEvaluation();
+      });
+    }
+  }
+
+  void _scheduleEvaluation() {
+    if (_evaluationScheduled) return;
+    _evaluationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _evaluationScheduled = false;
+      if (!mounted) return;
+      _evaluateWindow();
+    });
+  }
+
+  void _evaluateWindow() {
+    if (_isReloading || _isLoadingInitial || _pages.isEmpty) {
+      _maybeLoadMore();
+      return;
+    }
+    if (_builtOffsets.isEmpty) {
+      _maybeLoadMore();
+      return;
+    }
+
+    final minBuilt = _builtOffsets.reduce(math.min);
+    final maxBuilt = _builtOffsets.reduce(math.max);
+    final buffer = widget.pageSize * _bufferPages;
+
+    var evictedBack = 0;
+    while (_pages.length - evictedBack > 1) {
+      final page = _pages[_pages.length - 1 - evictedBack];
+      if (page.start >= maxBuilt + 1 + buffer) {
+        evictedBack++;
+      } else {
+        break;
+      }
+    }
+    if (evictedBack > 0) {
+      setState(() {
+        final removeStart = _pages.length - evictedBack;
+        final removed = _pages.sublist(removeStart);
+        _pages.removeRange(removeStart, _pages.length);
+        for (final page in removed) {
+          _forgetPage(page);
+        }
+        _syncFromPages();
+      });
+      _scheduleEvaluation();
+      return;
+    }
+
+    var evictedFront = 0;
+    while (_pages.length - evictedFront > 1) {
+      final page = _pages[evictedFront];
+      if (page.end <= minBuilt - buffer) {
+        evictedFront++;
+      } else {
+        break;
+      }
+    }
+    if (evictedFront > 0) {
+      _removeFrontPages(evictedFront);
+      _scheduleEvaluation();
+      return;
+    }
+
+    _maybeLoadMore();
+  }
+
+  void _maybeLoadMore() {
+    if (!mounted || _isReloading || _isLoadingInitial) return;
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (_nextCursor != null && position.extentAfter < 200) {
+      unawaited(_loadForward());
+    }
+    if (_previousCursor != null && position.pixels < 200) {
+      unawaited(_loadBackward());
+    }
+  }
+
+  void _onRowBuilt(int offset, BuildContext context) {
+    _builtOffsets.add(offset);
+    _rowContexts[offset] = context;
+    _scheduleEvaluation();
+  }
+
+  void _onRowUnbuilt(int offset, BuildContext context) {
+    _builtOffsets.remove(offset);
+    if (identical(_rowContexts[offset], context)) {
+      _rowContexts.remove(offset);
+    }
+    _scheduleEvaluation();
+  }
+
+  _Anchor? _captureAnchor() {
+    final offsets = _builtOffsets.toList()..sort();
+    for (final offset in offsets) {
+      final context = _rowContexts[offset];
+      final renderObject = context?.findRenderObject();
+      if (renderObject is RenderBox &&
+          renderObject.attached &&
+          renderObject.hasSize) {
+        return _Anchor(
+          offset: offset,
+          top: renderObject.localToGlobal(Offset.zero).dy,
+        );
+      }
+    }
+    return null;
+  }
+
+  void _restoreAnchor(_Anchor? anchor) {
+    if (anchor == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final context = _rowContexts[anchor.offset];
+      final renderObject = context?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.attached) return;
+      final newTop = renderObject.localToGlobal(Offset.zero).dy;
+      final delta = newTop - anchor.top;
+      if (delta.abs() <= 0.5) return;
+      final position = _scrollController.position;
+      final target = (position.pixels + delta).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      position.jumpTo(target);
+      _scheduleEvaluation();
+    });
+  }
+
+  ScrollPosition? get _scrollPosition =>
+      _scrollController.hasClients ? _scrollController.position : null;
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification) {
       WordPopup.dismissActive();
     }
-    if (notification is ScrollUpdateNotification &&
-        notification.metrics.extentAfter < 200) {
-      unawaited(_loadNextPage());
+    if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      if (notification.metrics.extentAfter < 200) {
+        unawaited(_loadForward());
+      }
+      if (notification.metrics.pixels < 200) {
+        unawaited(_loadBackward());
+      }
     }
     return false;
   }
@@ -142,7 +661,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
   Future<List<HebrewGreekWord>> _wordsFor(VerseResult result) {
     return _wordsFutures.putIfAbsent(
       result.reference,
-      () => Future.value(result.words),
+      () => SynchronousFuture(result.words),
     );
   }
 
@@ -150,39 +669,45 @@ class _VerseResultsListState extends State<VerseResultsList> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final results = _results;
+    final items = _items;
     final textDirection = widget.textDirection;
 
-    final content = _isLoading && results.isEmpty
+    final content = _isLoadingInitial && items.isEmpty
         ? const Center(child: CircularProgressIndicator())
         : NotificationListener<ScrollNotification>(
             onNotification: _onScrollNotification,
             child: ListView.builder(
               controller: _scrollController,
-              itemCount: results.length + 1,
+              itemCount: items.length + 1,
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return Center(
                     child: Text(
-                      l10n.resultsCount(results.length),
+                      l10n.resultsCount(_totalCount),
                       style: theme.textTheme.headlineSmall,
                       textDirection: TextDirection.ltr,
                     ),
                   );
                 }
 
-                final result = results[index - 1];
+                final item = items[index - 1];
+                final result = item.result;
                 final reference = result.reference;
-                return VerseListItem(
+                return _TrackedVerseResult(
                   key: ValueKey(reference),
-                  wordsFuture: _wordsFor(result),
-                  highlightPredicate: result.isWordHighlighted,
-                  formattedReference: _formatReference(context, reference),
-                  textDirection: textDirection,
-                  onReferenceTapped: widget.onReferenceTapped == null
-                      ? null
-                      : () => widget.onReferenceTapped!(reference),
-                  parallelVerses: result.parallelVerses,
+                  offset: item.offset,
+                  onBuilt: _onRowBuilt,
+                  onUnbuilt: _onRowUnbuilt,
+                  child: VerseListItem(
+                    wordsFuture: _wordsFor(result),
+                    highlightPredicate: result.isWordHighlighted,
+                    formattedReference: _formatReference(context, reference),
+                    textDirection: textDirection,
+                    onReferenceTapped: widget.onReferenceTapped == null
+                        ? null
+                        : () => widget.onReferenceTapped!(reference),
+                    parallelVerses: result.parallelVerses,
+                  ),
                 );
               },
             ),

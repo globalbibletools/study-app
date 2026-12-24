@@ -11,6 +11,7 @@ import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';
+import 'package:gbt/word_details/verse_results_loader.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -21,9 +22,17 @@ class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
   final exactGate = Completer<void>();
 
   @override
-  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async {
+  Future<List<Reference>> searchExactMatchNoPunctuationPage(
+    String word, {
+    required int offset,
+    required int limit,
+  }) async {
     await exactGate.future;
-    return super.searchExactMatchNoPunctuation(word);
+    return super.searchExactMatchNoPunctuationPage(
+      word,
+      offset: offset,
+      limit: limit,
+    );
   }
 }
 
@@ -118,13 +127,15 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    final page = await viewModel.loader(null);
+    final page = viewModel.initialPage!;
     expect(page.results.map((result) => result.reference), [ruth417]);
     final result = page.results.single;
     expect(result.words.single.id, 'w1');
     expect(result.highlightedWordIds, {'w1'});
     expect(result.parallelVerses, isEmpty);
+    expect(page.previousCursor, isNull);
     expect(page.nextCursor, isNull);
+    expect(page.totalCount, 1);
     expect(viewModel.searchType, SearchType.root);
     expect(viewModel.isRtl, isTrue);
   });
@@ -155,7 +166,7 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    final page = await viewModel.loader(null);
+    final page = viewModel.initialPage!;
     expect(page.results.map((result) => result.reference), [ruth417]);
     expect(viewModel.availableBibles, isEmpty);
   });
@@ -169,7 +180,7 @@ void main() {
 
     await viewModel.search(SearchType.exact);
     expect(viewModel.searchType, SearchType.exact);
-    var page = await viewModel.loader(null);
+    var page = viewModel.initialPage!;
     expect(
       page.results.map((result) => result.reference),
       hebrewGreekDatabase.exactReferences,
@@ -177,11 +188,60 @@ void main() {
 
     await viewModel.search(SearchType.root);
     expect(viewModel.searchType, SearchType.root);
-    page = await viewModel.loader(null);
+    page = viewModel.initialPage!;
     expect(
       page.results.map((result) => result.reference),
       hebrewGreekDatabase.references,
     );
+  });
+
+  test('loader pages forward and backward with cursors', () async {
+    hebrewGreekDatabase.references = [
+      for (var verse = 1; verse <= 7; verse++)
+        Reference(bookId: 8, chapter: 4, verse: verse),
+    ];
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    final first = await viewModel.loader(
+      cursor: null,
+      limit: 3,
+      direction: VerseResultsDirection.forward,
+    );
+    expect(first.results.map((result) => result.reference.verse), [1, 2, 3]);
+    expect(first.previousCursor, isNull);
+    expect(first.nextCursor, 3);
+    expect(first.totalCount, 7);
+
+    final second = await viewModel.loader(
+      cursor: first.nextCursor,
+      limit: 3,
+      direction: VerseResultsDirection.forward,
+    );
+    expect(second.results.map((result) => result.reference.verse), [4, 5, 6]);
+    expect(second.previousCursor, 3);
+    expect(second.nextCursor, 6);
+
+    final last = await viewModel.loader(
+      cursor: second.nextCursor,
+      limit: 3,
+      direction: VerseResultsDirection.forward,
+    );
+    expect(last.results.map((result) => result.reference.verse), [7]);
+    expect(last.previousCursor, 6);
+    expect(last.nextCursor, isNull);
+
+    final backward = await viewModel.loader(
+      cursor: 4,
+      limit: 3,
+      direction: VerseResultsDirection.backward,
+    );
+    expect(backward.results.map((result) => result.reference.verse), [2, 3, 4]);
+    expect(backward.previousCursor, 1);
+    expect(backward.nextCursor, 4);
   });
 
   test('isWordHighlighted checks root or exact properly', () async {
@@ -250,17 +310,14 @@ void main() {
 
     expect(viewModel.availableBibles, [bible]);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
-    final parallel = viewModel.getParallelVersesFor(ruth417);
+
+    final result = viewModel.initialPage!.results.single;
+    final parallel = result.parallelVerses;
     expect(parallel, hasLength(1));
     expect(parallel.single.bibleId, 'eng_ult');
     expect(parallel.single.badge, 'ULT');
     expect(parallel.single.text, 'Parallel verse text');
     expect(parallel.single.textDirection, TextDirection.rtl);
-
-    final page = await viewModel.loader(null);
-    final result = page.results.single;
-    expect(result.parallelVerses, hasLength(1));
-    expect(result.parallelVerses.single.text, 'Parallel verse text');
   });
 
   test('toggleBible persists selection and refreshes resources', () async {

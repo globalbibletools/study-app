@@ -43,6 +43,12 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
     return root;
   }
 
+  List<Reference> _page(List<Reference> all, int offset, int limit) {
+    if (offset >= all.length || limit <= 0) return const [];
+    final end = offset + limit < all.length ? offset + limit : all.length;
+    return all.sublist(offset, end);
+  }
+
   @override
   Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async {
     if (throwOnReferences) throw StateError('references failure');
@@ -50,9 +56,41 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
   }
 
   @override
+  Future<int> countVersesForStrongsCode(String strongsCode) async {
+    if (throwOnReferences) throw StateError('references failure');
+    return references.length;
+  }
+
+  @override
+  Future<List<Reference>> versesForStrongsCodePage(
+    String strongsCode, {
+    required int offset,
+    required int limit,
+  }) async {
+    if (throwOnReferences) throw StateError('references failure');
+    return _page(references, offset, limit);
+  }
+
+  @override
   Future<List<Reference>> searchExactMatchNoPunctuation(String word) async {
     if (throwOnExact) throw StateError('exact failure');
     return exactReferences;
+  }
+
+  @override
+  Future<int> countSearchExactMatchNoPunctuation(String word) async {
+    if (throwOnExact) throw StateError('exact failure');
+    return exactReferences.length;
+  }
+
+  @override
+  Future<List<Reference>> searchExactMatchNoPunctuationPage(
+    String word, {
+    required int offset,
+    required int limit,
+  }) async {
+    if (throwOnExact) throw StateError('exact failure');
+    return _page(exactReferences, offset, limit);
   }
 
   @override

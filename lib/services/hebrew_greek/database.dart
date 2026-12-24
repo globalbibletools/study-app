@@ -169,6 +169,49 @@ class HebrewGreekDatabase {
     return maps.map(_toReference).toList();
   }
 
+  Future<int> countVersesForStrongsCode(String strongsCode) async {
+    final result = await _database.rawQuery(
+      '''SELECT COUNT(DISTINCT v.${HebrewGreekSchema.versesColVerseId}) AS count
+      FROM ${HebrewGreekSchema.wordsTable} AS w
+      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
+      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
+      INNER JOIN ${HebrewGreekSchema.strongsTable} AS l
+      ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId}
+      WHERE l.${HebrewGreekSchema.strongsColCode} = ?
+      ''',
+      [strongsCode],
+    );
+    return result.first['count'] as int;
+  }
+
+  Future<List<Reference>> versesForStrongsCodePage(
+    String strongsCode, {
+    required int offset,
+    required int limit,
+  }) async {
+    final List<Map<String, dynamic>> maps = await _database.rawQuery(
+      '''SELECT DISTINCT
+        v.${HebrewGreekSchema.versesColBook},
+        v.${HebrewGreekSchema.versesColChapter},
+        v.${HebrewGreekSchema.versesColVerse}
+      FROM ${HebrewGreekSchema.wordsTable} AS w
+      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
+      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
+      INNER JOIN ${HebrewGreekSchema.strongsTable} AS l
+      ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId}
+      WHERE l.${HebrewGreekSchema.strongsColCode} = ?
+      ORDER BY
+        v.${HebrewGreekSchema.versesColBook},
+        v.${HebrewGreekSchema.versesColChapter},
+        v.${HebrewGreekSchema.versesColVerse}
+      LIMIT ? OFFSET ?
+      ''',
+      [strongsCode, limit, offset],
+    );
+
+    return maps.map(_toReference).toList();
+  }
+
   Reference _toReference(Map<String, dynamic> map) {
     return Reference(
       bookId: map[HebrewGreekSchema.versesColBook] as int,
@@ -333,6 +376,73 @@ class HebrewGreekDatabase {
     return maps.map(_toReference).toList();
   }
 
+  Future<int> countSearchVersesByNormalizedWords(
+    List<String> normalizedWords,
+  ) async {
+    if (normalizedWords.isEmpty) return 0;
+    final uniqueWords = normalizedWords.toSet().toList();
+    final placeholders = List.filled(uniqueWords.length, '?').join(', ');
+    final result = await _database.rawQuery(
+      '''SELECT COUNT(*) AS count FROM (
+      SELECT v.${HebrewGreekSchema.versesColVerseId}
+      FROM ${HebrewGreekSchema.wordsTable} w
+      INNER JOIN ${HebrewGreekSchema.versesTable} v
+      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
+      INNER JOIN ${HebrewGreekSchema.textTable} t
+      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
+      WHERE t.${HebrewGreekSchema.textColNormalized} IN ($placeholders)
+      GROUP BY v.${HebrewGreekSchema.versesColVerseId}
+      HAVING COUNT(DISTINCT t.${HebrewGreekSchema.textColNormalized}) = ?
+      )
+      ''',
+      [...uniqueWords, uniqueWords.length],
+    );
+    return result.first['count'] as int;
+  }
+
+  Future<List<Reference>> searchVersesByNormalizedWordsPage(
+    List<String> normalizedWords, {
+    required int offset,
+    required int limit,
+  }) async {
+    if (normalizedWords.isEmpty) return [];
+    final uniqueWords = normalizedWords.toSet().toList();
+    final placeholders = List.filled(uniqueWords.length, '?').join(', ');
+    final sql =
+        '''
+    SELECT
+      v.${HebrewGreekSchema.versesColBook},
+      v.${HebrewGreekSchema.versesColChapter},
+      v.${HebrewGreekSchema.versesColVerse}
+    FROM
+      ${HebrewGreekSchema.wordsTable} w
+    INNER JOIN
+      ${HebrewGreekSchema.versesTable} v
+    ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
+    INNER JOIN
+      ${HebrewGreekSchema.textTable} t
+    ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
+    WHERE
+      t.${HebrewGreekSchema.textColNormalized} IN ($placeholders)
+    GROUP BY
+      v.${HebrewGreekSchema.versesColVerseId}
+    HAVING
+      COUNT(DISTINCT t.${HebrewGreekSchema.textColNormalized}) = ?
+    ORDER BY
+      v.${HebrewGreekSchema.versesColBook},
+      v.${HebrewGreekSchema.versesColChapter},
+      v.${HebrewGreekSchema.versesColVerse}
+    LIMIT ? OFFSET ?
+    ''';
+    final maps = await _database.rawQuery(sql, [
+      ...uniqueWords,
+      uniqueWords.length,
+      limit,
+      offset,
+    ]);
+    return maps.map(_toReference).toList();
+  }
+
   /// Searches for all instances of a word, ignoring punctuation and capitalization.
   ///
   /// Returns a list of unique [Reference]s for the verses that contain a match.
@@ -366,6 +476,52 @@ class HebrewGreekDatabase {
 
     final maps = await _database.rawQuery(sql, [query]);
 
+    return maps.map(_toReference).toList();
+  }
+
+  Future<int> countSearchExactMatchNoPunctuation(String query) async {
+    query = removePunctuation(query);
+    if (query.isEmpty) return 0;
+    final result = await _database.rawQuery(
+      '''SELECT COUNT(DISTINCT v.${HebrewGreekSchema.versesColVerseId}) AS count
+      FROM ${HebrewGreekSchema.wordsTable} AS w
+      INNER JOIN ${HebrewGreekSchema.textTable} AS t
+      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
+      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
+      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
+      WHERE t.${HebrewGreekSchema.textColNoPunctuation} = ?
+      ''',
+      [query],
+    );
+    return result.first['count'] as int;
+  }
+
+  Future<List<Reference>> searchExactMatchNoPunctuationPage(
+    String query, {
+    required int offset,
+    required int limit,
+  }) async {
+    query = removePunctuation(query);
+    if (query.isEmpty) return [];
+    final maps = await _database.rawQuery(
+      '''SELECT DISTINCT
+        v.${HebrewGreekSchema.versesColBook},
+        v.${HebrewGreekSchema.versesColChapter},
+        v.${HebrewGreekSchema.versesColVerse}
+      FROM ${HebrewGreekSchema.wordsTable} AS w
+      INNER JOIN ${HebrewGreekSchema.textTable} AS t
+      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
+      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
+      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
+      WHERE t.${HebrewGreekSchema.textColNoPunctuation} = ?
+      ORDER BY
+        v.${HebrewGreekSchema.versesColBook},
+        v.${HebrewGreekSchema.versesColChapter},
+        v.${HebrewGreekSchema.versesColVerse}
+      LIMIT ? OFFSET ?
+      ''',
+      [query, limit, offset],
+    );
     return maps.map(_toReference).toList();
   }
 

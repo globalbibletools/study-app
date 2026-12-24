@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -28,6 +29,8 @@ class _FakeGlossService implements GlossService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+typedef _Request = ({int? cursor, int limit, VerseResultsDirection direction});
+
 Reference _ref(int verse) => Reference(bookId: 8, chapter: 4, verse: verse);
 
 VerseResult _result(Reference reference, {List<ParallelVerseData>? parallel}) {
@@ -44,6 +47,43 @@ VerseResult _result(Reference reference, {List<ParallelVerseData>? parallel}) {
     highlightedWordIds: {'w-${reference.verse}'},
     parallelVerses: parallel ?? const [],
   );
+}
+
+VerseResultsPage _page(
+  List<VerseResult> all, {
+  required int? cursor,
+  required int limit,
+  required VerseResultsDirection direction,
+}) {
+  final total = all.length;
+  final int start;
+  final int end;
+  if (direction == VerseResultsDirection.backward) {
+    end = (cursor ?? total).clamp(0, total);
+    start = math.max(0, end - limit);
+  } else {
+    start = (cursor ?? 0).clamp(0, total);
+    end = math.min(start + limit, total);
+  }
+  return VerseResultsPage(
+    results: start >= end
+        ? const []
+        : List.unmodifiable(all.sublist(start, end)),
+    previousCursor: start > 0 ? start : null,
+    nextCursor: end < total ? end : null,
+    totalCount: total,
+  );
+}
+
+VerseResultsLoader _loader(List<VerseResult> all, {List<_Request>? requests}) {
+  return ({
+    required int? cursor,
+    required int limit,
+    required VerseResultsDirection direction,
+  }) async {
+    requests?.add((cursor: cursor, limit: limit, direction: direction));
+    return _page(all, cursor: cursor, limit: limit, direction: direction);
+  };
 }
 
 Widget _wrap(Widget home) {
@@ -75,10 +115,7 @@ void main() {
   testWidgets('renders results count header, rows, and text direction', (
     tester,
   ) async {
-    Future<VerseResultsPage> loader(int? cursor) async => VerseResultsPage(
-      results: [_result(_ref(17)), _result(_ref(22))],
-      nextCursor: null,
-    );
+    final loader = _loader([_result(_ref(17)), _result(_ref(22))]);
 
     await tester.pumpWidget(
       _wrap(VerseResultsList(loader: loader, textDirection: TextDirection.rtl)),
@@ -97,11 +134,54 @@ void main() {
     expect(item.parallelVerses, isEmpty);
   });
 
+  testWidgets('renders initial page without calling the loader', (
+    tester,
+  ) async {
+    var loaderCalls = 0;
+    Future<VerseResultsPage> loader({
+      required int? cursor,
+      required int limit,
+      required VerseResultsDirection direction,
+    }) async {
+      loaderCalls++;
+      return _page(
+        [_result(_ref(17))],
+        cursor: cursor,
+        limit: limit,
+        direction: direction,
+      );
+    }
+
+    await tester.pumpWidget(
+      _wrap(
+        VerseResultsList(
+          loader: loader,
+          textDirection: TextDirection.rtl,
+          initialPage: VerseResultsPage(
+            results: [_result(_ref(17))],
+            previousCursor: null,
+            nextCursor: null,
+            totalCount: 1,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(loaderCalls, 0);
+    expect(find.text('1 result'), findsOneWidget);
+    expect(find.text('Ruth 4:17'), findsOneWidget);
+  });
+
   testWidgets('shows loading indicator until the first page arrives', (
     tester,
   ) async {
     final gate = Completer<VerseResultsPage>();
-    Future<VerseResultsPage> loader(int? cursor) => gate.future;
+    Future<VerseResultsPage> loader({
+      required int? cursor,
+      required int limit,
+      required VerseResultsDirection direction,
+    }) => gate.future;
 
     await tester.pumpWidget(
       _wrap(VerseResultsList(loader: loader, textDirection: TextDirection.rtl)),
@@ -109,7 +189,12 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     gate.complete(
-      VerseResultsPage(results: [_result(_ref(17))], nextCursor: null),
+      VerseResultsPage(
+        results: [_result(_ref(17))],
+        previousCursor: null,
+        nextCursor: null,
+        totalCount: 1,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -120,21 +205,18 @@ void main() {
   testWidgets('forwards reference tap and renders parallel verses', (
     tester,
   ) async {
-    Future<VerseResultsPage> loader(int? cursor) async => VerseResultsPage(
-      results: [
-        _result(
-          _ref(17),
-          parallel: const [
-            ParallelVerseData(
-              bibleId: 'eng_ult',
-              badge: 'ULT',
-              text: 'Parallel 17',
-            ),
-          ],
-        ),
-      ],
-      nextCursor: null,
-    );
+    final loader = _loader([
+      _result(
+        _ref(17),
+        parallel: const [
+          ParallelVerseData(
+            bibleId: 'eng_ult',
+            badge: 'ULT',
+            text: 'Parallel 17',
+          ),
+        ],
+      ),
+    ]);
 
     Reference? tapped;
     await tester.pumpWidget(
@@ -159,8 +241,7 @@ void main() {
     final results = [
       for (var verse = 1; verse <= 30; verse++) _result(_ref(verse)),
     ];
-    Future<VerseResultsPage> loader(int? cursor) async =>
-        VerseResultsPage(results: results, nextCursor: null);
+    final loader = _loader(results);
 
     await tester.pumpWidget(
       _wrap(VerseResultsList(loader: loader, textDirection: TextDirection.rtl)),
@@ -182,73 +263,216 @@ void main() {
   });
 
   testWidgets('scrolling near the end loads the next page', (tester) async {
-    final firstPage = [
-      for (var verse = 1; verse <= 20; verse++) _result(_ref(verse)),
+    final results = [
+      for (var verse = 1; verse <= 25; verse++) _result(_ref(verse)),
     ];
-    final cursors = <int?>[];
-    Future<VerseResultsPage> loader(int? cursor) async {
-      cursors.add(cursor);
-      if (cursor == null) {
-        return VerseResultsPage(results: firstPage, nextCursor: 20);
-      }
-      return VerseResultsPage(results: [_result(_ref(21))], nextCursor: null);
-    }
+    final requests = <_Request>[];
+    final loader = _loader(results, requests: requests);
 
     await tester.pumpWidget(
-      _wrap(VerseResultsList(loader: loader, textDirection: TextDirection.rtl)),
+      _wrap(
+        VerseResultsList(
+          loader: loader,
+          textDirection: TextDirection.rtl,
+          pageSize: 5,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
+
+    expect(requests.first.cursor, isNull);
+    expect(requests.first.direction, VerseResultsDirection.forward);
+    expect(find.text('Ruth 4:1'), findsOneWidget);
 
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
 
-    expect(cursors, [null, 20]);
-    final position = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position;
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    expect(find.text('Ruth 4:21'), findsOneWidget);
+    expect(requests.any((request) => request.cursor == 5), isTrue);
   });
 
-  testWidgets('reloads when the loader changes', (tester) async {
-    Future<VerseResultsPage> firstLoader(int? cursor) async =>
-        VerseResultsPage(results: [_result(_ref(17))], nextCursor: null);
-    Future<VerseResultsPage> secondLoader(int? cursor) async =>
-        VerseResultsPage(
-          results: [_result(_ref(1)), _result(_ref(2)), _result(_ref(3))],
-          nextCursor: null,
-        );
+  testWidgets('loads forward and backward pages around the visible window', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 300);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final results = [
+      for (var verse = 1; verse <= 25; verse++) _result(_ref(verse)),
+    ];
+    final requests = <_Request>[];
+    final loader = _loader(results, requests: requests);
 
     await tester.pumpWidget(
       _wrap(
-        VerseResultsList(loader: firstLoader, textDirection: TextDirection.rtl),
+        VerseResultsList(
+          loader: loader,
+          textDirection: TextDirection.rtl,
+          pageSize: 5,
+        ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('1 result'), findsOneWidget);
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+
+    for (var i = 0; i < 5; i++) {
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+
+    final forwardCursors = requests
+        .where((request) => request.direction == VerseResultsDirection.forward)
+        .map((request) => request.cursor)
+        .toList();
+    expect(forwardCursors, containsAll([null, 5, 10]));
+
+    for (var i = 0; i < 5; i++) {
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+    }
+
+    final backwardCursors = requests
+        .where((request) => request.direction == VerseResultsDirection.backward)
+        .map((request) => request.cursor)
+        .toList();
+    expect(backwardCursors, isNotEmpty);
+    expect(backwardCursors.first, isNotNull);
+  });
+
+  testWidgets('reloads the current window when the loader changes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 300);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final results = [
+      for (var verse = 1; verse <= 20; verse++) _result(_ref(verse)),
+    ];
+    final firstRequests = <_Request>[];
+    final secondRequests = <_Request>[];
+    final firstLoader = _loader(results, requests: firstRequests);
+    final secondLoader = _loader(results, requests: secondRequests);
+
+    await tester.pumpWidget(
+      _wrap(
+        VerseResultsList(
+          loader: firstLoader,
+          textDirection: TextDirection.rtl,
+          pageSize: 5,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    for (var i = 0; i < 3; i++) {
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+
+    final visibleItems = find.byType(VerseListItem).hitTestable();
+    expect(visibleItems, findsWidgets);
+    final visibleReference = tester
+        .widget<VerseListItem>(visibleItems.first)
+        .formattedReference;
+    final topBefore = tester.getTopLeft(find.text(visibleReference).first).dy;
 
     await tester.pumpWidget(
       _wrap(
         VerseResultsList(
           loader: secondLoader,
           textDirection: TextDirection.rtl,
+          pageSize: 5,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('3 results'), findsOneWidget);
-    expect(find.byType(VerseListItem), findsNWidgets(3));
+    expect(secondRequests, isNotEmpty);
+    expect(
+      secondRequests.where(
+        (request) =>
+            request.direction == VerseResultsDirection.forward &&
+            request.cursor != null,
+      ),
+      isNotEmpty,
+    );
+    expect(find.text(visibleReference), findsWidgets);
+    final topAfter = tester.getTopLeft(find.text(visibleReference).first).dy;
+    expect(topAfter, closeTo(topBefore, 1.0));
+  });
+
+  testWidgets('resets to the first page when given a new initial page', (
+    tester,
+  ) async {
+    final results = [
+      for (var verse = 1; verse <= 20; verse++) _result(_ref(verse)),
+    ];
+    final requests = <_Request>[];
+    final firstLoader = _loader(results, requests: requests);
+    final secondLoader = _loader(results, requests: requests);
+
+    await tester.pumpWidget(
+      _wrap(
+        VerseResultsList(
+          loader: firstLoader,
+          textDirection: TextDirection.rtl,
+          pageSize: 5,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+
+    await tester.pumpWidget(
+      _wrap(
+        VerseResultsList(
+          loader: secondLoader,
+          textDirection: TextDirection.rtl,
+          pageSize: 5,
+          initialPage: _page(
+            results,
+            cursor: null,
+            limit: 5,
+            direction: VerseResultsDirection.forward,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(position.pixels, 0);
+    expect(find.text('Ruth 4:1'), findsOneWidget);
   });
 
   testWidgets('ignores stale pages when the loader changes mid-flight', (
     tester,
   ) async {
     final staleGate = Completer<VerseResultsPage>();
-    Future<VerseResultsPage> firstLoader(int? cursor) => staleGate.future;
-    Future<VerseResultsPage> secondLoader(int? cursor) async =>
-        VerseResultsPage(results: [_result(_ref(8))], nextCursor: null);
+    Future<VerseResultsPage> firstLoader({
+      required int? cursor,
+      required int limit,
+      required VerseResultsDirection direction,
+    }) => staleGate.future;
+    final secondLoader = _loader([_result(_ref(8))]);
 
     await tester.pumpWidget(
       _wrap(
@@ -268,7 +492,12 @@ void main() {
     expect(find.text('1 result'), findsOneWidget);
 
     staleGate.complete(
-      VerseResultsPage(results: [_result(_ref(17))], nextCursor: null),
+      VerseResultsPage(
+        results: [_result(_ref(17))],
+        previousCursor: null,
+        nextCursor: null,
+        totalCount: 1,
+      ),
     );
     await tester.pumpAndSettle();
 
