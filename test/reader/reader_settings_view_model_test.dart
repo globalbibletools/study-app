@@ -107,6 +107,7 @@ void main() {
   test('routes zoom to Hebrew and Greek scales by book id', () async {
     viewModel.handleZoomForBook(1, 1.5);
     viewModel.handleZoomForBook(40, 2.0);
+    await pumpEventQueue();
 
     expect(viewModel.hebrewFontScale, 1.5);
     expect(viewModel.greekFontScale, 1.5);
@@ -170,7 +171,9 @@ void main() {
     });
     final staleSettings = UserSettings();
     await staleSettings.init();
-    final stale = ReaderSettingsViewModel(settings: staleSettings);
+    await getIt.reset();
+    getIt.registerSingleton<UserSettings>(staleSettings);
+    final stale = ReaderSettingsViewModel();
     addTearDown(stale.dispose);
 
     expect(stale.hebrewFontScale, 1.1);
@@ -233,13 +236,13 @@ void main() {
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
+      await getIt.reset();
       recordingSettings = _RecordingSettings(glossLang: 'eng');
       await recordingSettings.init();
+      getIt.registerSingleton<UserSettings>(recordingSettings);
       resourceService = _FakeResourceService(resources: resources);
-      resourceViewModel = ReaderSettingsViewModel(
-        settings: recordingSettings,
-        resourceService: resourceService,
-      );
+      getIt.registerSingleton<ResourceService>(resourceService);
+      resourceViewModel = ReaderSettingsViewModel();
     });
 
     tearDown(() {
@@ -320,10 +323,10 @@ void main() {
       );
       await recordingSettings.init();
       resourceViewModel.dispose();
-      resourceViewModel = ReaderSettingsViewModel(
-        settings: recordingSettings,
-        resourceService: resourceService,
-      );
+      await getIt.reset();
+      getIt.registerSingleton<ResourceService>(resourceService);
+      getIt.registerSingleton<UserSettings>(recordingSettings);
+      resourceViewModel = ReaderSettingsViewModel();
 
       final selected = await resourceViewModel.selectBible('eng_bsb');
 

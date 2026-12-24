@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -17,21 +19,16 @@ typedef _SettingsSnapshot = ({
 });
 
 class ReaderSettingsViewModel extends ChangeNotifier {
-  ReaderSettingsViewModel({
-    UserSettings? settings,
-    ResourceService? resourceService,
-  }) : _settings = settings ?? getIt<UserSettings>(),
-       _resourceService = resourceService {
+  final _settings = getIt<UserSettings>();
+  late final _resources = getIt<ResourceService>();
+  final _commands = SerialQueue();
+
+  ReaderSettingsViewModel() {
     _snapshot = _readSnapshot();
     _changesSubscription = _settings.changes.listen((_) {
       refreshFromSettings();
     });
   }
-
-  final UserSettings _settings;
-  final ResourceService? _resourceService;
-  ResourceService get _resources =>
-      _resourceService ?? getIt<ResourceService>();
 
   late final StreamSubscription<SettingsChange> _changesSubscription;
   late _SettingsSnapshot _snapshot;
@@ -55,10 +52,10 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   double get baseFontSize => _settings.baseFontSize;
 
   List<Resource> _bibleResources = const [];
-  List<Resource> get bibleResources => _bibleResources;
+  List<Resource> get bibleResources => UnmodifiableListView(_bibleResources);
 
   List<Resource> _glossResources = const [];
-  List<Resource> get glossResources => _glossResources;
+  List<Resource> get glossResources => UnmodifiableListView(_glossResources);
 
   String? get currentBibleName =>
       _resourceNameFor(_bibleResources, currentBible);
@@ -85,21 +82,23 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     glossLang: _settings.glossLang,
   );
 
-  Future<void> refreshResources() async {
+  Future<void> refreshResources() =>
+      _commands.runCoalesced('refresh', _refreshResources);
+
+  Future<void> _refreshResources() async {
     await Future.wait([_refreshBibleResources(), _refreshGlossResources()]);
   }
 
   Future<void> _refreshBibleResources() async {
     try {
       final resources = await _resources.getResourcesByType(ResourceType.bible);
-      if (_disposed) return;
-      if (!listEquals(_bibleResources, resources)) {
+      if (listEquals(_bibleResources, resources)) return;
+      _setState(() {
         _bibleResources = resources;
-        notifyListeners();
-      }
+      });
     } catch (error, stackTrace) {
       log.error(
-        'Failed to initialize bible resources',
+        'Failed to load bible resources',
         error: error,
         stackTrace: stackTrace,
       );
@@ -109,14 +108,13 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   Future<void> _refreshGlossResources() async {
     try {
       final resources = await _resources.getResourcesByType(ResourceType.gloss);
-      if (_disposed) return;
-      if (!listEquals(_glossResources, resources)) {
+      if (listEquals(_glossResources, resources)) return;
+      _setState(() {
         _glossResources = resources;
-        notifyListeners();
-      }
+      });
     } catch (error, stackTrace) {
       log.error(
-        'Failed to initialize gloss resources',
+        'Failed to load gloss resources',
         error: error,
         stackTrace: stackTrace,
       );
@@ -124,47 +122,54 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   }
 
   void handleZoomForBook(int bookId, double newScale) {
-    if (isHebrew(bookId)) {
-      _settings.setHebrewFontScale(newScale);
-    } else {
-      _settings.setGreekFontScale(newScale);
-    }
+    unawaited(
+      _commands.run(
+        () => isHebrew(bookId)
+            ? _settings.setHebrewFontScale(newScale)
+            : _settings.setGreekFontScale(newScale),
+      ),
+    );
     refreshFromSettings();
   }
 
   Future<void> saveFontScale(double scale) => setBibleFontScale(scale);
 
-  Future<void> setHebrewFontScale(double scale) async {
-    await _settings.setHebrewFontScale(scale);
-    refreshFromSettings();
+  Future<void> setHebrewFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setHebrewFontScale(scale)),
+    );
   }
 
-  Future<void> setGreekFontScale(double scale) async {
-    await _settings.setGreekFontScale(scale);
-    refreshFromSettings();
+  Future<void> setGreekFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setGreekFontScale(scale)),
+    );
   }
 
-  Future<void> setBibleFontScale(double scale) async {
-    final pending = _settings.setBibleFontScale(scale);
-    refreshFromSettings();
-    await pending;
-    refreshFromSettings();
+  Future<void> setBibleFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setBibleFontScale(scale)),
+    );
   }
 
-  Future<void> setLexiconFontScale(double scale) async {
-    await _settings.setWordDetailsFontScale(scale);
-    refreshFromSettings();
+  Future<void> setLexiconFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setWordDetailsFontScale(scale)),
+    );
   }
 
   Future<void> setWordDetailsFontScale(double scale) =>
       setLexiconFontScale(scale);
 
-  Future<void> setVerseLayout(VerseLayout value) async {
-    await _settings.setVerseLayout(value);
-    refreshFromSettings();
+  Future<void> setVerseLayout(VerseLayout value) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setVerseLayout(value)),
+    );
   }
 
-  Future<bool> selectBible(String id) async {
+  Future<bool> selectBible(String id) => _commands.run(() => _selectBible(id));
+
+  Future<bool> _selectBible(String id) async {
     try {
       await _resources.acquireResource(
         ResourceType.bible,
@@ -181,7 +186,10 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> selectGlossLang(String id) async {
+  Future<bool> selectGlossLang(String id) =>
+      _commands.run(() => _selectGlossLang(id));
+
+  Future<bool> _selectGlossLang(String id) async {
     if (id == _settings.glossLang) return false;
     try {
       await _resources.acquireResource(ResourceType.gloss, id);
@@ -191,6 +199,13 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     await _settings.setGlossLang(id);
     refreshFromSettings();
     return true;
+  }
+
+  Future<void> _saveSetting(Future<void> Function() write) async {
+    final pending = write();
+    refreshFromSettings();
+    await pending;
+    refreshFromSettings();
   }
 
   void refreshFromSettings() {
@@ -203,10 +218,19 @@ class ReaderSettingsViewModel extends ChangeNotifier {
 
   bool _disposed = false;
 
+  void _setState(VoidCallback fn) {
+    if (_disposed) return;
+    fn();
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _changesSubscription.cancel();
-    super.dispose();
+    unawaited(() async {
+      await _commands.close();
+      super.dispose();
+    }());
   }
 }
