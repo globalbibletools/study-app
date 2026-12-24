@@ -15,10 +15,21 @@ import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 
 enum SearchType { root, exact }
+
+class _TranslationState {
+  const _TranslationState({
+    required this.database,
+    required this.direction,
+    required this.badge,
+  });
+
+  final BibleDatabase? database;
+  final TextDirection direction;
+  final String badge;
+}
 
 class SimilarVersesViewModel extends ChangeNotifier {
   final _db = getIt<HebrewGreekDatabase>();
@@ -67,8 +78,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
   List<String> get selectedParallelBibles =>
       UnmodifiableListView(_selectedBibles.toList());
 
-  final Map<String, BibleDatabase> _translationDbs = {};
-  final Map<String, TextDirection> _translationDirections = {};
+  final Map<String, _TranslationState> _translations = {};
 
   bool get isRtl => _strongsCode.startsWith('H');
 
@@ -215,6 +225,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.toSet();
+    await _pageCommands.run(() => _syncTranslations(_selectedBibles));
     await _refreshAvailableBibles();
 
     await _totalCount(SearchType.root);
@@ -269,7 +280,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
       }
 
       await _settings.setOccurrenceParallelBibles(selected.toList());
-      await _pageCommands.run(() => _closeUnselectedTranslations(selected));
+      await _pageCommands.run(() => _syncTranslations(selected));
       await _refreshAvailableBibles();
 
       _setState(() {
@@ -294,15 +305,59 @@ class SimilarVersesViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> _closeUnselectedTranslations(Set<String> selectedBibles) async {
-    final removedBibles = _translationDbs.keys
+  Future<void> _syncTranslations(Set<String> selectedBibles) async {
+    final removedBibles = _translations.keys
         .where((id) => !selectedBibles.contains(id))
         .toList();
     for (final id in removedBibles) {
-      final db = _translationDbs.remove(id);
-      _translationDirections.remove(id);
-      await db?.close();
+      final translation = _translations.remove(id);
+      await translation?.database?.close();
     }
+    for (final id in selectedBibles) {
+      if (!_translations.containsKey(id)) {
+        await _enableTranslation(id);
+      }
+    }
+  }
+
+  Future<void> _enableTranslation(String bibleId) async {
+    BibleDatabase? database;
+    try {
+      if (await _resourceService.resourceExists(ResourceType.bible, bibleId)) {
+        final path = await _resourceService.getResourceLocalPath(
+          ResourceType.bible,
+          bibleId,
+        );
+        database = await BibleDatabase.open(path);
+      }
+    } catch (e, stackTrace) {
+      log.error(
+        'Error opening parallel bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+
+    var direction = TextDirection.ltr;
+    try {
+      final language = await _resourceService.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      direction = language?.textDirection.toTextDirection ?? TextDirection.ltr;
+    } catch (e, stackTrace) {
+      log.error(
+        'Error loading language for parallel bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+
+    _translations[bibleId] = _TranslationState(
+      database: database,
+      direction: direction,
+      badge: _getBadge(bibleId),
+    );
   }
 
   Future<Map<Reference, List<ParallelVerseData>>> _loadParallelVerses(
@@ -315,34 +370,10 @@ class SimilarVersesViewModel extends ChangeNotifier {
     if (references.isEmpty || selectedBibles.isEmpty) return result;
 
     for (final bibleId in selectedBibles) {
+      final translation = _translations[bibleId];
+      final db = translation?.database;
+      if (db == null) continue;
       try {
-        var db = _translationDbs[bibleId];
-        if (db == null) {
-          if (!await _resourceService.resourceExists(
-            ResourceType.bible,
-            bibleId,
-          )) {
-            continue;
-          }
-          final path = await _resourceService.getResourceLocalPath(
-            ResourceType.bible,
-            bibleId,
-          );
-          db = await BibleDatabase.open(path);
-          _translationDbs[bibleId] = db;
-        }
-
-        var direction = _translationDirections[bibleId];
-        if (direction == null) {
-          final language = await _resourceService.getLanguageForResource(
-            ResourceType.bible,
-            bibleId,
-          );
-          direction =
-              language?.textDirection.toTextDirection ?? TextDirection.ltr;
-          _translationDirections[bibleId] = direction;
-        }
-
         final verseTexts = await db.getVerses(references);
         for (final reference in references) {
           final text = verseTexts[reference];
@@ -350,9 +381,9 @@ class SimilarVersesViewModel extends ChangeNotifier {
             result[reference]!.add(
               ParallelVerseData(
                 bibleId: bibleId,
-                badge: _getBadge(bibleId),
+                badge: translation?.badge ?? _getBadge(bibleId),
                 text: text,
-                textDirection: direction,
+                textDirection: translation?.direction ?? TextDirection.ltr,
               ),
             );
           }
@@ -404,11 +435,10 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _disposal ??= () async {
       await _commands.close();
       await _pageCommands.close();
-      for (final db in _translationDbs.values) {
-        await db.close();
+      for (final translation in _translations.values) {
+        await translation.database?.close();
       }
-      _translationDbs.clear();
-      _translationDirections.clear();
+      _translations.clear();
       super.dispose();
     }();
   }

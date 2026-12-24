@@ -12,7 +12,6 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/word_details/ui/components/verse_results_list.dart';
@@ -132,7 +131,7 @@ void main() {
       TextDirection.rtl,
     );
     final item = tester.widget<VerseListItem>(find.byType(VerseListItem).first);
-    expect(item.parallelVerses, isEmpty);
+    expect(item.result.parallelVerses, isEmpty);
   });
 
   testWidgets('shows loading indicator until the first page arrives', (
@@ -164,9 +163,7 @@ void main() {
     expect(find.text('1 result'), findsOneWidget);
   });
 
-  testWidgets('forwards reference tap and renders parallel verses', (
-    tester,
-  ) async {
+  testWidgets('renders parallel verses', (tester) async {
     final loader = _loader([
       _result(
         _ref(17),
@@ -180,23 +177,13 @@ void main() {
       ),
     ]);
 
-    Reference? tapped;
     await tester.pumpWidget(
-      _wrap(
-        VerseResultsList(
-          loader: loader,
-          textDirection: TextDirection.rtl,
-          onReferenceTapped: (reference) => tapped = reference,
-        ),
-      ),
+      _wrap(VerseResultsList(loader: loader, textDirection: TextDirection.rtl)),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('ULT'), findsOneWidget);
     expect(find.text('Parallel 17'), findsOneWidget);
-
-    await tester.tap(find.text('Ruth 4:17'));
-    expect(tapped, _ref(17));
   });
 
   testWidgets('scrolling dismisses the active word popup', (tester) async {
@@ -348,10 +335,10 @@ void main() {
     position.jumpTo(position.pixels - 10);
     await tester.pumpAndSettle();
 
-    RenderBox itemBox(String reference) {
+    RenderBox itemBox(Reference reference) {
       final finder = find.byWidgetPredicate(
         (widget) =>
-            widget is VerseListItem && widget.formattedReference == reference,
+            widget is VerseListItem && widget.result.reference == reference,
       );
       return tester.element(finder).renderObject! as RenderBox;
     }
@@ -368,7 +355,7 @@ void main() {
     }
     expect(anchorElement, isNotNull);
     final visibleReference =
-        (anchorElement!.widget as VerseListItem).formattedReference;
+        (anchorElement!.widget as VerseListItem).result.reference;
     final clippedTop = itemBox(visibleReference).localToGlobal(Offset.zero).dy;
     expect(clippedTop, lessThan(listTop));
 

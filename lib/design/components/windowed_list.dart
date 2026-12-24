@@ -34,7 +34,7 @@ class WindowedListView<T> extends StatefulWidget {
     required this.loader,
     required this.itemBuilder,
     required this.itemKey,
-    this.headerBuilder,
+    this.onTotalCountChanged,
     this.onScrolled,
     this.onError,
     this.pageSize = defaultWindowedListPageSize,
@@ -45,7 +45,7 @@ class WindowedListView<T> extends StatefulWidget {
   final WindowedListLoader<T> loader;
   final Widget Function(BuildContext context, T item) itemBuilder;
   final Key Function(T item) itemKey;
-  final Widget Function(BuildContext context, int totalCount)? headerBuilder;
+  final ValueChanged<int>? onTotalCountChanged;
   final VoidCallback? onScrolled;
   final void Function(Object error, StackTrace stackTrace)? onError;
   final int pageSize;
@@ -133,6 +133,7 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
 
   List<_WindowItem<T>> _items = const [];
   int _totalCount = 0;
+  int? _lastReportedTotalCount;
   int? _previousCursor;
   int? _nextCursor;
   bool _isLoadingInitial = false;
@@ -168,6 +169,12 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
     widget.onError?.call(error, stackTrace);
   }
 
+  void _reportTotalCount() {
+    if (_lastReportedTotalCount == _totalCount) return;
+    _lastReportedTotalCount = _totalCount;
+    widget.onTotalCountChanged?.call(_totalCount);
+  }
+
   void _applyFirstPage(WindowedListPage<T> page) {
     _totalCount = page.totalCount;
     _pages.clear();
@@ -199,6 +206,7 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
       setState(() {
         _applyFirstPage(page);
       });
+      _reportTotalCount();
       _scheduleEvaluation();
     } catch (error, stackTrace) {
       _reportError(error, stackTrace);
@@ -295,6 +303,7 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
         _totalCount = newTotalCount ?? _totalCount;
         _syncFromPages();
       });
+      _reportTotalCount();
       _restoreAnchor(anchor, generation);
       _scheduleEvaluation();
     } catch (error, stackTrace) {
@@ -348,6 +357,7 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
         _totalCount = page.totalCount;
         _addPage(record);
       });
+      _reportTotalCount();
       _scheduleEvaluation();
     } catch (error, stackTrace) {
       _reportError(error, stackTrace);
@@ -404,6 +414,7 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
         _totalCount = page.totalCount;
         _addPage(record);
       });
+      _reportTotalCount();
 
       if (position != null && oldPixels != null && oldMaxScrollExtent != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -656,9 +667,6 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    final header = widget.headerBuilder?.call(context, _totalCount);
-    final headerOffset = header == null ? 0 : 1;
-
     if (_isLoadingInitial && items.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -668,12 +676,9 @@ class _WindowedListViewState<T> extends State<WindowedListView<T>> {
       child: ListView.builder(
         key: _listKey,
         controller: _scrollController,
-        itemCount: items.length + headerOffset,
+        itemCount: items.length,
         itemBuilder: (context, index) {
-          if (header != null && index == 0) {
-            return header;
-          }
-          final item = items[index - headerOffset];
+          final item = items[index];
           return _TrackedWindowItem<T>(
             key: widget.itemKey(item.item),
             offset: item.offset,

@@ -48,6 +48,7 @@ Widget _wrap(Widget child) {
 void main() {
   testWidgets('renders header and flattened page items', (tester) async {
     var calls = 0;
+    int? totalCount;
     Future<WindowedListPage<int>> loader({
       required int? cursor,
       required int limit,
@@ -67,7 +68,7 @@ void main() {
         WindowedListView<int>(
           loader: loader,
           itemKey: (item) => ValueKey(item),
-          headerBuilder: (context, total) => Text('total $total'),
+          onTotalCountChanged: (total) => totalCount = total,
           itemBuilder: (context, item) => Text('item $item'),
         ),
       ),
@@ -75,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls, 1);
-    expect(find.text('total 3'), findsOneWidget);
+    expect(totalCount, 3);
     expect(find.text('item 1'), findsOneWidget);
     expect(find.text('item 2'), findsOneWidget);
     expect(find.text('item 3'), findsOneWidget);

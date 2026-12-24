@@ -21,7 +21,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';

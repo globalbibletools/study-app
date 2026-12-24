@@ -1,12 +1,10 @@
 import 'dart:async';
 
-import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/word_popup.dart';
@@ -82,15 +80,6 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
     super.dispose();
   }
 
-  void _openPreview(Reference reference) {
-    WordPopup.dismissActive();
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (context) => ReaderView.preview(reference: reference),
-      ),
-    );
-  }
-
   Future<void> _openParallelTranslations() {
     return ModalBottomSheet.show<void>(
       context,
@@ -153,7 +142,6 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                   textDirection: viewModel.isRtl
                       ? TextDirection.rtl
                       : TextDirection.ltr,
-                  onReferenceTapped: _openPreview,
                 ),
               ),
             ],
