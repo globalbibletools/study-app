@@ -38,6 +38,7 @@ class ReferencePickerSheet extends StatefulWidget {
 
 class _ReferencePickerSheetState extends State<ReferencePickerSheet> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   late ReferencePickerViewModel _viewModel;
   bool _initialized = false;
 
@@ -60,6 +61,7 @@ class _ReferencePickerSheetState extends State<ReferencePickerSheet> {
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     _viewModel.dispose();
     super.dispose();
   }
@@ -95,11 +97,13 @@ class _ReferencePickerSheetState extends State<ReferencePickerSheet> {
   void _selectChapter(int chapter) {
     _viewModel.selectChapter(chapter);
     _syncController();
+    _focusNode.requestFocus();
   }
 
   void _selectVerse(int verse) {
     _viewModel.selectVerse(verse);
     _syncController();
+    _submit();
   }
 
   void _goBack() {
@@ -178,18 +182,6 @@ class _ReferencePickerSheetState extends State<ReferencePickerSheet> {
                     ],
                     const SizedBox(height: Spacing.sm),
                     Expanded(child: _buildBody(context)),
-                    const SizedBox(height: Spacing.md),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      spacing: Spacing.sm,
-                      children: [
-                        Button.outlined(text: l10n.cancel, onPressed: _cancel),
-                        Button.filled(
-                          text: l10n.go,
-                          onPressed: _viewModel.canSubmit ? _submit : null,
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -249,6 +241,7 @@ class _ReferencePickerSheetState extends State<ReferencePickerSheet> {
           label: l10n.referencePickerReferenceLabel,
           child: TextInput(
             controller: _controller,
+            focusNode: _focusNode,
             autofocus: true,
             textInputAction: TextInputAction.go,
             onChanged: _handleTextChanged,

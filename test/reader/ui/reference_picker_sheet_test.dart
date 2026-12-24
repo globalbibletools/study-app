@@ -90,10 +90,6 @@ void main() {
   Finder verseButton(int verse) =>
       find.byKey(ValueKey('referencePickerVerse-$verse'));
 
-  FilledButton goButton(WidgetTester tester) {
-    return tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Go'));
-  }
-
   Future<void> openPicker(
     WidgetTester tester, {
     Reference currentReference = _genesis1,
@@ -112,6 +108,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> submitFromKeyboard(WidgetTester tester) async {
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+  }
+
   Reference? submittedReference(WidgetTester tester) {
     final harness = tester.state<_PickerHarnessState>(
       find.byType(_PickerHarness),
@@ -124,7 +125,7 @@ void main() {
     return field.controller!.text;
   }
 
-  testWidgets('opens with empty autofocused input and current placeholder', (
+  testWidgets('opens with empty input, placeholder, and no footer actions', (
     tester,
   ) async {
     await openPicker(tester);
@@ -136,7 +137,9 @@ void main() {
       tester.widget<TextField>(inSheet(find.byType(TextField))).autofocus,
       isTrue,
     );
-    expect(goButton(tester).onPressed, isNull);
+    expect(inSheet(find.text('Cancel')), findsNothing);
+    expect(inSheet(find.text('Go')), findsNothing);
+    expect(inSheet(find.byIcon(Icons.close)), findsOneWidget);
   });
 
   testWidgets('typing filters books live and resolves a unique book', (
@@ -154,10 +157,9 @@ void main() {
     expect(chapterButton(21), findsOneWidget);
     expect(inSheet(find.text('John')), findsOneWidget);
     expect(inSheet(find.text('Joel')), findsNothing);
-    expect(goButton(tester).onPressed, isNull);
   });
 
-  testWidgets('chooses book, chapter, and verse, then submits with Go', (
+  testWidgets('chooses book, chapter, and verse, then navigates immediately', (
     tester,
   ) async {
     await openPicker(tester);
@@ -169,20 +171,11 @@ void main() {
 
     await tester.tap(chapterButton(3));
     await tester.pumpAndSettle();
-    expect(inputText(tester), 'Exodus 3');
+    expect(inputText(tester), 'Exodus 3:');
     expect(verseButton(22), findsOneWidget);
     expect(chapterButton(3), findsNothing);
 
     await tester.tap(verseButton(5));
-    await tester.pumpAndSettle();
-    expect(inputText(tester), 'Exodus 3:5');
-    expect(
-      find.descendant(of: verseButton(5), matching: find.byType(FilledButton)),
-      findsOneWidget,
-    );
-    expect(goButton(tester).onPressed, isNotNull);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Go'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ReferencePickerSheet), findsNothing);
@@ -192,7 +185,25 @@ void main() {
     );
   });
 
-  testWidgets('typing a full reference highlights verse and submits with Go', (
+  testWidgets('selecting the highlighted verse navigates immediately', (
+    tester,
+  ) async {
+    await openPicker(tester);
+
+    await enterReference(tester, 'John 3:16');
+    expect(
+      find.descendant(of: verseButton(16), matching: find.byType(FilledButton)),
+      findsOneWidget,
+    );
+
+    await tester.tap(verseButton(16));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReferencePickerSheet), findsNothing);
+    expect(submittedReference(tester), _john3_16);
+  });
+
+  testWidgets('typing a full reference submits with the keyboard', (
     tester,
   ) async {
     await openPicker(tester);
@@ -203,15 +214,14 @@ void main() {
       find.descendant(of: verseButton(16), matching: find.byType(FilledButton)),
       findsOneWidget,
     );
-    expect(goButton(tester).onPressed, isNotNull);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Go'));
-    await tester.pumpAndSettle();
+    await submitFromKeyboard(tester);
 
+    expect(find.byType(ReferencePickerSheet), findsNothing);
     expect(submittedReference(tester), _john3_16);
   });
 
-  testWidgets('typed chapter without verse submits verse 1 with Enter', (
+  testWidgets('typed chapter without verse submits verse 1 with keyboard', (
     tester,
   ) async {
     await openPicker(tester);
@@ -225,10 +235,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(goButton(tester).onPressed, isNotNull);
 
-    await tester.testTextInput.receiveAction(TextInputAction.go);
-    await tester.pumpAndSettle();
+    await submitFromKeyboard(tester);
 
     expect(find.byType(ReferencePickerSheet), findsNothing);
     expect(
@@ -237,19 +245,40 @@ void main() {
     );
   });
 
-  testWidgets('single-chapter book skips the chapter grid', (tester) async {
+  testWidgets('trailing separator is treated as a chapter reference', (
+    tester,
+  ) async {
+    await openPicker(tester);
+
+    await enterReference(tester, 'John 3:');
+    expect(inSheet(find.text('Enter a valid reference.')), findsNothing);
+    expect(chapterButton(3), findsOneWidget);
+    expect(
+      find.descendant(
+        of: chapterButton(3),
+        matching: find.byType(FilledButton),
+      ),
+      findsOneWidget,
+    );
+
+    await submitFromKeyboard(tester);
+
+    expect(
+      submittedReference(tester),
+      const Reference(bookId: 43, chapter: 3, verse: 1),
+    );
+  });
+
+  testWidgets('single-chapter book skips the chapter grid and verse submits', (
+    tester,
+  ) async {
     await openPicker(tester);
 
     await enterReference(tester, 'Jude');
     expect(chapterButton(1), findsNothing);
     expect(verseButton(25), findsOneWidget);
-    expect(goButton(tester).onPressed, isNotNull);
 
     await tester.tap(verseButton(5));
-    await tester.pumpAndSettle();
-    expect(inputText(tester), 'Jude 1:5');
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Go'));
     await tester.pumpAndSettle();
 
     expect(
@@ -258,24 +287,25 @@ void main() {
     );
   });
 
-  testWidgets('shows inline error and disables Go for invalid input', (
+  testWidgets('shows inline error and does not submit invalid input', (
     tester,
   ) async {
     await openPicker(tester);
 
     await enterReference(tester, 'zzz');
     expect(inSheet(find.text('Enter a valid reference.')), findsOneWidget);
-    expect(goButton(tester).onPressed, isNull);
 
     await enterReference(tester, 'John 99');
     expect(inSheet(find.text('Enter a valid reference.')), findsOneWidget);
     expect(chapterButton(3), findsOneWidget);
-    expect(goButton(tester).onPressed, isNull);
 
     await enterReference(tester, 'John 3:99');
     expect(inSheet(find.text('Enter a valid reference.')), findsOneWidget);
     expect(verseButton(36), findsOneWidget);
-    expect(goButton(tester).onPressed, isNull);
+
+    await submitFromKeyboard(tester);
+    expect(find.byType(ReferencePickerSheet), findsOneWidget);
+    expect(submittedReference(tester), isNull);
   });
 
   testWidgets('back navigates verse -> chapter -> book stages', (tester) async {
@@ -317,10 +347,12 @@ void main() {
     );
   });
 
-  testWidgets('Cancel closes the sheet without submitting', (tester) async {
+  testWidgets('header close button closes the sheet without submitting', (
+    tester,
+  ) async {
     await openPicker(tester);
 
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(inSheet(find.byIcon(Icons.close)));
     await tester.pumpAndSettle();
 
     expect(find.byType(ReferencePickerSheet), findsNothing);

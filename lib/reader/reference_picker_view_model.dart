@@ -123,7 +123,7 @@ class ReferencePickerViewModel extends ChangeNotifier {
     final book = _evaluation.book;
     if (book == null) return;
     _selectedBookId = book.id;
-    _reference = '${book.name} $chapter';
+    _reference = '${book.name} $chapter:';
     _explicitVerseStage = true;
     _recompute();
   }
@@ -194,6 +194,11 @@ class ReferencePickerViewModel extends ChangeNotifier {
     return null;
   }
 
+  bool _isExactBookMatch(ReferenceBook book, String? bookToken) {
+    if (bookToken == null) return false;
+    return normalizeBookSearch(book.name) == normalizeBookSearch(bookToken);
+  }
+
   _ReferenceEvaluation _evaluate() {
     final trimmed = _reference.trim();
     if (trimmed.isEmpty) {
@@ -217,7 +222,9 @@ class ReferencePickerViewModel extends ChangeNotifier {
     ReferenceBook? resolvedBook;
     if (_selectedBookId != null) {
       resolvedBook = _bookById(_selectedBookId!);
-    } else if (filteredBooks.length == 1 || parts.chapterToken != null) {
+    } else if (filteredBooks.length == 1 ||
+        parts.chapterToken != null ||
+        _isExactBookMatch(filteredBooks.first, bookToken)) {
       resolvedBook = filteredBooks.first;
     }
 

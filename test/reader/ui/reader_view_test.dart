@@ -317,7 +317,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'John 3:16');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Go'));
+    await tester.testTextInput.receiveAction(TextInputAction.go);
     await tester.pumpAndSettle();
 
     expect(

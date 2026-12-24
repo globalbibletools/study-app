@@ -108,9 +108,21 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     final label =
         '${bookNameFromId(context, currentReference.bookId)} '
         '${currentReference.chapter}:${currentReference.verse}';
-    return Button.ghost(
-      text: label,
-      onPressed: () => _openReferencePicker(context, currentReference),
+    final theme = Theme.of(context);
+    final titleStyle =
+        theme.appBarTheme.titleTextStyle ?? theme.textTheme.titleLarge;
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          labelLarge: theme.textTheme.labelLarge?.copyWith(
+            fontSize: titleStyle?.fontSize,
+          ),
+        ),
+      ),
+      child: Button.ghost(
+        text: label,
+        onPressed: () => _openReferencePicker(context, currentReference),
+      ),
     );
   }
 

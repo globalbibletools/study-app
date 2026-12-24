@@ -16,7 +16,7 @@ class ReferenceBook {
 }
 
 final _referenceRegex = RegExp(
-  r'^(.+?)(?:[.]?\s*(\d+)(?:([:.,]|\s)(\d+))?)?[;.,]?$',
+  r'^(.+?)(?:[.]?\s*(\d+)(?:([:.,]|\s)(\d+))?)?[;:.,]?$',
 );
 
 ReferenceParts? parseReferenceParts(String reference) {
@@ -44,10 +44,10 @@ List<ReferenceBook> findBookMatches(String input, List<ReferenceBook> books) {
   final normalizedInput = normalizeBookSearch(input.trim());
   if (normalizedInput.isEmpty) return List.of(books);
 
-  int? minScore;
-  var bestMatches = <ReferenceBook>[];
+  final scored = <({ReferenceBook book, int score, int index})>[];
 
-  for (final book in books) {
+  for (var bookIndex = 0; bookIndex < books.length; bookIndex++) {
+    final book = books[bookIndex];
     final searchKey = normalizeBookSearch(book.name);
     if (!searchKey.startsWith(normalizedInput[0])) continue;
 
@@ -66,15 +66,16 @@ List<ReferenceBook> findBookMatches(String input, List<ReferenceBook> books) {
       lastIndex = index;
     }
 
-    if (!isMatch) continue;
-
-    if (minScore == null || score < minScore) {
-      minScore = score;
-      bestMatches = [book];
-    } else if (score == minScore) {
-      bestMatches.add(book);
+    if (isMatch) {
+      scored.add((book: book, score: score, index: bookIndex));
     }
   }
 
-  return bestMatches;
+  scored.sort((a, b) {
+    final scoreComparison = a.score.compareTo(b.score);
+    if (scoreComparison != 0) return scoreComparison;
+    return a.index.compareTo(b.index);
+  });
+
+  return [for (final match in scored) match.book];
 }

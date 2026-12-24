@@ -40,6 +40,16 @@ void main() {
       }
     });
 
+    test('treats trailing separators as a chapter reference', () {
+      for (final reference in ['John 3:', 'John 3.']) {
+        final parts = parseReferenceParts(reference);
+        expect(parts, isNotNull, reason: reference);
+        expect(parts!.bookToken, 'John', reason: reference);
+        expect(parts.chapterToken, '3', reason: reference);
+        expect(parts.verseToken, isNull, reason: reference);
+      }
+    });
+
     test('trims references and trailing punctuation', () {
       final parts = parseReferenceParts('  John 3:16; ');
 
@@ -82,15 +92,22 @@ void main() {
       expect(findBookMatches('joao', books).map((b) => b.id), [45]);
     });
 
-    test('fuzzy-matches subsequences', () {
-      expect(findBookMatches('jhn', books).map((b) => b.id), [43]);
-      expect(findBookMatches('1 j', books).map((b) => b.id), [62]);
+    test('sorts matches by likelihood', () {
+      final matches = findBookMatches('joh', books).map((b) => b.id);
+
+      expect(matches, [43, 32]);
     });
 
-    test('returns the closest matches when input is ambiguous', () {
+    test('ranks better subsequence matches first', () {
+      final matches = findBookMatches('jhn', books).map((b) => b.id);
+
+      expect(matches, [43]);
+    });
+
+    test('lists close matches in score order', () {
       final matches = findBookMatches('jo', books).map((b) => b.id);
 
-      expect(matches, containsAll([29, 32, 43, 45]));
+      expect(matches, [29, 32, 43, 45]);
       expect(matches, isNot(contains(1)));
     });
 
