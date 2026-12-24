@@ -83,15 +83,13 @@ class ReaderViewModel extends ChangeNotifier {
          kind: ReaderKind.root,
        );
 
-  ReaderViewModel.ephemeral({
-    required Reference initialReference,
-    ReaderKind kind = ReaderKind.root,
-  }) : this._(
-         settings: null,
-         session: null,
-         initialReference: initialReference,
-         kind: kind,
-       );
+  ReaderViewModel.ephemeral({required Reference initialReference})
+    : this._(
+        settings: null,
+        session: null,
+        initialReference: initialReference,
+        kind: ReaderKind.preview,
+      );
 
   ReaderViewModel._({
     required UserSettings? settings,
