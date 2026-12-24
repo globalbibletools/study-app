@@ -41,10 +41,15 @@ import '../fixtures/fake_messenger_view_model.dart';
 import 'fakes.dart';
 
 class _SheetHost extends StatelessWidget {
-  const _SheetHost({required this.wordId, this.reader});
+  const _SheetHost({
+    required this.wordId,
+    this.reader,
+    this.showSimilarVerses = true,
+  });
 
   final String wordId;
   final ReaderViewModel? reader;
+  final bool showSimilarVerses;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +58,11 @@ class _SheetHost extends StatelessWidget {
         child: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              await WordStudyBottomSheet.show(context, wordId);
+              await WordStudyBottomSheet.show(
+                context,
+                wordId,
+                showSimilarVerses: showSimilarVerses,
+              );
               if (reader != null) reader!.flashWord(wordId);
             },
             child: const Text('open sheet'),
@@ -235,6 +244,22 @@ void main() {
     await tester.tap(find.text('noun: masculine plural'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
+    expect(find.text('King'), findsOneWidget);
+    expect(find.text('A king of Israel'), findsOneWidget);
+  });
+
+  testWidgets('omits similar verses action when unavailable', (tester) async {
+    await tester.pumpWidget(
+      _wrap(const _SheetHost(wordId: 'w-ruth', showSimilarVerses: false)),
+    );
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ModalBottomSheet), findsOneWidget);
+    expect(find.byType(WordStudyBottomSheet), findsOneWidget);
+    expect(find.byIcon(Icons.copy), findsOneWidget);
+    expect(find.byIcon(Icons.list), findsNothing);
+    expect(_selectableText(tester, 'David').data, 'David');
     expect(find.text('King'), findsOneWidget);
     expect(find.text('A king of Israel'), findsOneWidget);
   });

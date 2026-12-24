@@ -317,6 +317,9 @@ void main() {
       'Word Study: דָּוִד',
     );
 
+    expect(find.byIcon(Icons.copy), findsOneWidget);
+    expect(find.byIcon(Icons.list), findsOneWidget);
+
     await tester.tap(find.byIcon(Icons.list));
     await tester.pumpAndSettle();
     expect(find.byType(SimilarVersesPage), findsOneWidget);
@@ -341,6 +344,15 @@ void main() {
       ),
     );
     expect(previewTitle.textSpan?.toPlainText(), 'Word Study: λόγος');
+    final previewSheet = find.byType(WordStudyBottomSheet).last;
+    expect(
+      find.descendant(of: previewSheet, matching: find.byIcon(Icons.copy)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: previewSheet, matching: find.byIcon(Icons.list)),
+      findsNothing,
+    );
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
