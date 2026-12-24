@@ -6,12 +6,23 @@ import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
+typedef _SettingsSnapshot = ({
+  double hebrewFontScale,
+  double greekFontScale,
+  double bibleFontScale,
+  double wordDetailsFontScale,
+  VerseLayout verseLayout,
+  String currentBible,
+  String glossLang,
+});
+
 class ReaderSettingsViewModel extends ChangeNotifier {
   ReaderSettingsViewModel({
     UserSettings? settings,
     ResourceService? resourceService,
   }) : _settings = settings ?? getIt<UserSettings>(),
        _resourceService = resourceService {
+    _snapshot = _readSnapshot();
     _changesSubscription = _settings.changes.listen((_) {
       refreshFromSettings();
     });
@@ -23,42 +34,23 @@ class ReaderSettingsViewModel extends ChangeNotifier {
       _resourceService ?? getIt<ResourceService>();
 
   late final StreamSubscription<SettingsChange> _changesSubscription;
+  late _SettingsSnapshot _snapshot;
 
-  late final ValueNotifier<double> _hebrewFontScaleNotifier = ValueNotifier(
-    _settings.hebrewFontScale,
-  );
-  ValueListenable<double> get hebrewFontScale => _hebrewFontScaleNotifier;
+  double get hebrewFontScale => _settings.hebrewFontScale;
 
-  late final ValueNotifier<double> _greekFontScaleNotifier = ValueNotifier(
-    _settings.greekFontScale,
-  );
-  ValueListenable<double> get greekFontScale => _greekFontScaleNotifier;
+  double get greekFontScale => _settings.greekFontScale;
 
-  late final ValueNotifier<double> _bibleFontScaleNotifier = ValueNotifier(
-    _settings.bibleFontScale,
-  );
-  ValueListenable<double> get bibleFontScale => _bibleFontScaleNotifier;
+  double get bibleFontScale => _settings.bibleFontScale;
 
-  late final ValueNotifier<double> _wordDetailsFontScaleNotifier =
-      ValueNotifier(_settings.wordDetailsFontScale);
-  ValueListenable<double> get lexiconFontScale => _wordDetailsFontScaleNotifier;
-  ValueListenable<double> get wordDetailsFontScale =>
-      _wordDetailsFontScaleNotifier;
+  double get lexiconFontScale => _settings.wordDetailsFontScale;
 
-  late final ValueNotifier<VerseLayout> _verseLayoutNotifier = ValueNotifier(
-    _settings.verseLayout,
-  );
-  ValueListenable<VerseLayout> get verseLayout => _verseLayoutNotifier;
+  double get wordDetailsFontScale => _settings.wordDetailsFontScale;
 
-  late final ValueNotifier<String> _currentBibleNotifier = ValueNotifier(
-    _settings.currentBible,
-  );
-  ValueListenable<String> get currentBible => _currentBibleNotifier;
+  VerseLayout get verseLayout => _settings.verseLayout;
 
-  late final ValueNotifier<String> _glossLangNotifier = ValueNotifier(
-    _settings.glossLang,
-  );
-  ValueListenable<String> get glossLang => _glossLangNotifier;
+  String get currentBible => _settings.currentBible;
+
+  String get glossLang => _settings.glossLang;
 
   double get baseFontSize => _settings.baseFontSize;
 
@@ -69,10 +61,10 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   List<Resource> get glossResources => _glossResources;
 
   String? get currentBibleName =>
-      _resourceNameFor(_bibleResources, _currentBibleNotifier.value);
+      _resourceNameFor(_bibleResources, currentBible);
 
   String? get currentGlossLanguageName =>
-      _resourceNameFor(_glossResources, _glossLangNotifier.value);
+      _resourceNameFor(_glossResources, glossLang);
 
   static String? _resourceNameFor(List<Resource> resources, String id) {
     for (final resource in resources) {
@@ -82,6 +74,16 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   }
 
   static bool isHebrew(int bookId) => bookId <= 39;
+
+  _SettingsSnapshot _readSnapshot() => (
+    hebrewFontScale: _settings.hebrewFontScale,
+    greekFontScale: _settings.greekFontScale,
+    bibleFontScale: _settings.bibleFontScale,
+    wordDetailsFontScale: _settings.wordDetailsFontScale,
+    verseLayout: _settings.verseLayout,
+    currentBible: _settings.currentBible,
+    glossLang: _settings.glossLang,
+  );
 
   Future<void> refreshResources() async {
     await Future.wait([_refreshBibleResources(), _refreshGlossResources()]);
@@ -193,34 +195,10 @@ class ReaderSettingsViewModel extends ChangeNotifier {
 
   void refreshFromSettings() {
     if (_disposed) return;
-    var changed = false;
-    changed =
-        _setNotifier(_hebrewFontScaleNotifier, _settings.hebrewFontScale) ||
-        changed;
-    changed =
-        _setNotifier(_greekFontScaleNotifier, _settings.greekFontScale) ||
-        changed;
-    changed =
-        _setNotifier(_bibleFontScaleNotifier, _settings.bibleFontScale) ||
-        changed;
-    changed =
-        _setNotifier(
-          _wordDetailsFontScaleNotifier,
-          _settings.wordDetailsFontScale,
-        ) ||
-        changed;
-    changed =
-        _setNotifier(_verseLayoutNotifier, _settings.verseLayout) || changed;
-    changed =
-        _setNotifier(_currentBibleNotifier, _settings.currentBible) || changed;
-    changed = _setNotifier(_glossLangNotifier, _settings.glossLang) || changed;
-    if (changed) notifyListeners();
-  }
-
-  static bool _setNotifier<T>(ValueNotifier<T> notifier, T value) {
-    if (notifier.value == value) return false;
-    notifier.value = value;
-    return true;
+    final next = _readSnapshot();
+    if (next == _snapshot) return;
+    _snapshot = next;
+    notifyListeners();
   }
 
   bool _disposed = false;
@@ -229,13 +207,6 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _changesSubscription.cancel();
-    _hebrewFontScaleNotifier.dispose();
-    _greekFontScaleNotifier.dispose();
-    _bibleFontScaleNotifier.dispose();
-    _wordDetailsFontScaleNotifier.dispose();
-    _verseLayoutNotifier.dispose();
-    _currentBibleNotifier.dispose();
-    _glossLangNotifier.dispose();
     super.dispose();
   }
 }

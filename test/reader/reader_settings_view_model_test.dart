@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -107,8 +108,8 @@ void main() {
     viewModel.handleZoomForBook(1, 1.5);
     viewModel.handleZoomForBook(40, 2.0);
 
-    expect(viewModel.hebrewFontScale.value, 1.5);
-    expect(viewModel.greekFontScale.value, 1.5);
+    expect(viewModel.hebrewFontScale, 1.5);
+    expect(viewModel.greekFontScale, 1.5);
     expect(settings.hebrewFontScale, 1.5);
     expect(settings.greekFontScale, 1.5);
     expect(ReaderSettingsViewModel.isHebrew(39), isTrue);
@@ -120,9 +121,9 @@ void main() {
     viewModel.handleZoomForBook(40, 0.2);
     await viewModel.saveFontScale(1.36);
 
-    expect(viewModel.hebrewFontScale.value, 1.4);
-    expect(viewModel.greekFontScale.value, 0.8);
-    expect(viewModel.bibleFontScale.value, 1.4);
+    expect(viewModel.hebrewFontScale, 1.4);
+    expect(viewModel.greekFontScale, 0.8);
+    expect(viewModel.bibleFontScale, 1.4);
     expect(settings.hebrewFontScale, 1.4);
     expect(settings.greekFontScale, 0.8);
     expect(settings.bibleFontScale, 1.4);
@@ -130,7 +131,7 @@ void main() {
 
   test('saves and refreshes all persisted reader settings', () async {
     await viewModel.saveFontScale(1.3);
-    expect(viewModel.bibleFontScale.value, 1.3);
+    expect(viewModel.bibleFontScale, 1.3);
     expect(settings.bibleFontScale, 1.3);
 
     await settings.setHebrewFontScale(1.75);
@@ -140,10 +141,10 @@ void main() {
 
     viewModel.refreshFromSettings();
 
-    expect(viewModel.hebrewFontScale.value, 1.5);
-    expect(viewModel.greekFontScale.value, 1.5);
-    expect(viewModel.bibleFontScale.value, 1.4);
-    expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
+    expect(viewModel.hebrewFontScale, 1.5);
+    expect(viewModel.greekFontScale, 1.5);
+    expect(viewModel.bibleFontScale, 1.4);
+    expect(viewModel.verseLayout, VerseLayout.versePerLine);
     expect(viewModel.baseFontSize, settings.baseFontSize);
   });
 
@@ -154,10 +155,10 @@ void main() {
     await settings.setVerseLayout(VerseLayout.versePerLine);
     await pumpEventQueue();
 
-    expect(viewModel.hebrewFontScale.value, 0.8);
-    expect(viewModel.greekFontScale.value, 1.1);
-    expect(viewModel.bibleFontScale.value, 1.5);
-    expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
+    expect(viewModel.hebrewFontScale, 0.8);
+    expect(viewModel.greekFontScale, 1.1);
+    expect(viewModel.bibleFontScale, 1.5);
+    expect(viewModel.verseLayout, VerseLayout.versePerLine);
   });
 
   test('loads stale settings clamped and snapped', () async {
@@ -172,10 +173,27 @@ void main() {
     final stale = ReaderSettingsViewModel(settings: staleSettings);
     addTearDown(stale.dispose);
 
-    expect(stale.hebrewFontScale.value, 1.1);
-    expect(stale.greekFontScale.value, 0.8);
-    expect(stale.bibleFontScale.value, 1.5);
-    expect(stale.lexiconFontScale.value, 1.3);
+    expect(stale.hebrewFontScale, 1.1);
+    expect(stale.greekFontScale, 0.8);
+    expect(stale.bibleFontScale, 1.5);
+    expect(stale.lexiconFontScale, 1.3);
+  });
+
+  test('notifies once per real settings change', () async {
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    await viewModel.setHebrewFontScale(1.2);
+    expect(notifications, 1);
+
+    viewModel.refreshFromSettings();
+    expect(notifications, 1);
+
+    await settings.setCurrentReference(
+      const Reference(bookId: 1, chapter: 2, verse: 3),
+    );
+    await pumpEventQueue();
+    expect(notifications, 1);
   });
 
   test('updates every moved setting through the shared view model', () async {
@@ -185,11 +203,11 @@ void main() {
     await viewModel.setLexiconFontScale(1.5);
     await viewModel.setVerseLayout(VerseLayout.versePerLine);
 
-    expect(viewModel.hebrewFontScale.value, 1.2);
-    expect(viewModel.greekFontScale.value, 1.3);
-    expect(viewModel.bibleFontScale.value, 1.4);
-    expect(viewModel.lexiconFontScale.value, 1.5);
-    expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
+    expect(viewModel.hebrewFontScale, 1.2);
+    expect(viewModel.greekFontScale, 1.3);
+    expect(viewModel.bibleFontScale, 1.4);
+    expect(viewModel.lexiconFontScale, 1.5);
+    expect(viewModel.verseLayout, VerseLayout.versePerLine);
     expect(settings.hebrewFontScale, 1.2);
     expect(settings.greekFontScale, 1.3);
     expect(settings.bibleFontScale, 1.4);
