@@ -45,15 +45,47 @@ class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   Future<String?> strongsCodeRoot(String strongsCode) async =>
       strongsCode.startsWith('G') ? 'λεγω' : 'דּוֹד';
 
-  @override
-  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async => [
-    const Reference(bookId: 8, chapter: 4, verse: 17),
-    const Reference(bookId: 43, chapter: 3, verse: 16),
+  final List<Reference> _allReferences = const [
+    Reference(bookId: 8, chapter: 4, verse: 17),
+    Reference(bookId: 43, chapter: 3, verse: 16),
   ];
+
+  @override
+  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async =>
+      _allReferences;
+
+  @override
+  Future<int> countVersesForStrongsCode(String strongsCode) async =>
+      _allReferences.length;
+
+  @override
+  Future<List<Reference>> versesForStrongsCodePage(
+    String strongsCode, {
+    required int offset,
+    required int limit,
+  }) async {
+    if (offset >= _allReferences.length) return const [];
+    final end = offset + limit < _allReferences.length
+        ? offset + limit
+        : _allReferences.length;
+    return _allReferences.sublist(offset, end);
+  }
 
   @override
   Future<List<Reference>> searchExactMatchNoPunctuation(String word) async => [
     const Reference(bookId: 8, chapter: 4, verse: 17),
+  ];
+
+  @override
+  Future<int> countSearchExactMatchNoPunctuation(String word) async => 1;
+
+  @override
+  Future<List<Reference>> searchExactMatchNoPunctuationPage(
+    String word, {
+    required int offset,
+    required int limit,
+  }) async => [
+    if (offset == 0) const Reference(bookId: 8, chapter: 4, verse: 17),
   ];
 
   @override

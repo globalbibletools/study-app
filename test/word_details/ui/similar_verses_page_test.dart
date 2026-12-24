@@ -21,7 +21,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';
@@ -38,9 +38,9 @@ class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
   final loadGate = Completer<void>();
 
   @override
-  Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async {
+  Future<int> countVersesForStrongsCode(String strongsCode) async {
     await loadGate.future;
-    return super.allVersesForStrongsCode(strongsCode);
+    return super.countVersesForStrongsCode(strongsCode);
   }
 }
 
@@ -260,6 +260,49 @@ void main() {
 
     expect(viewModel.searchType, SearchType.root);
     expect(find.byType(VerseListItem), findsNWidgets(2));
+  });
+
+  testWidgets('switching search type resets scroll to the beginning', (
+    tester,
+  ) async {
+    final references = [
+      for (var verse = 1; verse <= 60; verse++)
+        Reference(bookId: 8, chapter: 4, verse: verse),
+    ];
+    hebrewGreekDatabase
+      ..references = references
+      ..exactReferences = references;
+    final viewModel = await createViewModel();
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(wrap(SimilarVersesPage(viewModel: viewModel)));
+    await tester.pumpAndSettle();
+
+    ScrollPosition currentPosition() =>
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    for (var i = 0; i < 3; i++) {
+      final position = currentPosition();
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    expect(currentPosition().pixels, greaterThan(500));
+
+    await tester.tap(find.text('Exact'));
+    await tester.pumpAndSettle();
+    expect(viewModel.searchType, SearchType.exact);
+    expect(currentPosition().pixels, 0);
+
+    for (var i = 0; i < 3; i++) {
+      final position = currentPosition();
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    expect(currentPosition().pixels, greaterThan(500));
+
+    await tester.tap(find.text('Root'));
+    await tester.pumpAndSettle();
+    expect(viewModel.searchType, SearchType.root);
+    expect(currentPosition().pixels, 0);
   });
 
   testWidgets('failed navigation shows error without opening page', (

@@ -11,20 +11,43 @@ import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
+import 'package:gbt/design/components/windowed_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fakes.dart';
 
-class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
-  final exactGate = Completer<void>();
+class _GatedResourceService extends FakeResourceService {
+  _GatedResourceService({super.bibles});
+
+  Completer<void>? gate;
 
   @override
-  Future<List<Reference>> searchExactMatchNoPunctuation(String word) async {
-    await exactGate.future;
-    return super.searchExactMatchNoPunctuation(word);
+  Future<List<Resource>> getResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) async {
+    final pending = gate;
+    if (pending != null) await pending.future;
+    return super.getResourcesByType(
+      resourceType,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
+    );
   }
+}
+
+Future<WindowedListPage<VerseResult>> _firstPage(
+  SimilarVersesViewModel viewModel,
+) {
+  return viewModel.loader(
+    cursor: null,
+    limit: defaultWindowedListPageSize,
+    direction: WindowedListDirection.forward,
+  );
 }
 
 Resource _bible({
@@ -118,7 +141,15 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    expect(viewModel.similarVerses, [ruth417]);
+    final page = await _firstPage(viewModel);
+    expect(page.items.map((result) => result.reference), [ruth417]);
+    final result = page.items.single;
+    expect(result.words.single.id, 'w1');
+    expect(result.highlightedWordIds, {'w1'});
+    expect(result.parallelVerses, isEmpty);
+    expect(page.previousCursor, isNull);
+    expect(page.nextCursor, isNull);
+    expect(page.totalCount, 1);
     expect(viewModel.searchType, SearchType.root);
     expect(viewModel.isRtl, isTrue);
   });
@@ -149,7 +180,8 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    expect(viewModel.similarVerses, [ruth417]);
+    final page = await _firstPage(viewModel);
+    expect(page.items.map((result) => result.reference), [ruth417]);
     expect(viewModel.availableBibles, isEmpty);
   });
 
@@ -162,11 +194,68 @@ void main() {
 
     await viewModel.search(SearchType.exact);
     expect(viewModel.searchType, SearchType.exact);
-    expect(viewModel.similarVerses, hebrewGreekDatabase.exactReferences);
+    var page = await _firstPage(viewModel);
+    expect(
+      page.items.map((result) => result.reference),
+      hebrewGreekDatabase.exactReferences,
+    );
 
     await viewModel.search(SearchType.root);
     expect(viewModel.searchType, SearchType.root);
-    expect(viewModel.similarVerses, hebrewGreekDatabase.references);
+    page = await _firstPage(viewModel);
+    expect(
+      page.items.map((result) => result.reference),
+      hebrewGreekDatabase.references,
+    );
+  });
+
+  test('loader pages forward and backward with cursors', () async {
+    hebrewGreekDatabase.references = [
+      for (var verse = 1; verse <= 7; verse++)
+        Reference(bookId: 8, chapter: 4, verse: verse),
+    ];
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+
+    final first = await viewModel.loader(
+      cursor: null,
+      limit: 3,
+      direction: WindowedListDirection.forward,
+    );
+    expect(first.items.map((result) => result.reference.verse), [1, 2, 3]);
+    expect(first.previousCursor, isNull);
+    expect(first.nextCursor, 3);
+    expect(first.totalCount, 7);
+
+    final second = await viewModel.loader(
+      cursor: first.nextCursor,
+      limit: 3,
+      direction: WindowedListDirection.forward,
+    );
+    expect(second.items.map((result) => result.reference.verse), [4, 5, 6]);
+    expect(second.previousCursor, 3);
+    expect(second.nextCursor, 6);
+
+    final last = await viewModel.loader(
+      cursor: second.nextCursor,
+      limit: 3,
+      direction: WindowedListDirection.forward,
+    );
+    expect(last.items.map((result) => result.reference.verse), [7]);
+    expect(last.previousCursor, 6);
+    expect(last.nextCursor, isNull);
+
+    final backward = await viewModel.loader(
+      cursor: 4,
+      limit: 3,
+      direction: WindowedListDirection.backward,
+    );
+    expect(backward.items.map((result) => result.reference.verse), [2, 3, 4]);
+    expect(backward.previousCursor, 1);
+    expect(backward.nextCursor, 4);
   });
 
   test('isWordHighlighted checks root or exact properly', () async {
@@ -235,7 +324,9 @@ void main() {
 
     expect(viewModel.availableBibles, [bible]);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
-    final parallel = viewModel.getParallelVersesFor(ruth417);
+
+    final result = (await _firstPage(viewModel)).items.single;
+    final parallel = result.parallelVerses;
     expect(parallel, hasLength(1));
     expect(parallel.single.bibleId, 'eng_ult');
     expect(parallel.single.badge, 'ULT');
@@ -312,21 +403,25 @@ void main() {
   });
 
   test('in-flight command after dispose does not notify', () async {
-    final gated = _GatedHebrewGreekDatabase();
-    getIt.unregister<HebrewGreekDatabase>();
-    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+    final bible = _bible(id: 'eng_ult');
+    resourceService = _GatedResourceService(bibles: [bible]);
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
       testStrongsCode,
     );
+    final gate = Completer<void>();
+    (resourceService as _GatedResourceService).gate = gate;
+
     var notifications = 0;
     viewModel.addListener(() => notifications++);
 
-    final search = viewModel.search(SearchType.exact);
+    final toggle = viewModel.toggleBible(bible);
     viewModel.dispose();
-    gated.exactGate.complete();
-    await search;
+    gate.complete();
+    await toggle;
     await Future<void>.delayed(Duration.zero);
 
     expect(notifications, 0);

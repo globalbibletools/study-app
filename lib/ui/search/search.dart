@@ -7,9 +7,58 @@ import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/search/keyboard.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
 
 import 'search_manager.dart';
+
+class _SearchVerseItem extends StatelessWidget {
+  const _SearchVerseItem({
+    super.key,
+    required this.verseContentFuture,
+    required this.formattedReference,
+    required this.textDirection,
+  });
+
+  final Future<TextSpan> verseContentFuture;
+  final String formattedReference;
+  final TextDirection textDirection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final title = Text(
+      formattedReference,
+      style: textTheme.titleSmall!.copyWith(
+        color: textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+      ),
+    );
+
+    return FutureBuilder<TextSpan>(
+      future: verseContentFuture,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          final l10n = AppLocalizations.of(context)!;
+          return ListTile(
+            title: title,
+            subtitle: Text(l10n.errorLoadingVerse(snapshot.error.toString())),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.done) {
+          return ListTile(
+            title: title,
+            subtitle: Text.rich(
+              snapshot.data!,
+              textDirection: textDirection,
+              style: context.scriptureTypography.hebrewGreek.headlineSmall!
+                  .copyWith(fontSize: 20.0),
+            ),
+          );
+        }
+        return const SizedBox(height: 75);
+      },
+    );
+  }
+}
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -212,7 +261,7 @@ class _SearchPageState extends State<SearchPage> {
                           final formattedReference = _formatReference(
                             reference,
                           );
-                          return VerseListItem(
+                          return _SearchVerseItem(
                             key: ValueKey(reference),
                             verseContentFuture: manager.getVerseContent(
                               results.searchWords,

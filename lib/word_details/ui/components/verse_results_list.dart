@@ -1,13 +1,18 @@
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/common/book_name.dart';
+import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/word_popup.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ParallelVerseData {
   final String bibleId;
@@ -23,32 +28,105 @@ class ParallelVerseData {
   });
 }
 
+class VerseResult {
+  const VerseResult({
+    required this.reference,
+    required this.words,
+    required this.highlightedWordIds,
+    this.parallelVerses = const [],
+  });
+
+  final Reference reference;
+  final List<HebrewGreekWord> words;
+  final Set<String> highlightedWordIds;
+  final List<ParallelVerseData> parallelVerses;
+
+  bool isWordHighlighted(HebrewGreekWord word) =>
+      highlightedWordIds.contains(word.id);
+}
+
+class VerseResultsList extends StatefulWidget {
+  const VerseResultsList({
+    super.key,
+    required this.loader,
+    required this.textDirection,
+    this.pageSize = defaultWindowedListPageSize,
+  });
+
+  final WindowedListLoader<VerseResult> loader;
+  final TextDirection textDirection;
+  final int pageSize;
+
+  @override
+  State<VerseResultsList> createState() => _VerseResultsListState();
+}
+
+class _VerseResultsListState extends State<VerseResultsList> {
+  int _totalCount = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final textDirection = widget.textDirection;
+
+    return Directionality(
+      textDirection: textDirection,
+      child: Column(
+        children: [
+          Center(
+            child: Text(
+              l10n.resultsCount(_totalCount),
+              style: theme.textTheme.headlineSmall,
+              textDirection: TextDirection.ltr,
+            ),
+          ),
+          Expanded(
+            child: WindowedListView<VerseResult>(
+              loader: widget.loader,
+              pageSize: widget.pageSize,
+              itemKey: (result) => ValueKey(result.reference),
+              onTotalCountChanged: (totalCount) {
+                if (!mounted || totalCount == _totalCount) return;
+                setState(() {
+                  _totalCount = totalCount;
+                });
+              },
+              onScrolled: WordPopup.dismissActive,
+              onError: (error, stackTrace) {
+                log.error(
+                  'Error loading verse results',
+                  error: error,
+                  stackTrace: stackTrace,
+                );
+              },
+              itemBuilder: (context, result) {
+                return VerseListItem(
+                  result: result,
+                  textDirection: textDirection,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class VerseListItem extends StatefulWidget {
   const VerseListItem({
     super.key,
-    this.verseContentFuture,
-    this.wordsFuture,
-    this.highlightPredicate,
+    required this.result,
+    required this.textDirection,
     this.highlightColor,
     this.fontSize = 20.0,
-    required this.formattedReference,
-    required this.textDirection,
-    this.onReferenceTapped,
-    this.parallelVerses,
-  }) : assert(
-         verseContentFuture != null || wordsFuture != null,
-         'Either verseContentFuture or wordsFuture must be provided.',
-       );
+  });
 
-  final Future<TextSpan>? verseContentFuture;
-  final Future<List<HebrewGreekWord>>? wordsFuture;
-  final bool Function(HebrewGreekWord word)? highlightPredicate;
+  final VerseResult result;
+  final TextDirection textDirection;
   final Color? highlightColor;
   final double fontSize;
-  final String formattedReference;
-  final TextDirection textDirection;
-  final VoidCallback? onReferenceTapped;
-  final List<ParallelVerseData>? parallelVerses;
 
   @override
   State<VerseListItem> createState() => _VerseListItemState();
@@ -89,10 +167,22 @@ class _VerseListItemState extends State<VerseListItem> {
     );
   }
 
-  TextSpan _buildSpansFromWords(
-    List<HebrewGreekWord> words,
-    BuildContext context,
-  ) {
+  void _openPreview() {
+    WordPopup.dismissActive();
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            ReaderView.preview(reference: widget.result.reference),
+      ),
+    );
+  }
+
+  String _formatReference(BuildContext context, Reference reference) {
+    final bookName = bookNameForId(context, reference.bookId);
+    return '$bookName ${reference.chapter}:${reference.verse}';
+  }
+
+  TextSpan _buildSpans(BuildContext context) {
     _clearRecognizers();
     const maqaph = '־';
     final theme = Theme.of(context);
@@ -101,8 +191,8 @@ class _VerseListItemState extends State<VerseListItem> {
         .copyWith(fontSize: widget.fontSize);
     final spans = <TextSpan>[];
 
-    for (final word in words) {
-      final isHighlighted = widget.highlightPredicate?.call(word) ?? false;
+    for (final word in widget.result.words) {
+      final isHighlighted = widget.result.isWordHighlighted(word);
       final color = isHighlighted
           ? (widget.highlightColor ?? defaultHighlightColor)
           : null;
@@ -147,10 +237,9 @@ class _VerseListItemState extends State<VerseListItem> {
               fontSize: widget.fontSize,
             ),
           ),
-          if (widget.parallelVerses != null &&
-              widget.parallelVerses!.isNotEmpty) ...[
+          if (widget.result.parallelVerses.isNotEmpty) ...[
             const SizedBox(height: 8.0),
-            for (final parallel in widget.parallelVerses!)
+            for (final parallel in widget.result.parallelVerses)
               Padding(
                 padding: const EdgeInsets.only(top: 4.0),
                 child: Directionality(
@@ -202,74 +291,35 @@ class _VerseListItemState extends State<VerseListItem> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
-    Widget titleWidget = Text(
-      widget.formattedReference,
-      style: textTheme.titleSmall!.copyWith(
-        color: widget.onReferenceTapped != null
-            ? theme.colorScheme.primary
-            : textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+    final formattedReference = _formatReference(
+      context,
+      widget.result.reference,
+    );
+    final titleWidget = InkWell(
+      onTap: _openPreview,
+      borderRadius: BorderRadius.circular(4.0),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2.0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formattedReference,
+              style: textTheme.titleSmall!.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 4.0),
+            Icon(
+              Icons.arrow_outward,
+              size: 14.0,
+              color: theme.colorScheme.primary.withValues(alpha: 0.7),
+            ),
+          ],
+        ),
       ),
     );
 
-    if (widget.onReferenceTapped != null) {
-      titleWidget = InkWell(
-        onTap: widget.onReferenceTapped,
-        borderRadius: BorderRadius.circular(4.0),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2.0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              titleWidget,
-              const SizedBox(width: 4.0),
-              Icon(
-                Icons.arrow_outward,
-                size: 14.0,
-                color: theme.colorScheme.primary.withValues(alpha: 0.7),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (widget.wordsFuture != null) {
-      return FutureBuilder<List<HebrewGreekWord>>(
-        future: widget.wordsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            final l10n = AppLocalizations.of(context)!;
-            return ListTile(
-              title: titleWidget,
-              subtitle: Text(l10n.errorLoadingVerse(snapshot.error.toString())),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.done) {
-            final words = snapshot.data ?? [];
-            final verseSpan = _buildSpansFromWords(words, context);
-            return _buildListTile(context, titleWidget, verseSpan);
-          }
-          return const SizedBox(height: 75);
-        },
-      );
-    }
-
-    return FutureBuilder<TextSpan>(
-      future: widget.verseContentFuture,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          final l10n = AppLocalizations.of(context)!;
-          return ListTile(
-            title: titleWidget,
-            subtitle: Text(l10n.errorLoadingVerse(snapshot.error.toString())),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.done) {
-          final verseSpan = snapshot.data!;
-          return _buildListTile(context, titleWidget, verseSpan);
-        }
-        return const SizedBox(height: 75);
-      },
-    );
+    return _buildListTile(context, titleWidget, _buildSpans(context));
   }
 }

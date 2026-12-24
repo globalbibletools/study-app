@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/bible/bible_database.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -13,21 +15,29 @@ import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 
 enum SearchType { root, exact }
 
-typedef _ParallelCaches = ({
-  Map<String, BibleDatabase> databases,
-  Map<String, Map<Reference, String>> verseTexts,
-  Map<String, TextDirection> textDirections,
-});
+class _TranslationState {
+  const _TranslationState({
+    required this.database,
+    required this.direction,
+    required this.badge,
+  });
+
+  final BibleDatabase? database;
+  final TextDirection direction;
+  final String badge;
+}
 
 class SimilarVersesViewModel extends ChangeNotifier {
   final _db = getIt<HebrewGreekDatabase>();
   final _settings = getIt<UserSettings>();
   final _resourceService = getIt<ResourceService>();
   final _commands = SerialQueue();
+  final _pageCommands = SerialQueue();
+  final Map<SearchType, Future<int>> _countFutures = {};
 
   SimilarVersesViewModel._(this._word, this._strongsCode);
 
@@ -54,8 +64,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
   String? _root;
   String? get root => _root;
 
-  List<Reference> _similarVerses = const [];
-  List<Reference> get similarVerses => UnmodifiableListView(_similarVerses);
+  WindowedListLoader<VerseResult>? _loader;
+  WindowedListLoader<VerseResult> get loader => _loader!;
 
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
@@ -68,47 +78,175 @@ class SimilarVersesViewModel extends ChangeNotifier {
   List<String> get selectedParallelBibles =>
       UnmodifiableListView(_selectedBibles.toList());
 
-  final Map<String, BibleDatabase> _translationDbs = {};
-  final Map<String, Map<Reference, String>> _parallelVerseCache = {};
-  final Map<String, TextDirection> _translationDirections = {};
+  final Map<String, _TranslationState> _translations = {};
 
   bool get isRtl => _strongsCode.startsWith('H');
 
+  Future<int> _countReferences(SearchType searchType) {
+    return searchType == SearchType.root
+        ? _db.countVersesForStrongsCode(_strongsCode)
+        : _db.countSearchExactMatchNoPunctuation(_word);
+  }
+
+  Future<int> _totalCount(SearchType searchType) async {
+    final existing = _countFutures[searchType];
+    if (existing != null) {
+      try {
+        return await existing;
+      } catch (_) {
+        if (identical(_countFutures[searchType], existing)) {
+          _countFutures.remove(searchType);
+        }
+        rethrow;
+      }
+    }
+
+    final future = _countReferences(searchType);
+    _countFutures[searchType] = future;
+    try {
+      return await future;
+    } catch (_) {
+      if (identical(_countFutures[searchType], future)) {
+        _countFutures.remove(searchType);
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<Reference>> _fetchReferencePage(
+    SearchType searchType, {
+    required int offset,
+    required int limit,
+  }) {
+    return searchType == SearchType.root
+        ? _db.versesForStrongsCodePage(
+            _strongsCode,
+            offset: offset,
+            limit: limit,
+          )
+        : _db.searchExactMatchNoPunctuationPage(
+            _word,
+            offset: offset,
+            limit: limit,
+          );
+  }
+
+  WindowedListLoader<VerseResult> _buildLoader(SearchType searchType) {
+    final selectedBibles = Set<String>.of(_selectedBibles);
+    return ({
+      required int? cursor,
+      required int limit,
+      required WindowedListDirection direction,
+    }) {
+      return _pageCommands.run(
+        () => _loadPage(
+          searchType: searchType,
+          selectedBibles: selectedBibles,
+          cursor: cursor,
+          limit: limit,
+          direction: direction,
+        ),
+      );
+    };
+  }
+
+  int _clampOffset(int value, int total) {
+    if (value < 0) return 0;
+    if (value > total) return total;
+    return value;
+  }
+
+  Future<WindowedListPage<VerseResult>> _loadPage({
+    required SearchType searchType,
+    required Set<String> selectedBibles,
+    required int? cursor,
+    required int limit,
+    required WindowedListDirection direction,
+  }) async {
+    final total = await _totalCount(searchType);
+    final int start;
+    final int end;
+    if (direction == WindowedListDirection.backward) {
+      end = _clampOffset(cursor ?? total, total);
+      start = math.max(0, end - limit);
+    } else {
+      start = _clampOffset(cursor ?? 0, total);
+      end = math.min(start + limit, total);
+    }
+
+    if (start >= end) {
+      return WindowedListPage<VerseResult>(
+        items: const [],
+        previousCursor: start > 0 ? start : null,
+        nextCursor: end < total ? end : null,
+        totalCount: total,
+      );
+    }
+
+    final references = await _fetchReferencePage(
+      searchType,
+      offset: start,
+      limit: end - start,
+    );
+    final wordsFuture = Future.wait(
+      references.map((reference) => getVerseWords(reference)),
+    );
+    final parallelFuture = _loadParallelVerses(references, selectedBibles);
+    final words = await wordsFuture;
+    final parallel = await parallelFuture;
+
+    final results = <VerseResult>[];
+    for (var i = 0; i < references.length; i++) {
+      final reference = references[i];
+      final wordList = words[i];
+      final highlightedWordIds = {
+        for (final word in wordList)
+          if (isWordHighlighted(word, searchType)) word.id,
+      };
+      results.add(
+        VerseResult(
+          reference: reference,
+          words: wordList,
+          highlightedWordIds: highlightedWordIds,
+          parallelVerses: parallel[reference] ?? const [],
+        ),
+      );
+    }
+
+    final pageEnd = start + references.length;
+    return WindowedListPage<VerseResult>(
+      items: List.unmodifiable(results),
+      previousCursor: start > 0 ? start : null,
+      nextCursor: pageEnd < total ? pageEnd : null,
+      totalCount: total,
+    );
+  }
+
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
-    _similarVerses = await _db.allVersesForStrongsCode(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.toSet();
+    await _pageCommands.run(() => _syncTranslations(_selectedBibles));
     await _refreshAvailableBibles();
-    _applyParallelCaches(
-      await _computeParallelCaches(_similarVerses, _selectedBibles),
-    );
+
+    await _totalCount(SearchType.root);
+    _loader = _buildLoader(SearchType.root);
   }
 
   Future<void> search(SearchType searchType) {
     return _commands.run(() async {
       if (_searchType == searchType) return;
 
-      final references = searchType == SearchType.root
-          ? await _db.allVersesForStrongsCode(_strongsCode)
-          : await _db.searchExactMatchNoPunctuation(_word);
-      final caches = await _computeParallelCaches(references, _selectedBibles);
-
+      _searchType = searchType;
       _setState(() {
-        _searchType = searchType;
-        _similarVerses = references;
-        _applyParallelCaches(caches);
+        _loader = _buildLoader(searchType);
       });
     });
   }
 
   Future<void> reloadParallelVerses() {
     return _commands.runCoalesced('refresh', () async {
-      final caches = await _computeParallelCaches(
-        _similarVerses,
-        _selectedBibles,
-      );
       _setState(() {
-        _applyParallelCaches(caches);
+        _loader = _buildLoader(_searchType);
       });
     });
   }
@@ -142,12 +280,12 @@ class SimilarVersesViewModel extends ChangeNotifier {
       }
 
       await _settings.setOccurrenceParallelBibles(selected.toList());
-      final caches = await _computeParallelCaches(_similarVerses, selected);
+      await _pageCommands.run(() => _syncTranslations(selected));
       await _refreshAvailableBibles();
 
       _setState(() {
         _selectedBibles = selected;
-        _applyParallelCaches(caches);
+        _loader = _buildLoader(_searchType);
       });
     });
   }
@@ -167,79 +305,99 @@ class SimilarVersesViewModel extends ChangeNotifier {
     }
   }
 
-  Future<_ParallelCaches> _computeParallelCaches(
-    List<Reference> references,
-    Set<String> selectedBibles,
-  ) async {
-    final databases = Map.of(_translationDbs);
-    final textDirections = Map.of(_translationDirections);
-
-    final removedBibles = databases.keys
+  Future<void> _syncTranslations(Set<String> selectedBibles) async {
+    final removedBibles = _translations.keys
         .where((id) => !selectedBibles.contains(id))
         .toList();
     for (final id in removedBibles) {
-      await databases[id]?.close();
-      databases.remove(id);
-      textDirections.remove(id);
+      final translation = _translations.remove(id);
+      await translation?.database?.close();
     }
-
-    final verseTexts = <String, Map<Reference, String>>{};
-    if (references.isNotEmpty) {
-      for (final bibleId in selectedBibles) {
-        try {
-          if (!databases.containsKey(bibleId)) {
-            if (await _resourceService.resourceExists(
-              ResourceType.bible,
-              bibleId,
-            )) {
-              final path = await _resourceService.getResourceLocalPath(
-                ResourceType.bible,
-                bibleId,
-              );
-              databases[bibleId] = await BibleDatabase.open(path);
-            }
-          }
-
-          if (!textDirections.containsKey(bibleId)) {
-            final language = await _resourceService.getLanguageForResource(
-              ResourceType.bible,
-              bibleId,
-            );
-            textDirections[bibleId] =
-                language?.textDirection.toTextDirection ?? TextDirection.ltr;
-          }
-
-          final db = databases[bibleId];
-          if (db != null) {
-            verseTexts[bibleId] = await db.getVerses(references);
-          }
-        } catch (e, stackTrace) {
-          log.error(
-            'Error loading parallel verses for $bibleId',
-            error: e,
-            stackTrace: stackTrace,
-          );
-        }
+    for (final id in selectedBibles) {
+      if (!_translations.containsKey(id)) {
+        await _enableTranslation(id);
       }
     }
+  }
 
-    return (
-      databases: databases,
-      verseTexts: verseTexts,
-      textDirections: textDirections,
+  Future<void> _enableTranslation(String bibleId) async {
+    BibleDatabase? database;
+    try {
+      if (await _resourceService.resourceExists(ResourceType.bible, bibleId)) {
+        final path = await _resourceService.getResourceLocalPath(
+          ResourceType.bible,
+          bibleId,
+        );
+        database = await BibleDatabase.open(path);
+      }
+    } catch (e, stackTrace) {
+      log.error(
+        'Error opening parallel bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+
+    var direction = TextDirection.ltr;
+    try {
+      final language = await _resourceService.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      direction = language?.textDirection.toTextDirection ?? TextDirection.ltr;
+    } catch (e, stackTrace) {
+      log.error(
+        'Error loading language for parallel bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+
+    _translations[bibleId] = _TranslationState(
+      database: database,
+      direction: direction,
+      badge: _getBadge(bibleId),
     );
   }
 
-  void _applyParallelCaches(_ParallelCaches caches) {
-    _translationDbs
-      ..clear()
-      ..addAll(caches.databases);
-    _parallelVerseCache
-      ..clear()
-      ..addAll(caches.verseTexts);
-    _translationDirections
-      ..clear()
-      ..addAll(caches.textDirections);
+  Future<Map<Reference, List<ParallelVerseData>>> _loadParallelVerses(
+    List<Reference> references,
+    Set<String> selectedBibles,
+  ) async {
+    final result = {
+      for (final reference in references) reference: <ParallelVerseData>[],
+    };
+    if (references.isEmpty || selectedBibles.isEmpty) return result;
+
+    for (final bibleId in selectedBibles) {
+      final translation = _translations[bibleId];
+      final db = translation?.database;
+      if (db == null) continue;
+      try {
+        final verseTexts = await db.getVerses(references);
+        for (final reference in references) {
+          final text = verseTexts[reference];
+          if (text != null && text.isNotEmpty) {
+            result[reference]!.add(
+              ParallelVerseData(
+                bibleId: bibleId,
+                badge: translation?.badge ?? _getBadge(bibleId),
+                text: text,
+                textDirection: translation?.direction ?? TextDirection.ltr,
+              ),
+            );
+          }
+        }
+      } catch (e, stackTrace) {
+        log.error(
+          'Error loading parallel verses for $bibleId',
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+
+    return result;
   }
 
   String _getBadge(String bibleId) {
@@ -248,26 +406,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
       return parts.last.toUpperCase();
     }
     return bibleId.toUpperCase();
-  }
-
-  List<ParallelVerseData> getParallelVersesFor(Reference reference) {
-    final result = <ParallelVerseData>[];
-
-    for (final bibleId in _selectedBibles) {
-      final text = _parallelVerseCache[bibleId]?[reference];
-      if (text != null && text.isNotEmpty) {
-        result.add(
-          ParallelVerseData(
-            bibleId: bibleId,
-            badge: _getBadge(bibleId),
-            text: text,
-            textDirection: _translationDirections[bibleId] ?? TextDirection.ltr,
-          ),
-        );
-      }
-    }
-
-    return result;
   }
 
   Future<List<HebrewGreekWord>> getVerseWords(Reference reference) {
@@ -296,12 +434,11 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _disposed = true;
     _disposal ??= () async {
       await _commands.close();
-      for (final db in _translationDbs.values) {
-        await db.close();
+      await _pageCommands.close();
+      for (final translation in _translations.values) {
+        await translation.database?.close();
       }
-      _translationDbs.clear();
-      _parallelVerseCache.clear();
-      _translationDirections.clear();
+      _translations.clear();
       super.dispose();
     }();
   }
