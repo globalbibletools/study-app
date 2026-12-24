@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
+import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -44,11 +45,13 @@ class _FontSizeSectionState extends State<FontSizeSection> {
     setState(() {});
   }
 
+  double get _lexiconBaseFontSize => TypeScale.textTheme.bodyMedium!.fontSize!;
+
   double get lexiconTextSize =>
-      (_settings.baseFontSize * _settings.wordDetailsFontScale).roundToDouble();
+      (_lexiconBaseFontSize * _settings.wordDetailsFontScale).roundToDouble();
 
   Future<void> setLexiconTextSize(double fontSize) async {
-    final scale = fontSize / _settings.baseFontSize;
+    final scale = fontSize / _lexiconBaseFontSize;
     await _settings.setWordDetailsFontScale(scale);
     setState(() {});
   }

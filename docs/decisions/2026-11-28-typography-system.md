@@ -73,12 +73,13 @@ migration evidence and sequence are in the
    - Bible panel reading: `headlineSmall` (20), `bibleFontScale`
    - Verse numbers and reading popup: `bodyMedium` (14), same language scale
      (0.7 ratio)
-   - Word study header: `displayMedium` (30), fixed
-   - Word study grammar: `bodyMedium` (14), fixed
-   - Word study gloss: `headlineLarge` (24), fixed
-   - Word study grammar dialog: `headlineLarge` (24), fixed
-   - Lexicon content: `headlineLarge` (24) × `wordDetailsFontScale`; lemma
-     ×1.5
+   - Word study title: `titleLarge` (22), fixed (Hebrew/Greek face)
+   - Word study grammar: `bodySmall` (12), fixed, formatted inline
+   - Word study gloss: `bodyMedium` (14), fixed
+   - Lexicon content: `bodyMedium` (14) × `wordDetailsFontScale`; lemma uses
+     the Hebrew/Greek `bodyMedium` face at the same scale
+   - Lexicon text-size setting base: `bodyMedium` (14), while reading
+     `baseFontSize` stays 20
    - Search and occurrence results: `headlineSmall` (20), fixed
 
    Only lexicon content responds to the Lexicon text-size setting. The pinch

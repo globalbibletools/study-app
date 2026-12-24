@@ -28,6 +28,34 @@ void main() {
     expect(handle, findsOneWidget);
   });
 
+  testWidgets('child inherits the ambient theme', (tester) async {
+    late ThemeData childTheme;
+    const scaffoldColor = Color(0xFF123456);
+    const appBarColor = Color(0xFF654321);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          scaffoldBackgroundColor: scaffoldColor,
+          appBarTheme: const AppBarTheme(backgroundColor: appBarColor),
+        ),
+        home: Scaffold(
+          body: ModalBottomSheet(
+            heightFactor: 0.5,
+            child: Builder(
+              builder: (context) {
+                childTheme = Theme.of(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(childTheme.scaffoldBackgroundColor, scaffoldColor);
+    expect(childTheme.appBarTheme.backgroundColor, appBarColor);
+  });
+
   testWidgets('show completes with the result when the sheet is popped', (
     tester,
   ) async {

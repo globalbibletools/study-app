@@ -8,7 +8,6 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
-import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/parallel_translations_sheet.dart';
 
 import 'similar_verse_manager.dart';
@@ -16,9 +15,14 @@ import 'similar_verse_manager.dart';
 enum SearchType { root, exact }
 
 class SimilarVersesPage extends StatefulWidget {
-  const SimilarVersesPage({super.key, required this.word});
+  const SimilarVersesPage({
+    super.key,
+    required this.word,
+    required this.strongsCode,
+  });
 
-  final WordDetails word;
+  final String word;
+  final String strongsCode;
 
   @override
   State<SimilarVersesPage> createState() => _SimilarVersesPageState();
@@ -29,14 +33,15 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
   late final ScrollController _scrollController;
   SearchType _searchType = SearchType.root;
 
-  TextDirection get _textDirection =>
-      widget.word.isRtl ? TextDirection.rtl : TextDirection.ltr;
+  TextDirection get _textDirection => widget.strongsCode.startsWith('H')
+      ? TextDirection.rtl
+      : TextDirection.ltr;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    manager.init(widget.word);
+    manager.init(widget.word, widget.strongsCode);
   }
 
   @override
@@ -103,7 +108,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                   setState(() {
                     _searchType = value;
                   });
-                  manager.search(widget.word, value);
+                  manager.search(widget.word, widget.strongsCode, value);
                 },
                 groupValue: _searchType,
               ),
@@ -154,6 +159,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                               manager.isWordHighlighted(
                                 word,
                                 widget.word,
+                                widget.strongsCode,
                                 _searchType,
                               ),
                           formattedReference: formattedReference,

@@ -31,7 +31,6 @@ import '../../../../fixtures/bible_navigation_fixture.dart';
 import '../../../../fixtures/fake_audio_service.dart';
 import '../../../../fixtures/fake_messenger_view_model.dart';
 
-import 'package:gbt/ui/home/word_details_dialog/dialog_manager.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 
 class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
@@ -183,14 +182,8 @@ void main() {
 
   late FakeHebrewGreekDatabase hebrewGreekDatabase;
 
-  const testWord = WordDetails(
-    word: 'דָּוִד',
-    gloss: 'David',
-    glossIsAi: false,
-    glossTextDirection: TextDirection.ltr,
-    strongsCode: 'H1732',
-    grammar: 'Np-ms',
-  );
+  const testWord = 'דָּוִד';
+  const testStrongsCode = 'H1732';
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -228,12 +221,14 @@ void main() {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('en')],
-      home: home,
+      home: Material(child: home),
     );
   }
 
   testWidgets('renders root title and table rows icon button', (tester) async {
-    await tester.pumpWidget(wrap(SimilarVersesPage(word: testWord)));
+    await tester.pumpWidget(
+      wrap(SimilarVersesPage(word: testWord, strongsCode: testStrongsCode)),
+    );
 
     await tester.pumpAndSettle();
 
@@ -249,7 +244,8 @@ void main() {
       wrap(
         Navigator(
           onGenerateRoute: (settings) => MaterialPageRoute(
-            builder: (_) => SimilarVersesPage(word: testWord),
+            builder: (_) =>
+                SimilarVersesPage(word: testWord, strongsCode: testStrongsCode),
           ),
         ),
       ),
@@ -294,7 +290,12 @@ void main() {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => SimilarVersesPage(word: testWord),
+                    builder: (_) => Material(
+                      child: SimilarVersesPage(
+                        word: testWord,
+                        strongsCode: testStrongsCode,
+                      ),
+                    ),
                   ),
                 );
               },

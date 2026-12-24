@@ -1,6 +1,7 @@
 # Architecture Decision Records
 
 * 2026-12-23 [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md) [In Review]
+* 2026-12-23 [Word Study Bottom Sheet](2026-12-23-word-study-bottom-sheet.md) [In Review]
 * 2026-12-21 [Word Study and Preview on the Root Navigator](2026-12-21-word-study-and-preview-on-root-navigator.md) [In Review]
 * 2026-11-28 [Typography System](2026-11-28-typography-system.md) [In Review]
 * 2026-11-27 [Design Token Mechanism](2026-11-27-design-token-mechanism.md) [In Review]
