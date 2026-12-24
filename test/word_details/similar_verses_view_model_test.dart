@@ -12,6 +12,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';
 import 'package:gbt/word_details/ui/components/verse_results_list.dart';
+import 'package:gbt/design/components/windowed_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -39,11 +40,13 @@ class _GatedResourceService extends FakeResourceService {
   }
 }
 
-Future<VerseResultsPage> _firstPage(SimilarVersesViewModel viewModel) {
+Future<WindowedListPage<VerseResult>> _firstPage(
+  SimilarVersesViewModel viewModel,
+) {
   return viewModel.loader(
     cursor: null,
-    limit: defaultVerseResultsPageSize,
-    direction: VerseResultsDirection.forward,
+    limit: defaultWindowedListPageSize,
+    direction: WindowedListDirection.forward,
   );
 }
 
@@ -139,8 +142,8 @@ void main() {
 
     expect(viewModel.root, 'דּוֹד');
     final page = await _firstPage(viewModel);
-    expect(page.results.map((result) => result.reference), [ruth417]);
-    final result = page.results.single;
+    expect(page.items.map((result) => result.reference), [ruth417]);
+    final result = page.items.single;
     expect(result.words.single.id, 'w1');
     expect(result.highlightedWordIds, {'w1'});
     expect(result.parallelVerses, isEmpty);
@@ -178,7 +181,7 @@ void main() {
 
     expect(viewModel.root, 'דּוֹד');
     final page = await _firstPage(viewModel);
-    expect(page.results.map((result) => result.reference), [ruth417]);
+    expect(page.items.map((result) => result.reference), [ruth417]);
     expect(viewModel.availableBibles, isEmpty);
   });
 
@@ -193,7 +196,7 @@ void main() {
     expect(viewModel.searchType, SearchType.exact);
     var page = await _firstPage(viewModel);
     expect(
-      page.results.map((result) => result.reference),
+      page.items.map((result) => result.reference),
       hebrewGreekDatabase.exactReferences,
     );
 
@@ -201,7 +204,7 @@ void main() {
     expect(viewModel.searchType, SearchType.root);
     page = await _firstPage(viewModel);
     expect(
-      page.results.map((result) => result.reference),
+      page.items.map((result) => result.reference),
       hebrewGreekDatabase.references,
     );
   });
@@ -220,9 +223,9 @@ void main() {
     final first = await viewModel.loader(
       cursor: null,
       limit: 3,
-      direction: VerseResultsDirection.forward,
+      direction: WindowedListDirection.forward,
     );
-    expect(first.results.map((result) => result.reference.verse), [1, 2, 3]);
+    expect(first.items.map((result) => result.reference.verse), [1, 2, 3]);
     expect(first.previousCursor, isNull);
     expect(first.nextCursor, 3);
     expect(first.totalCount, 7);
@@ -230,27 +233,27 @@ void main() {
     final second = await viewModel.loader(
       cursor: first.nextCursor,
       limit: 3,
-      direction: VerseResultsDirection.forward,
+      direction: WindowedListDirection.forward,
     );
-    expect(second.results.map((result) => result.reference.verse), [4, 5, 6]);
+    expect(second.items.map((result) => result.reference.verse), [4, 5, 6]);
     expect(second.previousCursor, 3);
     expect(second.nextCursor, 6);
 
     final last = await viewModel.loader(
       cursor: second.nextCursor,
       limit: 3,
-      direction: VerseResultsDirection.forward,
+      direction: WindowedListDirection.forward,
     );
-    expect(last.results.map((result) => result.reference.verse), [7]);
+    expect(last.items.map((result) => result.reference.verse), [7]);
     expect(last.previousCursor, 6);
     expect(last.nextCursor, isNull);
 
     final backward = await viewModel.loader(
       cursor: 4,
       limit: 3,
-      direction: VerseResultsDirection.backward,
+      direction: WindowedListDirection.backward,
     );
-    expect(backward.results.map((result) => result.reference.verse), [2, 3, 4]);
+    expect(backward.items.map((result) => result.reference.verse), [2, 3, 4]);
     expect(backward.previousCursor, 1);
     expect(backward.nextCursor, 4);
   });
@@ -322,7 +325,7 @@ void main() {
     expect(viewModel.availableBibles, [bible]);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
 
-    final result = (await _firstPage(viewModel)).results.single;
+    final result = (await _firstPage(viewModel)).items.single;
     final parallel = result.parallelVerses;
     expect(parallel, hasLength(1));
     expect(parallel.single.bibleId, 'eng_ult');

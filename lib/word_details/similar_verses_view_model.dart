@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/bible/bible_database.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -52,8 +53,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
   String? _root;
   String? get root => _root;
 
-  VerseResultsLoader? _loader;
-  VerseResultsLoader get loader => _loader!;
+  WindowedListLoader<VerseResult>? _loader;
+  WindowedListLoader<VerseResult> get loader => _loader!;
 
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
@@ -120,12 +121,12 @@ class SimilarVersesViewModel extends ChangeNotifier {
           );
   }
 
-  VerseResultsLoader _buildLoader(SearchType searchType) {
+  WindowedListLoader<VerseResult> _buildLoader(SearchType searchType) {
     final selectedBibles = Set<String>.of(_selectedBibles);
     return ({
       required int? cursor,
       required int limit,
-      required VerseResultsDirection direction,
+      required WindowedListDirection direction,
     }) {
       return _pageCommands.run(
         () => _loadPage(
@@ -145,17 +146,17 @@ class SimilarVersesViewModel extends ChangeNotifier {
     return value;
   }
 
-  Future<VerseResultsPage> _loadPage({
+  Future<WindowedListPage<VerseResult>> _loadPage({
     required SearchType searchType,
     required Set<String> selectedBibles,
     required int? cursor,
     required int limit,
-    required VerseResultsDirection direction,
+    required WindowedListDirection direction,
   }) async {
     final total = await _totalCount(searchType);
     final int start;
     final int end;
-    if (direction == VerseResultsDirection.backward) {
+    if (direction == WindowedListDirection.backward) {
       end = _clampOffset(cursor ?? total, total);
       start = math.max(0, end - limit);
     } else {
@@ -164,8 +165,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
     }
 
     if (start >= end) {
-      return VerseResultsPage(
-        results: const [],
+      return WindowedListPage<VerseResult>(
+        items: const [],
         previousCursor: start > 0 ? start : null,
         nextCursor: end < total ? end : null,
         totalCount: total,
@@ -203,8 +204,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
     }
 
     final pageEnd = start + references.length;
-    return VerseResultsPage(
-      results: List.unmodifiable(results),
+    return WindowedListPage<VerseResult>(
+      items: List.unmodifiable(results),
       previousCursor: start > 0 ? start : null,
       nextCursor: pageEnd < total ? pageEnd : null,
       totalCount: total,

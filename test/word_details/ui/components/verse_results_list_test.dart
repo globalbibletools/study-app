@@ -14,6 +14,7 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +29,7 @@ class _FakeGlossService implements GlossService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-typedef _Request = ({int? cursor, int limit, VerseResultsDirection direction});
+typedef _Request = ({int? cursor, int limit, WindowedListDirection direction});
 
 Reference _ref(int verse) => Reference(bookId: 8, chapter: 4, verse: verse);
 
@@ -48,37 +49,38 @@ VerseResult _result(Reference reference, {List<ParallelVerseData>? parallel}) {
   );
 }
 
-VerseResultsPage _page(
+WindowedListPage<VerseResult> _page(
   List<VerseResult> all, {
   required int? cursor,
   required int limit,
-  required VerseResultsDirection direction,
+  required WindowedListDirection direction,
 }) {
   final total = all.length;
   final int start;
   final int end;
-  if (direction == VerseResultsDirection.backward) {
+  if (direction == WindowedListDirection.backward) {
     end = (cursor ?? total).clamp(0, total);
     start = math.max(0, end - limit);
   } else {
     start = (cursor ?? 0).clamp(0, total);
     end = math.min(start + limit, total);
   }
-  return VerseResultsPage(
-    results: start >= end
-        ? const []
-        : List.unmodifiable(all.sublist(start, end)),
+  return WindowedListPage<VerseResult>(
+    items: start >= end ? const [] : List.unmodifiable(all.sublist(start, end)),
     previousCursor: start > 0 ? start : null,
     nextCursor: end < total ? end : null,
     totalCount: total,
   );
 }
 
-VerseResultsLoader _loader(List<VerseResult> all, {List<_Request>? requests}) {
+WindowedListLoader<VerseResult> _loader(
+  List<VerseResult> all, {
+  List<_Request>? requests,
+}) {
   return ({
     required int? cursor,
     required int limit,
-    required VerseResultsDirection direction,
+    required WindowedListDirection direction,
   }) async {
     requests?.add((cursor: cursor, limit: limit, direction: direction));
     return _page(all, cursor: cursor, limit: limit, direction: direction);
@@ -136,11 +138,11 @@ void main() {
   testWidgets('shows loading indicator until the first page arrives', (
     tester,
   ) async {
-    final gate = Completer<VerseResultsPage>();
-    Future<VerseResultsPage> loader({
+    final gate = Completer<WindowedListPage<VerseResult>>();
+    Future<WindowedListPage<VerseResult>> loader({
       required int? cursor,
       required int limit,
-      required VerseResultsDirection direction,
+      required WindowedListDirection direction,
     }) => gate.future;
 
     await tester.pumpWidget(
@@ -149,8 +151,8 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     gate.complete(
-      VerseResultsPage(
-        results: [_result(_ref(17))],
+      WindowedListPage<VerseResult>(
+        items: [_result(_ref(17))],
         previousCursor: null,
         nextCursor: null,
         totalCount: 1,
@@ -241,7 +243,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(requests.first.cursor, isNull);
-    expect(requests.first.direction, VerseResultsDirection.forward);
+    expect(requests.first.direction, WindowedListDirection.forward);
     expect(find.text('Ruth 4:1'), findsOneWidget);
 
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
@@ -287,7 +289,7 @@ void main() {
     }
 
     final forwardCursors = requests
-        .where((request) => request.direction == VerseResultsDirection.forward)
+        .where((request) => request.direction == WindowedListDirection.forward)
         .map((request) => request.cursor)
         .toList();
     expect(forwardCursors, containsAll([null, 5, 10]));
@@ -298,7 +300,7 @@ void main() {
     }
 
     final backwardCursors = requests
-        .where((request) => request.direction == VerseResultsDirection.backward)
+        .where((request) => request.direction == WindowedListDirection.backward)
         .map((request) => request.cursor)
         .toList();
     expect(backwardCursors, isNotEmpty);
@@ -385,7 +387,7 @@ void main() {
     expect(
       secondRequests.where(
         (request) =>
-            request.direction == VerseResultsDirection.forward &&
+            request.direction == WindowedListDirection.forward &&
             request.cursor != null,
       ),
       isNotEmpty,
@@ -397,11 +399,11 @@ void main() {
   testWidgets('ignores stale pages when the loader changes mid-flight', (
     tester,
   ) async {
-    final staleGate = Completer<VerseResultsPage>();
-    Future<VerseResultsPage> firstLoader({
+    final staleGate = Completer<WindowedListPage<VerseResult>>();
+    Future<WindowedListPage<VerseResult>> firstLoader({
       required int? cursor,
       required int limit,
-      required VerseResultsDirection direction,
+      required WindowedListDirection direction,
     }) => staleGate.future;
     final secondLoader = _loader([_result(_ref(8))]);
 
@@ -423,8 +425,8 @@ void main() {
     expect(find.text('1 result'), findsOneWidget);
 
     staleGate.complete(
-      VerseResultsPage(
-        results: [_result(_ref(17))],
+      WindowedListPage<VerseResult>(
+        items: [_result(_ref(17))],
         previousCursor: null,
         nextCursor: null,
         totalCount: 1,
