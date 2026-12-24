@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -6,6 +8,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/services/bible/bible_database.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -13,6 +16,12 @@ import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 
 enum SearchType { root, exact }
+
+typedef _ParallelCaches = ({
+  Map<String, BibleDatabase> databases,
+  Map<String, Map<Reference, String>> verseTexts,
+  Map<String, TextDirection> textDirections,
+});
 
 class SimilarVersesViewModel extends ChangeNotifier {
   final _db = getIt<HebrewGreekDatabase>();
@@ -46,17 +55,18 @@ class SimilarVersesViewModel extends ChangeNotifier {
   String? get root => _root;
 
   List<Reference> _similarVerses = const [];
-  List<Reference> get similarVerses => _similarVerses;
+  List<Reference> get similarVerses => UnmodifiableListView(_similarVerses);
 
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
 
   List<Resource> _availableBibles = const [];
-  List<Resource> get availableBibles => _availableBibles;
+  List<Resource> get availableBibles => UnmodifiableListView(_availableBibles);
 
   Set<String> _selectedBibles = {};
   bool isBibleSelected(String bibleId) => _selectedBibles.contains(bibleId);
-  List<String> get selectedParallelBibles => List.unmodifiable(_selectedBibles);
+  List<String> get selectedParallelBibles =>
+      UnmodifiableListView(_selectedBibles.toList());
 
   final Map<String, BibleDatabase> _translationDbs = {};
   final Map<String, Map<Reference, String>> _parallelVerseCache = {};
@@ -69,25 +79,37 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _similarVerses = await _db.allVersesForStrongsCode(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.toSet();
     await _refreshAvailableBibles();
-    await _reloadParallelVerses();
+    _applyParallelCaches(
+      await _computeParallelCaches(_similarVerses, _selectedBibles),
+    );
   }
 
   Future<void> search(SearchType searchType) {
     return _commands.run(() async {
+      if (_searchType == searchType) return;
+
       final references = searchType == SearchType.root
           ? await _db.allVersesForStrongsCode(_strongsCode)
           : await _db.searchExactMatchNoPunctuation(_word);
-      _searchType = searchType;
-      _similarVerses = references;
-      await _reloadParallelVerses();
-      _notify();
+      final caches = await _computeParallelCaches(references, _selectedBibles);
+
+      _setState(() {
+        _searchType = searchType;
+        _similarVerses = references;
+        _applyParallelCaches(caches);
+      });
     });
   }
 
   Future<void> reloadParallelVerses() {
-    return _commands.run(() async {
-      await _reloadParallelVerses();
-      _notify();
+    return _commands.runCoalesced('refresh', () async {
+      final caches = await _computeParallelCaches(
+        _similarVerses,
+        _selectedBibles,
+      );
+      _setState(() {
+        _applyParallelCaches(caches);
+      });
     });
   }
 
@@ -120,10 +142,13 @@ class SimilarVersesViewModel extends ChangeNotifier {
       }
 
       await _settings.setOccurrenceParallelBibles(selected.toList());
-      _selectedBibles = selected;
-      await _reloadParallelVerses();
+      final caches = await _computeParallelCaches(_similarVerses, selected);
       await _refreshAvailableBibles();
-      _notify();
+
+      _setState(() {
+        _selectedBibles = selected;
+        _applyParallelCaches(caches);
+      });
     });
   }
 
@@ -133,57 +158,88 @@ class SimilarVersesViewModel extends ChangeNotifier {
         ResourceType.bible,
       );
       _availableBibles = bibles;
-    } catch (e) {
-      debugPrint('Error loading available bible translations: $e');
+    } catch (e, stackTrace) {
+      log.error(
+        'Error loading available bible translations',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
-  Future<void> _reloadParallelVerses() async {
-    final removedBibles = _translationDbs.keys
-        .where((id) => !_selectedBibles.contains(id))
+  Future<_ParallelCaches> _computeParallelCaches(
+    List<Reference> references,
+    Set<String> selectedBibles,
+  ) async {
+    final databases = Map.of(_translationDbs);
+    final textDirections = Map.of(_translationDirections);
+
+    final removedBibles = databases.keys
+        .where((id) => !selectedBibles.contains(id))
         .toList();
     for (final id in removedBibles) {
-      await _translationDbs[id]?.close();
-      _translationDbs.remove(id);
-      _parallelVerseCache.remove(id);
-      _translationDirections.remove(id);
+      await databases[id]?.close();
+      databases.remove(id);
+      textDirections.remove(id);
     }
 
-    final references = _similarVerses;
-    if (references.isEmpty) return;
+    final verseTexts = <String, Map<Reference, String>>{};
+    if (references.isNotEmpty) {
+      for (final bibleId in selectedBibles) {
+        try {
+          if (!databases.containsKey(bibleId)) {
+            if (await _resourceService.resourceExists(
+              ResourceType.bible,
+              bibleId,
+            )) {
+              final path = await _resourceService.getResourceLocalPath(
+                ResourceType.bible,
+                bibleId,
+              );
+              databases[bibleId] = await BibleDatabase.open(path);
+            }
+          }
 
-    for (final bibleId in _selectedBibles) {
-      try {
-        if (!_translationDbs.containsKey(bibleId)) {
-          if (await _resourceService.resourceExists(
-            ResourceType.bible,
-            bibleId,
-          )) {
-            final path = await _resourceService.getResourceLocalPath(
+          if (!textDirections.containsKey(bibleId)) {
+            final language = await _resourceService.getLanguageForResource(
               ResourceType.bible,
               bibleId,
             );
-            _translationDbs[bibleId] = await BibleDatabase.open(path);
+            textDirections[bibleId] =
+                language?.textDirection.toTextDirection ?? TextDirection.ltr;
           }
-        }
 
-        if (!_translationDirections.containsKey(bibleId)) {
-          final language = await _resourceService.getLanguageForResource(
-            ResourceType.bible,
-            bibleId,
+          final db = databases[bibleId];
+          if (db != null) {
+            verseTexts[bibleId] = await db.getVerses(references);
+          }
+        } catch (e, stackTrace) {
+          log.error(
+            'Error loading parallel verses for $bibleId',
+            error: e,
+            stackTrace: stackTrace,
           );
-          _translationDirections[bibleId] =
-              language?.textDirection.toTextDirection ?? TextDirection.ltr;
         }
-
-        final db = _translationDbs[bibleId];
-        if (db != null) {
-          _parallelVerseCache[bibleId] = await db.getVerses(references);
-        }
-      } catch (e) {
-        debugPrint('Error loading parallel verses for $bibleId: $e');
       }
     }
+
+    return (
+      databases: databases,
+      verseTexts: verseTexts,
+      textDirections: textDirections,
+    );
+  }
+
+  void _applyParallelCaches(_ParallelCaches caches) {
+    _translationDbs
+      ..clear()
+      ..addAll(caches.databases);
+    _parallelVerseCache
+      ..clear()
+      ..addAll(caches.verseTexts);
+    _translationDirections
+      ..clear()
+      ..addAll(caches.textDirections);
   }
 
   String _getBadge(String bibleId) {
@@ -229,8 +285,9 @@ class SimilarVersesViewModel extends ChangeNotifier {
   bool _disposed = false;
   Future<void>? _disposal;
 
-  void _notify() {
+  void _setState(VoidCallback fn) {
     if (_disposed) return;
+    fn();
     notifyListeners();
   }
 
