@@ -52,10 +52,9 @@ class _WindowItem {
 }
 
 class _Anchor {
-  const _Anchor({required this.offset, required this.top});
+  const _Anchor({required this.offset});
 
   final int offset;
-  final double top;
 }
 
 class _TrackedVerseResult extends StatefulWidget {
@@ -106,6 +105,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
   static const _bufferPages = 1;
 
   final _scrollController = ScrollController();
+  final _listKey = GlobalKey();
   final _wordsFutures = <Reference, Future<List<HebrewGreekWord>>>{};
   final _pages = <_LoadedPage>[];
   final _builtOffsets = <int>{};
@@ -214,6 +214,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
   }
 
   Future<void> _reloadCurrentWindow() async {
+    final initialAnchor = _captureAnchor();
     final generation = ++_generation;
     _isReloading = true;
     _isLoadingForward = false;
@@ -288,7 +289,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
       }
 
       if (!mounted || generation != _generation) return;
-      final anchor = _captureAnchor();
+      final anchor = _captureAnchor() ?? initialAnchor;
       setState(() {
         _isReloading = false;
         _isLoadingInitial = false;
@@ -589,25 +590,40 @@ class _VerseResultsListState extends State<VerseResultsList> {
   }
 
   void _onRowUnbuilt(int offset, BuildContext context) {
-    _builtOffsets.remove(offset);
     if (identical(_rowContexts[offset], context)) {
       _rowContexts.remove(offset);
+      _builtOffsets.remove(offset);
     }
     _scheduleEvaluation();
   }
 
+  RenderBox? _viewportBox() {
+    final renderObject = _listKey.currentContext?.findRenderObject();
+    if (renderObject is RenderBox &&
+        renderObject.attached &&
+        renderObject.hasSize) {
+      return renderObject;
+    }
+    return null;
+  }
+
   _Anchor? _captureAnchor() {
-    final offsets = _builtOffsets.toList()..sort();
-    for (final offset in offsets) {
+    final viewportBox = _viewportBox();
+    if (viewportBox == null) return null;
+    final viewportTop = viewportBox.localToGlobal(Offset.zero).dy;
+
+    for (final offset in _builtOffsets) {
       final context = _rowContexts[offset];
       final renderObject = context?.findRenderObject();
-      if (renderObject is RenderBox &&
-          renderObject.attached &&
-          renderObject.hasSize) {
-        return _Anchor(
-          offset: offset,
-          top: renderObject.localToGlobal(Offset.zero).dy,
-        );
+      if (renderObject is! RenderBox ||
+          !renderObject.attached ||
+          !renderObject.hasSize) {
+        continue;
+      }
+      final top = renderObject.localToGlobal(Offset.zero).dy;
+      final bottom = top + renderObject.size.height;
+      if (top <= viewportTop && bottom > viewportTop) {
+        return _Anchor(offset: offset);
       }
     }
     return null;
@@ -617,11 +633,14 @@ class _VerseResultsListState extends State<VerseResultsList> {
     if (anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
+      final viewportBox = _viewportBox();
+      if (viewportBox == null) return;
       final context = _rowContexts[anchor.offset];
       final renderObject = context?.findRenderObject();
       if (renderObject is! RenderBox || !renderObject.attached) return;
+      final viewportTop = viewportBox.localToGlobal(Offset.zero).dy;
       final newTop = renderObject.localToGlobal(Offset.zero).dy;
-      final delta = newTop - anchor.top;
+      final delta = newTop - viewportTop;
       if (delta.abs() <= 0.5) return;
       final position = _scrollController.position;
       final target = (position.pixels + delta).clamp(
@@ -677,6 +696,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
         : NotificationListener<ScrollNotification>(
             onNotification: _onScrollNotification,
             child: ListView.builder(
+              key: _listKey,
               controller: _scrollController,
               itemCount: items.length + 1,
               itemBuilder: (context, index) {

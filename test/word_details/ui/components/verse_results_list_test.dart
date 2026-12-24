@@ -382,12 +382,33 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final visibleItems = find.byType(VerseListItem).hitTestable();
-    expect(visibleItems, findsWidgets);
-    final visibleReference = tester
-        .widget<VerseListItem>(visibleItems.first)
-        .formattedReference;
-    final topBefore = tester.getTopLeft(find.text(visibleReference).first).dy;
+    final listTop = tester.getTopLeft(find.byType(ListView)).dy;
+    position.jumpTo(position.pixels - 10);
+    await tester.pumpAndSettle();
+
+    RenderBox itemBox(String reference) {
+      final finder = find.byWidgetPredicate(
+        (widget) =>
+            widget is VerseListItem && widget.formattedReference == reference,
+      );
+      return tester.element(finder).renderObject! as RenderBox;
+    }
+
+    Element? anchorElement;
+    for (final element in find.byType(VerseListItem).evaluate()) {
+      final box = element.renderObject! as RenderBox;
+      final top = box.localToGlobal(Offset.zero).dy;
+      final bottom = top + box.size.height;
+      if (top <= listTop && bottom > listTop) {
+        anchorElement = element;
+        break;
+      }
+    }
+    expect(anchorElement, isNotNull);
+    final visibleReference =
+        (anchorElement!.widget as VerseListItem).formattedReference;
+    final clippedTop = itemBox(visibleReference).localToGlobal(Offset.zero).dy;
+    expect(clippedTop, lessThan(listTop));
 
     await tester.pumpWidget(
       _wrap(
@@ -409,9 +430,8 @@ void main() {
       ),
       isNotEmpty,
     );
-    expect(find.text(visibleReference), findsWidgets);
-    final topAfter = tester.getTopLeft(find.text(visibleReference).first).dy;
-    expect(topAfter, closeTo(topBefore, 1.0));
+    final topAfter = itemBox(visibleReference).localToGlobal(Offset.zero).dy;
+    expect(topAfter, closeTo(listTop, 1.0));
   });
 
   testWidgets('resets to the first page when given a new initial page', (
