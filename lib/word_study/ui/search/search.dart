@@ -166,7 +166,7 @@ class _SearchPageState extends State<SearchPage> {
                     }
 
                     return VerseResultsList(
-                      key: ObjectKey(results),
+                      key: ValueKey(results.searchPhrase),
                       loader: results.loader,
                       textDirection: _textDirection,
                     );

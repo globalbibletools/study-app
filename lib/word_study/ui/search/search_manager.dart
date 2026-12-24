@@ -91,6 +91,7 @@ class SearchPageManager {
     final String normalizedPhrase = normalizeHebrewGreek(searchPhrase);
     final List<String> searchWords = normalizedPhrase.split(' ');
     verseResultsNotifier.value = VerseSearchResults(
+      searchPhrase: searchPhrase,
       searchWords: searchWords,
       loader: _buildLoader(searchWords),
     );
@@ -203,7 +204,12 @@ class SearchPageManager {
 }
 
 class VerseSearchResults {
-  VerseSearchResults({required this.searchWords, required this.loader});
+  VerseSearchResults({
+    required this.searchPhrase,
+    required this.searchWords,
+    required this.loader,
+  });
+  final String searchPhrase;
   final List<String> searchWords;
   final WindowedListLoader<VerseResult> loader;
 }
