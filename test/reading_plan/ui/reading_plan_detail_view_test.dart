@@ -9,9 +9,9 @@ import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
 import 'package:gbt/reading_plan/data_access/session_repository.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/day_activity_log_panel.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_detail_panel.dart';
+import 'package:gbt/reading_plan/ui/day_activity_log_view.dart';
+import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
+import 'package:gbt/reading_plan/ui/reading_plan_detail_view.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
@@ -435,10 +435,14 @@ void main() {
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isNotEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
       await tester.runAsync(() async {
         final plan = await database.readingPlans.getById(planId);
         await database.readingPlans.commit(
@@ -447,8 +451,8 @@ void main() {
       });
       await tester.tap(
         find.descendant(
-          of: find.byType(EditReadingPlanPanel),
-          matching: find.byIcon(Icons.arrow_back),
+          of: find.byType(EditReadingPlanView),
+          matching: find.byType(BackButton),
         ),
       );
       await waitFor(
@@ -522,10 +526,10 @@ void main() {
       await tester.tap(find.text('Start at Ruth 1:1'));
       await waitFor(
         tester,
-        () => find.byType(ReadingPlanDetailPanel).evaluate().isEmpty,
+        () => find.byType(ReadingPlanDetailView).evaluate().isEmpty,
       );
 
-      expect(find.byType(ReadingPlanDetailPanel), findsNothing);
+      expect(find.byType(ReadingPlanDetailView), findsNothing);
       expect(find.text('Open detail'), findsOneWidget);
       expect(sessionViewModel.hasActiveSession, isTrue);
 
@@ -595,7 +599,7 @@ void main() {
 
       await pumpDetail(tester, planId);
 
-      final context = tester.element(find.byType(ReadingPlanDetailPanel));
+      final context = tester.element(find.byType(ReadingPlanDetailView));
       final localizations = MaterialLocalizations.of(context);
 
       expect(
@@ -707,11 +711,11 @@ void main() {
       await tester.tap(dayFinder);
       await waitFor(
         tester,
-        () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
+        () => find.byType(DayActivityLogView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(DayActivityLogPanel), findsOneWidget);
+      expect(find.byType(DayActivityLogView), findsOneWidget);
       expect(find.text('7 min • 3 verses'), findsNWidgets(2));
       expect(find.text('No verses read'), findsOneWidget);
     });
@@ -726,11 +730,11 @@ void main() {
       await tester.tap(dayFinder);
       await waitFor(
         tester,
-        () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
+        () => find.byType(DayActivityLogView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(DayActivityLogPanel), findsOneWidget);
+      expect(find.byType(DayActivityLogView), findsOneWidget);
       expect(find.text('0 min • 0 verses'), findsOneWidget);
     });
 
@@ -745,10 +749,14 @@ void main() {
       await tester.tap(dayFinder);
       await waitFor(
         tester,
-        () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
+        () => find.byType(DayActivityLogView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
+      final route =
+          ModalRoute.of(tester.element(find.byType(DayActivityLogView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
       await tester.runAsync(() async {
         final plan = await database.readingPlans.getById(planId);
         await database.readingPlans.commit(
@@ -757,8 +765,8 @@ void main() {
       });
       await tester.tap(
         find.descendant(
-          of: find.byType(DayActivityLogPanel),
-          matching: find.byIcon(Icons.arrow_back),
+          of: find.byType(DayActivityLogView),
+          matching: find.byType(BackButton),
         ),
       );
       await waitFor(
@@ -781,11 +789,11 @@ void main() {
       await tester.tap(dayFinder);
       await waitFor(
         tester,
-        () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
+        () => find.byType(DayActivityLogView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(DayActivityLogPanel), findsOneWidget);
+      expect(find.byType(DayActivityLogView), findsOneWidget);
     });
   });
 
@@ -886,7 +894,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ReadingPlanDetailPanel), findsNothing);
+      expect(find.byType(ReadingPlanDetailView), findsNothing);
       expect(find.text('Open detail'), findsOneWidget);
     });
 
@@ -899,11 +907,11 @@ void main() {
       await tester.tap(find.text('Open detail'));
       await waitFor(
         tester,
-        () => find.byType(ReadingPlanDetailPanel).evaluate().isNotEmpty,
+        () => find.byType(ReadingPlanDetailView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(ReadingPlanDetailPanel), findsOneWidget);
+      expect(find.byType(ReadingPlanDetailView), findsOneWidget);
       expect(find.text('Ruth Plan'), findsOneWidget);
       expect(messenger.messages, isEmpty);
     });
@@ -924,7 +932,7 @@ void main() {
       await waitFor(tester, () => messenger.messages.isNotEmpty);
       await tester.pumpAndSettle();
 
-      expect(find.byType(ReadingPlanDetailPanel), findsNothing);
+      expect(find.byType(ReadingPlanDetailView), findsNothing);
       expect(find.text('Open detail'), findsOneWidget);
 
       final l10n = AppLocalizations.of(
@@ -953,7 +961,7 @@ void main() {
         await waitFor(tester, () => messenger.messages.isNotEmpty);
         await tester.pumpAndSettle();
 
-        expect(find.byType(ReadingPlanDetailPanel), findsNothing);
+        expect(find.byType(ReadingPlanDetailView), findsNothing);
         final l10n = AppLocalizations.of(
           tester.element(find.text('Open detail')),
         )!;
@@ -982,10 +990,10 @@ void main() {
       );
       await tester.pumpWidget(buildApp(const SizedBox.shrink()));
       await tester.runAsync(
-        () => ReadingPlanDetailPanel.navigateTo(staleContext, planId),
+        () => ReadingPlanDetailView.navigateTo(staleContext, planId),
       );
 
-      expect(find.byType(ReadingPlanDetailPanel), findsNothing);
+      expect(find.byType(ReadingPlanDetailView), findsNothing);
       expect(messenger.messages, isEmpty);
       expect(tester.takeException(), isNull);
     });
@@ -1002,7 +1010,7 @@ class _NavigateToDetailLauncher extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: ElevatedButton(
-          onPressed: () => ReadingPlanDetailPanel.navigateTo(context, planId),
+          onPressed: () => ReadingPlanDetailView.navigateTo(context, planId),
           child: const Text('Open detail'),
         ),
       ),
@@ -1023,7 +1031,7 @@ class _DetailLauncher extends StatelessWidget {
           onPressed: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => ReadingPlanDetailPanel(viewModel: viewModel),
+                builder: (_) => ReadingPlanDetailView(viewModel: viewModel),
               ),
             );
           },

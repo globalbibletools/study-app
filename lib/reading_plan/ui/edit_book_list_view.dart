@@ -4,14 +4,13 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reading_plan/ui/discard_book_list_changes_dialog.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef NavigateToEditBookListRoute =
     Future<List<int>?> Function(BuildContext context, List<int> bookIds);
 
-class EditBookListPanel extends StatefulWidget {
-  const EditBookListPanel({super.key, required this.viewModel});
+class EditBookListView extends StatefulWidget {
+  const EditBookListView({super.key, required this.viewModel});
 
   final EditBookListViewModel viewModel;
 
@@ -22,9 +21,9 @@ class EditBookListPanel extends StatefulWidget {
     final viewModel = EditBookListViewModel(bookIds);
 
     try {
-      return await Navigator.of(context).push<List<int>>(
+      return await Navigator.of(context, rootNavigator: true).push<List<int>>(
         MaterialPageRoute(
-          builder: (_) => EditBookListPanel(viewModel: viewModel),
+          builder: (_) => EditBookListView(viewModel: viewModel),
         ),
       );
     } catch (_) {
@@ -34,10 +33,10 @@ class EditBookListPanel extends StatefulWidget {
   }
 
   @override
-  State<EditBookListPanel> createState() => _EditBookListPanelState();
+  State<EditBookListView> createState() => _EditBookListViewState();
 }
 
-class _EditBookListPanelState extends State<EditBookListPanel> {
+class _EditBookListViewState extends State<EditBookListView> {
   late final EditBookListViewModel viewModel;
   late final ScrollController _scrollController;
 
@@ -96,41 +95,32 @@ class _EditBookListPanelState extends State<EditBookListPanel> {
         if (didPop) return;
         _cancel();
       },
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        child: SafeArea(
-          child: ListenableBuilder(
-            listenable: viewModel,
-            builder: (context, _) {
-              final l10n = AppLocalizations.of(context)!;
-              return Column(
+      child: ListenableBuilder(
+        listenable: viewModel,
+        builder: (context, _) {
+          final l10n = AppLocalizations.of(context)!;
+          return Scaffold(
+            appBar: _appBar(l10n),
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                spacing: 16,
                 children: [
-                  _appBar(l10n),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        spacing: 16,
-                        children: [
-                          Expanded(child: _bookList(l10n)),
-                          _bottomBar(l10n),
-                        ],
-                      ),
-                    ),
-                  ),
+                  Expanded(child: _bookList(l10n)),
+                  _bottomBar(l10n),
                 ],
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _appBar(AppLocalizations l10n) {
-    return ReadingPlanAppBar(
+  AppBar _appBar(AppLocalizations l10n) {
+    return AppBar(
+      centerTitle: false,
       title: Text(l10n.customizeBooks),
-      onBack: _cancel,
       actions: [
         Button.icon(
           key: const Key('clear-books'),

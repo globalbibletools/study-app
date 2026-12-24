@@ -11,7 +11,6 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
-import 'package:gbt/design/components/nested_navigator.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -454,7 +453,6 @@ void main() {
               as PageRoute<dynamic>;
       expect(route.fullscreenDialog, isTrue);
       expect(find.byType(CloseButton), findsOneWidget);
-      expect(find.byType(NestedNavigator), findsNothing);
       expect(
         find.byType(WordStudyBottomSheet, skipOffstage: false),
         findsOneWidget,
@@ -502,13 +500,6 @@ void main() {
       ),
       findsNothing,
     );
-    expect(
-      find.ancestor(
-        of: find.byType(ParallelTranslationsSheet),
-        matching: find.byType(NestedNavigator),
-      ),
-      findsNothing,
-    );
   });
 
   testWidgets('preview from similar verses opens on the root navigator', (
@@ -528,13 +519,6 @@ void main() {
       find.descendant(
         of: find.byType(ModalBottomSheet),
         matching: find.byType(ReaderView),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.ancestor(
-        of: find.byType(ReaderView),
-        matching: find.byType(NestedNavigator),
       ),
       findsNothing,
     );

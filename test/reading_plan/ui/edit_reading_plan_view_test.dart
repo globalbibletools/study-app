@@ -9,9 +9,9 @@ import 'package:gbt/reading_plan/bible_collection.dart';
 import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/edit_book_list_panel.dart';
+import 'package:gbt/reading_plan/ui/edit_book_list_view.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
+import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,7 +111,7 @@ void main() {
     EditReadingPlanViewModel viewModel,
   ) async {
     await tester.pumpWidget(
-      buildApp(Scaffold(body: EditReadingPlanPanel(viewModel: viewModel))),
+      buildApp(Scaffold(body: EditReadingPlanView(viewModel: viewModel))),
     );
     await tester.pumpAndSettle();
     return viewModel;
@@ -126,7 +126,7 @@ void main() {
         _EditorLauncher(
           onOpen: (context) => Navigator.of(context).push<void>(
             MaterialPageRoute(
-              builder: (_) => EditReadingPlanPanel(viewModel: viewModel),
+              builder: (_) => EditReadingPlanView(viewModel: viewModel),
             ),
           ),
         ),
@@ -141,11 +141,11 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-book-list')));
     await waitFor(
       tester,
-      () => find.byType(EditBookListPanel).evaluate().isNotEmpty,
+      () => find.byType(EditBookListView).evaluate().isNotEmpty,
     );
     await tester.pumpAndSettle();
     return tester
-        .widget<EditBookListPanel>(find.byType(EditBookListPanel))
+        .widget<EditBookListView>(find.byType(EditBookListView))
         .viewModel;
   }
 
@@ -421,7 +421,7 @@ void main() {
       await tester.tap(find.text('Save Reading Plan'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isEmpty,
       );
 
       expect(await tester.runAsync(() => savedBookIds('Custom Plan')), [
@@ -455,7 +455,7 @@ void main() {
       await tester.tap(find.text('Save Reading Plan'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isEmpty,
       );
 
       expect(find.text('Open editor'), findsOneWidget);
@@ -479,7 +479,7 @@ void main() {
       await tester.tap(find.text('Update Reading Plan'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isEmpty,
       );
 
       final saved = await tester.runAsync(
@@ -598,14 +598,14 @@ void main() {
         await tester.runAsync(() => database.readingPlans.getById(planId)),
         isNotNull,
       );
-      expect(find.byType(EditReadingPlanPanel), findsOneWidget);
+      expect(find.byType(EditReadingPlanView), findsOneWidget);
 
       await tester.tap(deleteButton);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isEmpty,
       );
 
       expect(
@@ -688,7 +688,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await waitFor(
         tester,
-        () => find.byType(EditBookListPanel).evaluate().isEmpty,
+        () => find.byType(EditBookListView).evaluate().isEmpty,
       );
 
       expect(viewModel.orderedBookIds, [2, 1, 3]);
@@ -696,7 +696,7 @@ void main() {
       await tester.tap(find.text('Save Reading Plan'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isEmpty,
       );
 
       expect(await tester.runAsync(() => savedBookIds('Sorted Plan')), [
@@ -719,7 +719,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await waitFor(
         tester,
-        () => find.byType(EditBookListPanel).evaluate().isEmpty,
+        () => find.byType(EditBookListView).evaluate().isEmpty,
       );
 
       expect(viewModel.orderedBookIds, [1, 2, 3, 4]);
@@ -735,7 +735,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await waitFor(
         tester,
-        () => find.byType(EditBookListPanel).evaluate().isEmpty,
+        () => find.byType(EditBookListView).evaluate().isEmpty,
       );
 
       expect(viewModel.orderedBookIds, [1, 3]);
@@ -754,7 +754,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await waitFor(
         tester,
-        () => find.byType(EditBookListPanel).evaluate().isEmpty,
+        () => find.byType(EditBookListView).evaluate().isEmpty,
       );
 
       expect(viewModel.orderedBookIds, isEmpty);
@@ -784,13 +784,13 @@ void main() {
       await openBookEditor(tester);
       await tester.tap(
         find.descendant(
-          of: find.byType(EditBookListPanel),
-          matching: find.byIcon(Icons.arrow_back),
+          of: find.byType(EditBookListView),
+          matching: find.byType(BackButton),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(EditBookListPanel), findsNothing);
+      expect(find.byType(EditBookListView), findsNothing);
       expect(viewModel.orderedBookIds, [2, 1]);
     });
 
@@ -805,8 +805,8 @@ void main() {
       await removeBook(tester, 1);
 
       final backButton = find.descendant(
-        of: find.byType(EditBookListPanel),
-        matching: find.byIcon(Icons.arrow_back),
+        of: find.byType(EditBookListView),
+        matching: find.byType(BackButton),
       );
       await tester.tap(backButton);
       await tester.pumpAndSettle();
@@ -814,14 +814,14 @@ void main() {
 
       await tester.tap(find.text('Keep editing'));
       await tester.pumpAndSettle();
-      expect(find.byType(EditBookListPanel), findsOneWidget);
+      expect(find.byType(EditBookListView), findsOneWidget);
 
       await tester.tap(backButton);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard changes'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(EditBookListPanel), findsNothing);
+      expect(find.byType(EditBookListView), findsNothing);
       expect(viewModel.orderedBookIds, [1, 2]);
     });
 
@@ -953,14 +953,19 @@ void main() {
         buildApp(
           _EditorLauncher(
             onOpen: (context) =>
-                EditReadingPlanPanel.navigateToNew(context, 'New Plan'),
+                EditReadingPlanView.navigateToNew(context, 'New Plan'),
           ),
         ),
       );
       await tester.tap(find.text('Open editor'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(EditReadingPlanPanel), findsOneWidget);
+      expect(find.byType(EditReadingPlanView), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isTrue);
+      expect(find.byType(CloseButton), findsOneWidget);
       expect(find.text('Create Reading Plan'), findsOneWidget);
       expect(find.text('New Plan'), findsOneWidget);
       expect(find.text('Whole Bible'), findsOneWidget);
@@ -977,18 +982,23 @@ void main() {
         buildApp(
           _EditorLauncher(
             onOpen: (context) =>
-                EditReadingPlanPanel.navigateToExisting(context, planId),
+                EditReadingPlanView.navigateToExisting(context, planId),
           ),
         ),
       );
       await tester.tap(find.text('Open editor'));
       await waitFor(
         tester,
-        () => find.byType(EditReadingPlanPanel).evaluate().isNotEmpty,
+        () => find.byType(EditReadingPlanView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(EditReadingPlanPanel), findsOneWidget);
+      expect(find.byType(EditReadingPlanView), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
+      expect(find.byType(BackButton), findsOneWidget);
       expect(find.text('Edit Reading Plan'), findsOneWidget);
       expect(find.text('Existing Plan'), findsOneWidget);
     });
@@ -1000,7 +1010,7 @@ void main() {
         buildApp(
           _EditorLauncher(
             onOpen: (context) =>
-                EditReadingPlanPanel.navigateToExisting(context, 999999),
+                EditReadingPlanView.navigateToExisting(context, 999999),
           ),
         ),
       );
@@ -1008,7 +1018,7 @@ void main() {
       await waitFor(tester, () => messenger.messages.isNotEmpty);
       await tester.pumpAndSettle();
 
-      expect(find.byType(EditReadingPlanPanel), findsNothing);
+      expect(find.byType(EditReadingPlanView), findsNothing);
       expect(find.text('Open editor'), findsOneWidget);
 
       final l10n = AppLocalizations.of(
@@ -1028,7 +1038,7 @@ void main() {
         buildApp(
           _EditorLauncher(
             onOpen: (context) =>
-                EditReadingPlanPanel.navigateToExisting(context, 999999),
+                EditReadingPlanView.navigateToExisting(context, 999999),
           ),
         ),
       );
@@ -1036,7 +1046,7 @@ void main() {
       await waitFor(tester, () => messenger.messages.isNotEmpty);
       await tester.pumpAndSettle();
 
-      expect(find.byType(EditReadingPlanPanel), findsNothing);
+      expect(find.byType(EditReadingPlanView), findsNothing);
       expect(messenger.messages.single.severity.name, 'error');
 
       await tester.pump(const Duration(seconds: 8));
@@ -1063,10 +1073,10 @@ void main() {
       );
       await tester.pumpWidget(buildApp(const SizedBox.shrink()));
       await tester.runAsync(
-        () => EditReadingPlanPanel.navigateToExisting(staleContext, planId),
+        () => EditReadingPlanView.navigateToExisting(staleContext, planId),
       );
 
-      expect(find.byType(EditReadingPlanPanel), findsNothing);
+      expect(find.byType(EditReadingPlanView), findsNothing);
       expect(messenger.messages, isEmpty);
       expect(tester.takeException(), isNull);
     });

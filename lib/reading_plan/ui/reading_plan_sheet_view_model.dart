@@ -7,14 +7,14 @@ import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 
-class ReadingPlanPanelViewModel extends ChangeNotifier {
+class ReadingPlanSheetViewModel extends ChangeNotifier {
   final _queries = getIt<ReadingPlanQueries>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 
-  ReadingPlanPanelViewModel._();
+  ReadingPlanSheetViewModel._();
 
-  static Future<ReadingPlanPanelViewModel> create() async {
-    final viewModel = ReadingPlanPanelViewModel._();
+  static Future<ReadingPlanSheetViewModel> create() async {
+    final viewModel = ReadingPlanSheetViewModel._();
 
     try {
       viewModel._plans = await viewModel._queries.getPlanSummaries();

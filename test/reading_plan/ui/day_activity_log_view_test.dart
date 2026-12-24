@@ -9,7 +9,7 @@ import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
 import 'package:gbt/reading_plan/data_access/session_repository.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/day_activity_log_panel.dart';
+import 'package:gbt/reading_plan/ui/day_activity_log_view.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,9 +126,7 @@ void main() {
 
   Future<DayActivityLogViewModel> pumpPanel(WidgetTester tester) async {
     final viewModel = (await tester.runAsync(newViewModel))!;
-    await tester.pumpWidget(
-      buildApp(DayActivityLogPanel(viewModel: viewModel)),
-    );
+    await tester.pumpWidget(buildApp(DayActivityLogView(viewModel: viewModel)));
     await tester.pumpAndSettle();
     return viewModel;
   }
@@ -307,7 +305,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = AppLocalizations.of(
-        tester.element(find.byType(DayActivityLogPanel)),
+        tester.element(find.byType(DayActivityLogView)),
       )!;
       await tester.tap(find.byKey(const ValueKey('manualSessionSubmit')));
       await tester.pumpAndSettle();
@@ -405,7 +403,7 @@ void main() {
       final viewModel = (await tester.runAsync(newViewModel))!;
 
       await tester.pumpWidget(
-        buildApp(DayActivityLogPanel(viewModel: viewModel)),
+        buildApp(DayActivityLogView(viewModel: viewModel)),
       );
       await tester.pumpAndSettle();
 
@@ -626,12 +624,12 @@ void main() {
       );
       await tester.tap(find.text('Open activity'));
       await tester.pumpAndSettle();
-      expect(find.byType(DayActivityLogPanel), findsOneWidget);
+      expect(find.byType(DayActivityLogView), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
 
-      expect(find.byType(DayActivityLogPanel), findsNothing);
+      expect(find.byType(DayActivityLogView), findsNothing);
       expect(find.text('Open activity'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -651,7 +649,7 @@ void main() {
       await waitFor(tester, () => messenger.messages.isNotEmpty);
       await tester.pumpAndSettle();
 
-      expect(find.byType(DayActivityLogPanel), findsNothing);
+      expect(find.byType(DayActivityLogView), findsNothing);
       expect(find.text('Open activity'), findsOneWidget);
 
       final l10n = AppLocalizations.of(
@@ -679,7 +677,7 @@ void main() {
         await waitFor(tester, () => messenger.messages.isNotEmpty);
         await tester.pumpAndSettle();
 
-        expect(find.byType(DayActivityLogPanel), findsNothing);
+        expect(find.byType(DayActivityLogView), findsNothing);
         final l10n = AppLocalizations.of(
           tester.element(find.text('Open activity')),
         )!;
@@ -707,11 +705,11 @@ void main() {
       await tester.tap(find.text('Open activity'));
       await waitFor(
         tester,
-        () => find.byType(DayActivityLogPanel).evaluate().isNotEmpty,
+        () => find.byType(DayActivityLogView).evaluate().isNotEmpty,
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(DayActivityLogPanel), findsOneWidget);
+      expect(find.byType(DayActivityLogView), findsOneWidget);
       expect(find.text('Nov 17, 2026'), findsOneWidget);
       expect(find.text('09:05'), findsOneWidget);
       expect(find.text('5 min • 2 verses'), findsNWidgets(2));
@@ -735,14 +733,14 @@ void main() {
       );
       await tester.pumpWidget(buildApp(const SizedBox.shrink()));
       await tester.runAsync(
-        () => DayActivityLogPanel.navigateTo(
+        () => DayActivityLogView.navigateTo(
           staleContext,
           date,
           readingPlanId: planId,
         ),
       );
 
-      expect(find.byType(DayActivityLogPanel), findsNothing);
+      expect(find.byType(DayActivityLogView), findsNothing);
       expect(messenger.messages, isEmpty);
       expect(tester.takeException(), isNull);
     });
@@ -762,7 +760,7 @@ class _ActivityLogLauncher extends StatelessWidget {
           onPressed: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => DayActivityLogPanel(viewModel: viewModel),
+                builder: (_) => DayActivityLogView(viewModel: viewModel),
               ),
             );
           },
@@ -785,7 +783,7 @@ class _NavigateToLauncher extends StatelessWidget {
       body: Center(
         child: ElevatedButton(
           onPressed: () async {
-            await DayActivityLogPanel.navigateTo(
+            await DayActivityLogView.navigateTo(
               context,
               date,
               readingPlanId: readingPlanId,

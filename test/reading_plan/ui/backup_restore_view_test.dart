@@ -11,9 +11,8 @@ import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/model.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
 import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/backup_restore_panel.dart';
+import 'package:gbt/reading_plan/ui/backup_restore_view.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,7 +45,7 @@ void main() {
     messenger = stack.messenger;
 
     tempDir = await Directory.systemTemp.createTemp(
-      'backup_restore_panel_test_',
+      'backup_restore_view_test_',
     );
     backupDir = Directory(p.join(tempDir.path, 'backups'));
     backupService = ReadingPlanBackupService(backupDirectory: backupDir);
@@ -106,7 +105,7 @@ void main() {
 
     await tester.pumpWidget(
       buildApp(
-        BackupRestorePanel(
+        BackupRestoreView(
           viewModel: viewModel,
           pickBackupFile:
               pickBackupFile ?? ({required dialogTitle}) async => null,
@@ -150,9 +149,7 @@ void main() {
       expect(find.textContaining('reading_session_'), findsNothing);
       expect(find.textContaining(backupFile.path), findsNothing);
 
-      final appBar = tester.widget<ReadingPlanAppBar>(
-        find.byType(ReadingPlanAppBar),
-      );
+      final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.centerTitle, isFalse);
 
       final card = tester.widget<Card>(find.byType(Card));

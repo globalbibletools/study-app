@@ -6,10 +6,9 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/calendar_view.dart';
-import 'package:gbt/reading_plan/ui/day_activity_log_panel.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_panel.dart';
+import 'package:gbt/reading_plan/ui/day_activity_log_view.dart';
+import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
 import 'package:gbt/reading_plan/ui/progress_circle.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_app_bar.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_detail_view_model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -18,10 +17,10 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 typedef NavigateToReadingPlanDetailRoute =
     Future<void> Function(BuildContext context, int planId);
 
-class ReadingPlanDetailPanel extends StatefulWidget {
+class ReadingPlanDetailView extends StatefulWidget {
   final ReadingPlanDetailViewModel viewModel;
 
-  const ReadingPlanDetailPanel({super.key, required this.viewModel});
+  const ReadingPlanDetailView({super.key, required this.viewModel});
 
   static Future<void> navigateTo(BuildContext context, int planId) async {
     final messengerViewModel = getIt<MessengerViewModel>();
@@ -47,9 +46,10 @@ class ReadingPlanDetailPanel extends StatefulWidget {
     }
 
     try {
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          builder: (_) => ReadingPlanDetailPanel(viewModel: viewModel),
+          fullscreenDialog: true,
+          builder: (_) => ReadingPlanDetailView(viewModel: viewModel),
         ),
       );
     } catch (_) {
@@ -59,10 +59,10 @@ class ReadingPlanDetailPanel extends StatefulWidget {
   }
 
   @override
-  State<ReadingPlanDetailPanel> createState() => ReadingPlanDetailPanelState();
+  State<ReadingPlanDetailView> createState() => ReadingPlanDetailViewState();
 }
 
-class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
+class ReadingPlanDetailViewState extends State<ReadingPlanDetailView> {
   late final ReadingPlanDetailViewModel viewModel;
   final _messenger = getIt<MessengerViewModel>();
   bool _openingActivityLog = false;
@@ -84,51 +84,45 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
-        return Column(
-          children: [
-            _appBar(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  spacing: 16,
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 24,
-                          children: [
-                            _todaysProgress(),
-                            _goalsContentByMonth(),
-                            Divider(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.12),
-                            ),
-                            _totalProgress(),
-                            _booksList(),
-                          ],
+        return Scaffold(
+          appBar: _appBar(),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              spacing: 16,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 24,
+                      children: [
+                        _todaysProgress(),
+                        _goalsContentByMonth(),
+                        Divider(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.12),
                         ),
-                      ),
+                        _totalProgress(),
+                        _booksList(),
+                      ],
                     ),
-                    _startResumeButton(),
-                  ],
+                  ),
                 ),
-              ),
+                _startResumeButton(),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
   }
 
-  Widget _appBar() {
-    return ReadingPlanAppBar(
+  AppBar _appBar() {
+    return AppBar(
       centerTitle: false,
-      titleSpacing: 0,
       title: Text(viewModel.planName),
-      onBack: () => Navigator.of(context).pop(),
       actions: [
         Button.icon(
           icon: Icons.edit_outlined,
@@ -160,7 +154,7 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
   }
 
   Future<void> _editPlan() async {
-    await EditReadingPlanPanel.navigateToExisting(context, viewModel.planId);
+    await EditReadingPlanView.navigateToExisting(context, viewModel.planId);
 
     if (!mounted) return;
     await viewModel.refresh();
@@ -337,7 +331,7 @@ class ReadingPlanDetailPanelState extends State<ReadingPlanDetailPanel> {
 
     _openingActivityLog = true;
     try {
-      await DayActivityLogPanel.navigateTo(
+      await DayActivityLogView.navigateTo(
         context,
         date,
         readingPlanId: viewModel.planId,
