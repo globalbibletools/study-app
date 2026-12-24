@@ -24,7 +24,6 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:scripture/scripture.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,14 +112,6 @@ class _FakeBibleService extends Fake implements BibleService {
 
   @override
   Future<bool> bibleExists(String bibleId) async => true;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async => const [];
 }
 
 Widget _wrap(Widget child) {
@@ -194,7 +185,7 @@ void main() {
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.byIcon(Icons.book_rounded), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.byIcon(Icons.splitscreen), findsNothing);
+    expect(find.byIcon(Icons.splitscreen), findsOneWidget);
     expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byTooltip('Reader Settings'), findsOneWidget);
     expect(find.byType(GlobalRectReporter), findsNothing);
@@ -311,7 +302,7 @@ void main() {
       expect(find.byIcon(Icons.menu), findsOneWidget);
       expect(find.byIcon(Icons.book_rounded), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-      expect(find.byIcon(Icons.splitscreen), findsNothing);
+      expect(find.byIcon(Icons.splitscreen), findsOneWidget);
       expect(find.byIcon(Icons.tune), findsOneWidget);
       expect(find.byTooltip('Reader Settings'), findsOneWidget);
       expect(find.byType(GlobalRectReporter), findsOneWidget);
@@ -340,34 +331,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ReaderSettingsBottomSheet), findsOneWidget);
-  });
-
-  testWidgets('parallel Bible switch updates the reader panel state', (
-    tester,
-  ) async {
-    final readerSettings = getIt<ReaderSettingsViewModel>();
-    final reader = ReaderViewModel.ephemeral(
-      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
-      readerSettings: readerSettings,
-    );
-    addTearDown(reader.dispose);
-
-    await tester.pumpWidget(
-      _wrap(
-        Scaffold(
-          appBar: ReaderAppBar.root(reader: reader),
-          body: const SizedBox.shrink(),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    await tester.tap(find.byIcon(Icons.tune));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-
-    expect(readerSettings.parallelBibleEnabled.value, isTrue);
-    expect(reader.isSinglePanel, isFalse);
   });
 }

@@ -60,12 +60,6 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   );
   ValueListenable<String> get glossLang => _glossLangNotifier;
 
-  late final ValueNotifier<bool> _parallelBibleEnabledNotifier = ValueNotifier(
-    false,
-  );
-  ValueListenable<bool> get parallelBibleEnabled =>
-      _parallelBibleEnabledNotifier;
-
   double get baseFontSize => _settings.baseFontSize;
 
   List<Resource> _bibleResources = const [];
@@ -168,16 +162,6 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     refreshFromSettings();
   }
 
-  void setParallelBibleEnabled(bool value) {
-    if (_parallelBibleEnabledNotifier.value == value) return;
-    _parallelBibleEnabledNotifier.value = value;
-    notifyListeners();
-  }
-
-  void toggleParallelBible() {
-    setParallelBibleEnabled(!_parallelBibleEnabledNotifier.value);
-  }
-
   Future<bool> selectBible(String id) async {
     try {
       await _resources.acquireResource(
@@ -252,7 +236,6 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     _verseLayoutNotifier.dispose();
     _currentBibleNotifier.dispose();
     _glossLangNotifier.dispose();
-    _parallelBibleEnabledNotifier.dispose();
     super.dispose();
   }
 }
