@@ -47,9 +47,6 @@ class _BibleChapterState extends State<BibleChapter> {
   void initState() {
     super.initState();
     widget.reader.addListener(_onReaderChanged);
-    widget.readerChapterViewModel.translationUnavailable.addListener(
-      _onTranslationUnavailableChanged,
-    );
     _loadChapterData();
   }
 
@@ -59,14 +56,6 @@ class _BibleChapterState extends State<BibleChapter> {
     if (widget.reader != oldWidget.reader) {
       oldWidget.reader.removeListener(_onReaderChanged);
       widget.reader.addListener(_onReaderChanged);
-    }
-    if (widget.readerChapterViewModel != oldWidget.readerChapterViewModel) {
-      oldWidget.readerChapterViewModel.translationUnavailable.removeListener(
-        _onTranslationUnavailableChanged,
-      );
-      widget.readerChapterViewModel.translationUnavailable.addListener(
-        _onTranslationUnavailableChanged,
-      );
     }
     if (widget.bookId != oldWidget.bookId ||
         widget.chapter != oldWidget.chapter ||
@@ -95,19 +84,9 @@ class _BibleChapterState extends State<BibleChapter> {
     );
   }
 
-  void _onTranslationUnavailableChanged() {
-    if (!mounted) return;
-    if (widget.readerChapterViewModel.translationUnavailable.value) {
-      widget.reader.closeBiblePanel();
-    }
-  }
-
   @override
   void dispose() {
     widget.reader.removeListener(_onReaderChanged);
-    widget.readerChapterViewModel.translationUnavailable.removeListener(
-      _onTranslationUnavailableChanged,
-    );
     super.dispose();
   }
 

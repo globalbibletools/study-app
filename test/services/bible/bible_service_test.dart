@@ -139,32 +139,24 @@ void main() {
     },
   );
 
-  test('returns no chapter when acquisition is declined', () async {
+  test('throws when acquisition is declined', () async {
     resourceService.acquireError = const ResourceAcquisitionDeclinedException(
       ResourceType.bible,
       'test_bible',
     );
 
-    final lines = await bibleService.getChapter(1, 1, bibleId: 'test_bible');
-
-    expect(lines, isEmpty);
+    await expectLater(
+      bibleService.getChapter(1, 1, bibleId: 'test_bible'),
+      throwsA(isA<ResourceAcquisitionDeclinedException>()),
+    );
     expect(resourceService.acquireCalls, 1);
   });
 
   test('does not acquire when acquire is false', () async {
-    resourceService.acquireError = const ResourceAcquisitionDeclinedException(
-      ResourceType.bible,
-      'test_bible',
+    await expectLater(
+      bibleService.getChapter(1, 1, bibleId: 'test_bible', acquire: false),
+      throwsA(isA<ResourceAcquisitionFailedException>()),
     );
-
-    final lines = await bibleService.getChapter(
-      1,
-      1,
-      bibleId: 'test_bible',
-      acquire: false,
-    );
-
-    expect(lines, isEmpty);
     expect(resourceService.acquireCalls, 0);
   });
 }

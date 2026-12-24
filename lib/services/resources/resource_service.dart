@@ -2,6 +2,7 @@ import 'package:gbt/services/logging/log.dart';
 
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/download/cancel_token.dart';
@@ -76,10 +77,9 @@ class ResourceService {
 
   static const _declineRepromptDelay = Duration(hours: 1);
 
-  final DownloadService _downloadService;
-  final RemoteAssetService _assetService;
+  final _downloadService = getIt<DownloadService>();
+  final _assetService = getIt<RemoteAssetService>();
   final ResourceAcquisitionUi _acquisitionUi;
-  final DateTime Function() _clock;
 
   final ResourceDatabase _resourceDatabase = ResourceDatabase();
 
@@ -140,13 +140,8 @@ class ResourceService {
     _listeners[type]?.notifyResourceListeners(type, id);
   }
 
-  ResourceService({
-    required ResourceAcquisitionUi acquisitionUi,
-    DateTime Function()? clock,
-  }) : _acquisitionUi = acquisitionUi,
-       _clock = clock ?? DateTime.now,
-       _downloadService = getIt<DownloadService>(),
-       _assetService = getIt<RemoteAssetService>() {
+  ResourceService({required ResourceAcquisitionUi acquisitionUi})
+    : _acquisitionUi = acquisitionUi {
     _recomputeOutdatedCounts();
   }
 
@@ -277,14 +272,7 @@ class ResourceService {
       throw ResourceAcquisitionDeclinedException(type, id);
     }
 
-    final resources = await getResourcesByType(type);
-    Resource? resource;
-    for (final candidate in resources) {
-      if (candidate.id == id) {
-        resource = candidate;
-        break;
-      }
-    }
+    final resource = await _resourceDatabase.getResource(type, id);
     if (resource == null) {
       throw ResourceAcquisitionFailedException(
         type,
@@ -322,7 +310,7 @@ class ResourceService {
         _declinedAt.remove(key);
         return;
       case ResourceAcquisitionOutcome.declined:
-        _declinedAt[key] = _clock();
+        _declinedAt[key] = clock.now();
         throw ResourceAcquisitionDeclinedException(type, id);
       case ResourceAcquisitionOutcome.failed:
         throw ResourceAcquisitionFailedException(type, id);
@@ -334,7 +322,7 @@ class ResourceService {
   bool _wasDeclinedRecently(String key) {
     final declinedAt = _declinedAt[key];
     if (declinedAt == null) return false;
-    return _clock().difference(declinedAt) < _declineRepromptDelay;
+    return clock.now().difference(declinedAt) < _declineRepromptDelay;
   }
 
   Future<void> downloadResource(

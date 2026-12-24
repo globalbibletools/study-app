@@ -10,7 +10,7 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/services/resources/resource_language.dart';
+import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:scripture/scripture.dart';
@@ -71,7 +71,9 @@ class _FakeBibleService implements BibleService {
     loadCounts[key] = (loadCounts[key] ?? 0) + 1;
     requestedBibleIds.add(bibleId);
     if (gates.isNotEmpty) return gates.removeAt(0).future;
-    if (missing) return [];
+    if (missing) {
+      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
+    }
     return linesByChapter[key] ?? const [];
   }
 
@@ -213,27 +215,33 @@ void main() {
     });
 
     test(
-      'marks translation unavailable and retries after it is resolved',
+      'reports unavailable and retries after the resource is resolved',
       () async {
-        final viewModel = ReaderChapterViewModel();
+        var unavailableCalls = 0;
+        final viewModel = ReaderChapterViewModel(
+          onTranslationUnavailable: () => unavailableCalls++,
+        );
         addTearDown(viewModel.dispose);
         bibleService.missing = true;
 
         await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
         expect(viewModel.translation.value, isEmpty);
-        expect(viewModel.translationUnavailable.value, isTrue);
+        expect(unavailableCalls, 1);
 
         bibleService.missing = false;
         await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
 
         expect(bibleService.loadCounts[(1, 2)], 2);
         expect(viewModel.translation.value, hasLength(1));
-        expect(viewModel.translationUnavailable.value, isFalse);
+        expect(unavailableCalls, 1);
       },
     );
 
-    test('stale loads do not overwrite fresh unavailable state', () async {
-      final viewModel = ReaderChapterViewModel();
+    test('stale failed loads do not overwrite fresh translation', () async {
+      var unavailableCalls = 0;
+      final viewModel = ReaderChapterViewModel(
+        onTranslationUnavailable: () => unavailableCalls++,
+      );
       addTearDown(viewModel.dispose);
       final stale = Completer<List<UsfmLine>>();
       final fresh = Completer<List<UsfmLine>>();
@@ -244,50 +252,52 @@ void main() {
       final freshLoad = viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
       await pumpEventQueue();
 
-      fresh.complete(const []);
+      fresh.complete(_lines());
       await freshLoad;
-      expect(viewModel.translationUnavailable.value, isTrue);
+      expect(viewModel.translation.value, hasLength(1));
+      expect(unavailableCalls, 0);
+
+      stale.completeError(
+        const ResourceAcquisitionFailedException(
+          ResourceType.bible,
+          'test_bible',
+        ),
+      );
+      await staleLoad;
+      expect(viewModel.translation.value, hasLength(1));
+      expect(unavailableCalls, 0);
+    });
+
+    test('stale loads do not overwrite fresh unavailable state', () async {
+      var unavailableCalls = 0;
+      final viewModel = ReaderChapterViewModel(
+        onTranslationUnavailable: () => unavailableCalls++,
+      );
+      addTearDown(viewModel.dispose);
+      final stale = Completer<List<UsfmLine>>();
+      final fresh = Completer<List<UsfmLine>>();
+      bibleService.gates.addAll([stale, fresh]);
+
+      final staleLoad = viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+      await pumpEventQueue();
+      final freshLoad = viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+      await pumpEventQueue();
+
+      fresh.completeError(
+        const ResourceAcquisitionFailedException(
+          ResourceType.bible,
+          'test_bible',
+        ),
+      );
+      await freshLoad;
       expect(viewModel.translation.value, isEmpty);
+      expect(unavailableCalls, 1);
 
       stale.complete(_lines());
       await staleLoad;
-      expect(viewModel.translationUnavailable.value, isTrue);
       expect(viewModel.translation.value, isEmpty);
+      expect(unavailableCalls, 1);
     });
-
-    test(
-      'stale unavailable loads do not overwrite fresh translation',
-      () async {
-        final viewModel = ReaderChapterViewModel();
-        addTearDown(viewModel.dispose);
-        final stale = Completer<List<UsfmLine>>();
-        final fresh = Completer<List<UsfmLine>>();
-        bibleService.gates.addAll([stale, fresh]);
-
-        final staleLoad = viewModel.loadTranslation(
-          1,
-          2,
-          bibleId: 'test_bible',
-        );
-        await pumpEventQueue();
-        final freshLoad = viewModel.loadTranslation(
-          1,
-          2,
-          bibleId: 'test_bible',
-        );
-        await pumpEventQueue();
-
-        fresh.complete(_lines());
-        await freshLoad;
-        expect(viewModel.translationUnavailable.value, isFalse);
-        expect(viewModel.translation.value, hasLength(1));
-
-        stale.complete(const []);
-        await staleLoad;
-        expect(viewModel.translationUnavailable.value, isFalse);
-        expect(viewModel.translation.value, hasLength(1));
-      },
-    );
   });
 
   test('scroll back within the window reuses cached chapter state', () async {

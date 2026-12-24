@@ -17,7 +17,6 @@ class BibleService {
       _currentLanguage?.textDirection ?? ResourceLanguageTextDirection.ltr;
 
   final List<BibleResourceChangeListener> _resourceChangeListeners = [];
-  final _pendingOpens = <String, Future<bool>>{};
 
   BibleService() {
     _resourceService.addResourceChangeListener(
@@ -58,55 +57,62 @@ class BibleService {
     required String bibleId,
     bool acquire = true,
   }) async {
-    final opened = await _ensureOpenForBible(bibleId, acquire: acquire);
-    if (!opened) return [];
+    if (_openBibleId != bibleId || _db == null) {
+      await _ensureOpenForBible(bibleId, acquire: acquire);
+    }
 
     final db = _db;
-    if (db == null || _openBibleId != bibleId) return [];
+    if (db == null || _openBibleId != bibleId) {
+      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
+    }
     return db.getChapter(bookId, chapter);
   }
 
-  Future<bool> _ensureOpenForBible(String bibleId, {required bool acquire}) {
-    if (_openBibleId == bibleId && _db != null) return Future.value(true);
+  final _pendingOpens = <String, Future<void>>{};
 
+  Future<void> _ensureOpenForBible(String bibleId, {required bool acquire}) {
     final pending = _pendingOpens[bibleId];
     if (pending != null) return pending;
 
-    final future = _openWithAcquisition(bibleId, acquire: acquire).whenComplete(
-      () {
-        _pendingOpens.remove(bibleId);
-      },
-    );
+    final future = _openForBibleOrAcquire(bibleId, acquire: acquire)
+        .whenComplete(() {
+          _pendingOpens.remove(bibleId);
+        });
     _pendingOpens[bibleId] = future;
     return future;
   }
 
-  Future<bool> _openWithAcquisition(
+  Future<void> _openForBibleOrAcquire(
     String bibleId, {
     required bool acquire,
   }) async {
-    if (await _tryOpenForBible(bibleId)) return true;
-    if (!acquire) return false;
-
-    try {
-      await _resourceService.acquireResource(
-        ResourceType.bible,
-        bibleId,
-        respectDeclineCache: false,
-      );
-    } on ResourceAcquisitionException {
-      return false;
-    }
-
-    return _tryOpenForBible(bibleId);
-  }
-
-  Future<bool> _tryOpenForBible(String bibleId) async {
     try {
       await _openForBible(bibleId);
-      return true;
-    } on ResourceMissingException {
-      return false;
+      return;
+    } on ResourceMissingException catch (e) {
+      if (!acquire) {
+        throw ResourceAcquisitionFailedException(
+          ResourceType.bible,
+          bibleId,
+          cause: e,
+        );
+      }
+    }
+
+    await _resourceService.acquireResource(
+      ResourceType.bible,
+      bibleId,
+      respectDeclineCache: false,
+    );
+
+    try {
+      await _openForBible(bibleId);
+    } on ResourceMissingException catch (e) {
+      throw ResourceAcquisitionFailedException(
+        ResourceType.bible,
+        bibleId,
+        cause: e,
+      );
     }
   }
 

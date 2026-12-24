@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,10 @@ void main() {
   late ResourceAcquisitionRequest? lastRequest;
   bool downloadInUi = true;
 
+  Future<void> withTestClock(Future<void> Function() body) {
+    return withClock(Clock(() => now), body);
+  }
+
   Future<ResourceAcquisitionOutcome> fakeUi(
     ResourceAcquisitionRequest request,
   ) async {
@@ -134,7 +139,7 @@ void main() {
     uiCalls = 0;
     lastRequest = null;
     downloadInUi = true;
-    service = ResourceService(acquisitionUi: fakeUi, clock: () => now);
+    service = ResourceService(acquisitionUi: fakeUi);
     downloadService.resources.addAll([
       _resource(ResourceType.gloss, 'spa', 'Spanish Glosses', 2 * 1024 * 1024),
       _resource(ResourceType.gloss, 'fra', 'French Glosses', 1024 * 1024),
@@ -179,59 +184,66 @@ void main() {
   });
 
   test('declines are cached for one hour keyed by type and id', () async {
-    uiOutcome = ResourceAcquisitionOutcome.declined;
+    await withTestClock(() async {
+      uiOutcome = ResourceAcquisitionOutcome.declined;
 
-    await expectLater(
-      service.acquireResource(ResourceType.gloss, 'spa'),
-      throwsA(isA<ResourceAcquisitionDeclinedException>()),
-    );
-    expect(uiCalls, 1);
+      await expectLater(
+        service.acquireResource(ResourceType.gloss, 'spa'),
+        throwsA(isA<ResourceAcquisitionDeclinedException>()),
+      );
+      expect(uiCalls, 1);
 
-    now = now.add(const Duration(minutes: 59));
-    await expectLater(
-      service.acquireResource(ResourceType.gloss, 'spa'),
-      throwsA(isA<ResourceAcquisitionDeclinedException>()),
-    );
-    expect(uiCalls, 1);
+      now = now.add(const Duration(minutes: 59));
+      await expectLater(
+        service.acquireResource(ResourceType.gloss, 'spa'),
+        throwsA(isA<ResourceAcquisitionDeclinedException>()),
+      );
+      expect(uiCalls, 1);
 
-    await expectLater(
-      service.acquireResource(ResourceType.gloss, 'fra'),
-      throwsA(isA<ResourceAcquisitionDeclinedException>()),
-    );
-    expect(uiCalls, 2);
+      await expectLater(
+        service.acquireResource(ResourceType.gloss, 'fra'),
+        throwsA(isA<ResourceAcquisitionDeclinedException>()),
+      );
+      expect(uiCalls, 2);
 
-    now = now.add(const Duration(minutes: 1));
-    await expectLater(
-      service.acquireResource(ResourceType.gloss, 'spa'),
-      throwsA(isA<ResourceAcquisitionDeclinedException>()),
-    );
-    expect(uiCalls, 3);
+      now = now.add(const Duration(minutes: 1));
+      await expectLater(
+        service.acquireResource(ResourceType.gloss, 'spa'),
+        throwsA(isA<ResourceAcquisitionDeclinedException>()),
+      );
+      expect(uiCalls, 3);
+    });
   });
 
   test('every resource type is cached and callers can opt out', () async {
-    uiOutcome = ResourceAcquisitionOutcome.declined;
+    await withTestClock(() async {
+      uiOutcome = ResourceAcquisitionOutcome.declined;
 
-    await expectLater(
-      service.acquireResource(ResourceType.bible, 'eng_bsb'),
-      throwsA(isA<ResourceAcquisitionDeclinedException>()),
-    );
-    expect(uiCalls, 1);
+      await expectLater(
+        service.acquireResource(ResourceType.bible, 'eng_bsb'),
+        throwsA(isA<ResourceAcquisitionDeclinedException>()),
+      );
+      expect(uiCalls, 1);
 
-    await expectLater(
-      service.acquireResource(ResourceType.bible, 'eng_bsb'),
-      throwsA(isA<ResourceAcquisitionDeclinedException>()),
-    );
-    expect(uiCalls, 1);
+      await expectLater(
+        service.acquireResource(ResourceType.bible, 'eng_bsb'),
+        throwsA(isA<ResourceAcquisitionDeclinedException>()),
+      );
+      expect(uiCalls, 1);
 
-    uiOutcome = ResourceAcquisitionOutcome.acquired;
-    await service.acquireResource(
-      ResourceType.bible,
-      'eng_bsb',
-      respectDeclineCache: false,
-    );
-    expect(uiCalls, 2);
-    expect(downloadService.downloadCalls, 1);
-    expect(await service.resourceExists(ResourceType.bible, 'eng_bsb'), isTrue);
+      uiOutcome = ResourceAcquisitionOutcome.acquired;
+      await service.acquireResource(
+        ResourceType.bible,
+        'eng_bsb',
+        respectDeclineCache: false,
+      );
+      expect(uiCalls, 2);
+      expect(downloadService.downloadCalls, 1);
+      expect(
+        await service.resourceExists(ResourceType.bible, 'eng_bsb'),
+        isTrue,
+      );
+    });
   });
 
   test('failed downloads are not cached', () async {

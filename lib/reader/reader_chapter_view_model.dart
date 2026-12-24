@@ -4,12 +4,18 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/resources/resource_acquisition.dart';
 import 'package:gbt/services/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 
 class ReaderChapterViewModel {
+  ReaderChapterViewModel({VoidCallback? onTranslationUnavailable})
+    : _onTranslationUnavailable = onTranslationUnavailable;
+
+  final VoidCallback? _onTranslationUnavailable;
+
   late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   late final _glossService = getIt<GlossService>();
   late final _bibleService = getIt<BibleService>();
@@ -20,10 +26,6 @@ class ReaderChapterViewModel {
 
   final _translationNotifier = ValueNotifier<List<UsfmLine>?>(null);
   ValueListenable<List<UsfmLine>?> get translation => _translationNotifier;
-
-  final _translationUnavailableNotifier = ValueNotifier<bool>(false);
-  ValueListenable<bool> get translationUnavailable =>
-      _translationUnavailableNotifier;
 
   ResourceLanguageTextDirection _textDirection =
       ResourceLanguageTextDirection.ltr;
@@ -77,18 +79,22 @@ class ReaderChapterViewModel {
 
     _translationBibleId = bibleId;
     final token = ++_translationLoadToken;
-    _translationUnavailableNotifier.value = false;
-    final lines = await _bibleService.getChapter(
-      bookId,
-      chapter,
-      bibleId: bibleId,
-    );
-    if (_disposed || token != _translationLoadToken) return;
-    _translationNotifier.value = lines;
-    _textDirection = _bibleService.currentTextDirection;
-    final unavailable = lines.isEmpty;
-    _translationUnavailableNotifier.value = unavailable;
-    _translationLoaded = !unavailable;
+    try {
+      final lines = await _bibleService.getChapter(
+        bookId,
+        chapter,
+        bibleId: bibleId,
+      );
+      if (_disposed || token != _translationLoadToken) return;
+      _translationNotifier.value = lines;
+      _textDirection = _bibleService.currentTextDirection;
+      _translationLoaded = true;
+    } on ResourceAcquisitionException {
+      if (_disposed || token != _translationLoadToken) return;
+      _translationNotifier.value = const [];
+      _translationLoaded = false;
+      _onTranslationUnavailable?.call();
+    }
   }
 
   Future<WordPopup?> getPopupTextForId(String wordId) async {
@@ -128,6 +134,5 @@ class ReaderChapterViewModel {
     _translationLoadToken++;
     _hebrewGreekWordsNotifier.dispose();
     _translationNotifier.dispose();
-    _translationUnavailableNotifier.dispose();
   }
 }

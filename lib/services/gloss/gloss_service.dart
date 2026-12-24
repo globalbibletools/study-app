@@ -29,29 +29,26 @@ class GlossService {
     final langCode = _settings.glossLang;
 
     if (_currentLangCode != langCode) {
-      if (!await _tryOpenForLang(langCode)) {
+      try {
+        await _openForLang(langCode);
+      } on ResourceMissingException {
         if (!acquire) return null;
         try {
           await _resourceService.acquireResource(ResourceType.gloss, langCode);
         } on ResourceAcquisitionException {
           return null;
         }
-        if (!await _tryOpenForLang(langCode)) return null;
+        try {
+          await _openForLang(langCode);
+        } on ResourceMissingException {
+          return null;
+        }
       }
     }
 
     final textDirection =
         _currentLanguage?.textDirection ?? ResourceLanguageTextDirection.ltr;
     return _db!.getGloss(wordId, textDirection);
-  }
-
-  Future<bool> _tryOpenForLang(String langCode) async {
-    try {
-      await _openForLang(langCode);
-      return true;
-    } on ResourceMissingException {
-      return false;
-    }
   }
 
   Future<void> _openForLang(String langCode) async {
