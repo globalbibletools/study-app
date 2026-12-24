@@ -6,7 +6,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
-import 'package:gbt/services/resources/resource_language.dart';
+import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';

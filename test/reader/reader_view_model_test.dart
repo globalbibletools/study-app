@@ -5,7 +5,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/services/resources/resource_language.dart';
+import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:scripture/scripture.dart';

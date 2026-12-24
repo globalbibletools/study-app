@@ -1,4 +1,4 @@
-import 'package:gbt/services/files/file_service.dart'; // Import your FileType enum
+import 'package:gbt/resources/file_service.dart'; // Import your FileType enum
 
 class RemoteAsset {
   final String remoteUrl;

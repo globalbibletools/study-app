@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_view.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/ui/download/download_manager_page.dart';
+import 'package:gbt/resources/download_manager_page.dart';
 import 'package:gbt/ui/search/search.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
 

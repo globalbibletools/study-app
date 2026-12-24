@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/services/download/cancel_token.dart';
-import 'package:gbt/services/resources/resource.dart';
+import 'package:gbt/resources/cancel_token.dart';
+import 'package:gbt/resources/resource.dart';
 
 class ResourceAcquisitionException implements Exception {
   final ResourceType type;

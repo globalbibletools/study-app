@@ -3,15 +3,15 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/services/download/cancel_token.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/cancel_token.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/resource_acquisition_ui.dart';
+import 'package:gbt/resources/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../fixtures/fake_messenger_view_model.dart';
+import '../fixtures/fake_messenger_view_model.dart';
 
 ResourceAcquisitionRequest _request({
   String? displayName = 'Spanish Glosses',

@@ -18,7 +18,7 @@ import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';

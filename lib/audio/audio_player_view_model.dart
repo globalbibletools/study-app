@@ -10,7 +10,7 @@ import 'package:gbt/rxutils/combine_streams.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/audio/audio_timing.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/services/resources/resource.dart';
+import 'package:gbt/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';

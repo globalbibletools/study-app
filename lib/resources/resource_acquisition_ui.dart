@@ -1,9 +1,9 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/download/cancel_token.dart';
-import 'package:gbt/services/resources/resource_acquisition.dart';
+import 'package:gbt/resources/cancel_token.dart';
+import 'package:gbt/resources/resource_acquisition.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/download_progress_dialog.dart';
+import 'package:gbt/resources/download_progress_dialog.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
