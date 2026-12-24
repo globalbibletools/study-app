@@ -176,10 +176,10 @@ class _VerseResultsListState extends State<VerseResultsList> {
   }
 
   void _resetWithInitialPage(VerseResultsPage page) {
-    _generation++;
+    final generation = ++_generation;
     _applyInitialPage(page);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
       }
@@ -300,7 +300,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
         _wordsFutures.clear();
         _syncFromPages();
       });
-      _restoreAnchor(anchor);
+      _restoreAnchor(anchor, generation);
       _scheduleEvaluation();
     } catch (error, stackTrace) {
       log.error(
@@ -420,7 +420,11 @@ class _VerseResultsListState extends State<VerseResultsList> {
 
       if (position != null && oldPixels != null && oldMaxScrollExtent != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_scrollController.hasClients) return;
+          if (!mounted ||
+              generation != _generation ||
+              !_scrollController.hasClients) {
+            return;
+          }
           final newPosition = _scrollController.position;
           final delta = newPosition.maxScrollExtent - oldMaxScrollExtent;
           final target = (oldPixels + delta).clamp(
@@ -476,6 +480,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
   }
 
   void _removeFrontPages(int count) {
+    final generation = _generation;
     final position = _scrollPosition;
     final oldPixels = position?.pixels;
     final oldMaxScrollExtent = position?.maxScrollExtent;
@@ -491,7 +496,11 @@ class _VerseResultsListState extends State<VerseResultsList> {
 
     if (position != null && oldPixels != null && oldMaxScrollExtent != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scrollController.hasClients) return;
+        if (!mounted ||
+            generation != _generation ||
+            !_scrollController.hasClients) {
+          return;
+        }
         final newPosition = _scrollController.position;
         final delta = newPosition.maxScrollExtent - oldMaxScrollExtent;
         final target = (oldPixels + delta).clamp(
@@ -629,10 +638,14 @@ class _VerseResultsListState extends State<VerseResultsList> {
     return null;
   }
 
-  void _restoreAnchor(_Anchor? anchor) {
+  void _restoreAnchor(_Anchor? anchor, int generation) {
     if (anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
+      if (!mounted ||
+          generation != _generation ||
+          !_scrollController.hasClients) {
+        return;
+      }
       final viewportBox = _viewportBox();
       if (viewportBox == null) return;
       final context = _rowContexts[anchor.offset];
