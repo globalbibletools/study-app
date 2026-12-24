@@ -18,22 +18,33 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fakes.dart';
 
-class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
-  final exactGate = Completer<void>();
+class _GatedResourceService extends FakeResourceService {
+  _GatedResourceService({super.bibles});
+
+  Completer<void>? gate;
 
   @override
-  Future<List<Reference>> searchExactMatchNoPunctuationPage(
-    String word, {
-    required int offset,
-    required int limit,
+  Future<List<Resource>> getResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
   }) async {
-    await exactGate.future;
-    return super.searchExactMatchNoPunctuationPage(
-      word,
-      offset: offset,
-      limit: limit,
+    final pending = gate;
+    if (pending != null) await pending.future;
+    return super.getResourcesByType(
+      resourceType,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
     );
   }
+}
+
+Future<VerseResultsPage> _firstPage(SimilarVersesViewModel viewModel) {
+  return viewModel.loader(
+    cursor: null,
+    limit: defaultVerseResultsPageSize,
+    direction: VerseResultsDirection.forward,
+  );
 }
 
 Resource _bible({
@@ -127,7 +138,7 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    final page = viewModel.initialPage!;
+    final page = await _firstPage(viewModel);
     expect(page.results.map((result) => result.reference), [ruth417]);
     final result = page.results.single;
     expect(result.words.single.id, 'w1');
@@ -166,7 +177,7 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    final page = viewModel.initialPage!;
+    final page = await _firstPage(viewModel);
     expect(page.results.map((result) => result.reference), [ruth417]);
     expect(viewModel.availableBibles, isEmpty);
   });
@@ -183,7 +194,7 @@ void main() {
     await viewModel.search(SearchType.exact);
     expect(viewModel.searchType, SearchType.exact);
     expect(viewModel.searchRevision, 1);
-    var page = viewModel.initialPage!;
+    var page = await _firstPage(viewModel);
     expect(
       page.results.map((result) => result.reference),
       hebrewGreekDatabase.exactReferences,
@@ -192,7 +203,7 @@ void main() {
     await viewModel.search(SearchType.root);
     expect(viewModel.searchType, SearchType.root);
     expect(viewModel.searchRevision, 2);
-    page = viewModel.initialPage!;
+    page = await _firstPage(viewModel);
     expect(
       page.results.map((result) => result.reference),
       hebrewGreekDatabase.references,
@@ -315,7 +326,7 @@ void main() {
     expect(viewModel.availableBibles, [bible]);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
 
-    final result = viewModel.initialPage!.results.single;
+    final result = (await _firstPage(viewModel)).results.single;
     final parallel = result.parallelVerses;
     expect(parallel, hasLength(1));
     expect(parallel.single.bibleId, 'eng_ult');
@@ -393,21 +404,25 @@ void main() {
   });
 
   test('in-flight command after dispose does not notify', () async {
-    final gated = _GatedHebrewGreekDatabase();
-    getIt.unregister<HebrewGreekDatabase>();
-    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+    final bible = _bible(id: 'eng_ult');
+    resourceService = _GatedResourceService(bibles: [bible]);
+    getIt.unregister<ResourceService>();
+    getIt.registerSingleton<ResourceService>(resourceService);
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
       testStrongsCode,
     );
+    final gate = Completer<void>();
+    (resourceService as _GatedResourceService).gate = gate;
+
     var notifications = 0;
     viewModel.addListener(() => notifications++);
 
-    final search = viewModel.search(SearchType.exact);
+    final toggle = viewModel.toggleBible(bible);
     viewModel.dispose();
-    gated.exactGate.complete();
-    await search;
+    gate.complete();
+    await toggle;
     await Future<void>.delayed(Duration.zero);
 
     expect(notifications, 0);

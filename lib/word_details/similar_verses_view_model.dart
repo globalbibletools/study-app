@@ -55,9 +55,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
   VerseResultsLoader? _loader;
   VerseResultsLoader get loader => _loader!;
 
-  VerseResultsPage? _initialPage;
-  VerseResultsPage? get initialPage => _initialPage;
-
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
 
@@ -222,32 +219,18 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _selectedBibles = _settings.occurrenceParallelBibles.toSet();
     await _refreshAvailableBibles();
 
-    final loader = _buildLoader(SearchType.root);
-    final firstPage = await loader(
-      cursor: null,
-      limit: defaultVerseResultsPageSize,
-      direction: VerseResultsDirection.forward,
-    );
-    _loader = loader;
-    _initialPage = firstPage;
+    await _totalCount(SearchType.root);
+    _loader = _buildLoader(SearchType.root);
   }
 
   Future<void> search(SearchType searchType) {
     return _commands.run(() async {
       if (_searchType == searchType) return;
 
-      final loader = _buildLoader(searchType);
-      final firstPage = await loader(
-        cursor: null,
-        limit: defaultVerseResultsPageSize,
-        direction: VerseResultsDirection.forward,
-      );
-
       _searchType = searchType;
       _searchRevision++;
-      _initialPage = firstPage;
       _setState(() {
-        _loader = loader;
+        _loader = _buildLoader(searchType);
       });
     });
   }
@@ -255,7 +238,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
   Future<void> reloadParallelVerses() {
     return _commands.runCoalesced('refresh', () async {
       _setState(() {
-        _initialPage = null;
         _loader = _buildLoader(_searchType);
       });
     });
@@ -294,7 +276,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
       _setState(() {
         _selectedBibles = selected;
-        _initialPage = null;
         _loader = _buildLoader(_searchType);
       });
     });

@@ -134,45 +134,6 @@ void main() {
     expect(item.parallelVerses, isEmpty);
   });
 
-  testWidgets('renders initial page without calling the loader', (
-    tester,
-  ) async {
-    var loaderCalls = 0;
-    Future<VerseResultsPage> loader({
-      required int? cursor,
-      required int limit,
-      required VerseResultsDirection direction,
-    }) async {
-      loaderCalls++;
-      return _page(
-        [_result(_ref(17))],
-        cursor: cursor,
-        limit: limit,
-        direction: direction,
-      );
-    }
-
-    await tester.pumpWidget(
-      _wrap(
-        VerseResultsList(
-          loader: loader,
-          textDirection: TextDirection.rtl,
-          initialPage: VerseResultsPage(
-            results: [_result(_ref(17))],
-            previousCursor: null,
-            nextCursor: null,
-            totalCount: 1,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(loaderCalls, 0);
-    expect(find.text('1 result'), findsOneWidget);
-    expect(find.text('Ruth 4:17'), findsOneWidget);
-  });
-
   testWidgets('shows loading indicator until the first page arrives', (
     tester,
   ) async {
@@ -432,55 +393,6 @@ void main() {
     );
     final topAfter = itemBox(visibleReference).localToGlobal(Offset.zero).dy;
     expect(topAfter, closeTo(listTop, 1.0));
-  });
-
-  testWidgets('resets to the first page when given a new initial page', (
-    tester,
-  ) async {
-    final results = [
-      for (var verse = 1; verse <= 20; verse++) _result(_ref(verse)),
-    ];
-    final requests = <_Request>[];
-    final firstLoader = _loader(results, requests: requests);
-    final secondLoader = _loader(results, requests: requests);
-
-    await tester.pumpWidget(
-      _wrap(
-        VerseResultsList(
-          loader: firstLoader,
-          textDirection: TextDirection.rtl,
-          pageSize: 5,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final position = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position;
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    expect(position.pixels, greaterThan(0));
-
-    await tester.pumpWidget(
-      _wrap(
-        VerseResultsList(
-          loader: secondLoader,
-          textDirection: TextDirection.rtl,
-          pageSize: 5,
-          initialPage: _page(
-            results,
-            cursor: null,
-            limit: 5,
-            direction: VerseResultsDirection.forward,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(position.pixels, 0);
-    expect(find.text('Ruth 4:1'), findsOneWidget);
   });
 
   testWidgets('ignores stale pages when the loader changes mid-flight', (

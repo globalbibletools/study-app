@@ -17,14 +17,12 @@ class VerseResultsList extends StatefulWidget {
     super.key,
     required this.loader,
     required this.textDirection,
-    this.initialPage,
     this.onReferenceTapped,
     this.pageSize = defaultVerseResultsPageSize,
   });
 
   final VerseResultsLoader loader;
   final TextDirection textDirection;
-  final VerseResultsPage? initialPage;
   final void Function(Reference reference)? onReferenceTapped;
   final int pageSize;
 
@@ -125,26 +123,15 @@ class _VerseResultsListState extends State<VerseResultsList> {
   @override
   void initState() {
     super.initState();
-    final initialPage = widget.initialPage;
-    if (initialPage != null) {
-      _applyInitialPage(initialPage);
-      _scheduleEvaluation();
-    } else {
-      _isLoadingInitial = true;
-      unawaited(_loadInitial());
-    }
+    _isLoadingInitial = true;
+    unawaited(_loadInitial());
   }
 
   @override
   void didUpdateWidget(covariant VerseResultsList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.loader != widget.loader) {
-      final initialPage = widget.initialPage;
-      if (initialPage != null) {
-        _resetWithInitialPage(initialPage);
-      } else {
-        unawaited(_reloadCurrentWindow());
-      }
+      unawaited(_reloadCurrentWindow());
     }
   }
 
@@ -155,7 +142,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
     super.dispose();
   }
 
-  void _applyInitialPage(VerseResultsPage page) {
+  void _applyFirstPage(VerseResultsPage page) {
     _totalCount = page.totalCount;
     _pages.clear();
     if (page.results.isNotEmpty) {
@@ -175,18 +162,6 @@ class _VerseResultsListState extends State<VerseResultsList> {
     _syncFromPages();
   }
 
-  void _resetWithInitialPage(VerseResultsPage page) {
-    final generation = ++_generation;
-    _applyInitialPage(page);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _generation) return;
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0);
-      }
-      _scheduleEvaluation();
-    });
-  }
-
   Future<void> _loadInitial() async {
     final generation = ++_generation;
     try {
@@ -197,7 +172,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
       );
       if (!mounted || generation != _generation) return;
       setState(() {
-        _applyInitialPage(page);
+        _applyFirstPage(page);
       });
       _scheduleEvaluation();
     } catch (error, stackTrace) {
