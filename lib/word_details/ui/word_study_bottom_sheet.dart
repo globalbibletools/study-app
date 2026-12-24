@@ -9,6 +9,7 @@ import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/word_details/ui/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -85,31 +86,25 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                 padding: const EdgeInsets.all(Spacing.md),
                 child: ZoomWrapper(
                   initialScale: viewModel.initialFontScale,
+                  minScale: UserSettings.minFontScale,
+                  maxScale: UserSettings.maxFontScale,
                   onScaleChanged: viewModel.saveFontScale,
-                  builder: (context, scale) {
+                  builder: (context, textTheme) {
                     final theme = Theme.of(context);
-                    final textTheme = theme.textTheme;
                     final hebrewGreekTheme =
                         context.scriptureTypography.hebrewGreek;
-                    final bodyStyle = TypeScale.scaled(
-                      textTheme.bodyMedium!,
-                      scale,
-                    );
-                    final grammarStyle = TypeScale.scaled(
-                      textTheme.bodySmall!,
-                      scale,
-                    );
+                    final bodyStyle = textTheme.bodyMedium!;
+                    final grammarStyle = textTheme.bodySmall!;
                     final boldStyle = bodyStyle.copyWith(
                       fontWeight: TypeScale.bold,
                     );
                     final secondaryStyle = bodyStyle.copyWith(
-                      color: textTheme.bodyMedium?.color?.withValues(
+                      color: theme.textTheme.bodyMedium?.color?.withValues(
                         alpha: 0.9,
                       ),
                     );
-                    final lemmaStyle = TypeScale.scaled(
-                      hebrewGreekTheme.titleSmall!,
-                      scale,
+                    final lemmaStyle = hebrewGreekTheme.titleSmall!.copyWith(
+                      fontSize: textTheme.titleSmall!.fontSize,
                     );
                     final hasIntro =
                         viewModel.gloss.isNotEmpty ||
