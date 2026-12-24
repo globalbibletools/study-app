@@ -28,20 +28,15 @@ void main() {
     expect(handle, findsOneWidget);
   });
 
-  testWidgets('child inherits a transparent scaffold and flat app bar', (
-    tester,
-  ) async {
+  testWidgets('child inherits the ambient theme', (tester) async {
     late ThemeData childTheme;
+    const scaffoldColor = Color(0xFF123456);
+    const appBarColor = Color(0xFF654321);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(
-          scaffoldBackgroundColor: const Color(0xFF123456),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF654321),
-            elevation: 4,
-            scrolledUnderElevation: 8,
-            surfaceTintColor: Color(0xFFABCDEF),
-          ),
+          scaffoldBackgroundColor: scaffoldColor,
+          appBarTheme: const AppBarTheme(backgroundColor: appBarColor),
         ),
         home: Scaffold(
           body: ModalBottomSheet(
@@ -57,11 +52,8 @@ void main() {
       ),
     );
 
-    expect(childTheme.scaffoldBackgroundColor, Colors.transparent);
-    expect(childTheme.appBarTheme.backgroundColor, Colors.transparent);
-    expect(childTheme.appBarTheme.elevation, 0);
-    expect(childTheme.appBarTheme.scrolledUnderElevation, 0);
-    expect(childTheme.appBarTheme.surfaceTintColor, Colors.transparent);
+    expect(childTheme.scaffoldBackgroundColor, scaffoldColor);
+    expect(childTheme.appBarTheme.backgroundColor, appBarColor);
   });
 
   testWidgets('show completes with the result when the sheet is popped', (

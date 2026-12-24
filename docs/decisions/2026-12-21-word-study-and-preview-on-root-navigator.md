@@ -3,7 +3,7 @@
 - Date: 2026-12-21
 - Status: In Review
 - Supersedes: None
-- Superseded By: [Word Study Sheet and Nested Navigator](2026-12-23-word-study-sheet-nested-navigator.md) (word-study navigation clauses)
+- Superseded By: [Word Study Bottom Sheet](2026-12-23-word-study-bottom-sheet.md) (word-study navigation clauses)
 
 # Context
 
@@ -20,7 +20,7 @@ root reader.
 # Decisions
 
 > Word-study navigation in decisions 1, 2, and the nested-navigator removal in
-> decision 5 is superseded by [Word Study Sheet and Nested Navigator](2026-12-23-word-study-sheet-nested-navigator.md).
+> decision 5 is superseded by [Word Study Bottom Sheet](2026-12-23-word-study-bottom-sheet.md).
 > Preview on the root navigator and flash behavior remain in force.
 
 1. **Word study dialogs are ordinary modal routes on the root navigator.**

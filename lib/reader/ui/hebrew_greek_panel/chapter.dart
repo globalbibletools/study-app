@@ -18,7 +18,7 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/ui/word_study_sheet.dart';
+import 'package:gbt/word_details/ui/word_study_bottom_sheet.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 
 class VerseNumberTapNotification extends Notification {
@@ -357,7 +357,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   }
 
   Future<void> _showWordDetails(String wordId) async {
-    await WordStudySheet.navigateTo(context, wordId);
+    await WordStudyBottomSheet.navigateTo(context, wordId);
     if (!mounted) return;
     widget.reader.flashWord(wordId);
   }

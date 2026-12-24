@@ -9,6 +9,7 @@ import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/design/components/bottom_sheet_header.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/components/nested_navigator.dart';
 import 'package:gbt/design/theme.dart';
@@ -32,8 +33,7 @@ import 'package:gbt/ui/home/word_details_dialog/similar_verses/parallel_translat
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/ui/word_study_view.dart';
-import 'package:gbt/word_details/ui/word_study_sheet.dart';
+import 'package:gbt/word_details/ui/word_study_bottom_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/bible_navigation_fixture.dart';
@@ -54,7 +54,7 @@ class _SheetHost extends StatelessWidget {
         child: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              await WordStudySheet.navigateTo(context, wordId);
+              await WordStudyBottomSheet.navigateTo(context, wordId);
               if (reader != null) reader!.flashWord(wordId);
             },
             child: const Text('open sheet'),
@@ -172,7 +172,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ModalBottomSheet), findsOneWidget);
-    expect(find.byType(WordStudyView), findsOneWidget);
+    expect(find.byType(WordStudyBottomSheet), findsOneWidget);
+    expect(find.byType(BottomSheetHeader), findsOneWidget);
 
     final title = tester.widget<Text>(
       find.byKey(const ValueKey('wordStudyTitle')),
@@ -184,18 +185,30 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(WordStudyView),
+        of: find.byType(WordStudyBottomSheet),
         matching: find.byType(Scaffold),
       ),
       findsNothing,
     );
-    final sheetTheme = Theme.of(tester.element(find.byType(WordStudyView)));
-    expect(sheetTheme.scaffoldBackgroundColor, Colors.transparent);
-    expect(sheetTheme.appBarTheme.backgroundColor, Colors.transparent);
+    final sheetTheme = Theme.of(
+      tester.element(find.byType(WordStudyBottomSheet)),
+    );
+    expect(
+      sheetTheme.scaffoldBackgroundColor,
+      lightTheme.scaffoldBackgroundColor,
+    );
+    expect(
+      sheetTheme.appBarTheme.backgroundColor,
+      lightTheme.appBarTheme.backgroundColor,
+    );
 
+    expect(find.byIcon(Icons.copy), findsOneWidget);
     expect(find.byIcon(Icons.list), findsOneWidget);
-    expect(find.byIcon(Icons.copy), findsNothing);
     expect(find.byIcon(Icons.check), findsNothing);
+    expect(
+      tester.getCenter(find.byIcon(Icons.copy)).dx,
+      lessThan(tester.getCenter(find.byIcon(Icons.list)).dx),
+    );
     expect(find.byType(SparkleIconWidget), findsOneWidget);
 
     final grammar = _selectableText(tester, 'noun: masculine plural');
@@ -254,7 +267,7 @@ void main() {
     expect(title.textDirection, TextDirection.ltr);
   });
 
-  testWidgets('tapping the title copies the word and shows a success message', (
+  testWidgets('copy icon copies the word and tapping the title does not', (
     tester,
   ) async {
     String? copiedText;
@@ -279,6 +292,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('wordStudyTitle')));
+    await tester.pump();
+    expect(copiedText, isNull);
+    expect(messenger.messages, isEmpty);
+
+    await tester.tap(find.byIcon(Icons.copy));
     await tester.pump();
 
     expect(copiedText, 'דָּוִד');
@@ -315,17 +333,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ModalBottomSheet), findsOneWidget);
-    expect(find.byType(WordStudyView), findsOneWidget);
+    expect(find.byType(WordStudyBottomSheet), findsOneWidget);
     final title = tester.widget<Text>(
       find.byKey(const ValueKey('wordStudyTitle')),
     );
     expect(title.data, isEmpty);
     expect(find.byType(SelectableText), findsNothing);
 
-    await tester.tap(
-      find.byKey(const ValueKey('wordStudyTitle')),
-      warnIfMissed: false,
-    );
+    await tester.tap(find.byIcon(Icons.copy), warnIfMissed: false);
     await tester.pump();
 
     expect(copyRequests, 0);
@@ -342,7 +357,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ModalBottomSheet), findsNothing);
-    expect(find.byType(WordStudyView), findsNothing);
+    expect(find.byType(WordStudyBottomSheet), findsNothing);
     expect(messenger.messages, hasLength(1));
     expect(messenger.messages.single.severity, MessageSeverity.error);
     expect(messenger.messages.single.text, 'Error loading content.');
@@ -350,43 +365,49 @@ void main() {
     await tester.pump(const Duration(seconds: 9));
   });
 
-  testWidgets('similar verses push inside the sheet and back returns', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
-    await tester.tap(find.text('open sheet'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'similar verses opens as a full-screen dialog page route and back returns',
+    (tester) async {
+      await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+      await tester.tap(find.text('open sheet'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.list));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.list));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(SimilarVersesPage), findsOneWidget);
-    expect(find.byType(ModalBottomSheet), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(SimilarVersesPage),
-        matching: find.byType(Scaffold),
-      ),
-      findsNothing,
-    );
-    final similarTheme = Theme.of(
-      tester.element(find.byType(SimilarVersesPage)),
-    );
-    expect(similarTheme.scaffoldBackgroundColor, Colors.transparent);
+      expect(find.byType(SimilarVersesPage), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byType(SimilarVersesPage)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isTrue);
+      expect(find.byType(CloseButton), findsOneWidget);
+      expect(find.byType(NestedNavigator), findsNothing);
+      expect(
+        find.byType(WordStudyBottomSheet, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(SimilarVersesPage),
+          matching: find.byType(Scaffold),
+        ),
+        findsOneWidget,
+      );
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(SimilarVersesPage), findsNothing);
-    expect(find.byType(WordStudyView), findsOneWidget);
-    expect(find.byType(ModalBottomSheet), findsOneWidget);
+      expect(find.byType(SimilarVersesPage), findsNothing);
+      expect(find.byType(WordStudyBottomSheet), findsOneWidget);
+      expect(find.byType(ModalBottomSheet), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    expect(find.byType(WordStudyView), findsNothing);
-    expect(find.byType(ModalBottomSheet), findsNothing);
-  });
+      expect(find.byType(WordStudyBottomSheet), findsNothing);
+      expect(find.byType(ModalBottomSheet), findsNothing);
+    },
+  );
 
   testWidgets('parallel translations open on the root navigator above sheet', (
     tester,
@@ -417,35 +438,34 @@ void main() {
     );
   });
 
-  testWidgets(
-    'preview from nested similar verses opens on the root navigator',
-    (tester) async {
-      await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
-      await tester.tap(find.text('open sheet'));
-      await tester.pumpAndSettle();
+  testWidgets('preview from similar verses opens on the root navigator', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.list));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ruth 4:17'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.list));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ruth 4:17'));
+    await tester.pumpAndSettle();
 
-      expect(find.byType(ReaderView), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(ModalBottomSheet),
-          matching: find.byType(ReaderView),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.ancestor(
-          of: find.byType(ReaderView),
-          matching: find.byType(NestedNavigator),
-        ),
-        findsNothing,
-      );
-    },
-  );
+    expect(find.byType(ReaderView), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ModalBottomSheet),
+        matching: find.byType(ReaderView),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(
+        of: find.byType(ReaderView),
+        matching: find.byType(NestedNavigator),
+      ),
+      findsNothing,
+    );
+  });
 
   testWidgets('barrier dismissal closes sheet and flashes the word on close', (
     tester,
@@ -460,12 +480,12 @@ void main() {
     );
     await tester.tap(find.text('open sheet'));
     await tester.pumpAndSettle();
-    expect(find.byType(WordStudyView), findsOneWidget);
+    expect(find.byType(WordStudyBottomSheet), findsOneWidget);
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
-    expect(find.byType(WordStudyView), findsNothing);
+    expect(find.byType(WordStudyBottomSheet), findsNothing);
     expect(find.byType(ModalBottomSheet), findsNothing);
     expect(reader.flashedWordId.value, 'w-ruth');
 
@@ -495,7 +515,7 @@ void main() {
     await tester.drag(handle, const Offset(0, 500));
     await tester.pumpAndSettle();
 
-    expect(find.byType(WordStudyView), findsNothing);
+    expect(find.byType(WordStudyBottomSheet), findsNothing);
     expect(find.byType(ModalBottomSheet), findsNothing);
     expect(reader.flashedWordId.value, 'w-ruth');
   });

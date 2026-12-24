@@ -34,16 +34,6 @@ class ModalBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final sheetTheme = theme.copyWith(
-      scaffoldBackgroundColor: Colors.transparent,
-      appBarTheme: theme.appBarTheme.copyWith(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-      ),
-    );
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * heightFactor,
       child: ClipRRect(
@@ -51,7 +41,7 @@ class ModalBottomSheet extends StatelessWidget {
           top: Radius.circular(RadiusScale.lg),
         ),
         child: Material(
-          color: theme.colorScheme.surface,
+          color: Theme.of(context).colorScheme.surface,
           child: SafeArea(
             top: false,
             child: Column(
@@ -61,9 +51,7 @@ class ModalBottomSheet extends StatelessWidget {
                   child: _handle(context),
                 ),
                 const SizedBox(height: 16),
-                Expanded(
-                  child: Theme(data: sheetTheme, child: child),
-                ),
+                Expanded(child: child),
               ],
             ),
           ),

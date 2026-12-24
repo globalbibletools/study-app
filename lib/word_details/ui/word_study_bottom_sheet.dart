@@ -1,9 +1,12 @@
 import 'package:flutter/services.dart';
+import 'package:gbt/design/components/bottom_sheet_header.dart';
+import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
@@ -11,16 +14,48 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
-class WordStudyView extends StatefulWidget {
-  const WordStudyView({super.key, required this.viewModel});
+class WordStudyBottomSheet extends StatefulWidget {
+  const WordStudyBottomSheet({super.key, required this.viewModel});
 
   final WordStudyViewModel viewModel;
 
+  static Future<void> navigateTo(BuildContext context, String wordId) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messengerViewModel = getIt<MessengerViewModel>();
+    WordStudyViewModel viewModel;
+    try {
+      viewModel = await WordStudyViewModel.create(wordId);
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load word details for $wordId',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      messengerViewModel.showError(l10n.errorLoadingContent);
+      return;
+    }
+
+    if (!context.mounted) {
+      viewModel.dispose();
+      return;
+    }
+
+    try {
+      await ModalBottomSheet.show<void>(
+        context,
+        builder: (sheetContext) => WordStudyBottomSheet(viewModel: viewModel),
+      );
+    } catch (_) {
+      viewModel.dispose();
+      rethrow;
+    }
+  }
+
   @override
-  State<WordStudyView> createState() => _WordStudyViewState();
+  State<WordStudyBottomSheet> createState() => _WordStudyBottomSheetState();
 }
 
-class _WordStudyViewState extends State<WordStudyView> {
+class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
   late final WordStudyViewModel viewModel;
   final _messenger = getIt<MessengerViewModel>();
 
@@ -43,7 +78,7 @@ class _WordStudyViewState extends State<WordStudyView> {
       builder: (context, child) {
         return Column(
           children: [
-            _buildAppBar(context),
+            _buildHeader(context),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -64,40 +99,22 @@ class _WordStudyViewState extends State<WordStudyView> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar(BuildContext context) {
-    return AppBar(
-      primary: false,
-      centerTitle: true,
-      leading: Button.icon(
-        icon: Icons.arrow_back,
-        text: MaterialLocalizations.of(context).backButtonTooltip,
-        onPressed: () => Navigator.of(context).maybePop(),
-      ),
-      title: GestureDetector(
-        onTap: viewModel.word.isEmpty ? null : _copyWord,
-        child: Text(
-          viewModel.word,
-          key: const ValueKey('wordStudyTitle'),
-          textDirection: viewModel.isRtl
-              ? TextDirection.rtl
-              : TextDirection.ltr,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: context.scriptureTypography.hebrewGreek.titleLarge,
-        ),
+  Widget _buildHeader(BuildContext context) {
+    return BottomSheetHeader(
+      title: Text(
+        viewModel.word,
+        key: const ValueKey('wordStudyTitle'),
+        textDirection: viewModel.isRtl ? TextDirection.rtl : TextDirection.ltr,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.scriptureTypography.hebrewGreek.titleLarge,
       ),
       actions: [
         Button.icon(
-          icon: Icons.list,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => SimilarVersesPage(
-                word: viewModel.word,
-                strongsCode: viewModel.strongsCode,
-              ),
-            ),
-          ),
+          icon: Icons.copy,
+          onPressed: viewModel.word.isEmpty ? null : _copyWord,
         ),
+        Button.icon(icon: Icons.list, onPressed: _openSimilarVerses),
       ],
     );
   }
@@ -107,6 +124,18 @@ class _WordStudyViewState extends State<WordStudyView> {
     await Clipboard.setData(ClipboardData(text: viewModel.word));
     if (!mounted) return;
     _messenger.showSuccess(AppLocalizations.of(context)!.wordCopied);
+  }
+
+  void _openSimilarVerses() {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => SimilarVersesPage(
+          word: viewModel.word,
+          strongsCode: viewModel.strongsCode,
+        ),
+      ),
+    );
   }
 
   Widget _buildGrammar() {

@@ -31,7 +31,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
-import 'package:gbt/word_details/ui/word_study_view.dart';
+import 'package:gbt/word_details/ui/word_study_bottom_sheet.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -307,7 +307,7 @@ void main() {
 
     await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
     await tester.pumpAndSettle();
-    expect(find.byType(WordStudyView), findsOneWidget);
+    expect(find.byType(WordStudyBottomSheet), findsOneWidget);
     expect(find.byType(ModalBottomSheet), findsOneWidget);
     expect(find.text('דָּוִד'), findsOneWidget);
 
@@ -324,10 +324,13 @@ void main() {
 
     await tester.longPressAt(_findWordCenter(tester, 'w-john'));
     await tester.pumpAndSettle();
-    expect(find.byType(WordStudyView, skipOffstage: false), findsNWidgets(2));
+    expect(
+      find.byType(WordStudyBottomSheet, skipOffstage: false),
+      findsNWidgets(2),
+    );
     expect(
       find.descendant(
-        of: find.byType(WordStudyView).last,
+        of: find.byType(WordStudyBottomSheet).last,
         matching: find.text('λόγος'),
       ),
       findsOneWidget,
@@ -343,15 +346,15 @@ void main() {
     expect(find.byType(ReaderView), findsNothing);
     expect(find.byType(SimilarVersesPage), findsOneWidget);
 
-    await tester.tap(find.byType(BackButton));
+    await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
     expect(find.byType(SimilarVersesPage), findsNothing);
-    expect(find.byType(WordStudyView), findsOneWidget);
+    expect(find.byType(WordStudyBottomSheet), findsOneWidget);
     expect(find.text('דָּוִד'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(WordStudyView), findsNothing);
+    expect(find.byType(WordStudyBottomSheet), findsNothing);
     expect(find.byType(ModalBottomSheet), findsNothing);
     expect(rootReader.flashedWordId.value, 'w-ruth');
     expect(rootReader.currentReference, originalReference);
@@ -374,12 +377,12 @@ void main() {
 
       await tester.longPressAt(_findWordCenter(tester, 'w-ruth'));
       await tester.pumpAndSettle();
-      expect(find.byType(WordStudyView), findsOneWidget);
+      expect(find.byType(WordStudyBottomSheet), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
-      expect(find.byType(WordStudyView), findsNothing);
+      expect(find.byType(WordStudyBottomSheet), findsNothing);
       expect(rootReader.flashedWordId.value, 'w-ruth');
       expect(rootReader.currentReference, originalReference);
       expect(find.byType(HebrewGreekChapter), findsOneWidget);
