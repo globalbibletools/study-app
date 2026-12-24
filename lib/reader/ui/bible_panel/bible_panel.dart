@@ -37,11 +37,15 @@ class BiblePanelState extends State<BiblePanel> {
           valueListenable: widget.settings.bibleFontScale,
           builder: (context, currentScale, child) {
             return ZoomWrapper(
-              initialScale: currentScale,
+              initialScale: UserSettings.normalizeFontScale(currentScale),
+              minScale: UserSettings.minFontScale,
+              maxScale: UserSettings.maxFontScale,
               onScaleChanged: (newScale) =>
                   widget.settings.saveFontScale(newScale),
               builder: (context, scale) {
-                final fontSize = widget.settings.baseFontSize * scale;
+                final fontSize =
+                    widget.settings.baseFontSize *
+                    UserSettings.normalizeFontScale(scale);
                 return Container(
                   color: Theme.of(context).scaffoldBackgroundColor,
                   child: InfiniteScrollView(

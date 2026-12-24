@@ -9,6 +9,7 @@ import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -85,6 +86,8 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                 padding: const EdgeInsets.all(Spacing.md),
                 child: ZoomWrapper(
                   initialScale: viewModel.initialFontScale,
+                  minScale: UserSettings.minFontScale,
+                  maxScale: UserSettings.maxFontScale,
                   onScaleChanged: viewModel.saveFontScale,
                   builder: (context, scale) {
                     final theme = Theme.of(context);

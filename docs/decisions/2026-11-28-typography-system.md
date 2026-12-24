@@ -66,7 +66,12 @@ migration evidence and sequence are in the
 3. **User scaling preserves the role and overrides only size.** Call
    `TypeScale.scaled` with a per-surface scale, or `TypeScale.atSize` with a
    computed absolute size. `baseFontSize × scale` stays in `UserSettings` and
-   the surface managers; it is not baked into `ThemeData`.
+   the surface managers; it is not baked into `ThemeData`. Font-size settings
+   store scale multipliers in the range 0.5x–2.0x on a 0.25 step (six slider
+   divisions), not resolved point sizes. `UserSettings` clamps and snaps every
+   scale to the nearest quarter within those bounds on read and write, and
+   falls back to 1.0 for missing, wrong-type, or non-finite values, so sliders,
+   pinch commits, and settings saves share the same effective value.
 
    - Hebrew/Greek reading: `headlineSmall` (20), `hebrewFontScale` /
      `greekFontScale`
@@ -83,7 +88,14 @@ migration evidence and sequence are in the
    - Search and occurrence results: `headlineSmall` (20), fixed
 
    Only lexicon content responds to the Lexicon text-size setting. The pinch
-   gesture is scoped to the lexicon section.
+   gesture is scoped to the lexicon section and uses the shared 0.5–2.0 scale
+   bounds; it stays visually continuous during the gesture and commits the
+   snapped effective scale when it ends.
+
+   Settings-page previews show full words scaled from the surface's fixed
+   base: Hebrew/Greek/Bible use `headlineSmall` (20), and Lexicon uses
+   `bodyMedium` (14). Hebrew previews `דָּבָר`, Greek previews `λόγος`, and
+   Bible/Lexicon preview the localized `textSizePreviewWord`.
 
 4. **Generic typography lives in `lib/design/`; domain policy does not.**
    `TypeScale`, `scaled`, and `atSize` know nothing about scripture. Scripture
@@ -115,6 +127,8 @@ migration evidence and sequence are in the
   reading word popup keep their literal `'sbl'`.
 - Use `TypeScale.scaled`/`atSize` for user-controlled text, including
   `TextPainter`/`TextSpan` paths.
+- `ReaderSettingsViewModel` subscribes to `UserSettings.changes` so settings
+  saved on the settings page update the reader without a restart.
 - The bundled Noto families are variable TTFs registered without weight
   entries, so `fontWeight` drives the `wght` axis. Noto Naskh Arabic stands in
   for the scripture Arabic fallback because no Noto Serif Arabic exists

@@ -592,4 +592,23 @@ void main() {
     expect(find.byType(ModalBottomSheet), findsNothing);
     expect(reader.flashedWordId.value, 'w-ruth');
   });
+
+  testWidgets('off-grid lexicon scale is clamped and snapped in the sheet', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.6});
+    settings = UserSettings();
+    await settings.init();
+    getIt.unregister<UserSettings>();
+    getIt.registerSingleton<UserSettings>(settings);
+
+    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
+
+    final glosses = _selectableText(tester, 'King');
+    final grammar = _selectableText(tester, 'noun: masculine plural');
+    expect(glosses.style?.fontSize, 21);
+    expect(grammar.style?.fontSize, 18);
+  });
 }

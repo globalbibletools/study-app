@@ -86,13 +86,18 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
               valueListenable: widget.settings.greekFontScale,
               builder: (context, greekScale, child) {
                 return ZoomWrapper(
-                  initialScale: ReaderSettingsViewModel.isHebrew(_activeBookId)
-                      ? hebrewScale
-                      : greekScale,
-                  getInitialScale: () =>
-                      ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
-                      ? hebrewScale
-                      : greekScale,
+                  initialScale: UserSettings.normalizeFontScale(
+                    ReaderSettingsViewModel.isHebrew(_activeBookId)
+                        ? hebrewScale
+                        : greekScale,
+                  ),
+                  getInitialScale: () => UserSettings.normalizeFontScale(
+                    ReaderSettingsViewModel.isHebrew(_lockedZoomBookId)
+                        ? hebrewScale
+                        : greekScale,
+                  ),
+                  minScale: UserSettings.minFontScale,
+                  maxScale: UserSettings.maxFontScale,
                   onZoomStart: (focalPoint) {
                     final touchedBookId = _scrollKey.currentState
                         ?.getBookIdAtViewportOffset(focalPoint.dy);
@@ -115,9 +120,9 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                       chapterBuilder: (context, bookId, chapter) {
                         final chapterIsHebrew =
                             ReaderSettingsViewModel.isHebrew(bookId);
-                        final chapterScale = chapterIsHebrew
-                            ? hebrewScale
-                            : greekScale;
+                        final chapterScale = UserSettings.normalizeFontScale(
+                          chapterIsHebrew ? hebrewScale : greekScale,
+                        );
                         final fontSize =
                             widget.settings.baseFontSize * chapterScale;
 

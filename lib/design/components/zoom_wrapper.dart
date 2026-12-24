@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:gbt/services/settings/user_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ZoomWrapper extends StatefulWidget {
@@ -9,6 +10,8 @@ class ZoomWrapper extends StatefulWidget {
     this.onZoomStart,
     required this.onScaleChanged,
     required this.builder,
+    this.minScale = UserSettings.minFontScale,
+    this.maxScale = UserSettings.maxFontScale,
   });
 
   final double initialScale;
@@ -16,6 +19,8 @@ class ZoomWrapper extends StatefulWidget {
   final void Function(Offset focalPoint)? onZoomStart;
   final ValueChanged<double> onScaleChanged;
   final Widget Function(BuildContext context, double scale) builder;
+  final double minScale;
+  final double maxScale;
 
   @override
   State<ZoomWrapper> createState() => _ZoomWrapperState();
@@ -35,6 +40,15 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
   double get _currentInitialScale =>
       widget.getInitialScale?.call() ?? widget.initialScale;
 
+  double _snapScale(double scale) {
+    if (!scale.isFinite) return 1.0.clamp(widget.minScale, widget.maxScale);
+    final clamped = scale.clamp(widget.minScale, widget.maxScale);
+    final steps = ((clamped - widget.minScale) / UserSettings.fontScaleStep)
+        .round();
+    final snapped = widget.minScale + steps * UserSettings.fontScaleStep;
+    return snapped.clamp(widget.minScale, widget.maxScale);
+  }
+
   Map<Type, GestureRecognizerFactory<GestureRecognizer>> get _zoomGesture {
     return {
       CustomScaleGestureRecognizer:
@@ -44,24 +58,21 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
               instance
                 ..onStart = (details) {
                   widget.onZoomStart?.call(details.localFocalPoint);
-                  _gestureStartAbsoluteScale = _currentInitialScale;
+                  _gestureStartAbsoluteScale = _snapScale(_currentInitialScale);
                   _updateTransformAlignment(details.localFocalPoint);
                 }
                 ..onUpdate = (details) {
                   setState(() {
                     _visualScale = details.scale.clamp(
-                      0.5 / _gestureStartAbsoluteScale,
-                      5.0 / _gestureStartAbsoluteScale,
+                      widget.minScale / _gestureStartAbsoluteScale,
+                      widget.maxScale / _gestureStartAbsoluteScale,
                     );
                   });
                 }
                 ..onEnd = (details) {
-                  final newAbsoluteScale =
-                      (_gestureStartAbsoluteScale * _visualScale).clamp(
-                        0.5,
-                        5.0,
-                      );
-                  // Only persist if the scale actually changed
+                  final newAbsoluteScale = _snapScale(
+                    _gestureStartAbsoluteScale * _visualScale,
+                  );
                   if ((_visualScale - 1.0).abs() > 0.01) {
                     widget.onScaleChanged(newAbsoluteScale);
                   }

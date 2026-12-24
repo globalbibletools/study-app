@@ -22,6 +22,7 @@
     "greekTextSize": "Grec",
     "secondPanelTextSize": "Texte biblique en français",
     "lexiconTextSize": "Lexique",
+    "textSizePreviewWord": "Mot",
     "verseLayout": "Mise en page des versets",
     "paragraph": "Paragraphe",
     "versePerLine": "Un verset par ligne",
