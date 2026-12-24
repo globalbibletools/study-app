@@ -23,10 +23,13 @@ the sheet own a navigation stack it did not need.
    content error without opening the sheet.
 2. **The sheet and word-study view are one widget.** `WordStudyBottomSheet`
    owns the loaded `WordStudyViewModel`, a `BottomSheetHeader` with title and
-   trailing copy/similar-verses actions, and the lexicon body. It uses no
-   `Scaffold`, `AppBar`, or nested navigator. The header centers the word title
-   with one trailing action and left-aligns it with two or more actions,
-   matching app bar behavior.
+   trailing copy/similar-verses actions, and the lexicon body. `show` takes
+   whether similar verses is available, supplied from the reader's kind:
+   root readers enable it, while `ReaderView.preview` disables it so a preview
+   word study omits the similar-verses action and previews cannot recurse.
+   The sheet uses no `Scaffold`, `AppBar`, or nested navigator. The header
+   centers the word title with one trailing action and left-aligns it with two
+   or more actions, matching app bar behavior.
 3. **Similar verses is a full-screen dialog page route.** The similar verses
    action calls `SimilarVersesPage.navigateTo`, which loads
    `SimilarVersesViewModel` before opening the page and pushes it with
@@ -53,7 +56,8 @@ the sheet own a navigation stack it did not need.
 # Implementation Notes
 
 - `lib/reader/ui/hebrew_greek_panel/chapter.dart` awaits
-  `WordStudyBottomSheet.show` before flashing the word.
+  `WordStudyBottomSheet.show`, passing whether similar verses is available from
+  `ReaderViewModel.kind`, before flashing the word.
 - `WordStudyViewModel.create` loads details, gloss, grammar, and lexicon
   meanings before the sheet opens; missing words render empty defaults and omit
   grammar, while missing meanings render the existing empty lexicon.
@@ -70,6 +74,9 @@ the sheet own a navigation stack it did not need.
 
 # Alternatives
 
+- **Infer preview context from navigator depth.** Avoids threading the reader
+  kind, but couples behavior to an incidental stack shape and breaks when routes
+  change.
 - **Nested navigator inside the sheet.** Keeps similar verses visually inside
   the sheet, but mixes page app bars and bottom-sheet chrome, requires
   sheet-scoped theme overrides, and adds a second navigation stack for a

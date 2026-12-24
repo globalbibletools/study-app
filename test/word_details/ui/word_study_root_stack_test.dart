@@ -236,6 +236,15 @@ Offset _findWordCenter(WidgetTester tester, String wordId) {
   throw TestFailure('Could not find a hit test point for word $wordId');
 }
 
+Future<ReaderViewModel> _rootReader(Reference reference) async {
+  final settings = getIt<UserSettings>();
+  await settings.setCurrentReference(reference);
+  return ReaderViewModel.root(
+    settings: settings,
+    session: getIt<ReadingSessionViewModel>(),
+  );
+}
+
 Future<void> _pumpChapter(
   WidgetTester tester, {
   required ReaderViewModel reader,
@@ -297,9 +306,7 @@ void main() {
   testWidgets('word study sheets and previews stack on the root navigator '
       'and flash on their own reader', (tester) async {
     const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
-    final rootReader = ReaderViewModel.ephemeral(
-      initialReference: originalReference,
-    );
+    final rootReader = await _rootReader(originalReference);
     addTearDown(rootReader.dispose);
     final originalPosition = rootReader.position;
 
@@ -316,6 +323,9 @@ void main() {
           ?.toPlainText(),
       'Word Study: דָּוִד',
     );
+
+    expect(find.byIcon(Icons.copy), findsOneWidget);
+    expect(find.byIcon(Icons.list), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.list));
     await tester.pumpAndSettle();
@@ -341,6 +351,15 @@ void main() {
       ),
     );
     expect(previewTitle.textSpan?.toPlainText(), 'Word Study: λόγος');
+    final previewSheet = find.byType(WordStudyBottomSheet).last;
+    expect(
+      find.descendant(of: previewSheet, matching: find.byIcon(Icons.copy)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: previewSheet, matching: find.byIcon(Icons.list)),
+      findsNothing,
+    );
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -380,9 +399,7 @@ void main() {
     'barrier dismiss closes only the word study sheet and flashes the word',
     (tester) async {
       const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
-      final rootReader = ReaderViewModel.ephemeral(
-        initialReference: originalReference,
-      );
+      final rootReader = await _rootReader(originalReference);
       addTearDown(rootReader.dispose);
 
       await _pumpChapter(tester, reader: rootReader);
@@ -408,9 +425,7 @@ void main() {
     tester,
   ) async {
     const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
-    final rootReader = ReaderViewModel.ephemeral(
-      initialReference: originalReference,
-    );
+    final rootReader = await _rootReader(originalReference);
     addTearDown(rootReader.dispose);
 
     await _pumpChapter(tester, reader: rootReader);

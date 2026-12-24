@@ -338,7 +338,11 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   }
 
   Future<void> _showWordDetails(String wordId) async {
-    await WordStudyBottomSheet.show(context, wordId);
+    await WordStudyBottomSheet.show(
+      context,
+      wordId,
+      showSimilarVerses: widget.reader.kind == ReaderKind.root,
+    );
     if (!mounted) return;
     widget.reader.flashWord(wordId);
   }

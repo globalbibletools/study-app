@@ -17,11 +17,20 @@ import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 class WordStudyBottomSheet extends StatefulWidget {
-  const WordStudyBottomSheet({super.key, required this.viewModel});
+  const WordStudyBottomSheet({
+    super.key,
+    required this.viewModel,
+    required this.showSimilarVerses,
+  });
 
   final WordStudyViewModel viewModel;
+  final bool showSimilarVerses;
 
-  static Future<void> show(BuildContext context, String wordId) async {
+  static Future<void> show(
+    BuildContext context,
+    String wordId, {
+    required bool showSimilarVerses,
+  }) async {
     final l10n = AppLocalizations.of(context)!;
     final messengerViewModel = getIt<MessengerViewModel>();
     WordStudyViewModel viewModel;
@@ -45,7 +54,10 @@ class WordStudyBottomSheet extends StatefulWidget {
     try {
       await ModalBottomSheet.show<void>(
         context,
-        builder: (sheetContext) => WordStudyBottomSheet(viewModel: viewModel),
+        builder: (sheetContext) => WordStudyBottomSheet(
+          viewModel: viewModel,
+          showSimilarVerses: showSimilarVerses,
+        ),
       );
     } catch (_) {
       viewModel.dispose();
@@ -170,7 +182,8 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
           icon: Icons.copy,
           onPressed: viewModel.word.isEmpty ? null : _copyWord,
         ),
-        Button.icon(icon: Icons.list, onPressed: _openSimilarVerses),
+        if (widget.showSimilarVerses)
+          Button.icon(icon: Icons.list, onPressed: _openSimilarVerses),
       ],
     );
   }
