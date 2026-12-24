@@ -15,7 +15,7 @@ import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/word_details/ui/components/verse_results_list.dart';
+import 'package:gbt/word_study/ui/components/verse_results_list.dart';
 
 enum SearchType { root, exact }
 

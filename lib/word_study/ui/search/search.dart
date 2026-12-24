@@ -1,64 +1,13 @@
 import 'package:database_builder/database_builder.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/common/book_name.dart';
-import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/ui/search/keyboard.dart';
+import 'package:gbt/word_study/ui/components/verse_results_list.dart';
+import 'package:gbt/word_study/ui/search/keyboard.dart';
 
 import 'search_manager.dart';
-
-class _SearchVerseItem extends StatelessWidget {
-  const _SearchVerseItem({
-    super.key,
-    required this.verseContentFuture,
-    required this.formattedReference,
-    required this.textDirection,
-  });
-
-  final Future<TextSpan> verseContentFuture;
-  final String formattedReference;
-  final TextDirection textDirection;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
-    final title = Text(
-      formattedReference,
-      style: textTheme.titleSmall!.copyWith(
-        color: textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
-      ),
-    );
-
-    return FutureBuilder<TextSpan>(
-      future: verseContentFuture,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          final l10n = AppLocalizations.of(context)!;
-          return ListTile(
-            title: title,
-            subtitle: Text(l10n.errorLoadingVerse(snapshot.error.toString())),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.done) {
-          return ListTile(
-            title: title,
-            subtitle: Text.rich(
-              snapshot.data!,
-              textDirection: textDirection,
-              style: context.scriptureTypography.hebrewGreek.headlineSmall!
-                  .copyWith(fontSize: 20.0),
-            ),
-          );
-        }
-        return const SizedBox(height: 75);
-      },
-    );
-  }
-}
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -216,64 +165,10 @@ class _SearchPageState extends State<SearchPage> {
                       return const SizedBox();
                     }
 
-                    // if (results.length == 0) {
-                    //   return Padding(
-                    //     padding: const EdgeInsets.all(16.0),
-                    //     child: Text(
-                    //       AppLocalizations.of(context)!.resultsCount(0),
-                    //       style: TextStyle(
-                    //         color: Theme.of(context).disabledColor,
-                    //       ),
-                    //     ),
-                    //   );
-                    // }
-
-                    return Directionality(
+                    return VerseResultsList(
+                      key: ObjectKey(results),
+                      loader: results.loader,
                       textDirection: _textDirection,
-                      child: ListView.builder(
-                        itemCount: results.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Center(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 16.0),
-                                child: Text(
-                                  AppLocalizations.of(
-                                    context,
-                                  )!.resultsCount(results.length),
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium!
-                                        .color
-                                        ?.withValues(alpha: 0.7),
-                                    fontSize: 20,
-                                  ),
-                                  // TODO: We will need to handle the app language directionality
-                                  // when we support RTL languages like Arabic. This ensures the
-                                  // number is on the correct side: 57 results vs results 57.
-                                  textDirection: TextDirection.ltr,
-                                ),
-                              ),
-                            );
-                          }
-                          final reference = results.references[index - 1];
-                          final formattedReference = _formatReference(
-                            reference,
-                          );
-                          return _SearchVerseItem(
-                            key: ValueKey(reference),
-                            verseContentFuture: manager.getVerseContent(
-                              results.searchWords,
-                              reference,
-                              Theme.of(context).colorScheme.primary,
-                              20.0,
-                            ),
-                            formattedReference: formattedReference,
-                            textDirection: _textDirection,
-                          );
-                        },
-                      ),
                     );
                   },
                 ),
@@ -309,10 +204,5 @@ class _SearchPageState extends State<SearchPage> {
         ),
       ),
     );
-  }
-
-  String _formatReference(Reference reference) {
-    final bookName = bookNameForId(context, reference.bookId);
-    return '$bookName ${reference.chapter}:${reference.verse}';
   }
 }
