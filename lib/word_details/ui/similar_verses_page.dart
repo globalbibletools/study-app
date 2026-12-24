@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/elements/Button.dart';
@@ -10,10 +9,10 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 import 'package:gbt/word_details/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,19 +68,16 @@ class SimilarVersesPage extends StatefulWidget {
 
 class _SimilarVersesPageState extends State<SimilarVersesPage> {
   late final SimilarVersesViewModel viewModel;
-  late final ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
     viewModel = widget.viewModel;
-    _scrollController = ScrollController();
   }
 
   @override
   void dispose() {
     WordPopup.dismissActive();
-    _scrollController.dispose();
     viewModel.dispose();
     super.dispose();
   }
@@ -109,12 +105,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
       listenable: viewModel,
       builder: (context, child) {
         final l10n = AppLocalizations.of(context)!;
-        final theme = Theme.of(context);
-        final textDirection = viewModel.isRtl
-            ? TextDirection.rtl
-            : TextDirection.ltr;
         final root = viewModel.root;
-        final verseList = viewModel.similarVerses;
 
         return Scaffold(
           appBar: AppBar(
@@ -133,11 +124,13 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
               ),
             ],
           ),
-          body: Directionality(
-            textDirection: textDirection,
-            child: Column(
-              children: [
-                Padding(
+          body: Column(
+            children: [
+              Directionality(
+                textDirection: viewModel.isRtl
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
                   child: SegmentedButton<SearchType>(
                     showSelectedIcon: false,
@@ -157,57 +150,18 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                     },
                   ),
                 ),
-                Expanded(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      if (notification is ScrollStartNotification ||
-                          notification is ScrollUpdateNotification) {
-                        WordPopup.dismissActive();
-                      }
-                      return false;
-                    },
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      itemCount: verseList.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Center(
-                            child: Text(
-                              l10n.resultsCount(verseList.length),
-                              style: theme.textTheme.headlineSmall,
-                              // TODO: Support app language text direction after adding Arabic
-                              textDirection: TextDirection.ltr,
-                            ),
-                          );
-                        }
-                        final referenceIndex = index - 1;
-                        final reference = verseList[referenceIndex];
-                        final formattedReference = _formatReference(reference);
-                        return VerseListItem(
-                          key: ValueKey(reference),
-                          wordsFuture: viewModel.getVerseWords(reference),
-                          highlightPredicate: viewModel.isWordHighlighted,
-                          formattedReference: formattedReference,
-                          textDirection: textDirection,
-                          onReferenceTapped: () => _openPreview(reference),
-                          parallelVerses: viewModel.getParallelVersesFor(
-                            reference,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+              ),
+              Expanded(
+                child: VerseResultsList(
+                  viewModel: viewModel.results,
+                  onReferenceTapped: _openPreview,
+                  parallelVersesFor: viewModel.getParallelVersesFor,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
     );
-  }
-
-  String _formatReference(Reference reference) {
-    final bookName = bookNameForId(context, reference.bookId);
-    return '$bookName ${reference.chapter}:${reference.verse}';
   }
 }

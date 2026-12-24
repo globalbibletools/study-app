@@ -117,7 +117,9 @@ void main() {
     expect(appBar.centerTitle, isFalse);
   });
 
-  testWidgets('renders one ListenableBuilder around the page', (tester) async {
+  testWidgets('renders one ListenableBuilder for the page and one for list', (
+    tester,
+  ) async {
     final viewModel = await createViewModel();
     addTearDown(viewModel.dispose);
 
@@ -129,7 +131,7 @@ void main() {
         of: find.byType(SimilarVersesPage),
         matching: find.byType(ListenableBuilder),
       ),
-      findsOneWidget,
+      findsNWidgets(2),
     );
   });
 

@@ -14,6 +14,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
+import 'package:gbt/word_details/verse_results_view_model.dart';
 
 enum SearchType { root, exact }
 
@@ -54,8 +55,13 @@ class SimilarVersesViewModel extends ChangeNotifier {
   String? _root;
   String? get root => _root;
 
-  List<Reference> _similarVerses = const [];
-  List<Reference> get similarVerses => UnmodifiableListView(_similarVerses);
+  VerseResultsViewModel? _results;
+  VerseResultsViewModel get results => _results!;
+
+  List<Reference> get similarVerses =>
+      UnmodifiableListView(_results?.references ?? const <Reference>[]);
+
+  Future<List<Reference>> _referencesFuture = Future.value(const []);
 
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
@@ -74,39 +80,57 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   bool get isRtl => _strongsCode.startsWith('H');
 
+  Future<List<Reference>> _fetchReferences(SearchType searchType) {
+    return searchType == SearchType.root
+        ? _db.allVersesForStrongsCode(_strongsCode)
+        : _db.searchExactMatchNoPunctuation(_word);
+  }
+
+  VerseResultsLoader _loaderFor(Future<List<Reference>> referencesFuture) {
+    return fullListVerseResultsLoader(() => referencesFuture);
+  }
+
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
-    _similarVerses = await _db.allVersesForStrongsCode(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.toSet();
     await _refreshAvailableBibles();
-    _applyParallelCaches(
-      await _computeParallelCaches(_similarVerses, _selectedBibles),
+
+    final referencesFuture = _fetchReferences(SearchType.root);
+    final references = await referencesFuture;
+    _referencesFuture = referencesFuture;
+    final caches = await _computeParallelCaches(references, _selectedBibles);
+
+    final results = VerseResultsViewModel(
+      loader: _loaderFor(referencesFuture),
+      wordsForReference: getVerseWords,
+      highlightPredicate: (word) => isWordHighlighted(word),
+      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
     );
+    _results = results;
+    await results.loadFirstPage();
+    _applyParallelCaches(caches);
   }
 
   Future<void> search(SearchType searchType) {
     return _commands.run(() async {
       if (_searchType == searchType) return;
 
-      final references = searchType == SearchType.root
-          ? await _db.allVersesForStrongsCode(_strongsCode)
-          : await _db.searchExactMatchNoPunctuation(_word);
+      final referencesFuture = _fetchReferences(searchType);
+      final references = await referencesFuture;
       final caches = await _computeParallelCaches(references, _selectedBibles);
 
-      _setState(() {
-        _searchType = searchType;
-        _similarVerses = references;
-        _applyParallelCaches(caches);
-      });
+      _searchType = searchType;
+      _referencesFuture = referencesFuture;
+      _applyParallelCaches(caches);
+      await _results!.reloadWith(_loaderFor(referencesFuture));
+      _setState(() {});
     });
   }
 
   Future<void> reloadParallelVerses() {
     return _commands.runCoalesced('refresh', () async {
-      final caches = await _computeParallelCaches(
-        _similarVerses,
-        _selectedBibles,
-      );
+      final references = await _referencesFuture;
+      final caches = await _computeParallelCaches(references, _selectedBibles);
       _setState(() {
         _applyParallelCaches(caches);
       });
@@ -142,7 +166,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
       }
 
       await _settings.setOccurrenceParallelBibles(selected.toList());
-      final caches = await _computeParallelCaches(_similarVerses, selected);
+      final references = await _referencesFuture;
+      final caches = await _computeParallelCaches(references, selected);
       await _refreshAvailableBibles();
 
       _setState(() {
@@ -296,6 +321,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _disposed = true;
     _disposal ??= () async {
       await _commands.close();
+      _results?.dispose();
       for (final db in _translationDbs.values) {
         await db.close();
       }
