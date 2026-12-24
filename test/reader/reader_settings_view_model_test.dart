@@ -178,6 +178,16 @@ void main() {
     expect(stale.lexiconFontScale.value, 1.3);
   });
 
+  test('toggles the parallel Bible panel state', () {
+    expect(viewModel.parallelBibleEnabled.value, isFalse);
+
+    viewModel.setParallelBibleEnabled(true);
+    expect(viewModel.parallelBibleEnabled.value, isTrue);
+
+    viewModel.toggleParallelBible();
+    expect(viewModel.parallelBibleEnabled.value, isFalse);
+  });
+
   test('updates every moved setting through the shared view model', () async {
     await viewModel.setHebrewFontScale(1.2);
     await viewModel.setGreekFontScale(1.3);

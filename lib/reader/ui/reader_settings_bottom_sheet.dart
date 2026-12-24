@@ -6,6 +6,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/section_bible.dart';
 import 'package:gbt/reader/ui/section_font_size.dart';
 import 'package:gbt/reader/ui/section_gloss_language.dart';
+import 'package:gbt/reader/ui/section_parallel_bible.dart';
 import 'package:gbt/reader/ui/section_verse_layout.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +52,10 @@ class ReaderSettingsBottomSheet extends StatelessWidget {
                     currentBibleName: settings.currentBibleName ?? l10n.notSet,
                     bibleResources: settings.bibleResources,
                     onSelected: settings.selectBible,
+                  ),
+                  ParallelBibleSection(
+                    enabled: settings.parallelBibleEnabled.value,
+                    onChanged: settings.setParallelBibleEnabled,
                   ),
                   VerseLayoutSection(
                     verseLayout: settings.verseLayout.value,

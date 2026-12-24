@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
@@ -803,6 +804,39 @@ void main() {
 
     expect(settings.currentReference, _verse);
     expect(settings.saveCalls, 1);
+  });
+
+  test('follows the shared parallel Bible setting and reanchors', () {
+    final shared = ReaderSettingsViewModel(settings: settings);
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: _verse,
+      readerSettings: shared,
+    );
+    addTearDown(reader.dispose);
+    reader.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
+    reader.setActiveSource('panel');
+    reader.reportPosition(
+      'panel',
+      _positionFor(const Reference(bookId: 1, chapter: 2, verse: 4)),
+      display: const Reference(bookId: 1, chapter: 2, verse: 4),
+    );
+
+    shared.setParallelBibleEnabled(true);
+
+    expect(reader.isSinglePanel, isFalse);
+    expect(
+      reader.anchor.value,
+      const Reference(bookId: 1, chapter: 2, verse: 1),
+    );
+
+    reader.togglePanelState();
+    expect(shared.parallelBibleEnabled.value, isFalse);
+    expect(reader.isSinglePanel, isTrue);
+
+    shared.setParallelBibleEnabled(true);
+    reader.closeBiblePanel();
+    expect(shared.parallelBibleEnabled.value, isFalse);
+    expect(reader.isSinglePanel, isTrue);
   });
 
   test('panel toggles reanchor and flip the panel state', () {

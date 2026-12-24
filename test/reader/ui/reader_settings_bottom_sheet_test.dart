@@ -9,6 +9,7 @@ import 'package:gbt/reader/ui/reader_settings_bottom_sheet.dart';
 import 'package:gbt/reader/ui/section_bible.dart';
 import 'package:gbt/reader/ui/section_font_size.dart';
 import 'package:gbt/reader/ui/section_gloss_language.dart';
+import 'package:gbt/reader/ui/section_parallel_bible.dart';
 import 'package:gbt/reader/ui/section_verse_layout.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -76,6 +77,7 @@ void main() {
 
   late UserSettings settings;
   late _FakeResourceService resourceService;
+  late ReaderSettingsViewModel settingsViewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -96,7 +98,8 @@ void main() {
     );
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<ReaderSettingsViewModel>(ReaderSettingsViewModel());
+    settingsViewModel = ReaderSettingsViewModel();
+    getIt.registerSingleton<ReaderSettingsViewModel>(settingsViewModel);
   });
 
   tearDown(() async {
@@ -129,14 +132,30 @@ void main() {
 
     expect(find.byType(GlossLanguageSection), findsOneWidget);
     expect(find.byType(BibleSection), findsOneWidget);
+    expect(find.byType(ParallelBibleSection), findsOneWidget);
     expect(find.byType(VerseLayoutSection), findsOneWidget);
     expect(find.byType(FontSizeSection), findsOneWidget);
     expect(find.text('Gloss Language'), findsOneWidget);
     expect(find.text('Bible Translation'), findsOneWidget);
+    expect(find.text('Parallel Bible'), findsOneWidget);
     expect(find.text('Verse Layout'), findsOneWidget);
     expect(find.text('Text size'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     expect(find.text('Not set'), findsNothing);
+  });
+
+  testWidgets('toggles the parallel Bible switch in the sheet', (tester) async {
+    await _pumpAndOpen(tester);
+
+    final switchFinder = find.byType(Switch);
+    expect(switchFinder, findsOneWidget);
+    expect(tester.widget<Switch>(switchFinder).value, isFalse);
+
+    await tester.tap(switchFinder);
+    await tester.pumpAndSettle();
+
+    expect(settingsViewModel.parallelBibleEnabled.value, isTrue);
+    expect(tester.widget<Switch>(switchFinder).value, isTrue);
   });
 
   testWidgets('changes Bible translation and reflects it in the sheet', (
