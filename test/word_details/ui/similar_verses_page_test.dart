@@ -270,6 +270,44 @@ void main() {
     expect(find.byType(VerseListItem), findsNWidgets(2));
   });
 
+  testWidgets('switching search type resets scroll to the beginning', (
+    tester,
+  ) async {
+    final references = [
+      for (var verse = 1; verse <= 30; verse++)
+        Reference(bookId: 8, chapter: 4, verse: verse),
+    ];
+    hebrewGreekDatabase
+      ..references = references
+      ..exactReferences = references;
+    final viewModel = await createViewModel();
+    addTearDown(viewModel.dispose);
+
+    await tester.pumpWidget(wrap(SimilarVersesPage(viewModel: viewModel)));
+    await tester.pumpAndSettle();
+
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(0));
+
+    await tester.tap(find.text('Exact'));
+    await tester.pumpAndSettle();
+    expect(viewModel.searchType, SearchType.exact);
+    expect(scrollable.position.pixels, 0);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(0));
+
+    await tester.tap(find.text('Root'));
+    await tester.pumpAndSettle();
+    expect(viewModel.searchType, SearchType.root);
+    expect(scrollable.position.pixels, 0);
+  });
+
   testWidgets('failed navigation shows error without opening page', (
     tester,
   ) async {
