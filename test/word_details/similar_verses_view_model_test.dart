@@ -11,7 +11,7 @@ import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/word_details/similar_verses_view_model.dart';
-import 'package:gbt/word_details/verse_results_loader.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -189,11 +189,8 @@ void main() {
     );
     addTearDown(viewModel.dispose);
 
-    expect(viewModel.searchRevision, 0);
-
     await viewModel.search(SearchType.exact);
     expect(viewModel.searchType, SearchType.exact);
-    expect(viewModel.searchRevision, 1);
     var page = await _firstPage(viewModel);
     expect(
       page.results.map((result) => result.reference),
@@ -202,7 +199,6 @@ void main() {
 
     await viewModel.search(SearchType.root);
     expect(viewModel.searchType, SearchType.root);
-    expect(viewModel.searchRevision, 2);
     page = await _firstPage(viewModel);
     expect(
       page.results.map((result) => result.reference),

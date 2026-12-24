@@ -9,8 +9,49 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
-import 'package:gbt/word_details/verse_results_loader.dart';
 import 'package:material_ui/material_ui.dart';
+
+const int defaultVerseResultsPageSize = 25;
+
+enum VerseResultsDirection { forward, backward }
+
+class VerseResult {
+  const VerseResult({
+    required this.reference,
+    required this.words,
+    required this.highlightedWordIds,
+    this.parallelVerses = const [],
+  });
+
+  final Reference reference;
+  final List<HebrewGreekWord> words;
+  final Set<String> highlightedWordIds;
+  final List<ParallelVerseData> parallelVerses;
+
+  bool isWordHighlighted(HebrewGreekWord word) =>
+      highlightedWordIds.contains(word.id);
+}
+
+class VerseResultsPage {
+  const VerseResultsPage({
+    required this.results,
+    required this.previousCursor,
+    required this.nextCursor,
+    required this.totalCount,
+  });
+
+  final List<VerseResult> results;
+  final int? previousCursor;
+  final int? nextCursor;
+  final int totalCount;
+}
+
+typedef VerseResultsLoader =
+    Future<VerseResultsPage> Function({
+      required int? cursor,
+      required int limit,
+      required VerseResultsDirection direction,
+    });
 
 class VerseResultsList extends StatefulWidget {
   const VerseResultsList({

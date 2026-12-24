@@ -15,7 +15,6 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/word_details/ui/components/verse_results_list.dart';
-import 'package:gbt/word_details/verse_results_loader.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeGlossService implements GlossService {

@@ -15,7 +15,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
-import 'package:gbt/word_details/verse_results_loader.dart';
+import 'package:gbt/word_details/ui/components/verse_results_list.dart';
 
 enum SearchType { root, exact }
 
@@ -57,9 +57,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   SearchType _searchType = SearchType.root;
   SearchType get searchType => _searchType;
-
-  int _searchRevision = 0;
-  int get searchRevision => _searchRevision;
 
   List<Resource> _availableBibles = const [];
   List<Resource> get availableBibles => UnmodifiableListView(_availableBibles);
@@ -228,7 +225,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
       if (_searchType == searchType) return;
 
       _searchType = searchType;
-      _searchRevision++;
       _setState(() {
         _loader = _buildLoader(searchType);
       });
@@ -272,6 +268,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
       }
 
       await _settings.setOccurrenceParallelBibles(selected.toList());
+      await _pageCommands.run(() => _closeUnselectedTranslations(selected));
       await _refreshAvailableBibles();
 
       _setState(() {
@@ -314,7 +311,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
     final result = {
       for (final reference in references) reference: <ParallelVerseData>[],
     };
-    await _closeUnselectedTranslations(selectedBibles);
     if (references.isEmpty || selectedBibles.isEmpty) return result;
 
     for (final bibleId in selectedBibles) {

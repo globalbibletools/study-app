@@ -126,34 +126,29 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
           ),
           body: Column(
             children: [
-              Directionality(
-                textDirection: viewModel.isRtl
-                    ? TextDirection.rtl
-                    : TextDirection.ltr,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
-                  child: SegmentedButton<SearchType>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment<SearchType>(
-                        value: SearchType.root,
-                        label: Text(l10n.root),
-                      ),
-                      ButtonSegment<SearchType>(
-                        value: SearchType.exact,
-                        label: Text(l10n.exact),
-                      ),
-                    ],
-                    selected: {viewModel.searchType},
-                    onSelectionChanged: (selection) {
-                      unawaited(viewModel.search(selection.first));
-                    },
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+                child: SegmentedButton<SearchType>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment<SearchType>(
+                      value: SearchType.root,
+                      label: Text(l10n.root),
+                    ),
+                    ButtonSegment<SearchType>(
+                      value: SearchType.exact,
+                      label: Text(l10n.exact),
+                    ),
+                  ],
+                  selected: {viewModel.searchType},
+                  onSelectionChanged: (selection) {
+                    unawaited(viewModel.search(selection.first));
+                  },
                 ),
               ),
               Expanded(
                 child: VerseResultsList(
-                  key: ValueKey(viewModel.searchRevision),
+                  key: ValueKey(viewModel.searchType),
                   loader: viewModel.loader,
                   textDirection: viewModel.isRtl
                       ? TextDirection.rtl
