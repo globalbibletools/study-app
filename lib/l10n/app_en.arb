@@ -104,6 +104,27 @@
   "@downloadResourcesMessage": {
     "description": "Content for the dialog asking to download Bible and Gloss data"
   },
+  "downloadResourcePrompt": "Download {name} ({size})?",
+  "@downloadResourcePrompt": {
+    "description": "Asks the user to download a resource, showing its name and size",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadResourcePromptNoSize": "Download {name}?",
+  "@downloadResourcePromptNoSize": {
+    "description": "Asks the user to download a resource whose size is unknown",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "download": "Download",
   "@download": {
     "description": "Label for the download button"

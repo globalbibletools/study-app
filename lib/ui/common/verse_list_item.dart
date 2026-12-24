@@ -5,10 +5,8 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
-import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 
 class ParallelVerseData {
@@ -77,17 +75,7 @@ class _VerseListItemState extends State<VerseListItem> {
     HebrewGreekWord word,
     Offset globalPosition,
   ) async {
-    final gloss = await _glossService.glossForId(
-      wordId: word.id,
-      onDatabaseMissing: (langCode) async {
-        if (!mounted) return;
-        await ResourceUIHelper().ensureResource(
-          context,
-          ResourceType.gloss,
-          langCode,
-        );
-      },
-    );
+    final gloss = await _glossService.glossForId(wordId: word.id);
     if (!mounted || gloss == null || gloss.gloss.isEmpty) return;
 
     WordPopup.show(

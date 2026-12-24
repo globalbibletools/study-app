@@ -172,7 +172,9 @@ class ReaderViewModel extends ChangeNotifier {
     final key = (bookId, chapter);
     final existing = _chapterViewModels[key];
     if (existing != null) return existing;
-    final viewModel = ReaderChapterViewModel();
+    final viewModel = ReaderChapterViewModel(
+      onTranslationUnavailable: closeBiblePanel,
+    );
     _chapterViewModels[key] = viewModel;
     return viewModel;
   }

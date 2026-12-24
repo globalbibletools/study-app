@@ -46,7 +46,7 @@ class _FakeBibleService implements BibleService {
     int bookId,
     int chapter, {
     required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
+    bool acquire = true,
   }) async {
     chapterLoads++;
     return lines;

@@ -261,6 +261,18 @@ class ResourceDatabase {
     );
   }
 
+  Future<Resource?> getResource(ResourceType resourceType, String id) async {
+    final db = await _database;
+    final rows = await db.query(
+      'resource',
+      where: 'resource_type = ? AND id = ?',
+      whereArgs: [resourceType.name, id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _rowToResource(rows.first);
+  }
+
   Future<ResourceLanguage?> getLanguageForResource(
     ResourceType resourceType,
     String id,

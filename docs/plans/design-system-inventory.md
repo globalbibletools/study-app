@@ -188,7 +188,7 @@ Defined:
   state).
 - Reading-plan cluster: `ReadingPlanPanel`, `ReadingPlanDetailPanel`,
   `EditReadingPlanPanel`, `EditBookListPanel`, `DayActivityLogPanel`.
-- `ResourceDownloadPromptDialog` (`ui/common/resource_ui_helper.dart`).
+- `ResourceDownloadPromptDialog` (`ui/common/resource_acquisition_ui.dart`).
 
 Extractable / unifying:
 

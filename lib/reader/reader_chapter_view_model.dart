@@ -4,12 +4,18 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/resources/resource_acquisition.dart';
 import 'package:gbt/services/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 
 class ReaderChapterViewModel {
+  ReaderChapterViewModel({VoidCallback? onTranslationUnavailable})
+    : _onTranslationUnavailable = onTranslationUnavailable;
+
+  final VoidCallback? _onTranslationUnavailable;
+
   late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   late final _glossService = getIt<GlossService>();
   late final _bibleService = getIt<BibleService>();
@@ -63,7 +69,6 @@ class ReaderChapterViewModel {
     int bookId,
     int chapter, {
     required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
   }) async {
     if (_disposed) return;
     _translationRequested = true;
@@ -74,30 +79,26 @@ class ReaderChapterViewModel {
 
     _translationBibleId = bibleId;
     final token = ++_translationLoadToken;
-    var databaseMissing = false;
-    final lines = await _bibleService.getChapter(
-      bookId,
-      chapter,
-      bibleId: bibleId,
-      onDatabaseMissing: (missingBibleId) {
-        databaseMissing = true;
-        onDatabaseMissing?.call(missingBibleId);
-      },
-    );
-    if (_disposed || token != _translationLoadToken) return;
-    _translationNotifier.value = lines;
-    _textDirection = _bibleService.currentTextDirection;
-    _translationLoaded = !databaseMissing;
+    try {
+      final lines = await _bibleService.getChapter(
+        bookId,
+        chapter,
+        bibleId: bibleId,
+      );
+      if (_disposed || token != _translationLoadToken) return;
+      _translationNotifier.value = lines;
+      _textDirection = _bibleService.currentTextDirection;
+      _translationLoaded = true;
+    } on ResourceAcquisitionException {
+      if (_disposed || token != _translationLoadToken) return;
+      _translationNotifier.value = const [];
+      _translationLoaded = false;
+      _onTranslationUnavailable?.call();
+    }
   }
 
-  Future<WordPopup?> getPopupTextForId(
-    String wordId,
-    void Function(String)? onGlossDownloadNeeded,
-  ) async {
-    final gloss = await _glossService.glossForId(
-      wordId: wordId,
-      onDatabaseMissing: onGlossDownloadNeeded,
-    );
+  Future<WordPopup?> getPopupTextForId(String wordId) async {
+    final gloss = await _glossService.glossForId(wordId: wordId);
     if (gloss == null || gloss.gloss.isEmpty) return null;
     return WordPopup(
       text: gloss.gloss,

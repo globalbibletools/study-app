@@ -24,17 +24,25 @@ class GlossService {
 
   Future<GlossResult?> glossForId({
     required String wordId,
-    void Function(String)? onDatabaseMissing,
+    bool acquire = true,
   }) async {
     final langCode = _settings.glossLang;
 
-    // Ensure the active database matches the current language.
     if (_currentLangCode != langCode) {
       try {
         await _openForLang(langCode);
       } on ResourceMissingException {
-        onDatabaseMissing?.call(langCode);
-        return null;
+        if (!acquire) return null;
+        try {
+          await _resourceService.acquireResource(ResourceType.gloss, langCode);
+        } on ResourceAcquisitionException {
+          return null;
+        }
+        try {
+          await _openForLang(langCode);
+        } on ResourceMissingException {
+          return null;
+        }
       }
     }
 
