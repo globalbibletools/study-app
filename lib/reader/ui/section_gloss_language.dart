@@ -30,6 +30,7 @@ class _GlossLanguageSectionState extends State<GlossLanguageSection> {
       final resources = await _resourceService.getResourcesByType(
         ResourceType.gloss,
       );
+      if (!mounted) return;
       setState(() {
         glossResources = resources
             .map(
@@ -61,7 +62,7 @@ class _GlossLanguageSectionState extends State<GlossLanguageSection> {
 
   Future<void> setGlossLang(String code) async {
     await _settings.setGlossLang(code);
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _chooseGlossLanguage() async {

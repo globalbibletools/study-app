@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/design/spacing.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -160,7 +161,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
         ListTile(
           title: Text(l10n.hebrewTextSize),
           trailing: Text(formatFontScale(_hebrewScale)),
-          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+          contentPadding: const EdgeInsets.only(
+            left: Spacing.xl,
+            right: Spacing.md,
+          ),
           onTap: () {
             _editFontScale(
               currentValue: _hebrewScale,
@@ -172,7 +176,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
         ListTile(
           title: Text(l10n.greekTextSize),
           trailing: Text(formatFontScale(_greekScale)),
-          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+          contentPadding: const EdgeInsets.only(
+            left: Spacing.xl,
+            right: Spacing.md,
+          ),
           onTap: () {
             _editFontScale(
               currentValue: _greekScale,
@@ -184,7 +191,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
         ListTile(
           title: Text(l10n.secondPanelTextSize),
           trailing: Text(formatFontScale(_bibleScale)),
-          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+          contentPadding: const EdgeInsets.only(
+            left: Spacing.xl,
+            right: Spacing.md,
+          ),
           onTap: () {
             _editFontScale(
               currentValue: _bibleScale,
@@ -196,7 +206,10 @@ class _FontSizeSectionState extends State<FontSizeSection> {
         ListTile(
           title: Text(l10n.lexiconTextSize),
           trailing: Text(formatFontScale(_lexiconScale)),
-          contentPadding: const EdgeInsets.only(left: 32, right: 16),
+          contentPadding: const EdgeInsets.only(
+            left: Spacing.xl,
+            right: Spacing.md,
+          ),
           onTap: () {
             _editFontScale(
               currentValue: _lexiconScale,

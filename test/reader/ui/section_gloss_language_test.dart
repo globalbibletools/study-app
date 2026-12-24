@@ -7,7 +7,7 @@ import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/ui/settings/section_gloss_language.dart';
+import 'package:gbt/reader/ui/section_gloss_language.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _RecordingSettings extends UserSettings {
