@@ -8,15 +8,19 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
 import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
+import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
@@ -30,6 +34,20 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBibleService extends Fake implements BibleService {
+  @override
+  ResourceLanguageTextDirection get currentTextDirection =>
+      ResourceLanguageTextDirection.ltr;
+
+  @override
+  Future<List<UsfmLine>> getChapter(
+    int bookId,
+    int chapter, {
+    required String bibleId,
+    bool acquire = true,
+  }) async => const [];
 }
 
 class _TrackingReader extends ReaderViewModel {
@@ -70,6 +88,7 @@ void main() {
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());
+    getIt.registerSingleton<BibleService>(_FakeBibleService());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
 
     settings = ReaderSettingsViewModel();
@@ -81,6 +100,37 @@ void main() {
   tearDown(() async {
     reader.dispose();
     await getIt.reset();
+  });
+
+  testWidgets('shared setting shows and hides the parallel Bible panel', (
+    tester,
+  ) async {
+    final shared = ReaderSettingsViewModel();
+    addTearDown(shared.dispose);
+    final sharedReader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+      readerSettings: shared,
+    );
+    addTearDown(sharedReader.dispose);
+
+    await tester.pumpWidget(
+      _wrap(ReaderBody(reader: sharedReader, settings: shared)),
+    );
+    await tester.pump();
+
+    expect(find.byType(BiblePanel), findsNothing);
+
+    shared.setParallelBibleEnabled(true);
+    await tester.pump();
+
+    expect(find.byType(BiblePanel), findsOneWidget);
+    expect(sharedReader.isSinglePanel, isFalse);
+
+    shared.setParallelBibleEnabled(false);
+    await tester.pump();
+
+    expect(find.byType(BiblePanel), findsNothing);
+    expect(sharedReader.isSinglePanel, isTrue);
   });
 
   testWidgets('bare mount without a session renders no session UI', (

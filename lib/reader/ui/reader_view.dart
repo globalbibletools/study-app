@@ -57,6 +57,7 @@ class _ReaderViewState extends State<ReaderView> {
     if (_isPreview) {
       final reader = ReaderViewModel.ephemeral(
         initialReference: widget.initialReference!,
+        readerSettings: _settings,
       );
       reader.flashVerse(widget.initialReference!);
       _reader = reader;
@@ -64,6 +65,7 @@ class _ReaderViewState extends State<ReaderView> {
       _reader = ReaderViewModel.root(
         settings: _userSettings,
         session: _readingSession,
+        readerSettings: _settings,
       );
     }
   }

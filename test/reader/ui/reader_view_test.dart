@@ -8,6 +8,7 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
+import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_settings_bottom_sheet.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
@@ -24,6 +25,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:scripture/scripture.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,6 +114,14 @@ class _FakeBibleService extends Fake implements BibleService {
 
   @override
   Future<bool> bibleExists(String bibleId) async => true;
+
+  @override
+  Future<List<UsfmLine>> getChapter(
+    int bookId,
+    int chapter, {
+    required String bibleId,
+    bool acquire = true,
+  }) async => const [];
 }
 
 Widget _wrap(Widget child) {
@@ -185,7 +195,7 @@ void main() {
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.byIcon(Icons.book_rounded), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.byIcon(Icons.splitscreen), findsOneWidget);
+    expect(find.byIcon(Icons.splitscreen), findsNothing);
     expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byTooltip('Reader Settings'), findsOneWidget);
     expect(find.byType(GlobalRectReporter), findsNothing);
@@ -302,12 +312,64 @@ void main() {
       expect(find.byIcon(Icons.menu), findsOneWidget);
       expect(find.byIcon(Icons.book_rounded), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-      expect(find.byIcon(Icons.splitscreen), findsOneWidget);
+      expect(find.byIcon(Icons.splitscreen), findsNothing);
       expect(find.byIcon(Icons.tune), findsOneWidget);
       expect(find.byTooltip('Reader Settings'), findsOneWidget);
       expect(find.byType(GlobalRectReporter), findsOneWidget);
     },
   );
+
+  testWidgets('parallel Bible switch shows and hides the panel in the reader', (
+    tester,
+  ) async {
+    final readerSettings = getIt<ReaderSettingsViewModel>();
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+      readerSettings: readerSettings,
+    );
+    addTearDown(reader.dispose);
+
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          appBar: ReaderAppBar.ephemeral(
+            reader: reader,
+            reference: const Reference(bookId: 1, chapter: 1, verse: 1),
+          ),
+          body: ReaderBody(reader: reader, settings: readerSettings),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(BiblePanel), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    expect(find.text('Parallel Bible'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    expect(readerSettings.parallelBibleEnabled, isTrue);
+    expect(reader.isSinglePanel, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BiblePanel), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(readerSettings.parallelBibleEnabled, isFalse);
+    expect(reader.isSinglePanel, isTrue);
+    expect(find.byType(BiblePanel), findsNothing);
+  });
 
   testWidgets('root app bar settings button opens the reader settings sheet', (
     tester,

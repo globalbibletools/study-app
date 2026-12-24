@@ -49,6 +49,9 @@ class ReaderSettingsViewModel extends ChangeNotifier {
 
   String get glossLang => _settings.glossLang;
 
+  bool _parallelBibleEnabled = false;
+  bool get parallelBibleEnabled => _parallelBibleEnabled;
+
   double get baseFontSize => _settings.baseFontSize;
 
   List<Resource> _bibleResources = const [];
@@ -165,6 +168,16 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     return _commands.run(
       () => _saveSetting(() => _settings.setVerseLayout(value)),
     );
+  }
+
+  void setParallelBibleEnabled(bool value) {
+    if (_disposed || _parallelBibleEnabled == value) return;
+    _parallelBibleEnabled = value;
+    notifyListeners();
+  }
+
+  void toggleParallelBible() {
+    setParallelBibleEnabled(!_parallelBibleEnabled);
   }
 
   Future<bool> selectBible(String id) => _commands.run(() => _selectBible(id));

@@ -182,6 +182,37 @@ void main() {
     expect(stale.lexiconFontScale, 1.3);
   });
 
+  test('toggles the parallel Bible panel state', () {
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    expect(viewModel.parallelBibleEnabled, isFalse);
+
+    viewModel.setParallelBibleEnabled(true);
+    expect(viewModel.parallelBibleEnabled, isTrue);
+    expect(notifications, 1);
+
+    viewModel.setParallelBibleEnabled(true);
+    expect(notifications, 1);
+
+    viewModel.toggleParallelBible();
+    expect(viewModel.parallelBibleEnabled, isFalse);
+    expect(notifications, 2);
+  });
+
+  test(
+    'keeps the parallel Bible panel state across settings refreshes',
+    () async {
+      viewModel.setParallelBibleEnabled(true);
+
+      await viewModel.setHebrewFontScale(1.2);
+      await settings.setGreekFontScale(1.3);
+      await pumpEventQueue();
+
+      expect(viewModel.parallelBibleEnabled, isTrue);
+    },
+  );
+
   test('notifies once per real settings change', () async {
     var notifications = 0;
     viewModel.addListener(() => notifications++);
