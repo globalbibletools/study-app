@@ -94,6 +94,7 @@ void main() {
   late DateTime now;
   late ResourceAcquisitionOutcome uiOutcome;
   Completer<ResourceAcquisitionOutcome>? uiGate;
+  Completer<void>? uiCalled;
   late int uiCalls;
   late ResourceAcquisitionRequest? lastRequest;
   bool downloadInUi = true;
@@ -106,6 +107,7 @@ void main() {
     ResourceAcquisitionRequest request,
   ) async {
     uiCalls++;
+    if (uiCalled != null && !uiCalled!.isCompleted) uiCalled!.complete();
     lastRequest = request;
     final outcome = uiGate != null ? await uiGate!.future : uiOutcome;
     uiGate = null;
@@ -136,6 +138,7 @@ void main() {
     now = DateTime(2026, 12, 23, 12);
     uiOutcome = ResourceAcquisitionOutcome.acquired;
     uiGate = null;
+    uiCalled = null;
     uiCalls = 0;
     lastRequest = null;
     downloadInUi = true;
@@ -263,10 +266,11 @@ void main() {
 
   test('concurrent acquisitions share one in-flight future', () async {
     uiGate = Completer<ResourceAcquisitionOutcome>();
+    uiCalled = Completer<void>();
 
     final first = service.acquireResource(ResourceType.gloss, 'spa');
     final second = service.acquireResource(ResourceType.gloss, 'spa');
-    await pumpEventQueue();
+    await uiCalled!.future;
 
     expect(uiCalls, 1);
     expect(downloadService.downloadCalls, 0);
