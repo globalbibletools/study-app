@@ -30,46 +30,42 @@ class BiblePanel extends StatefulWidget {
 class BiblePanelState extends State<BiblePanel> {
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<VerseLayout>(
-      valueListenable: widget.settings.verseLayout,
-      builder: (context, verseLayout, child) {
-        return ValueListenableBuilder<double>(
-          valueListenable: widget.settings.bibleFontScale,
-          builder: (context, currentScale, child) {
-            return ZoomWrapper(
-              initialScale: currentScale,
-              minScale: UserSettings.minFontScale,
-              maxScale: UserSettings.maxFontScale,
-              onScaleChanged: (newScale) =>
-                  widget.settings.saveFontScale(newScale),
-              builder: (context, textTheme) {
-                final fontSize =
-                    textTheme.headlineSmall?.fontSize ??
-                    widget.settings.baseFontSize;
-                return Container(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  child: InfiniteScrollView(
-                    bookId: widget.bookId,
-                    chapter: widget.chapter,
+    return ListenableBuilder(
+      listenable: widget.settings,
+      builder: (context, _) {
+        final verseLayout = widget.settings.verseLayout;
+        final currentScale = widget.settings.bibleFontScale;
+        return ZoomWrapper(
+          initialScale: currentScale,
+          minScale: UserSettings.minFontScale,
+          maxScale: UserSettings.maxFontScale,
+          onScaleChanged: (newScale) => widget.settings.saveFontScale(newScale),
+          builder: (context, textTheme) {
+            final fontSize =
+                textTheme.headlineSmall?.fontSize ??
+                widget.settings.baseFontSize;
+            return Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: InfiniteScrollView(
+                bookId: widget.bookId,
+                chapter: widget.chapter,
+                reader: widget.reader,
+                scrollingEnabled: widget.scrollingEnabled,
+                chapterBuilder: (context, bId, ch) {
+                  return BibleChapter(
+                    key: ValueKey('bible-$bId-$ch'),
+                    bookId: bId,
+                    chapter: ch,
+                    fontSize: fontSize,
+                    verseLayout: verseLayout,
                     reader: widget.reader,
-                    scrollingEnabled: widget.scrollingEnabled,
-                    chapterBuilder: (context, bId, ch) {
-                      return BibleChapter(
-                        key: ValueKey('bible-$bId-$ch'),
-                        bookId: bId,
-                        chapter: ch,
-                        fontSize: fontSize,
-                        verseLayout: verseLayout,
-                        reader: widget.reader,
-                        readerChapterViewModel: widget.reader.chapterViewModel(
-                          bId,
-                          ch,
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
+                    readerChapterViewModel: widget.reader.chapterViewModel(
+                      bId,
+                      ch,
+                    ),
+                  );
+                },
+              ),
             );
           },
         );

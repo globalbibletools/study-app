@@ -1,29 +1,21 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/services/service_locator.dart';
+import 'package:material_ui/material_ui.dart';
 
-class VerseLayoutSection extends StatefulWidget {
-  const VerseLayoutSection({super.key});
+class VerseLayoutSection extends StatelessWidget {
+  const VerseLayoutSection({
+    super.key,
+    required this.verseLayout,
+    required this.onChanged,
+  });
 
-  @override
-  State<VerseLayoutSection> createState() => _VerseLayoutSectionState();
-}
+  final VerseLayout verseLayout;
+  final ValueChanged<VerseLayout> onChanged;
 
-class _VerseLayoutSectionState extends State<VerseLayoutSection> {
-  final _settings = getIt<UserSettings>();
-
-  VerseLayout get verseLayout => _settings.verseLayout;
-
-  Future<void> setVerseLayout(VerseLayout value) async {
-    await _settings.setVerseLayout(value);
-    setState(() {});
-  }
-
-  Future<void> _chooseVerseLayout() async {
+  Future<void> _chooseVerseLayout(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
 
-    await showDialog(
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         content: SegmentedButton<VerseLayout>(
@@ -40,7 +32,7 @@ class _VerseLayoutSectionState extends State<VerseLayoutSection> {
           ],
           selected: {verseLayout},
           onSelectionChanged: (Set<VerseLayout> selection) {
-            setVerseLayout(selection.first);
+            onChanged(selection.first);
             Navigator.of(context).pop();
           },
         ),
@@ -60,7 +52,7 @@ class _VerseLayoutSectionState extends State<VerseLayoutSection> {
             : l10n.paragraph,
       ),
       onTap: () {
-        _chooseVerseLayout();
+        _chooseVerseLayout(context);
       },
     );
   }

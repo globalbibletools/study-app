@@ -1,72 +1,236 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:gbt/asyncutils/serial_queue.dart';
+import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
-class ReaderSettingsViewModel {
+typedef _SettingsSnapshot = ({
+  double hebrewFontScale,
+  double greekFontScale,
+  double bibleFontScale,
+  double wordDetailsFontScale,
+  VerseLayout verseLayout,
+  String currentBible,
+  String glossLang,
+});
+
+class ReaderSettingsViewModel extends ChangeNotifier {
   final _settings = getIt<UserSettings>();
-
-  late final _hebrewFontScaleNotifier = ValueNotifier<double>(
-    _settings.hebrewFontScale,
-  );
-  ValueListenable<double> get hebrewFontScale => _hebrewFontScaleNotifier;
-
-  late final _greekFontScaleNotifier = ValueNotifier<double>(
-    _settings.greekFontScale,
-  );
-  ValueListenable<double> get greekFontScale => _greekFontScaleNotifier;
-
-  late final _bibleFontScaleNotifier = ValueNotifier<double>(
-    _settings.bibleFontScale,
-  );
-  ValueListenable<double> get bibleFontScale => _bibleFontScaleNotifier;
-
-  late final _verseLayoutNotifier = ValueNotifier<VerseLayout>(
-    _settings.verseLayout,
-  );
-  ValueListenable<VerseLayout> get verseLayout => _verseLayoutNotifier;
-
-  double get baseFontSize => _settings.baseFontSize;
-
-  late final StreamSubscription<SettingsChange> _changesSubscription;
+  late final _resources = getIt<ResourceService>();
+  final _commands = SerialQueue();
 
   ReaderSettingsViewModel() {
+    _snapshot = _readSnapshot();
     _changesSubscription = _settings.changes.listen((_) {
       refreshFromSettings();
     });
   }
 
+  late final StreamSubscription<SettingsChange> _changesSubscription;
+  late _SettingsSnapshot _snapshot;
+
+  double get hebrewFontScale => _settings.hebrewFontScale;
+
+  double get greekFontScale => _settings.greekFontScale;
+
+  double get bibleFontScale => _settings.bibleFontScale;
+
+  double get lexiconFontScale => _settings.wordDetailsFontScale;
+
+  double get wordDetailsFontScale => _settings.wordDetailsFontScale;
+
+  VerseLayout get verseLayout => _settings.verseLayout;
+
+  String get currentBible => _settings.currentBible;
+
+  String get glossLang => _settings.glossLang;
+
+  double get baseFontSize => _settings.baseFontSize;
+
+  List<Resource> _bibleResources = const [];
+  List<Resource> get bibleResources => UnmodifiableListView(_bibleResources);
+
+  List<Resource> _glossResources = const [];
+  List<Resource> get glossResources => UnmodifiableListView(_glossResources);
+
+  String? get currentBibleName =>
+      _resourceNameFor(_bibleResources, currentBible);
+
+  String? get currentGlossLanguageName =>
+      _resourceNameFor(_glossResources, glossLang);
+
+  static String? _resourceNameFor(List<Resource> resources, String id) {
+    for (final resource in resources) {
+      if (resource.id == id) return resource.resourceName;
+    }
+    return null;
+  }
+
   static bool isHebrew(int bookId) => bookId <= 39;
 
-  void handleZoomForBook(int bookId, double newScale) {
-    if (isHebrew(bookId)) {
-      _settings.setHebrewFontScale(newScale);
-      _hebrewFontScaleNotifier.value = _settings.hebrewFontScale;
-    } else {
-      _settings.setGreekFontScale(newScale);
-      _greekFontScaleNotifier.value = _settings.greekFontScale;
+  _SettingsSnapshot _readSnapshot() => (
+    hebrewFontScale: _settings.hebrewFontScale,
+    greekFontScale: _settings.greekFontScale,
+    bibleFontScale: _settings.bibleFontScale,
+    wordDetailsFontScale: _settings.wordDetailsFontScale,
+    verseLayout: _settings.verseLayout,
+    currentBible: _settings.currentBible,
+    glossLang: _settings.glossLang,
+  );
+
+  Future<void> refreshResources() =>
+      _commands.runCoalesced('refresh', _refreshResources);
+
+  Future<void> _refreshResources() async {
+    await Future.wait([_refreshBibleResources(), _refreshGlossResources()]);
+  }
+
+  Future<void> _refreshBibleResources() async {
+    try {
+      final resources = await _resources.getResourcesByType(ResourceType.bible);
+      if (listEquals(_bibleResources, resources)) return;
+      _setState(() {
+        _bibleResources = resources;
+      });
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load bible resources',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
-  Future<void> saveFontScale(double scale) async {
-    final pending = _settings.setBibleFontScale(scale);
-    _bibleFontScaleNotifier.value = _settings.bibleFontScale;
+  Future<void> _refreshGlossResources() async {
+    try {
+      final resources = await _resources.getResourcesByType(ResourceType.gloss);
+      if (listEquals(_glossResources, resources)) return;
+      _setState(() {
+        _glossResources = resources;
+      });
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load gloss resources',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  void handleZoomForBook(int bookId, double newScale) {
+    unawaited(
+      _commands.run(
+        () => isHebrew(bookId)
+            ? _settings.setHebrewFontScale(newScale)
+            : _settings.setGreekFontScale(newScale),
+      ),
+    );
+    refreshFromSettings();
+  }
+
+  Future<void> saveFontScale(double scale) => setBibleFontScale(scale);
+
+  Future<void> setHebrewFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setHebrewFontScale(scale)),
+    );
+  }
+
+  Future<void> setGreekFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setGreekFontScale(scale)),
+    );
+  }
+
+  Future<void> setBibleFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setBibleFontScale(scale)),
+    );
+  }
+
+  Future<void> setLexiconFontScale(double scale) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setWordDetailsFontScale(scale)),
+    );
+  }
+
+  Future<void> setWordDetailsFontScale(double scale) =>
+      setLexiconFontScale(scale);
+
+  Future<void> setVerseLayout(VerseLayout value) {
+    return _commands.run(
+      () => _saveSetting(() => _settings.setVerseLayout(value)),
+    );
+  }
+
+  Future<bool> selectBible(String id) => _commands.run(() => _selectBible(id));
+
+  Future<bool> _selectBible(String id) async {
+    try {
+      await _resources.acquireResource(
+        ResourceType.bible,
+        id,
+        respectDeclineCache: false,
+      );
+    } on ResourceAcquisitionException {
+      return false;
+    }
+    if (_settings.currentBible != id) {
+      await _settings.setCurrentBible(id);
+    }
+    refreshFromSettings();
+    return true;
+  }
+
+  Future<bool> selectGlossLang(String id) =>
+      _commands.run(() => _selectGlossLang(id));
+
+  Future<bool> _selectGlossLang(String id) async {
+    if (id == _settings.glossLang) return false;
+    try {
+      await _resources.acquireResource(ResourceType.gloss, id);
+    } on ResourceAcquisitionException {
+      return false;
+    }
+    await _settings.setGlossLang(id);
+    refreshFromSettings();
+    return true;
+  }
+
+  Future<void> _saveSetting(Future<void> Function() write) async {
+    final pending = write();
+    refreshFromSettings();
     await pending;
+    refreshFromSettings();
   }
 
   void refreshFromSettings() {
-    _hebrewFontScaleNotifier.value = _settings.hebrewFontScale;
-    _greekFontScaleNotifier.value = _settings.greekFontScale;
-    _bibleFontScaleNotifier.value = _settings.bibleFontScale;
-    _verseLayoutNotifier.value = _settings.verseLayout;
+    if (_disposed) return;
+    final next = _readSnapshot();
+    if (next == _snapshot) return;
+    _snapshot = next;
+    notifyListeners();
   }
 
+  bool _disposed = false;
+
+  void _setState(VoidCallback fn) {
+    if (_disposed) return;
+    fn();
+    notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _changesSubscription.cancel();
-    _hebrewFontScaleNotifier.dispose();
-    _greekFontScaleNotifier.dispose();
-    _bibleFontScaleNotifier.dispose();
-    _verseLayoutNotifier.dispose();
+    unawaited(() async {
+      await _commands.close();
+      super.dispose();
+    }());
   }
 }
