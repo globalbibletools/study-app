@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:gbt/audio/audio_timing.dart';
 import 'package:gbt/audio/audio_timing_database.dart';
-import 'package:gbt/services/download/download.dart';
+import 'package:gbt/resources/download_service.dart';
 import 'package:gbt/services/logging/log.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class AudioMissingException implements Exception {

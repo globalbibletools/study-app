@@ -5,20 +5,20 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/download/cancel_token.dart';
-import 'package:gbt/services/download/download.dart';
-import 'package:gbt/services/resources/remote_asset_service.dart';
-import 'package:gbt/services/resources/resource.dart';
-import 'package:gbt/services/resources/resource_acquisition.dart';
-import 'package:gbt/services/resources/resource_database.dart';
-import 'package:gbt/services/resources/resource_language.dart';
+import 'package:gbt/resources/cancel_token.dart';
+import 'package:gbt/resources/download_service.dart';
+import 'package:gbt/resources/remote_asset_service.dart';
+import 'package:gbt/resources/resource.dart';
+import 'package:gbt/resources/resource_acquisition.dart';
+import 'package:gbt/resources/resource_database.dart';
+import 'package:gbt/resources/resource_language.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
-export 'package:gbt/services/resources/resource.dart';
-export 'package:gbt/services/resources/resource_acquisition.dart';
-export 'package:gbt/services/resources/resource_language.dart';
-export 'package:gbt/services/resources/resource_database.dart' show PathMatcher;
+export 'package:gbt/resources/resource.dart';
+export 'package:gbt/resources/resource_acquisition.dart';
+export 'package:gbt/resources/resource_language.dart';
+export 'package:gbt/resources/resource_database.dart' show PathMatcher;
 
 typedef ResourceChangeListener = void Function(ResourceType type);
 typedef ResourceTypeChangeListener =

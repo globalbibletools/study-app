@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/ui/common/bible_chooser.dart';
 
 class BibleSection extends StatefulWidget {

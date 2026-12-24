@@ -1,6 +1,6 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/services/download/cancel_token.dart';
+import 'package:gbt/resources/cancel_token.dart';
 
 class DownloadProgressDialog extends StatelessWidget {
   final ValueNotifier<double> progressNotifier;

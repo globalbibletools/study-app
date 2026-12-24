@@ -1,7 +1,7 @@
 import 'package:gbt/services/logging/log.dart';
 
 import 'package:database_builder/database_builder.dart';
-import 'package:gbt/services/resources/resource_language.dart';
+import 'package:gbt/resources/resource_language.dart';
 import 'package:sqflite/sqflite.dart';
 
 class GlossResult {
