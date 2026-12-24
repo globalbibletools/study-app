@@ -240,7 +240,7 @@ void main() {
     expect(find.text('A king of Israel'), findsOneWidget);
   });
 
-  testWidgets('lexicon text is bodyMedium scaled by the settings multiplier', (
+  testWidgets('lexicon text roles scale by the settings multiplier', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.5});
@@ -261,13 +261,68 @@ void main() {
     final wordGloss = _selectableText(tester, 'David');
     final grammar = _selectableText(tester, 'noun: masculine plural');
 
-    expect(lemma.style?.fontSize, 21);
-    expect(lemmaGrammar.style?.fontSize, 21);
+    expect(lemma.style?.fontSize, 22.5);
+    expect(lemmaGrammar.style?.fontSize, 18);
     expect(glosses.style?.fontSize, 21);
     expect(definition.style?.fontSize, 21);
     expect(comments.style?.fontSize, 21);
     expect(wordGloss.style?.fontSize, 21);
     expect(grammar.style?.fontSize, 18);
+  });
+
+  testWidgets('non-AI gloss uses the translate icon', (tester) async {
+    glossService.gloss = const GlossResult(
+      gloss: 'David',
+      isAiGenerated: false,
+      textDirection: ResourceLanguageTextDirection.ltr,
+    );
+
+    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SparkleIconWidget), findsNothing);
+    expect(find.byIcon(Icons.translate), findsOneWidget);
+    final gloss = _selectableText(tester, 'David');
+    expect(gloss.textAlign, TextAlign.left);
+  });
+
+  testWidgets('lemmas are separated more than meanings', (tester) async {
+    lexiconsDatabase.meanings = [
+      LexiconMeaning(
+        lexId: 1000000000,
+        grammar: 'noun',
+        lemma: 'דָּוִד',
+        glosses: 'King',
+      ),
+      LexiconMeaning(
+        lexId: 1000001000,
+        grammar: 'noun',
+        lemma: 'דָּוִד',
+        glosses: 'Ruler',
+      ),
+      LexiconMeaning(
+        lexId: 2000000000,
+        grammar: 'verb',
+        lemma: 'מָלַךְ',
+        glosses: 'Reign',
+      ),
+    ];
+
+    await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
+    await tester.tap(find.text('open sheet'));
+    await tester.pumpAndSettle();
+
+    final meaningGap =
+        tester.getTopLeft(find.text('Ruler')).dy -
+        tester.getTopLeft(find.text('King')).dy;
+    final lemmaGap =
+        tester.getTopLeft(find.text('מָלַךְ')).dy -
+        tester.getTopLeft(find.text('Ruler')).dy;
+    expect(lemmaGap, greaterThan(meaningGap));
+    expect(find.text('King'), findsOneWidget);
+    expect(find.text('Ruler'), findsOneWidget);
+    expect(find.text('Reign'), findsOneWidget);
   });
 
   testWidgets('Greek word title includes the original word', (tester) async {

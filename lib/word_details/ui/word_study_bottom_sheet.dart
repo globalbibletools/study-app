@@ -108,24 +108,34 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                       ),
                     );
                     final lemmaStyle = TypeScale.scaled(
-                      hebrewGreekTheme.bodyMedium!,
+                      hebrewGreekTheme.titleSmall!,
                       scale,
                     );
+                    final hasIntro =
+                        viewModel.gloss.isNotEmpty ||
+                        viewModel.formattedGrammar.isNotEmpty;
+                    final hasLexicon = viewModel.lexiconMeanings.isNotEmpty;
 
                     return Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: Spacing.sm,
                       children: [
-                        _buildGloss(bodyStyle),
+                        if (viewModel.gloss.isNotEmpty) _buildGloss(bodyStyle),
+                        if (viewModel.gloss.isNotEmpty &&
+                            viewModel.formattedGrammar.isNotEmpty)
+                          const SizedBox(height: Spacing.sm),
                         if (viewModel.formattedGrammar.isNotEmpty)
                           _buildGrammar(grammarStyle),
-                        ..._buildLexicon(
-                          bodyStyle,
-                          boldStyle,
-                          secondaryStyle,
-                          lemmaStyle,
-                        ),
+                        if (hasIntro && hasLexicon)
+                          const SizedBox(height: Spacing.lg),
+                        if (hasLexicon)
+                          ..._buildLexicon(
+                            bodyStyle,
+                            boldStyle,
+                            secondaryStyle,
+                            grammarStyle,
+                            lemmaStyle,
+                          ),
                       ],
                     );
                   },
@@ -208,11 +218,9 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
       textDirection: viewModel.glossTextDirection,
       style: style,
     );
-    if (!viewModel.glossIsAi) {
-      return gloss;
-    }
 
     final iconSize = style.fontSize ?? 24;
+    final iconColor = Theme.of(context).colorScheme.primary;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -220,10 +228,9 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
           padding: EdgeInsets.only(
             top: iconSize * ((style.height ?? 1) - 1) / 2,
           ),
-          child: SparkleIconWidget(
-            size: iconSize,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+          child: viewModel.glossIsAi
+              ? SparkleIconWidget(size: iconSize, color: iconColor)
+              : Icon(Icons.translate, size: iconSize, color: iconColor),
         ),
         SizedBox(width: iconSize * 0.35),
         Expanded(child: gloss),
@@ -235,27 +242,35 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
     TextStyle bodyStyle,
     TextStyle boldStyle,
     TextStyle secondaryStyle,
+    TextStyle grammarStyle,
     TextStyle lemmaStyle,
   ) {
     final rows = <Widget>[];
     final meanings = viewModel.lexiconMeanings;
     int oldLemmaId = 0;
     int meaningNumber = 0;
+    bool hasLemma = false;
     for (final meaning in meanings) {
       if (meaning.lemmaId != oldLemmaId) {
+        if (hasLemma) {
+          rows.add(const SizedBox(height: Spacing.lg));
+        }
         rows.add(
           Row(
             children: [
               SelectableText(meaning.lemma, style: lemmaStyle),
-              SizedBox(width: 8),
+              const SizedBox(width: Spacing.sm),
               if (meaning.grammar != null)
-                SelectableText('(${meaning.grammar})', style: secondaryStyle),
+                SelectableText('(${meaning.grammar})', style: grammarStyle),
             ],
           ),
         );
-        rows.add(const SizedBox(height: 8));
+        rows.add(const SizedBox(height: Spacing.xs));
         oldLemmaId = meaning.lemmaId;
         meaningNumber = 0;
+        hasLemma = true;
+      } else {
+        rows.add(const SizedBox(height: Spacing.xs));
       }
       meaningNumber++;
       rows.add(
@@ -268,17 +283,18 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SelectableText(meaning.glosses, style: boldStyle),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: Spacing.sm),
                   if (meaning.definitionShort != null)
                     SelectableText(
                       meaning.definitionShort!,
                       style: secondaryStyle,
                     ),
                   if (meaning.definitionShort != null)
-                    const SizedBox(height: 8),
+                    const SizedBox(height: Spacing.sm),
                   if (meaning.comments != null)
                     SelectableText(meaning.comments!, style: secondaryStyle),
-                  if (meaning.comments != null) const SizedBox(height: 8),
+                  if (meaning.comments != null)
+                    const SizedBox(height: Spacing.sm),
                 ],
               ),
             ),
