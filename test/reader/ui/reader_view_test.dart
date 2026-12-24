@@ -9,6 +9,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
+import 'package:gbt/reader/ui/reference_picker_sheet.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
@@ -21,7 +22,6 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -264,7 +264,7 @@ void main() {
   });
 
   testWidgets(
-    'root app bar keeps the drawer, chooser, plan guide, and actions',
+    'root app bar keeps the drawer, reference button, plan guide, and actions',
     (tester) async {
       final reader = ReaderViewModel.ephemeral(
         initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
@@ -281,12 +281,49 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(ReferenceChooser), findsOneWidget);
+      expect(find.text('Genesis 1:1'), findsOneWidget);
+      expect(find.byType(ReferencePickerSheet), findsNothing);
       expect(find.byIcon(Icons.menu), findsOneWidget);
       expect(find.byIcon(Icons.book_rounded), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
       expect(find.byIcon(Icons.splitscreen), findsOneWidget);
       expect(find.byType(GlobalRectReporter), findsOneWidget);
+
+      await tester.tap(find.text('Genesis 1:1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReferencePickerSheet), findsOneWidget);
     },
   );
+
+  testWidgets('root reference button navigates to the chosen reference', (
+    tester,
+  ) async {
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+    addTearDown(reader.dispose);
+
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          appBar: ReaderAppBar.root(reader: reader),
+          body: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Genesis 1:1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'John 3:16');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+
+    expect(
+      reader.currentReference,
+      const Reference(bookId: 43, chapter: 3, verse: 16),
+    );
+    expect(find.text('John 3:16'), findsOneWidget);
+  });
 }

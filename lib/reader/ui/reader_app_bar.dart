@@ -6,10 +6,10 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/reference_picker_sheet.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_bottom_sheet.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 
 class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   ReaderAppBar.root({
@@ -103,24 +103,44 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildPicker(BuildContext context, Reference? reference) {
-    return ReferenceChooser(
-      currentBookName: bookNameFromId(context, reference?.bookId ?? 1),
-      currentBookId: reference?.bookId ?? 1,
-      currentChapter: reference?.chapter ?? 1,
-      currentVerse: reference?.verse ?? 1,
-      onChapterSelected: (bookId, chapter) => reader.navigateTo(
-        Reference(bookId: bookId, chapter: chapter, verse: 1),
-      ),
-      onVerseSelected: (verse) {
-        reader.seekTo(
-          Reference(
-            bookId: reference?.bookId ?? 1,
-            chapter: reference?.chapter ?? 1,
-            verse: verse,
+    final currentReference =
+        reference ?? const Reference(bookId: 1, chapter: 1, verse: 1);
+    final label =
+        '${bookNameFromId(context, currentReference.bookId)} '
+        '${currentReference.chapter}:${currentReference.verse}';
+    final theme = Theme.of(context);
+    final titleStyle =
+        theme.appBarTheme.titleTextStyle ?? theme.textTheme.titleLarge;
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          labelLarge: theme.textTheme.labelLarge?.copyWith(
+            fontSize: titleStyle?.fontSize,
           ),
-        );
-      },
+        ),
+      ),
+      child: Button.ghost(
+        text: label,
+        onPressed: () => _openReferencePicker(context, currentReference),
+      ),
     );
+  }
+
+  Future<void> _openReferencePicker(
+    BuildContext context,
+    Reference currentReference,
+  ) async {
+    final selected = await ReferencePickerSheet.show(
+      context,
+      currentReference: currentReference,
+    );
+    if (selected == null) return;
+    if (selected.bookId == currentReference.bookId &&
+        selected.chapter == currentReference.chapter) {
+      reader.seekTo(selected);
+    } else {
+      reader.navigateTo(selected);
+    }
   }
 
   Widget _buildReadingPlanAction(
