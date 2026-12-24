@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_dialog.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
+import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/ui/home/appbar/drawer.dart';
 import 'package:gbt/ui/home/common/cutout_view.dart';
 import 'package:gbt/ui/home/common/guide_bubble.dart';
@@ -20,7 +21,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final manager = getIt<HomeManager>();
+  final manager = HomeManager();
+  final _readingSession = getIt<ReadingSessionViewModel>();
   final _guideOverlayKey = GlobalKey();
 
   @override
@@ -44,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        manager.readingSessionViewModel,
+        _readingSession,
         manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
         manager.appGuideManager.readingSessionGuideDismissedNotifier,
       ]),
@@ -53,7 +55,6 @@ class _HomeScreenState extends State<HomeScreen> {
           key: _guideOverlayKey,
           children: [
             ReaderView.root(
-              reader: manager.reader,
               drawer: AppDrawer(),
               onReadingSessionButtonRectChanged: (rect) {
                 manager
@@ -83,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([
         manager.appGuideManager.checkBoxSpotlightRect,
-        manager.readingSessionViewModel,
+        _readingSession,
         manager.appGuideManager.readingSessionButtonSpotlightRect,
         manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
         manager.appGuideManager.readingSessionGuideDismissedNotifier,

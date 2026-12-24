@@ -76,7 +76,7 @@ class FakeGlossService implements GlossService {
   @override
   Future<GlossResult?> glossForId({
     required String wordId,
-    void Function(String)? onDatabaseMissing,
+    bool acquire = true,
   }) async {
     if (throwOnGloss) throw StateError('gloss failure');
     return gloss;
@@ -155,7 +155,7 @@ class FakeBibleService implements BibleService {
     int bookId,
     int chapter, {
     required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
+    bool acquire = true,
   }) async => [];
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

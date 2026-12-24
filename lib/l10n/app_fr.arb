@@ -26,6 +26,8 @@
     "paragraph": "Paragraphe",
     "versePerLine": "Un verset par ligne",
     "downloadResourcesMessage": "Pour utiliser cette langue, nous devons télécharger des ressources supplémentaires.",
+    "downloadResourcePrompt": "Télécharger {name} ({size}) ?",
+    "downloadResourcePromptNoSize": "Télécharger {name} ?",
     "download": "Télécharger",
     "cancel": "Annuler",
     "addManualSession": "Ajouter une séance manuelle",

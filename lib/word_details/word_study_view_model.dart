@@ -64,7 +64,10 @@ class WordStudyViewModel extends ChangeNotifier {
       return;
     }
 
-    final gloss = await _glossService.glossForId(wordId: wordId);
+    final gloss = await _glossService.glossForId(
+      wordId: wordId,
+      acquire: false,
+    );
     final strongsAndGrammar = await _hebrewGreekDb.getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';

@@ -6,6 +6,7 @@ import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
@@ -88,6 +89,7 @@ class ReaderViewModel extends ChangeNotifier {
     required Reference initialReference,
   }) : _settings = settings,
        _session = session,
+       _bibleService = settings == null ? null : getIt<BibleService>(),
        _currentBible =
            settings?.currentBible ?? getIt<UserSettings>().currentBible,
        audioPlayerViewModel = AudioPlayerViewModel(),
@@ -96,6 +98,7 @@ class ReaderViewModel extends ChangeNotifier {
     if (settings != null) _lastSavedReference = ref;
 
     _settingsSubscription = settings?.changes.listen(_onSettingsChanged);
+    _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -113,6 +116,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
+  final BibleService? _bibleService;
   StreamSubscription<SettingsChange>? _settingsSubscription;
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
@@ -146,13 +150,31 @@ class ReaderViewModel extends ChangeNotifier {
     if (invalidated) notifyListeners();
   }
 
+  Future<void> _onBibleResourceChanged(String bibleId) async {
+    if (bibleId != _currentBible) return;
+
+    final settings = _settings;
+    final bibleService = _bibleService;
+    if (settings == null || bibleService == null) return;
+
+    if (!await bibleService.bibleExists(bibleId)) {
+      final previous = settings.currentBible;
+      await settings.clearCurrentBible();
+      if (settings.currentBible != previous) return;
+    }
+
+    reloadChaptersForBible(bibleId);
+  }
+
   final Map<(int, int), ReaderChapterViewModel> _chapterViewModels = {};
 
   ReaderChapterViewModel chapterViewModel(int bookId, int chapter) {
     final key = (bookId, chapter);
     final existing = _chapterViewModels[key];
     if (existing != null) return existing;
-    final viewModel = ReaderChapterViewModel();
+    final viewModel = ReaderChapterViewModel(
+      onTranslationUnavailable: closeBiblePanel,
+    );
     _chapterViewModels[key] = viewModel;
     return viewModel;
   }
@@ -431,6 +453,7 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
+    _bibleService?.removeBibleResourceChangeListener(_onBibleResourceChanged);
     _settingsSubscription?.cancel();
     _settingsSubscription = null;
     _session?.attachNavigationTarget(null);

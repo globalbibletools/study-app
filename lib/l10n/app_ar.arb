@@ -26,6 +26,8 @@
     "paragraph": "فقرة",
     "versePerLine": "آية في كل سطر",
     "downloadResourcesMessage": "لاستخدام هذه اللغة، نحتاج إلى تنزيل موارد إضافية.",
+    "downloadResourcePrompt": "تنزيل {name} ({size})؟",
+    "downloadResourcePromptNoSize": "تنزيل {name}؟",
     "download": "تنزيل",
     "cancel": "إلغاء",
     "addManualSession": "إضافة جلسة يدوية",

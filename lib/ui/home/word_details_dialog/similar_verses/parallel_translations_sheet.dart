@@ -6,7 +6,6 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 
 Future<void> showParallelTranslationsSheet(
   BuildContext context, {
@@ -93,12 +92,16 @@ class _ParallelTranslationsSheetState extends State<ParallelTranslationsSheet> {
 
     if (!isInstalled) {
       if (!mounted) return;
-      final downloaded = await ResourceUIHelper().ensureResource(
-        context,
-        ResourceType.bible,
-        resource.id,
-      );
-      if (!downloaded || !mounted) return;
+      try {
+        await _resourceService.acquireResource(
+          ResourceType.bible,
+          resource.id,
+          respectDeclineCache: false,
+        );
+      } on ResourceAcquisitionException {
+        return;
+      }
+      if (!mounted) return;
     }
 
     setState(() {

@@ -20,7 +20,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/lexicon/database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/resources/resource_service.dart';
-import 'package:gbt/ui/home/home_manager.dart';
+import 'package:gbt/ui/common/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 import 'settings/user_settings.dart';
@@ -64,7 +64,9 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<AppState>(() => AppState());
   getIt.registerLazySingleton<DownloadService>(() => DownloadService());
   getIt.registerLazySingleton<BibleService>(() => BibleService());
-  getIt.registerLazySingleton<ResourceService>(() => ResourceService());
+  getIt.registerLazySingleton<ResourceService>(
+    () => ResourceService(acquisitionUi: showResourceAcquisitionUi),
+  );
   getIt.registerLazySingleton<AudioService>(() => AudioService());
   getIt.registerLazySingleton<ReadingPlanBackupService>(
     () => ReadingPlanBackupService(),
@@ -81,6 +83,5 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<ReaderSettingsViewModel>(
     () => ReaderSettingsViewModel(),
   );
-  getIt.registerLazySingleton<HomeManager>(() => HomeManager());
   getIt.registerLazySingleton<MessengerViewModel>(() => MessengerViewModel());
 }

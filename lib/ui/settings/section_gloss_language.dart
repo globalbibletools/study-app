@@ -5,7 +5,6 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/services/resources/resource_service.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 
 class GlossLanguageSection extends StatefulWidget {
   const GlossLanguageSection({super.key});
@@ -88,13 +87,12 @@ class _GlossLanguageSectionState extends State<GlossLanguageSection> {
     if (selected == null || selected.id == previousCode) return;
     if (!mounted) return;
 
-    final success = await ResourceUIHelper().ensureResource(
-      context,
-      ResourceType.gloss,
-      selected.id,
-    );
+    try {
+      await _resourceService.acquireResource(ResourceType.gloss, selected.id);
+    } on ResourceAcquisitionException {
+      return;
+    }
     if (!mounted) return;
-    if (!success) return;
 
     await setGlossLang(selected.id);
   }

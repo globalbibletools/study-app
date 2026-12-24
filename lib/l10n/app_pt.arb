@@ -26,6 +26,8 @@
     "paragraph": "Parágrafo",
     "versePerLine": "Um versículo por linha",
     "downloadResourcesMessage": "Para usar este idioma, precisamos baixar recursos adicionais.",
+    "downloadResourcePrompt": "Baixar {name} ({size})?",
+    "downloadResourcePromptNoSize": "Baixar {name}?",
     "download": "Baixar",
     "cancel": "Cancelar",
     "addManualSession": "Adicionar sessão manual",

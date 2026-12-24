@@ -55,18 +55,65 @@ class BibleService {
     int bookId,
     int chapter, {
     required String bibleId,
-    void Function(String bibleId)? onDatabaseMissing,
+    bool acquire = true,
   }) async {
-    if (_openBibleId != bibleId) {
-      try {
-        await _openForBible(bibleId);
-      } on ResourceMissingException {
-        onDatabaseMissing?.call(bibleId);
-        return [];
+    if (_openBibleId != bibleId || _db == null) {
+      await _ensureOpenForBible(bibleId, acquire: acquire);
+    }
+
+    final db = _db;
+    if (db == null || _openBibleId != bibleId) {
+      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
+    }
+    return db.getChapter(bookId, chapter);
+  }
+
+  final _pendingOpens = <String, Future<void>>{};
+
+  Future<void> _ensureOpenForBible(String bibleId, {required bool acquire}) {
+    final pending = _pendingOpens[bibleId];
+    if (pending != null) return pending;
+
+    final future = _openForBibleOrAcquire(bibleId, acquire: acquire)
+        .whenComplete(() {
+          _pendingOpens.remove(bibleId);
+        });
+    _pendingOpens[bibleId] = future;
+    return future;
+  }
+
+  Future<void> _openForBibleOrAcquire(
+    String bibleId, {
+    required bool acquire,
+  }) async {
+    try {
+      await _openForBible(bibleId);
+      return;
+    } on ResourceMissingException catch (e) {
+      if (!acquire) {
+        throw ResourceAcquisitionFailedException(
+          ResourceType.bible,
+          bibleId,
+          cause: e,
+        );
       }
     }
 
-    return _db!.getChapter(bookId, chapter);
+    await _resourceService.acquireResource(
+      ResourceType.bible,
+      bibleId,
+      respectDeclineCache: false,
+    );
+
+    try {
+      await _openForBible(bibleId);
+    } on ResourceMissingException catch (e) {
+      throw ResourceAcquisitionFailedException(
+        ResourceType.bible,
+        bibleId,
+        cause: e,
+      );
+    }
   }
 
   Future<void> _openForBible(String bibleId) async {

@@ -3,7 +3,6 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 
 class BibleOption {
   const BibleOption(this.id, this.name);
@@ -42,13 +41,16 @@ Future<bool> chooseBible(BuildContext context) async {
   if (selected == null) return false;
   if (!context.mounted) return false;
 
-  final success = await ResourceUIHelper().ensureResource(
-    context,
-    ResourceType.bible,
-    selected.id,
-  );
+  try {
+    await resourceService.acquireResource(
+      ResourceType.bible,
+      selected.id,
+      respectDeclineCache: false,
+    );
+  } on ResourceAcquisitionException {
+    return false;
+  }
   if (!context.mounted) return false;
-  if (!success) return false;
 
   if (selected.id != settings.currentBible) {
     await settings.setCurrentBible(selected.id);

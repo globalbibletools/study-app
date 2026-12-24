@@ -11,9 +11,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/resource_ui_helper.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
@@ -249,10 +247,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
                 color: theme.colorScheme.onInverseSurface,
               ),
               popupWordProvider: (wordId) {
-                return _chapterViewModel.getPopupTextForId(
-                  wordId,
-                  (langCode) => _handleMissingGloss(langCode),
-                );
+                return _chapterViewModel.getPopupTextForId(wordId);
               },
               onPopupShown: _ensurePopupIsVisible,
               onWordLongPress: _showWordDetails,
@@ -340,20 +335,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
         globalTopLeft & localRect.size,
       );
     });
-  }
-
-  Future<void> _handleMissingGloss(String langCode) async {
-    // Use the shared helper logic
-    final success = await ResourceUIHelper().ensureResource(
-      context,
-      ResourceType.gloss,
-      langCode,
-    );
-
-    if (success && mounted) {
-      // Refresh the UI so the words show the newly downloaded glosses
-      setState(() {});
-    }
   }
 
   Future<void> _showWordDetails(String wordId) async {
