@@ -6,7 +6,7 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/services/lexicon/database.dart';
+import 'package:gbt/word_details/data_access/lexicon_database.dart';
 import 'package:gbt/services/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';

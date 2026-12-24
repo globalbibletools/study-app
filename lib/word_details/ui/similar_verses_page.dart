@@ -8,7 +8,7 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/parallel_translations_sheet.dart';
+import 'package:gbt/word_details/ui/parallel_translations_sheet.dart';
 
 import 'similar_verse_manager.dart';
 

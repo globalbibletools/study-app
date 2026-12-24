@@ -10,7 +10,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
+import 'package:gbt/word_details/ui/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_details/word_study_view_model.dart';
 import 'package:material_ui/material_ui.dart';

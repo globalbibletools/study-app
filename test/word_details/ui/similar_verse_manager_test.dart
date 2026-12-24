@@ -5,8 +5,8 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verse_manager.dart';
-import 'package:gbt/ui/home/word_details_dialog/similar_verses/similar_verses_page.dart';
+import 'package:gbt/word_details/ui/similar_verse_manager.dart';
+import 'package:gbt/word_details/ui/similar_verses_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
