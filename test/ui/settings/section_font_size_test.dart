@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/settings/section_font_size.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum _Target { hebrew, greek, bible, lexicon }
 
@@ -17,6 +19,10 @@ class _RecordingUserSettings extends UserSettings {
 
   double scaleFor(_Target target) => _scales[target]!;
   int writesFor(_Target target) => _writes[target] ?? 0;
+
+  void setRawScale(_Target target, double scale) {
+    _scales[target] = scale;
+  }
 
   void _record(_Target target, double scale) {
     _writes[target] = writesFor(target) + 1;
@@ -49,15 +55,31 @@ class _RecordingUserSettings extends UserSettings {
 }
 
 const _cases = [
-  (label: 'Hebrew', preview: 'א', target: _Target.hebrew),
-  (label: 'Greek', preview: 'α', target: _Target.greek),
-  (label: 'Second panel', preview: 'A a', target: _Target.bible),
-  (label: 'Lexicon', preview: 'A a', target: _Target.lexicon),
+  (
+    label: 'Hebrew',
+    preview: 'דָּבָר',
+    baseFontSize: 20.0,
+    target: _Target.hebrew,
+  ),
+  (label: 'Greek', preview: 'λόγος', baseFontSize: 20.0, target: _Target.greek),
+  (
+    label: 'Second panel',
+    preview: 'Word',
+    baseFontSize: 20.0,
+    target: _Target.bible,
+  ),
+  (
+    label: 'Lexicon',
+    preview: 'Word',
+    baseFontSize: 14.0,
+    target: _Target.lexicon,
+  ),
 ];
 
 Future<void> _pumpSection(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: lightTheme,
       locale: const Locale('en'),
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -95,16 +117,36 @@ void main() {
     await getIt.reset();
   });
 
+  test('formats scale values with one decimal', () {
+    expect(formatFontScale(0.8), '0.8x');
+    expect(formatFontScale(0.9), '0.9x');
+    expect(formatFontScale(1.0), '1.0x');
+    expect(formatFontScale(1.1), '1.1x');
+    expect(formatFontScale(1.2), '1.2x');
+    expect(formatFontScale(1.3), '1.3x');
+    expect(formatFontScale(1.4), '1.4x');
+    expect(formatFontScale(1.5), '1.5x');
+  });
+
   for (final entry in _cases) {
     testWidgets('${entry.label} commits once on save', (tester) async {
       await _pumpSection(tester);
+      expect(find.text('1.0x'), findsNWidgets(4));
+
       await _openDialog(tester, entry.label);
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.min, UserSettings.minFontScale);
+      expect(slider.max, UserSettings.maxFontScale);
+      expect(slider.divisions, UserSettings.fontScaleDivisions);
+      expect(slider.value, 1.0);
+      expect(slider.label, '1.0x');
 
-      await _setSlider(tester, 25);
-      await _setSlider(tester, 35);
-      await _setSlider(tester, 30);
+      await _setSlider(tester, 1.2);
+      await _setSlider(tester, 1.5);
+      await _setSlider(tester, 1.4);
 
-      expect(tester.widget<Text>(find.text(entry.preview)).style?.fontSize, 30);
+      final preview = tester.widget<Text>(find.text(entry.preview));
+      expect(preview.style?.fontSize, entry.baseFontSize * 1.4);
       expect(settings.writesFor(entry.target), 0);
       expect(settings.scaleFor(entry.target), 1.0);
 
@@ -113,35 +155,75 @@ void main() {
 
       expect(find.byType(Slider), findsNothing);
       expect(settings.writesFor(entry.target), 1);
-      final expectedScale = entry.target == _Target.lexicon ? 30 / 14 : 1.5;
-      expect(settings.scaleFor(entry.target), closeTo(expectedScale, 1e-9));
-      expect(find.text('30'), findsOneWidget);
+      expect(settings.scaleFor(entry.target), 1.4);
+      expect(find.text('1.4x'), findsOneWidget);
+      expect(find.text('1.0x'), findsNWidgets(3));
       for (final other in _Target.values.where((t) => t != entry.target)) {
         expect(settings.writesFor(other), 0);
       }
     });
   }
 
+  testWidgets('dialog slider labels and preview use the dialog value', (
+    tester,
+  ) async {
+    await _pumpSection(tester);
+    await _openDialog(tester, 'Greek');
+
+    await _setSlider(tester, 1.1);
+
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    expect(slider.value, 1.1);
+    expect(slider.label, '1.1x');
+    expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 22.0);
+
+    await _setSlider(tester, 1.4);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1.4);
+    expect(tester.widget<Slider>(find.byType(Slider)).label, '1.4x');
+    expect(tester.widget<Text>(find.text('λόγος')).style?.fontSize, 28.0);
+  });
+
+  testWidgets('existing off-grid values display clamped and snapped', (
+    tester,
+  ) async {
+    await getIt.reset();
+    SharedPreferences.setMockInitialValues({
+      'hebrewFontScale': 1.08,
+      'greekFontScale': 0.2,
+      'bibleFontScale': 3.0,
+      'wordDetailsFontScale': 1.34,
+    });
+    final stored = UserSettings();
+    await stored.init();
+    getIt.registerSingleton<UserSettings>(stored);
+
+    await _pumpSection(tester);
+
+    expect(find.text('1.1x'), findsOneWidget);
+    expect(find.text('0.8x'), findsOneWidget);
+    expect(find.text('1.5x'), findsOneWidget);
+    expect(find.text('1.3x'), findsOneWidget);
+  });
+
   testWidgets('cancel discards the previewed value', (tester) async {
     await _pumpSection(tester);
     await _openDialog(tester, 'Hebrew');
 
-    await _setSlider(tester, 30);
+    await _setSlider(tester, 1.5);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     expect(find.byType(Slider), findsNothing);
     expect(settings.writesFor(_Target.hebrew), 0);
     expect(settings.scaleFor(_Target.hebrew), 1.0);
-    expect(find.text('20'), findsNWidgets(3));
-    expect(find.text('14'), findsOneWidget);
+    expect(find.text('1.0x'), findsNWidgets(4));
   });
 
   testWidgets('dismissing the dialog persists nothing', (tester) async {
     await _pumpSection(tester);
     await _openDialog(tester, 'Greek');
 
-    await _setSlider(tester, 30);
+    await _setSlider(tester, 1.5);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
@@ -159,5 +241,16 @@ void main() {
 
     expect(find.byType(Slider), findsNothing);
     expect(settings.writesFor(_Target.lexicon), 0);
+  });
+
+  testWidgets('saving an off-grid-equivalent value is a no-op', (tester) async {
+    settings.setRawScale(_Target.hebrew, 1.44);
+    await _pumpSection(tester);
+    await _openDialog(tester, 'Hebrew');
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(settings.writesFor(_Target.hebrew), 0);
   });
 }
