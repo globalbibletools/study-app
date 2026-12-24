@@ -439,6 +439,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
       await tester.runAsync(() async {
         final plan = await database.readingPlans.getById(planId);
         await database.readingPlans.commit(
@@ -448,7 +452,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(EditReadingPlanView),
-          matching: find.byType(CloseButton),
+          matching: find.byType(BackButton),
         ),
       );
       await waitFor(
@@ -749,6 +753,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final route =
+          ModalRoute.of(tester.element(find.byType(DayActivityLogView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
       await tester.runAsync(() async {
         final plan = await database.readingPlans.getById(planId);
         await database.readingPlans.commit(
@@ -758,7 +766,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(DayActivityLogView),
-          matching: find.byType(CloseButton),
+          matching: find.byType(BackButton),
         ),
       );
       await waitFor(

@@ -163,7 +163,11 @@ class _ReadingPlanBottomSheetState extends State<ReadingPlanBottomSheet> {
   Future<void> _editPlan(ReadingPlanSummary plan) async {
     final planId = plan.planId;
 
-    await EditReadingPlanView.navigateToExisting(context, planId);
+    await EditReadingPlanView.navigateToExisting(
+      context,
+      planId,
+      fullscreenDialog: true,
+    );
 
     if (!mounted) return;
     await viewModel.refresh();

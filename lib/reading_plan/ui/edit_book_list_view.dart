@@ -23,7 +23,6 @@ class EditBookListView extends StatefulWidget {
     try {
       return await Navigator.of(context, rootNavigator: true).push<List<int>>(
         MaterialPageRoute(
-          fullscreenDialog: true,
           builder: (_) => EditBookListView(viewModel: viewModel),
         ),
       );

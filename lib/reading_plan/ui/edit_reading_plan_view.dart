@@ -24,22 +24,33 @@ class EditReadingPlanView extends StatefulWidget {
   const EditReadingPlanView({super.key, required this.viewModel});
 
   static Future<void> navigateToNew(BuildContext context, String name) {
-    return _navigateTo(context, null, EditReadingPlanViewModel.createNew(name));
+    return _navigateTo(
+      context,
+      null,
+      EditReadingPlanViewModel.createNew(name),
+      fullscreenDialog: true,
+    );
   }
 
-  static Future<void> navigateToExisting(BuildContext context, int planId) {
+  static Future<void> navigateToExisting(
+    BuildContext context,
+    int planId, {
+    bool fullscreenDialog = false,
+  }) {
     return _navigateTo(
       context,
       planId,
       EditReadingPlanViewModel.createExisting(planId),
+      fullscreenDialog: fullscreenDialog,
     );
   }
 
   static Future<void> _navigateTo(
     BuildContext context,
     int? planId,
-    Future<EditReadingPlanViewModel> viewModelFuture,
-  ) async {
+    Future<EditReadingPlanViewModel> viewModelFuture, {
+    required bool fullscreenDialog,
+  }) async {
     final messengerViewModel = getIt<MessengerViewModel>();
     EditReadingPlanViewModel viewModel;
     try {
@@ -67,7 +78,7 @@ class EditReadingPlanView extends StatefulWidget {
     try {
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          fullscreenDialog: true,
+          fullscreenDialog: fullscreenDialog,
           builder: (_) => EditReadingPlanView(viewModel: viewModel),
         ),
       );

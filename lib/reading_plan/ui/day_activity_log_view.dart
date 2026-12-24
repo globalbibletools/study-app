@@ -55,7 +55,6 @@ class DayActivityLogView extends StatefulWidget {
     try {
       await Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
-          fullscreenDialog: true,
           builder: (context) => DayActivityLogView(viewModel: viewModel),
         ),
       );

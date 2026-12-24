@@ -25,29 +25,32 @@ tasks that fit the app's normal page navigation.
    reading plans title and the backup/restore action only, followed by the plan
    cards and create button. It has no nested navigator, `Scaffold`, `AppBar`, or
    back button.
-2. **Reading plan pages are full-screen dialog routes on the root navigator.**
-   `ReadingPlanDetailView`, `EditReadingPlanView`, `EditBookListView`,
-   `DayActivityLogView`, and `BackupRestoreView` keep their static
-   `navigateTo` helpers. Each loads its view model before pushing
-   `MaterialPageRoute(fullscreenDialog: true)` on the root navigator, keeping
-   the loading-error messenger behavior. Routes pushed between pages (edit
-   from detail, book list from edit, day log from detail) use the same root
-   navigator stack. The sheet stays mounted underneath, so closing a page
-   returns to the plans list and back at the sheet root closes the sheet.
-3. **Page views use standard page chrome.** Each page view renders a standard
+2. **Pages opened from the plans sheet are full-screen dialog routes.** The
+   page views keep their static `navigateTo` helpers and load their view model
+   before pushing on the root navigator, keeping the loading-error messenger
+   behavior. `ReadingPlanDetailView`, `EditReadingPlanView` for create/edit
+   from the plans sheet, and `BackupRestoreView` push
+   `MaterialPageRoute(fullscreenDialog: true)`.
+3. **Nested routes are standard page navigation.** Routes pushed from another
+   page (edit from detail, book list from edit, day log from detail) push
+   ordinary `MaterialPageRoute`s on the same root navigator stack. The sheet
+   stays mounted underneath, so closing a page returns to the plans list, back
+   unwinds nested pages to the sheet or previous page, and back at the sheet
+   root closes the sheet.
+4. **Page views use standard page chrome.** Each page view renders a standard
    `Scaffold` and `AppBar` with `centerTitle: false`, a left-aligned title, and
    its existing actions. Standard `AppBar` leading follows the route type:
-   full-screen dialog routes show a close button, and pushed non-dialog routes
-   show a back arrow. `ReadingPlanAppBar` is removed.
-4. **Navigation preserves session start and summary refresh.** Starting or
+   full-screen dialog routes opened from the plans sheet show a close button,
+   and nested routes show a back arrow. `ReadingPlanAppBar` is removed.
+5. **Navigation preserves session start and summary refresh.** Starting or
    resuming from a plan card pops the sheet. Starting or resuming from detail
    unwinds the detail/page stack and the sheet back to the reader. Returning
    from detail, edit, or backup/restore refreshes the plan summaries.
-5. **View model lifetimes follow their route.** Page view models are disposed
+6. **View model lifetimes follow their route.** Page view models are disposed
    when their routes pop. The sheet view model stays alive while pages are
    mounted above it, and each view model ignores stale async completions after
    disposal.
-6. **`NestedNavigator` is removed.** With word study and the reading plan flow
+7. **`NestedNavigator` is removed.** With word study and the reading plan flow
    both using root-navigator dialog pages, the shared `NestedNavigator`
    component has no remaining callers and is deleted.
 
@@ -64,6 +67,9 @@ tasks that fit the app's normal page navigation.
   safe area, and drag handle. `BottomSheetHeader` centers the title with one
   trailing action.
 - `ReaderAppBar` opens the sheet with `ReadingPlanBottomSheet.show`.
+- `EditReadingPlanView.navigateToExisting` takes a `fullscreenDialog` flag:
+  the plans sheet passes `true`, while detail uses the default standard page
+  route.
 
 # Alternatives
 

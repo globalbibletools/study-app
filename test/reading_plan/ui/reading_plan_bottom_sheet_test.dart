@@ -629,10 +629,14 @@ void main() {
         find.byType(ReadingPlanBottomSheet, skipOffstage: false),
         findsOneWidget,
       );
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
       expect(
         find.descendant(
           of: find.byType(EditReadingPlanView),
-          matching: find.byType(CloseButton),
+          matching: find.byType(BackButton),
         ),
         findsOneWidget,
       );
@@ -640,7 +644,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(EditReadingPlanView),
-          matching: find.byType(CloseButton),
+          matching: find.byType(BackButton),
         ),
       );
       await tester.pumpAndSettle();

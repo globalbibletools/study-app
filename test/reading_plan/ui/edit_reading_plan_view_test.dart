@@ -785,7 +785,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(EditBookListView),
-          matching: find.byType(CloseButton),
+          matching: find.byType(BackButton),
         ),
       );
       await tester.pumpAndSettle();
@@ -806,7 +806,7 @@ void main() {
 
       final backButton = find.descendant(
         of: find.byType(EditBookListView),
-        matching: find.byType(CloseButton),
+        matching: find.byType(BackButton),
       );
       await tester.tap(backButton);
       await tester.pumpAndSettle();
@@ -961,6 +961,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(EditReadingPlanView), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isTrue);
+      expect(find.byType(CloseButton), findsOneWidget);
       expect(find.text('Create Reading Plan'), findsOneWidget);
       expect(find.text('New Plan'), findsOneWidget);
       expect(find.text('Whole Bible'), findsOneWidget);
@@ -989,6 +994,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(EditReadingPlanView), findsOneWidget);
+      final route =
+          ModalRoute.of(tester.element(find.byType(EditReadingPlanView)))!
+              as PageRoute<dynamic>;
+      expect(route.fullscreenDialog, isFalse);
+      expect(find.byType(BackButton), findsOneWidget);
       expect(find.text('Edit Reading Plan'), findsOneWidget);
       expect(find.text('Existing Plan'), findsOneWidget);
     });
