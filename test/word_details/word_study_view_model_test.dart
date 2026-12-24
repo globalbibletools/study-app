@@ -151,10 +151,10 @@ void main() {
     var notifications = 0;
     viewModel.addListener(() => notifications++);
 
-    await viewModel.saveFontScale(1.7);
+    await viewModel.saveFontScale(1.5);
 
-    expect(viewModel.initialFontScale, 1.7);
-    expect(settings.wordDetailsFontScale, 1.7);
+    expect(viewModel.initialFontScale, 1.5);
+    expect(settings.wordDetailsFontScale, 1.5);
     expect(notifications, 1);
   });
 
@@ -209,7 +209,7 @@ void main() {
   });
 
   test('initialFontScale clamps and snaps persisted values', () async {
-    SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.64});
+    SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.44});
     settings = UserSettings();
     await settings.init();
     getIt.unregister<UserSettings>();
@@ -218,7 +218,7 @@ void main() {
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
 
-    expect(viewModel.initialFontScale, 1.6);
+    expect(viewModel.initialFontScale, 1.4);
   });
 
   test(
@@ -239,8 +239,8 @@ void main() {
       expect(notifications, 1);
 
       await viewModel.saveFontScale(3.0);
-      expect(viewModel.initialFontScale, 1.7);
-      expect(settings.wordDetailsFontScale, 1.7);
+      expect(viewModel.initialFontScale, 1.5);
+      expect(settings.wordDetailsFontScale, 1.5);
       expect(notifications, 2);
     },
   );

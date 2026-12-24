@@ -110,7 +110,7 @@ void main() {
 
     expect(stored.hebrewFontScale, 1.1);
     expect(stored.greekFontScale, 0.7);
-    expect(stored.bibleFontScale, 1.7);
+    expect(stored.bibleFontScale, 1.5);
     expect(stored.wordDetailsFontScale, 1.3);
   });
 
@@ -127,22 +127,22 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getDouble('hebrewFontScale'), 1.1);
     expect(prefs.getDouble('greekFontScale'), 0.7);
-    expect(prefs.getDouble('bibleFontScale'), 1.7);
+    expect(prefs.getDouble('bibleFontScale'), 1.5);
     expect(prefs.getDouble('wordDetailsFontScale'), 1.4);
-    expect(events.map((event) => event.value), [1.1, 0.7, 1.7, 1.4]);
+    expect(events.map((event) => event.value), [1.1, 0.7, 1.5, 1.4]);
   });
 
   test('equivalent font scale writes emit nothing', () async {
     final events = <SettingsChange>[];
     settings.changes.listen(events.add);
 
-    await settings.setHebrewFontScale(1.64);
-    await settings.setHebrewFontScale(1.6);
-    await settings.setHebrewFontScale(1.62);
+    await settings.setHebrewFontScale(1.44);
+    await settings.setHebrewFontScale(1.4);
+    await settings.setHebrewFontScale(1.42);
     await pumpEventQueue();
 
     expect(events, hasLength(1));
-    expect(events.single.value, 1.6);
+    expect(events.single.value, 1.4);
   });
 
   test('non-finite font scale writes fall back to 1.0', () async {

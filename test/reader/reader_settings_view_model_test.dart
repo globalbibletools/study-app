@@ -29,22 +29,22 @@ void main() {
     viewModel.handleZoomForBook(40, 2.0);
 
     expect(viewModel.hebrewFontScale.value, 1.5);
-    expect(viewModel.greekFontScale.value, 1.7);
+    expect(viewModel.greekFontScale.value, 1.5);
     expect(settings.hebrewFontScale, 1.5);
-    expect(settings.greekFontScale, 1.7);
+    expect(settings.greekFontScale, 1.5);
     expect(ReaderSettingsViewModel.isHebrew(39), isTrue);
     expect(ReaderSettingsViewModel.isHebrew(40), isFalse);
   });
 
   test('zoom and saves clamp and snap to the 0.1 grid', () async {
-    viewModel.handleZoomForBook(1, 1.64);
+    viewModel.handleZoomForBook(1, 1.44);
     viewModel.handleZoomForBook(40, 0.2);
     await viewModel.saveFontScale(1.36);
 
-    expect(viewModel.hebrewFontScale.value, 1.6);
+    expect(viewModel.hebrewFontScale.value, 1.4);
     expect(viewModel.greekFontScale.value, 0.7);
     expect(viewModel.bibleFontScale.value, 1.4);
-    expect(settings.hebrewFontScale, 1.6);
+    expect(settings.hebrewFontScale, 1.4);
     expect(settings.greekFontScale, 0.7);
     expect(settings.bibleFontScale, 1.4);
   });
@@ -61,8 +61,8 @@ void main() {
 
     viewModel.refreshFromSettings();
 
-    expect(viewModel.hebrewFontScale.value, 1.7);
-    expect(viewModel.greekFontScale.value, 1.6);
+    expect(viewModel.hebrewFontScale.value, 1.5);
+    expect(viewModel.greekFontScale.value, 1.5);
     expect(viewModel.bibleFontScale.value, 1.4);
     expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
     expect(viewModel.baseFontSize, settings.baseFontSize);
@@ -77,7 +77,7 @@ void main() {
 
     expect(viewModel.hebrewFontScale.value, 0.8);
     expect(viewModel.greekFontScale.value, 1.1);
-    expect(viewModel.bibleFontScale.value, 1.6);
+    expect(viewModel.bibleFontScale.value, 1.5);
     expect(viewModel.verseLayout.value, VerseLayout.versePerLine);
   });
 }

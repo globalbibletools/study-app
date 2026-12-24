@@ -73,7 +73,7 @@ void main() {
   testWidgets('pinch clamps to the maximum scale bound', (tester) async {
     final changes = <double>[];
     await tester.pumpWidget(
-      _wrap(initialScale: 1.6, onScaleChanged: changes.add),
+      _wrap(initialScale: 1.4, onScaleChanged: changes.add),
     );
 
     final center = tester.getCenter(find.byType(ZoomWrapper));
@@ -91,13 +91,13 @@ void main() {
     await second.moveBy(const Offset(100, 0));
     await tester.pump();
 
-    expect(_visualScale(tester), closeTo(1.7 / 1.6, 1e-6));
+    expect(_visualScale(tester), closeTo(1.5 / 1.4, 1e-6));
 
     await first.up();
     await second.up();
     await tester.pump();
 
-    expect(changes, [1.7]);
+    expect(changes, [1.5]);
   });
 
   testWidgets('pinch clamps to the minimum scale bound', (tester) async {

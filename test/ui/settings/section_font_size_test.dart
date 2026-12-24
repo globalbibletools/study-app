@@ -126,8 +126,8 @@ void main() {
     expect(formatFontScale(1.3), '1.3x');
     expect(formatFontScale(1.4), '1.4x');
     expect(formatFontScale(1.5), '1.5x');
-    expect(formatFontScale(1.6), '1.6x');
-    expect(formatFontScale(1.7), '1.7x');
+    expect(formatFontScale(1.6), '1.5x');
+    expect(formatFontScale(1.7), '1.5x');
   });
 
   for (final entry in _cases) {
@@ -196,7 +196,7 @@ void main() {
 
     expect(find.text('1.1x'), findsOneWidget);
     expect(find.text('0.7x'), findsOneWidget);
-    expect(find.text('1.7x'), findsOneWidget);
+    expect(find.text('1.5x'), findsOneWidget);
     expect(find.text('1.3x'), findsOneWidget);
   });
 
@@ -239,7 +239,7 @@ void main() {
   });
 
   testWidgets('saving an off-grid-equivalent value is a no-op', (tester) async {
-    settings.setRawScale(_Target.hebrew, 1.64);
+    settings.setRawScale(_Target.hebrew, 1.44);
     await _pumpSection(tester);
     await _openDialog(tester, 'Hebrew');
 
