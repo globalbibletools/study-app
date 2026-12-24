@@ -109,10 +109,10 @@ class UserSettings {
 
   double get baseFontSize => 20.0;
 
-  static const double minFontScale = 0.7;
+  static const double minFontScale = 0.8;
   static const double maxFontScale = 1.5;
   static const double fontScaleStep = 0.1;
-  static const int fontScaleDivisions = 8;
+  static const int fontScaleDivisions = 7;
 
   static double normalizeFontScale(double value) {
     if (!value.isFinite) return 1.0;

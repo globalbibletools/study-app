@@ -234,8 +234,8 @@ void main() {
       expect(notifications, 0);
 
       await viewModel.saveFontScale(0.1);
-      expect(viewModel.initialFontScale, 0.7);
-      expect(settings.wordDetailsFontScale, 0.7);
+      expect(viewModel.initialFontScale, 0.8);
+      expect(settings.wordDetailsFontScale, 0.8);
       expect(notifications, 1);
 
       await viewModel.saveFontScale(3.0);

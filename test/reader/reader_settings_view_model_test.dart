@@ -42,10 +42,10 @@ void main() {
     await viewModel.saveFontScale(1.36);
 
     expect(viewModel.hebrewFontScale.value, 1.4);
-    expect(viewModel.greekFontScale.value, 0.7);
+    expect(viewModel.greekFontScale.value, 0.8);
     expect(viewModel.bibleFontScale.value, 1.4);
     expect(settings.hebrewFontScale, 1.4);
-    expect(settings.greekFontScale, 0.7);
+    expect(settings.greekFontScale, 0.8);
     expect(settings.bibleFontScale, 1.4);
   });
 

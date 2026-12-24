@@ -117,7 +117,7 @@ void main() {
   });
 
   test('formats scale values with one decimal', () {
-    expect(formatFontScale(0.7), '0.7x');
+    expect(formatFontScale(0.7), '0.8x');
     expect(formatFontScale(0.8), '0.8x');
     expect(formatFontScale(0.9), '0.9x');
     expect(formatFontScale(1.0), '1.0x');
@@ -195,7 +195,7 @@ void main() {
     await _pumpSection(tester);
 
     expect(find.text('1.1x'), findsOneWidget);
-    expect(find.text('0.7x'), findsOneWidget);
+    expect(find.text('0.8x'), findsOneWidget);
     expect(find.text('1.5x'), findsOneWidget);
     expect(find.text('1.3x'), findsOneWidget);
   });

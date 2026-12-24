@@ -109,7 +109,7 @@ void main() {
     await stored.init();
 
     expect(stored.hebrewFontScale, 1.1);
-    expect(stored.greekFontScale, 0.7);
+    expect(stored.greekFontScale, 0.8);
     expect(stored.bibleFontScale, 1.5);
     expect(stored.wordDetailsFontScale, 1.3);
   });
@@ -126,10 +126,10 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getDouble('hebrewFontScale'), 1.1);
-    expect(prefs.getDouble('greekFontScale'), 0.7);
+    expect(prefs.getDouble('greekFontScale'), 0.8);
     expect(prefs.getDouble('bibleFontScale'), 1.5);
     expect(prefs.getDouble('wordDetailsFontScale'), 1.4);
-    expect(events.map((event) => event.value), [1.1, 0.7, 1.5, 1.4]);
+    expect(events.map((event) => event.value), [1.1, 0.8, 1.5, 1.4]);
   });
 
   test('equivalent font scale writes emit nothing', () async {

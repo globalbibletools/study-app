@@ -67,7 +67,7 @@ migration evidence and sequence are in the
    `TypeScale.scaled` with a per-surface scale, or `TypeScale.atSize` with a
    computed absolute size. `baseFontSize × scale` stays in `UserSettings` and
    the surface managers; it is not baked into `ThemeData`. Font-size settings
-   store scale multipliers in the range 0.7x–1.5x on a 0.1 step (eight slider
+   store scale multipliers in the range 0.8x–1.5x on a 0.1 step (seven slider
    divisions), not resolved point sizes. `UserSettings` clamps and snaps every
    scale to the nearest tenth within those bounds on read and write, and
    falls back to 1.0 for missing, wrong-type, or non-finite values, so sliders,
@@ -88,7 +88,7 @@ migration evidence and sequence are in the
    - Search and occurrence results: `headlineSmall` (20), fixed
 
    Only lexicon content responds to the Lexicon text-size setting. The pinch
-   gesture is scoped to the lexicon section and uses the shared 0.7–1.5 scale
+   gesture is scoped to the lexicon section and uses the shared 0.8–1.5 scale
    bounds; it stays visually continuous during the gesture and commits the
    snapped effective scale when it ends.
 
