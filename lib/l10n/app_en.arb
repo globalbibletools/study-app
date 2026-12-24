@@ -88,6 +88,10 @@
   "@lexiconTextSize": {
     "description": "Settings option to change the text size in the Lexicon popup"
   },
+  "textSizePreviewWord": "Word",
+  "@textSizePreviewWord": {
+    "description": "Preview word shown in the text size dialog for Bible and lexicon surfaces"
+  },
   "verseLayout":"Verse Layout",
   "@verseLayout": {
     "description": "Settings option to change the verse layout"

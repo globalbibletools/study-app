@@ -97,9 +97,13 @@ class WordStudyViewModel extends ChangeNotifier {
   }
 
   Future<void> saveFontScale(double scale) async {
-    await _settings.setWordDetailsFontScale(scale);
-    if (_disposed) return;
-    notifyListeners();
+    final previous = initialFontScale;
+    final pending = _settings.setWordDetailsFontScale(scale);
+    final next = initialFontScale;
+    if (!_disposed && next != previous) {
+      notifyListeners();
+    }
+    await pending;
   }
 
   String get formattedGrammar {

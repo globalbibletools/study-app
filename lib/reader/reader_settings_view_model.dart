@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
@@ -27,21 +29,30 @@ class ReaderSettingsViewModel {
 
   double get baseFontSize => _settings.baseFontSize;
 
+  late final StreamSubscription<SettingsChange> _changesSubscription;
+
+  ReaderSettingsViewModel() {
+    _changesSubscription = _settings.changes.listen((_) {
+      refreshFromSettings();
+    });
+  }
+
   static bool isHebrew(int bookId) => bookId <= 39;
 
   void handleZoomForBook(int bookId, double newScale) {
     if (isHebrew(bookId)) {
-      _hebrewFontScaleNotifier.value = newScale;
       _settings.setHebrewFontScale(newScale);
+      _hebrewFontScaleNotifier.value = _settings.hebrewFontScale;
     } else {
-      _greekFontScaleNotifier.value = newScale;
       _settings.setGreekFontScale(newScale);
+      _greekFontScaleNotifier.value = _settings.greekFontScale;
     }
   }
 
   Future<void> saveFontScale(double scale) async {
-    _bibleFontScaleNotifier.value = scale;
-    await _settings.setBibleFontScale(scale);
+    final pending = _settings.setBibleFontScale(scale);
+    _bibleFontScaleNotifier.value = _settings.bibleFontScale;
+    await pending;
   }
 
   void refreshFromSettings() {
@@ -49,5 +60,13 @@ class ReaderSettingsViewModel {
     _greekFontScaleNotifier.value = _settings.greekFontScale;
     _bibleFontScaleNotifier.value = _settings.bibleFontScale;
     _verseLayoutNotifier.value = _settings.verseLayout;
+  }
+
+  void dispose() {
+    _changesSubscription.cancel();
+    _hebrewFontScaleNotifier.dispose();
+    _greekFontScaleNotifier.dispose();
+    _bibleFontScaleNotifier.dispose();
+    _verseLayoutNotifier.dispose();
   }
 }

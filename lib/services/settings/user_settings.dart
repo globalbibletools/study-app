@@ -109,44 +109,68 @@ class UserSettings {
 
   double get baseFontSize => 20.0;
 
-  double get hebrewFontScale => _prefs.getDouble(_hebrewFontScaleKey) ?? 1.0;
+  static const double minFontScale = 0.8;
+  static const double maxFontScale = 1.5;
+  static const double fontScaleStep = 0.1;
+  static const int fontScaleDivisions = 7;
+
+  static double _normalizeFontScale(double value) {
+    if (!value.isFinite) return 1.0;
+    final clamped = value.clamp(minFontScale, maxFontScale);
+    final steps = ((clamped - minFontScale) / fontScaleStep).round();
+    final snapped = minFontScale + steps * fontScaleStep;
+    return double.parse(
+      snapped.clamp(minFontScale, maxFontScale).toStringAsFixed(2),
+    );
+  }
+
+  double _readFontScale(String key) {
+    final value = _prefs.get(key);
+    if (value is! double) return 1.0;
+    return _normalizeFontScale(value);
+  }
+
+  Future<void> _writeFontScale(String key, double scale) {
+    return _prefs.setDouble(key, _normalizeFontScale(scale));
+  }
+
+  double get hebrewFontScale => _readFontScale(_hebrewFontScaleKey);
 
   Future<void> setHebrewFontScale(double scale) {
     return _update(
       _hebrewFontScaleKey,
       () => hebrewFontScale,
-      () => _prefs.setDouble(_hebrewFontScaleKey, scale),
+      () => _writeFontScale(_hebrewFontScaleKey, scale),
     );
   }
 
-  double get greekFontScale => _prefs.getDouble(_greekFontScaleKey) ?? 1.0;
+  double get greekFontScale => _readFontScale(_greekFontScaleKey);
 
   Future<void> setGreekFontScale(double scale) {
     return _update(
       _greekFontScaleKey,
       () => greekFontScale,
-      () => _prefs.setDouble(_greekFontScaleKey, scale),
+      () => _writeFontScale(_greekFontScaleKey, scale),
     );
   }
 
-  double get bibleFontScale => _prefs.getDouble(_bibleFontScaleKey) ?? 1.0;
+  double get bibleFontScale => _readFontScale(_bibleFontScaleKey);
 
   Future<void> setBibleFontScale(double scale) {
     return _update(
       _bibleFontScaleKey,
       () => bibleFontScale,
-      () => _prefs.setDouble(_bibleFontScaleKey, scale),
+      () => _writeFontScale(_bibleFontScaleKey, scale),
     );
   }
 
-  double get wordDetailsFontScale =>
-      _prefs.getDouble(_wordDetailsFontScaleKey) ?? 1.0;
+  double get wordDetailsFontScale => _readFontScale(_wordDetailsFontScaleKey);
 
   Future<void> setWordDetailsFontScale(double scale) {
     return _update(
       _wordDetailsFontScaleKey,
       () => wordDetailsFontScale,
-      () => _prefs.setDouble(_wordDetailsFontScaleKey, scale),
+      () => _writeFontScale(_wordDetailsFontScaleKey, scale),
     );
   }
 
