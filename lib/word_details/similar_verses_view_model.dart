@@ -14,7 +14,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
-import 'package:gbt/word_details/verse_results_view_model.dart';
+import 'package:gbt/word_details/verse_results_loader.dart';
 
 enum SearchType { root, exact }
 
@@ -55,11 +55,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
   String? _root;
   String? get root => _root;
 
-  VerseResultsViewModel? _results;
-  VerseResultsViewModel get results => _results!;
-
-  List<Reference> get similarVerses =>
-      UnmodifiableListView(_results?.references ?? const <Reference>[]);
+  VerseResultsLoader? _loader;
+  VerseResultsLoader get loader => _loader!;
 
   Future<List<Reference>> _referencesFuture = Future.value(const []);
 
@@ -86,8 +83,14 @@ class SimilarVersesViewModel extends ChangeNotifier {
         : _db.searchExactMatchNoPunctuation(_word);
   }
 
-  VerseResultsLoader _loaderFor(Future<List<Reference>> referencesFuture) {
-    return fullListVerseResultsLoader(() => referencesFuture);
+  VerseResultsLoader _buildLoader(
+    SearchType searchType,
+    Future<List<Reference>> referencesFuture,
+  ) {
+    return fullListVerseResultsLoader(
+      query: () => referencesFuture,
+      loadResult: (reference) => _loadResult(reference, searchType),
+    );
   }
 
   Future<void> _load() async {
@@ -99,16 +102,8 @@ class SimilarVersesViewModel extends ChangeNotifier {
     final references = await referencesFuture;
     _referencesFuture = referencesFuture;
     final caches = await _computeParallelCaches(references, _selectedBibles);
-
-    final results = VerseResultsViewModel(
-      loader: _loaderFor(referencesFuture),
-      wordsForReference: getVerseWords,
-      highlightPredicate: (word) => isWordHighlighted(word),
-      textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-    );
-    _results = results;
-    await results.loadFirstPage();
     _applyParallelCaches(caches);
+    _loader = _buildLoader(SearchType.root, referencesFuture);
   }
 
   Future<void> search(SearchType searchType) {
@@ -122,8 +117,9 @@ class SimilarVersesViewModel extends ChangeNotifier {
       _searchType = searchType;
       _referencesFuture = referencesFuture;
       _applyParallelCaches(caches);
-      await _results!.reloadWith(_loaderFor(referencesFuture));
-      _setState(() {});
+      _setState(() {
+        _loader = _buildLoader(searchType, referencesFuture);
+      });
     });
   }
 
@@ -133,6 +129,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
       final caches = await _computeParallelCaches(references, _selectedBibles);
       _setState(() {
         _applyParallelCaches(caches);
+        _loader = _buildLoader(_searchType, _referencesFuture);
       });
     });
   }
@@ -173,6 +170,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
       _setState(() {
         _selectedBibles = selected;
         _applyParallelCaches(caches);
+        _loader = _buildLoader(_searchType, _referencesFuture);
       });
     });
   }
@@ -307,6 +305,23 @@ class SimilarVersesViewModel extends ChangeNotifier {
     return word.strongsCode == _strongsCode;
   }
 
+  Future<VerseResult> _loadResult(
+    Reference reference,
+    SearchType searchType,
+  ) async {
+    final words = await getVerseWords(reference);
+    final highlightedWordIds = {
+      for (final word in words)
+        if (isWordHighlighted(word, searchType)) word.id,
+    };
+    return VerseResult(
+      reference: reference,
+      words: words,
+      highlightedWordIds: highlightedWordIds,
+      parallelVerses: getParallelVersesFor(reference),
+    );
+  }
+
   bool _disposed = false;
   Future<void>? _disposal;
 
@@ -321,7 +336,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _disposed = true;
     _disposal ??= () async {
       await _commands.close();
-      _results?.dispose();
       for (final db in _translationDbs.values) {
         await db.close();
       }

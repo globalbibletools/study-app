@@ -118,7 +118,13 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    expect(viewModel.similarVerses, [ruth417]);
+    final page = await viewModel.loader(null);
+    expect(page.results.map((result) => result.reference), [ruth417]);
+    final result = page.results.single;
+    expect(result.words.single.id, 'w1');
+    expect(result.highlightedWordIds, {'w1'});
+    expect(result.parallelVerses, isEmpty);
+    expect(page.nextCursor, isNull);
     expect(viewModel.searchType, SearchType.root);
     expect(viewModel.isRtl, isTrue);
   });
@@ -149,7 +155,8 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.root, 'דּוֹד');
-    expect(viewModel.similarVerses, [ruth417]);
+    final page = await viewModel.loader(null);
+    expect(page.results.map((result) => result.reference), [ruth417]);
     expect(viewModel.availableBibles, isEmpty);
   });
 
@@ -162,11 +169,19 @@ void main() {
 
     await viewModel.search(SearchType.exact);
     expect(viewModel.searchType, SearchType.exact);
-    expect(viewModel.similarVerses, hebrewGreekDatabase.exactReferences);
+    var page = await viewModel.loader(null);
+    expect(
+      page.results.map((result) => result.reference),
+      hebrewGreekDatabase.exactReferences,
+    );
 
     await viewModel.search(SearchType.root);
     expect(viewModel.searchType, SearchType.root);
-    expect(viewModel.similarVerses, hebrewGreekDatabase.references);
+    page = await viewModel.loader(null);
+    expect(
+      page.results.map((result) => result.reference),
+      hebrewGreekDatabase.references,
+    );
   });
 
   test('isWordHighlighted checks root or exact properly', () async {
@@ -241,6 +256,11 @@ void main() {
     expect(parallel.single.badge, 'ULT');
     expect(parallel.single.text, 'Parallel verse text');
     expect(parallel.single.textDirection, TextDirection.rtl);
+
+    final page = await viewModel.loader(null);
+    final result = page.results.single;
+    expect(result.parallelVerses, hasLength(1));
+    expect(result.parallelVerses.single.text, 'Parallel verse text');
   });
 
   test('toggleBible persists selection and refreshes resources', () async {

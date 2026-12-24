@@ -153,9 +153,11 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
               ),
               Expanded(
                 child: VerseResultsList(
-                  viewModel: viewModel.results,
+                  loader: viewModel.loader,
+                  textDirection: viewModel.isRtl
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
                   onReferenceTapped: _openPreview,
-                  parallelVersesFor: viewModel.getParallelVersesFor,
                 ),
               ),
             ],
