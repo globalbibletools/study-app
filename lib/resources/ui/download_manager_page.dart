@@ -5,7 +5,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/resources/resource_section.dart';
+import 'package:gbt/resources/ui/resource_section.dart';
 
 class DownloadManagerPage extends StatefulWidget {
   const DownloadManagerPage({super.key});

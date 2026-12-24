@@ -4,7 +4,7 @@ import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/resources/download_manager_page.dart';
+import 'package:gbt/resources/ui/download_manager_page.dart';
 import 'package:gbt/ui/search/search.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
 

@@ -20,7 +20,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_details/data_access/lexicon_database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/resources/resource_acquisition_ui.dart';
+import 'package:gbt/resources/ui/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 import 'settings/user_settings.dart';
