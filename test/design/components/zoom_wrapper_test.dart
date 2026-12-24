@@ -25,6 +25,34 @@ Widget _wrap({
   );
 }
 
+Widget _wrapScrollable({
+  required ScrollController controller,
+  required ValueChanged<double> onScaleChanged,
+}) {
+  return MaterialApp(
+    home: Center(
+      child: ZoomWrapper(
+        initialScale: 1.0,
+        minScale: UserSettings.minFontScale,
+        maxScale: UserSettings.maxFontScale,
+        onScaleChanged: onScaleChanged,
+        builder: (context, textTheme) => SizedBox(
+          width: 200,
+          height: 200,
+          child: ListView.builder(
+            controller: controller,
+            itemCount: 40,
+            itemBuilder: (context, index) => SizedBox(
+              height: 40,
+              child: Text('item $index', style: textTheme.bodyMedium),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _LiveZoomHarness extends StatefulWidget {
   const _LiveZoomHarness({required this.initialScale});
 
@@ -195,6 +223,61 @@ void main() {
     await tester.pump();
 
     expect(changes, [0.8]);
+  });
+
+  testWidgets('one-finger drag scrolls without zooming', (tester) async {
+    final changes = <double>[];
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _wrapScrollable(controller: controller, onScaleChanged: changes.add),
+    );
+
+    final center = tester.getCenter(find.byType(ZoomWrapper));
+    final gesture = await tester.startGesture(center);
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, -60));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(controller.offset, greaterThan(0));
+    expect(changes, isEmpty);
+  });
+
+  testWidgets('pinch does not scroll the child view', (tester) async {
+    final changes = <double>[];
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _wrapScrollable(controller: controller, onScaleChanged: changes.add),
+    );
+
+    final center = tester.getCenter(find.byType(ZoomWrapper));
+    final first = await tester.startGesture(
+      center - const Offset(50, 0),
+      pointer: 1,
+    );
+    final second = await tester.startGesture(
+      center + const Offset(50, 0),
+      pointer: 2,
+    );
+    await tester.pump();
+
+    await second.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await second.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await first.moveBy(const Offset(0, 60));
+    await tester.pump();
+
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
+
+    expect(changes, isNotEmpty);
+    expect(controller.offset, 0);
   });
 
   testWidgets('builder receives a scaled text theme', (tester) async {

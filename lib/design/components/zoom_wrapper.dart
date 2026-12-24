@@ -88,28 +88,11 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
 class CustomScaleGestureRecognizer extends ScaleGestureRecognizer {
   CustomScaleGestureRecognizer({super.debugOwner});
 
-  int _pointerCount = 0;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    _pointerCount++;
-  }
-
   @override
   void handleEvent(PointerEvent event) {
     super.handleEvent(event);
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
-      _pointerCount--;
-    }
-  }
-
-  @override
-  void rejectGesture(int pointer) {
-    if (_pointerCount >= 2) {
-      acceptGesture(pointer);
-    } else {
-      super.rejectGesture(pointer);
+    if (event is PointerDownEvent && pointerCount >= 2) {
+      resolve(GestureDisposition.accepted);
     }
   }
 }
