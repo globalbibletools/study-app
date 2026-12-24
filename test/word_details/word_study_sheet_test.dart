@@ -209,6 +209,17 @@ void main() {
       lessThan(tester.getCenter(find.byIcon(Icons.list)).dx),
     );
     expect(find.byType(SparkleIconWidget), findsOneWidget);
+    expect(
+      tester
+          .widget<SingleChildScrollView>(
+            find.descendant(
+              of: find.byType(WordStudyBottomSheet),
+              matching: find.byType(SingleChildScrollView),
+            ),
+          )
+          .padding,
+      const EdgeInsets.all(16),
+    );
 
     final grammar = _selectableText(tester, 'noun: masculine plural');
     expect(grammar.style?.fontSize, 12);
@@ -248,13 +259,15 @@ void main() {
     final definition = _selectableText(tester, 'King David');
     final comments = _selectableText(tester, 'A king of Israel');
     final wordGloss = _selectableText(tester, 'David');
+    final grammar = _selectableText(tester, 'noun: masculine plural');
 
     expect(lemma.style?.fontSize, 21);
     expect(lemmaGrammar.style?.fontSize, 21);
     expect(glosses.style?.fontSize, 21);
     expect(definition.style?.fontSize, 21);
     expect(comments.style?.fontSize, 21);
-    expect(wordGloss.style?.fontSize, 14);
+    expect(wordGloss.style?.fontSize, 21);
+    expect(grammar.style?.fontSize, 18);
   });
 
   testWidgets('Greek word title includes the original word', (tester) async {

@@ -4,6 +4,7 @@ import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/design/spacing.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -81,16 +82,53 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
             _buildHeader(context),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    _buildGloss(),
-                    if (viewModel.formattedGrammar.isNotEmpty) _buildGrammar(),
-                    _buildLexiconSection(context),
-                  ],
+                padding: const EdgeInsets.all(Spacing.md),
+                child: ZoomWrapper(
+                  initialScale: viewModel.initialFontScale,
+                  onScaleChanged: viewModel.saveFontScale,
+                  builder: (context, scale) {
+                    final theme = Theme.of(context);
+                    final textTheme = theme.textTheme;
+                    final hebrewGreekTheme =
+                        context.scriptureTypography.hebrewGreek;
+                    final bodyStyle = TypeScale.scaled(
+                      textTheme.bodyMedium!,
+                      scale,
+                    );
+                    final grammarStyle = TypeScale.scaled(
+                      textTheme.bodySmall!,
+                      scale,
+                    );
+                    final boldStyle = bodyStyle.copyWith(
+                      fontWeight: TypeScale.bold,
+                    );
+                    final secondaryStyle = bodyStyle.copyWith(
+                      color: textTheme.bodyMedium?.color?.withValues(
+                        alpha: 0.9,
+                      ),
+                    );
+                    final lemmaStyle = TypeScale.scaled(
+                      hebrewGreekTheme.bodyMedium!,
+                      scale,
+                    );
+
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: Spacing.sm,
+                      children: [
+                        _buildGloss(bodyStyle),
+                        if (viewModel.formattedGrammar.isNotEmpty)
+                          _buildGrammar(grammarStyle),
+                        ..._buildLexicon(
+                          bodyStyle,
+                          boldStyle,
+                          secondaryStyle,
+                          lemmaStyle,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -155,20 +193,19 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
     );
   }
 
-  Widget _buildGrammar() {
+  Widget _buildGrammar(TextStyle style) {
     return SelectableText(
       viewModel.formattedGrammar,
       textAlign: TextAlign.left,
-      style: Theme.of(context).textTheme.bodySmall,
+      style: style,
     );
   }
 
-  Widget _buildGloss() {
+  Widget _buildGloss(TextStyle style) {
     if (viewModel.gloss.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final style = Theme.of(context).textTheme.bodyMedium!;
     final gloss = SelectableText(
       viewModel.gloss,
       textAlign: TextAlign.left,
@@ -195,38 +232,6 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
         SizedBox(width: iconSize * 0.35),
         Expanded(child: gloss),
       ],
-    );
-  }
-
-  Widget _buildLexiconSection(BuildContext context) {
-    return ZoomWrapper(
-      initialScale: viewModel.initialFontScale,
-      onScaleChanged: viewModel.saveFontScale,
-      builder: (context, scale) {
-        final theme = Theme.of(context);
-        final textTheme = theme.textTheme;
-        final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
-        final bodyStyle = TypeScale.scaled(textTheme.bodyMedium!, scale);
-        final boldStyle = bodyStyle.copyWith(fontWeight: TypeScale.bold);
-        final secondaryStyle = bodyStyle.copyWith(
-          color: textTheme.bodyMedium?.color?.withValues(alpha: 0.9),
-        );
-        final lemmaStyle = TypeScale.scaled(
-          hebrewGreekTheme.bodyMedium!,
-          scale,
-        );
-
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _buildLexicon(
-            bodyStyle,
-            boldStyle,
-            secondaryStyle,
-            lemmaStyle,
-          ),
-        );
-      },
     );
   }
 
