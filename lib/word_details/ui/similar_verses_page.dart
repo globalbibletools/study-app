@@ -1,54 +1,88 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reader/ui/reader_view.dart';
+import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/design/spacing.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reader/ui/reader_view.dart';
+import 'package:gbt/services/logging/log.dart' as log;
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/verse_list_item.dart';
 import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:gbt/word_details/similar_verses_view_model.dart';
 import 'package:gbt/word_details/ui/parallel_translations_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'similar_verse_manager.dart';
-
-enum SearchType { root, exact }
+export 'package:gbt/word_details/similar_verses_view_model.dart'
+    show SearchType;
 
 class SimilarVersesPage extends StatefulWidget {
-  const SimilarVersesPage({
-    super.key,
-    required this.word,
-    required this.strongsCode,
-  });
+  const SimilarVersesPage({super.key, required this.viewModel});
 
-  final String word;
-  final String strongsCode;
+  final SimilarVersesViewModel viewModel;
+
+  static Future<void> navigateTo(
+    BuildContext context,
+    String word,
+    String strongsCode,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messengerViewModel = getIt<MessengerViewModel>();
+    SimilarVersesViewModel viewModel;
+    try {
+      viewModel = await SimilarVersesViewModel.create(word, strongsCode);
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load similar verses for $word',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      messengerViewModel.showError(l10n.errorLoadingContent);
+      return;
+    }
+
+    if (!context.mounted) {
+      viewModel.dispose();
+      return;
+    }
+
+    try {
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => SimilarVersesPage(viewModel: viewModel),
+        ),
+      );
+    } catch (_) {
+      viewModel.dispose();
+      rethrow;
+    }
+  }
 
   @override
   State<SimilarVersesPage> createState() => _SimilarVersesPageState();
 }
 
 class _SimilarVersesPageState extends State<SimilarVersesPage> {
-  final manager = SimilarVerseManager();
+  late final SimilarVersesViewModel viewModel;
   late final ScrollController _scrollController;
-  SearchType _searchType = SearchType.root;
-
-  TextDirection get _textDirection => widget.strongsCode.startsWith('H')
-      ? TextDirection.rtl
-      : TextDirection.ltr;
 
   @override
   void initState() {
     super.initState();
+    viewModel = widget.viewModel;
     _scrollController = ScrollController();
-    manager.init(widget.word, widget.strongsCode);
   }
 
   @override
   void dispose() {
     WordPopup.dismissActive();
     _scrollController.dispose();
-    manager.dispose();
+    viewModel.dispose();
     super.dispose();
   }
 
@@ -61,68 +95,70 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
     );
   }
 
+  Future<void> _openParallelTranslations() {
+    return ModalBottomSheet.show<void>(
+      context,
+      builder: (sheetContext) =>
+          ParallelTranslationsSheet(viewModel: viewModel),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Scaffold(
-      appBar: AppBar(
-        title: ValueListenableBuilder(
-          valueListenable: manager.rootNotifier,
-          builder: (context, root, child) {
-            if (root == null) return const SizedBox();
-            return Text(
-              root,
-              style: context.scriptureTypography.hebrewGreek.titleLarge,
-            );
-          },
-        ),
-        actions: [
-          Button.icon(
-            icon: Icons.table_rows_outlined,
-            text: l10n.parallelTranslations,
-            onPressed: () => showParallelTranslationsSheet(
-              context,
-              onChanged: () => manager.reloadParallelVerses(),
-            ),
-          ),
-        ],
-      ),
-      body: Directionality(
-        textDirection: _textDirection,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: CupertinoSegmentedControl<SearchType>(
-                children: {
-                  SearchType.root: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Text(l10n.root),
-                  ),
-                  SearchType.exact: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    child: Text(l10n.exact),
-                  ),
-                },
-                onValueChanged: (SearchType value) {
-                  setState(() {
-                    _searchType = value;
-                  });
-                  manager.search(widget.word, widget.strongsCode, value);
-                },
-                groupValue: _searchType,
-              ),
-            ),
-            Expanded(
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  manager.similarVersesNotifier,
-                  manager.parallelVersesRevisionNotifier,
-                ]),
-                builder: (context, child) {
-                  final verseList = manager.similarVersesNotifier.value;
+    return ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, child) {
+        final l10n = AppLocalizations.of(context)!;
+        final theme = Theme.of(context);
+        final textDirection = viewModel.isRtl
+            ? TextDirection.rtl
+            : TextDirection.ltr;
+        final root = viewModel.root;
+        final verseList = viewModel.similarVerses;
 
-                  return NotificationListener<ScrollNotification>(
+        return Scaffold(
+          appBar: AppBar(
+            centerTitle: false,
+            title: root == null
+                ? const SizedBox()
+                : Text(
+                    root,
+                    style: context.scriptureTypography.hebrewGreek.titleLarge,
+                  ),
+            actions: [
+              Button.icon(
+                icon: Icons.table_rows_outlined,
+                text: l10n.parallelTranslations,
+                onPressed: _openParallelTranslations,
+              ),
+            ],
+          ),
+          body: Directionality(
+            textDirection: textDirection,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+                  child: SegmentedButton<SearchType>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment<SearchType>(
+                        value: SearchType.root,
+                        label: Text(l10n.root),
+                      ),
+                      ButtonSegment<SearchType>(
+                        value: SearchType.exact,
+                        label: Text(l10n.exact),
+                      ),
+                    ],
+                    selected: {viewModel.searchType},
+                    onSelectionChanged: (selection) {
+                      unawaited(viewModel.search(selection.first));
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification is ScrollStartNotification ||
                           notification is ScrollUpdateNotification) {
@@ -138,12 +174,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                           return Center(
                             child: Text(
                               l10n.resultsCount(verseList.length),
-                              style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).textTheme.bodyLarge?.color?.withAlpha(178),
-                                fontSize: 20,
-                              ),
+                              style: theme.textTheme.headlineSmall,
                               // TODO: Support app language text direction after adding Arabic
                               textDirection: TextDirection.ltr,
                             ),
@@ -154,30 +185,24 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                         final formattedReference = _formatReference(reference);
                         return VerseListItem(
                           key: ValueKey(reference),
-                          wordsFuture: manager.getVerseWords(reference),
-                          highlightPredicate: (word) =>
-                              manager.isWordHighlighted(
-                                word,
-                                widget.word,
-                                widget.strongsCode,
-                                _searchType,
-                              ),
+                          wordsFuture: viewModel.getVerseWords(reference),
+                          highlightPredicate: viewModel.isWordHighlighted,
                           formattedReference: formattedReference,
-                          textDirection: _textDirection,
+                          textDirection: textDirection,
                           onReferenceTapped: () => _openPreview(reference),
-                          parallelVerses: manager.getParallelVersesFor(
+                          parallelVerses: viewModel.getParallelVersesFor(
                             reference,
                           ),
                         );
                       },
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 

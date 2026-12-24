@@ -27,22 +27,28 @@ the sheet own a navigation stack it did not need.
    `Scaffold`, `AppBar`, or nested navigator. The header centers the word title
    with one trailing action and left-aligns it with two or more actions,
    matching app bar behavior.
-3. **Similar verses is a full-screen dialog page route.** Tapping the similar
-   verses action pushes `SimilarVersesPage` with
+3. **Similar verses is a full-screen dialog page route.** The similar verses
+   action calls `SimilarVersesPage.navigateTo`, which loads
+   `SimilarVersesViewModel` before opening the page and pushes it with
    `MaterialPageRoute(fullscreenDialog: true)` on the root navigator above the
-   sheet. The sheet stays mounted underneath, so close/back returns to word
-   study. `SimilarVersesPage` uses a standard `Scaffold`/`AppBar`.
-4. **Preview and parallel translations open on the root navigator.** Preview and
-   the parallel translations sheet are lifted above the word-study/similar
-   verses routes so they cover the full app. This preserves the preview and
-   flash decisions from the superseded record: dismissing the sheet flashes the
-   long-pressed word on the reader that opened it, preview flashes its initial
-   verse, and there is no session or original-reference restore behavior.
+   sheet. Load failures log and show the existing content error without opening
+   the page. The sheet stays mounted underneath, so close/back returns to word
+   study. `SimilarVersesPage` owns and disposes its view model and uses a
+   standard `Scaffold`/`AppBar`.
+4. **Preview and parallel translations open above their source route.** Preview
+   opens on the root navigator. Parallel translations is a stateless view over
+   the similar verses view model, opened from `SimilarVersesPage` through the
+   shared `ModalBottomSheet` above the similar-verses route; closing it returns
+   to the page. This preserves the preview and flash decisions from the
+   superseded record: dismissing the sheet flashes the long-pressed word on the
+   reader that opened it, preview flashes its initial verse, and there is no
+   session or original-reference restore behavior.
 5. **Word study owns its slice and state.** `WordStudyBottomSheet`,
-   `WordStudyViewModel`, and the slice view model live under
-   `lib/word_details/`. `ZoomWrapper` lives in the shared design components.
-   `ModalBottomSheet` does not override the ambient theme; sheet content has no
-   scaffold/app bar components to recolor.
+   `WordStudyViewModel`, `SimilarVersesPage`, `SimilarVersesViewModel`, and
+   `ParallelTranslationsSheet` live under `lib/word_details/`. `ZoomWrapper`
+   lives in the shared design components. `ModalBottomSheet` does not override
+   the ambient theme; sheet content has no scaffold/app bar components to
+   recolor.
 
 # Implementation Notes
 
@@ -54,10 +60,13 @@ the sheet own a navigation stack it did not need.
 - `BottomSheetHeader` is a shared design component for sheet headers.
   `ModalBottomSheet` supplies the `Material` surface, `SafeArea`, and drag
   handle only.
-- `SimilarVersesPage` and its manager stay in the home slice for this change
-  and take the word and Strong's code directly.
-- `showParallelTranslationsSheet` forces the root navigator so it opens above
-  the similar-verses route and sheet.
+- `SimilarVersesPage` takes a loaded `SimilarVersesViewModel`, owns and
+  disposes it, and serializes its async commands through `SerialQueue`. The
+  view model closes the queue before closing translation databases during
+  disposal.
+- `ParallelTranslationsSheet` is a stateless view listening to the shared
+  `SimilarVersesViewModel`; it does not access `getIt`, services, or settings,
+  and does not own selection or loading state.
 
 # Alternatives
 
