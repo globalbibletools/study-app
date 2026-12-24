@@ -9,6 +9,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
+import 'package:gbt/reader/ui/reader_settings_bottom_sheet.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
@@ -18,7 +19,7 @@ import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
@@ -43,6 +44,13 @@ class _FakeResourceService extends Fake implements ResourceService {
   @override
   final ValueNotifier<OutdatedResourceCounts> outdatedResourceCounts =
       ValueNotifier(const OutdatedResourceCounts());
+
+  @override
+  Future<List<Resource>> getResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) async => const [];
 }
 
 class _FakeReadingSessionViewModel extends ChangeNotifier
@@ -178,6 +186,8 @@ void main() {
     expect(find.byIcon(Icons.book_rounded), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     expect(find.byIcon(Icons.splitscreen), findsOneWidget);
+    expect(find.byIcon(Icons.tune), findsOneWidget);
+    expect(find.byTooltip('Reader Settings'), findsOneWidget);
     expect(find.byType(GlobalRectReporter), findsNothing);
     expect(find.byType(ReadingSessionHud), findsNothing);
     expect(find.byType(GoalReachedOverlay), findsNothing);
@@ -223,7 +233,14 @@ void main() {
     expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsNothing);
     expect(find.byIcon(Icons.book_rounded), findsNothing);
+    expect(find.byIcon(Icons.tune), findsOneWidget);
     expect(find.byType(GlobalRectReporter), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderSettingsBottomSheet), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     reader.navigateTo(const Reference(bookId: 43, chapter: 3, verse: 16));
     await tester.pump();
@@ -286,7 +303,33 @@ void main() {
       expect(find.byIcon(Icons.book_rounded), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
       expect(find.byIcon(Icons.splitscreen), findsOneWidget);
+      expect(find.byIcon(Icons.tune), findsOneWidget);
+      expect(find.byTooltip('Reader Settings'), findsOneWidget);
       expect(find.byType(GlobalRectReporter), findsOneWidget);
     },
   );
+
+  testWidgets('root app bar settings button opens the reader settings sheet', (
+    tester,
+  ) async {
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+    addTearDown(reader.dispose);
+
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          appBar: ReaderAppBar.root(reader: reader),
+          body: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReaderSettingsBottomSheet), findsOneWidget);
+  });
 }

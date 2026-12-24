@@ -10,7 +10,7 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:scripture/scripture.dart';

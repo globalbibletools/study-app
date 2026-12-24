@@ -44,6 +44,10 @@
   "@emailCopied": {
     "description": "Message shown after email button clicked"
   },
+  "readerSettings": "Reader Settings",
+  "@readerSettings": {
+    "description": "Title of the reader settings bottom sheet and tooltip for opening it"
+  },
   "settings": "Settings",
   "@settings": {
     "description": "The title of the Settings screen"

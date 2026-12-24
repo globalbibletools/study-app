@@ -19,14 +19,14 @@ import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/services/download/download.dart';
+import 'package:gbt/resources/download_service.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_details/data_access/lexicon_database.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
@@ -268,6 +268,15 @@ Offset _findWordCenter(WidgetTester tester, String wordId) {
   throw TestFailure('Could not find a hit test point for word $wordId');
 }
 
+Future<ReaderViewModel> _rootReader(Reference reference) async {
+  final settings = getIt<UserSettings>();
+  await settings.setCurrentReference(reference);
+  return ReaderViewModel.root(
+    settings: settings,
+    session: getIt<ReadingSessionViewModel>(),
+  );
+}
+
 Future<void> _pumpChapter(
   WidgetTester tester, {
   required ReaderViewModel reader,
@@ -329,9 +338,7 @@ void main() {
   testWidgets('word study sheets and previews stack on the root navigator '
       'and flash on their own reader', (tester) async {
     const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
-    final rootReader = ReaderViewModel.ephemeral(
-      initialReference: originalReference,
-    );
+    final rootReader = await _rootReader(originalReference);
     addTearDown(rootReader.dispose);
     final originalPosition = rootReader.position;
 
@@ -348,6 +355,9 @@ void main() {
           ?.toPlainText(),
       'Word Study: דָּוִד',
     );
+
+    expect(find.byIcon(Icons.copy), findsOneWidget);
+    expect(find.byIcon(Icons.list), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.list));
     await tester.pumpAndSettle();
@@ -373,6 +383,15 @@ void main() {
       ),
     );
     expect(previewTitle.textSpan?.toPlainText(), 'Word Study: λόγος');
+    final previewSheet = find.byType(WordStudyBottomSheet).last;
+    expect(
+      find.descendant(of: previewSheet, matching: find.byIcon(Icons.copy)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: previewSheet, matching: find.byIcon(Icons.list)),
+      findsNothing,
+    );
 
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -412,9 +431,7 @@ void main() {
     'barrier dismiss closes only the word study sheet and flashes the word',
     (tester) async {
       const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
-      final rootReader = ReaderViewModel.ephemeral(
-        initialReference: originalReference,
-      );
+      final rootReader = await _rootReader(originalReference);
       addTearDown(rootReader.dispose);
 
       await _pumpChapter(tester, reader: rootReader);
@@ -440,9 +457,7 @@ void main() {
     tester,
   ) async {
     const originalReference = Reference(bookId: 8, chapter: 4, verse: 17);
-    final rootReader = ReaderViewModel.ephemeral(
-      initialReference: originalReference,
-    );
+    final rootReader = await _rootReader(originalReference);
     addTearDown(rootReader.dispose);
 
     await _pumpChapter(tester, reader: rootReader);

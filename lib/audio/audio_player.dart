@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/services/resources/resource.dart';
+import 'package:gbt/resources/resource.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 

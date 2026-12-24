@@ -10,6 +10,8 @@ import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 
+enum ReaderKind { root, preview }
+
 enum AnchorEnd { start, end }
 
 @immutable
@@ -78,15 +80,22 @@ class ReaderViewModel extends ChangeNotifier {
          settings: settings,
          session: session,
          initialReference: settings.currentReference,
+         kind: ReaderKind.root,
        );
 
   ReaderViewModel.ephemeral({required Reference initialReference})
-    : this._(settings: null, session: null, initialReference: initialReference);
+    : this._(
+        settings: null,
+        session: null,
+        initialReference: initialReference,
+        kind: ReaderKind.preview,
+      );
 
   ReaderViewModel._({
     required UserSettings? settings,
     required ReadingSessionViewModel? session,
     required Reference initialReference,
+    required this.kind,
   }) : _settings = settings,
        _session = session,
        _bibleService = settings == null ? null : getIt<BibleService>(),
@@ -97,7 +106,8 @@ class ReaderViewModel extends ChangeNotifier {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
 
-    _settingsSubscription = settings?.changes.listen(_onSettingsChanged);
+    final settingsChanges = settings?.changes ?? getIt<UserSettings>().changes;
+    _settingsSubscription = settingsChanges.listen(_onSettingsChanged);
     _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
 
     final top = Anchor(ref, AnchorEnd.start);
@@ -114,6 +124,7 @@ class ReaderViewModel extends ChangeNotifier {
     _session?.attachNavigationTarget(navigateTo);
   }
 
+  final ReaderKind kind;
   final UserSettings? _settings;
   final ReadingSessionViewModel? _session;
   final BibleService? _bibleService;

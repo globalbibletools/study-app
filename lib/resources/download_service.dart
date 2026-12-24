@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
-import 'package:gbt/services/download/cancel_token.dart'; // Import this
-import 'package:gbt/services/files/file_service.dart';
+import 'package:gbt/resources/cancel_token.dart'; // Import this
+import 'package:gbt/resources/file_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
 

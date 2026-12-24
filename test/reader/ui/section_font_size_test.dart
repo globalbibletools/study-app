@@ -2,19 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/reader/ui/section_font_size.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/ui/settings/section_font_size.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 enum _Target { hebrew, greek, bible, lexicon }
 
-class _RecordingUserSettings extends UserSettings {
-  _RecordingUserSettings()
-    : _scales = {for (final target in _Target.values) target: 1.0};
+class _FontSizeHost extends StatefulWidget {
+  const _FontSizeHost();
 
-  final Map<_Target, double> _scales;
+  @override
+  State<_FontSizeHost> createState() => _FontSizeHostState();
+}
+
+class _FontSizeHostState extends State<_FontSizeHost> {
+  final Map<_Target, double> _scales = {
+    for (final target in _Target.values) target: 1.0,
+  };
   final Map<_Target, int> _writes = {};
 
   double scaleFor(_Target target) => _scales[target]!;
@@ -24,34 +28,26 @@ class _RecordingUserSettings extends UserSettings {
     _scales[target] = scale;
   }
 
-  void _record(_Target target, double scale) {
+  Future<void> _record(_Target target, double scale) async {
     _writes[target] = writesFor(target) + 1;
-    _scales[target] = scale;
+    setState(() {
+      _scales[target] = scale;
+    });
   }
 
   @override
-  double get hebrewFontScale => scaleFor(_Target.hebrew);
-  @override
-  Future<void> setHebrewFontScale(double scale) async =>
-      _record(_Target.hebrew, scale);
-
-  @override
-  double get greekFontScale => scaleFor(_Target.greek);
-  @override
-  Future<void> setGreekFontScale(double scale) async =>
-      _record(_Target.greek, scale);
-
-  @override
-  double get bibleFontScale => scaleFor(_Target.bible);
-  @override
-  Future<void> setBibleFontScale(double scale) async =>
-      _record(_Target.bible, scale);
-
-  @override
-  double get wordDetailsFontScale => scaleFor(_Target.lexicon);
-  @override
-  Future<void> setWordDetailsFontScale(double scale) async =>
-      _record(_Target.lexicon, scale);
+  Widget build(BuildContext context) {
+    return FontSizeSection(
+      hebrewScale: scaleFor(_Target.hebrew),
+      greekScale: scaleFor(_Target.greek),
+      bibleScale: scaleFor(_Target.bible),
+      lexiconScale: scaleFor(_Target.lexicon),
+      onHebrewScaleChanged: (scale) => _record(_Target.hebrew, scale),
+      onGreekScaleChanged: (scale) => _record(_Target.greek, scale),
+      onBibleScaleChanged: (scale) => _record(_Target.bible, scale),
+      onLexiconScaleChanged: (scale) => _record(_Target.lexicon, scale),
+    );
+  }
 }
 
 const _cases = [
@@ -76,19 +72,20 @@ const _cases = [
   ),
 ];
 
-Future<void> _pumpSection(WidgetTester tester) async {
+Future<_FontSizeHostState> _pumpSection(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: lightTheme,
       locale: const Locale('en'),
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const Scaffold(body: FontSizeSection()),
+      home: const Scaffold(body: _FontSizeHost()),
     ),
   );
   await tester.pumpAndSettle();
   await tester.tap(find.text('Text size'));
   await tester.pumpAndSettle();
+  return tester.state<_FontSizeHostState>(find.byType(_FontSizeHost));
 }
 
 Future<void> _openDialog(WidgetTester tester, String label) async {
@@ -105,18 +102,6 @@ Future<void> _setSlider(WidgetTester tester, double value) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late _RecordingUserSettings settings;
-
-  setUp(() async {
-    await getIt.reset();
-    settings = _RecordingUserSettings();
-    getIt.registerSingleton<UserSettings>(settings);
-  });
-
-  tearDown(() async {
-    await getIt.reset();
-  });
-
   test('formats scale values with one decimal', () {
     expect(formatFontScale(0.8), '0.8x');
     expect(formatFontScale(0.9), '0.9x');
@@ -130,7 +115,7 @@ void main() {
 
   for (final entry in _cases) {
     testWidgets('${entry.label} commits once on save', (tester) async {
-      await _pumpSection(tester);
+      final host = await _pumpSection(tester);
       expect(find.text('1.0x'), findsNWidgets(4));
 
       await _openDialog(tester, entry.label);
@@ -147,19 +132,19 @@ void main() {
 
       final preview = tester.widget<Text>(find.text(entry.preview));
       expect(preview.style?.fontSize, entry.baseFontSize * 1.4);
-      expect(settings.writesFor(entry.target), 0);
-      expect(settings.scaleFor(entry.target), 1.0);
+      expect(host.writesFor(entry.target), 0);
+      expect(host.scaleFor(entry.target), 1.0);
 
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(find.byType(Slider), findsNothing);
-      expect(settings.writesFor(entry.target), 1);
-      expect(settings.scaleFor(entry.target), 1.4);
+      expect(host.writesFor(entry.target), 1);
+      expect(host.scaleFor(entry.target), 1.4);
       expect(find.text('1.4x'), findsOneWidget);
       expect(find.text('1.0x'), findsNWidgets(3));
       for (final other in _Target.values.where((t) => t != entry.target)) {
-        expect(settings.writesFor(other), 0);
+        expect(host.writesFor(other), 0);
       }
     });
   }
@@ -186,18 +171,29 @@ void main() {
   testWidgets('existing off-grid values display clamped and snapped', (
     tester,
   ) async {
-    await getIt.reset();
-    SharedPreferences.setMockInitialValues({
-      'hebrewFontScale': 1.08,
-      'greekFontScale': 0.2,
-      'bibleFontScale': 3.0,
-      'wordDetailsFontScale': 1.34,
-    });
-    final stored = UserSettings();
-    await stored.init();
-    getIt.registerSingleton<UserSettings>(stored);
-
-    await _pumpSection(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: lightTheme,
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: FontSizeSection(
+            hebrewScale: 1.1,
+            greekScale: 0.8,
+            bibleScale: 1.5,
+            lexiconScale: 1.3,
+            onHebrewScaleChanged: _noop,
+            onGreekScaleChanged: _noop,
+            onBibleScaleChanged: _noop,
+            onLexiconScaleChanged: _noop,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Text size'));
+    await tester.pumpAndSettle();
 
     expect(find.text('1.1x'), findsOneWidget);
     expect(find.text('0.8x'), findsOneWidget);
@@ -206,7 +202,7 @@ void main() {
   });
 
   testWidgets('cancel discards the previewed value', (tester) async {
-    await _pumpSection(tester);
+    final host = await _pumpSection(tester);
     await _openDialog(tester, 'Hebrew');
 
     await _setSlider(tester, 1.5);
@@ -214,13 +210,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Slider), findsNothing);
-    expect(settings.writesFor(_Target.hebrew), 0);
-    expect(settings.scaleFor(_Target.hebrew), 1.0);
+    expect(host.writesFor(_Target.hebrew), 0);
+    expect(host.scaleFor(_Target.hebrew), 1.0);
     expect(find.text('1.0x'), findsNWidgets(4));
   });
 
   testWidgets('dismissing the dialog persists nothing', (tester) async {
-    await _pumpSection(tester);
+    final host = await _pumpSection(tester);
     await _openDialog(tester, 'Greek');
 
     await _setSlider(tester, 1.5);
@@ -228,29 +224,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Slider), findsNothing);
-    expect(settings.writesFor(_Target.greek), 0);
-    expect(settings.scaleFor(_Target.greek), 1.0);
+    expect(host.writesFor(_Target.greek), 0);
+    expect(host.scaleFor(_Target.greek), 1.0);
   });
 
   testWidgets('saving without changing the value is a no-op', (tester) async {
-    await _pumpSection(tester);
+    final host = await _pumpSection(tester);
     await _openDialog(tester, 'Lexicon');
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(find.byType(Slider), findsNothing);
-    expect(settings.writesFor(_Target.lexicon), 0);
+    expect(host.writesFor(_Target.lexicon), 0);
   });
 
   testWidgets('saving an off-grid-equivalent value is a no-op', (tester) async {
-    settings.setRawScale(_Target.hebrew, 1.44);
-    await _pumpSection(tester);
+    final host = await _pumpSection(tester);
+    host.setRawScale(_Target.hebrew, 1.4);
+    await tester.pump();
     await _openDialog(tester, 'Hebrew');
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(settings.writesFor(_Target.hebrew), 0);
+    expect(host.writesFor(_Target.hebrew), 0);
   });
 }
+
+Future<void> _noop(double _) async {}

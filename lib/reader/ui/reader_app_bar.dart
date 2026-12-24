@@ -1,11 +1,13 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
-import 'package:gbt/services/resources/resource_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/reader_settings_bottom_sheet.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_bottom_sheet.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -59,6 +61,11 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
             Button.icon(
               icon: Icons.splitscreen,
               onPressed: reader.togglePanelState,
+            ),
+            Button.icon(
+              icon: Icons.tune,
+              text: AppLocalizations.of(context)!.readerSettings,
+              onPressed: () => ReaderSettingsBottomSheet.show(context),
             ),
           ],
         );
