@@ -7,7 +7,7 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/word_study/ui/components/verse_results_list.dart';
+import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 class SearchPageManager {
   final candidatesNotifier = ValueNotifier<List<String>>([]);

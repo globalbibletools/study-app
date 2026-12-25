@@ -10,12 +10,12 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/word_study/ui/components/verse_results_list.dart';
-import 'package:gbt/word_study/ui/search/search.dart';
+import 'package:gbt/word_study/ui/verse_results_list.dart';
+import 'package:gbt/word_study/ui/search.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fakes.dart';
+import '../fakes.dart';
 
 Widget _wrap(Widget home) {
   return MaterialApp(

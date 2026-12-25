@@ -11,7 +11,7 @@ import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:gbt/word_study/similar_verses_view_model.dart';
-import 'package:gbt/word_study/ui/components/verse_results_list.dart';
+import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';

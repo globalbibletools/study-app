@@ -10,7 +10,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_study/similar_verses_view_model.dart';
-import 'package:gbt/word_study/ui/components/verse_results_list.dart';
+import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 

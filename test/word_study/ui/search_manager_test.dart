@@ -4,10 +4,10 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/word_study/ui/search/search_manager.dart';
+import 'package:gbt/word_study/ui/search_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fakes.dart';
+import '../fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
