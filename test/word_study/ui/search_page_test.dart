@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:database_builder/database_builder.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/word_study/ui/keyboard.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/word_study/ui/search.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,12 +51,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late UserSettings settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'useSystemKeyboard': true});
     await getIt.reset();
 
-    final settings = UserSettings();
+    settings = UserSettings();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..searchReferences = const [
@@ -138,5 +141,98 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('shows the in-app keyboard below the field when enabled', (
+    tester,
+  ) async {
+    await settings.setUseSystemKeyboard(false);
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HebrewGreekKeyboard), findsOneWidget);
+    final fieldRect = tester.getRect(find.byType(TextFormField));
+    final keyboardRect = tester.getRect(find.byType(HebrewGreekKeyboard));
+    expect(keyboardRect.top, closeTo(fieldRect.bottom, 0.1));
+  });
+
+  testWidgets('typing on the in-app keyboard updates the field and search', (
+    tester,
+  ) async {
+    await settings.setUseSystemKeyboard(false);
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ד'));
+    await tester.pump();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, isNotEmpty);
+
+    await tester.tap(find.widgetWithText(Button, 'Search'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(VerseResultsList), findsOneWidget);
+    expect(find.text('2 results'), findsOneWidget);
+  });
+
+  testWidgets('tapping a candidate replaces the word at the cursor', (
+    tester,
+  ) async {
+    await settings.setUseSystemKeyboard(false);
+    hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ד'));
+    await tester.pumpAndSettle();
+
+    final candidateLabel = fixFinalForms('דָּבָר');
+    await tester.tap(find.text(candidateLabel));
+    await tester.pump();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, candidateLabel);
+    expect(find.byType(HebrewGreekKeyboard), findsOneWidget);
+  });
+
+  testWidgets('changing keyboard language clears the field and results', (
+    tester,
+  ) async {
+    await settings.setUseSystemKeyboard(false);
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('ד'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(Button, 'Search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VerseResultsList), findsOneWidget);
+
+    await tester.tap(find.byType(TextFormField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.language));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, isEmpty);
+    expect(find.byType(VerseResultsList), findsNothing);
+    expect(
+      tester
+          .widget<HebrewGreekKeyboard>(find.byType(HebrewGreekKeyboard))
+          .isHebrew,
+      isFalse,
+    );
+  });
+
+  testWidgets('the app bar button toggles the in-app keyboard', (tester) async {
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+    expect(find.byType(HebrewGreekKeyboard), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.keyboard_hide_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HebrewGreekKeyboard), findsOneWidget);
+    expect(settings.shouldUseSystemKeyboard, isFalse);
   });
 }

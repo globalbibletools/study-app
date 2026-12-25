@@ -69,14 +69,11 @@ void main() {
 
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
   late UserSettings settings;
-  late TextEditingController controller;
   late SearchViewModel viewModel;
 
   void rebuildViewModel() {
     viewModel.dispose();
-    controller.dispose();
-    controller = TextEditingController();
-    viewModel = SearchViewModel(controller);
+    viewModel = SearchViewModel();
   }
 
   void useDatabase(FakeWordStudyHebrewGreekDatabase database) {
@@ -95,13 +92,11 @@ void main() {
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
-    controller = TextEditingController();
-    viewModel = SearchViewModel(controller);
+    viewModel = SearchViewModel();
   });
 
   tearDown(() async {
     viewModel.dispose();
-    controller.dispose();
     await Future<void>.delayed(Duration.zero);
     await getIt.reset();
   });
@@ -177,26 +172,36 @@ void main() {
     expect(gated.maxActiveCounts, 1);
   });
 
-  test('clearSearch abandons an in-flight search', () async {
-    final gated = _GatedSearchDatabase();
-    final gate = gated.gateNextCount();
-    useDatabase(gated);
+  test(
+    'clearSearch abandons an in-flight search and clears candidates',
+    () async {
+      final gated = _GatedSearchDatabase();
+      final gate = gated.gateNextCount();
+      useDatabase(gated);
+      hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר'];
 
-    controller.text = 'דָּוִד';
-    final pending = viewModel.searchVerses('דָּוִד');
-    await pumpEventQueue();
-    expect(viewModel.state, isA<SearchSearching>());
+      await viewModel.updateCandidates(
+        const TextEditingValue(
+          text: 'ד',
+          selection: TextSelection.collapsed(offset: 1),
+        ),
+      );
+      final pending = viewModel.searchVerses('דָּוִד');
+      await pumpEventQueue();
+      expect(viewModel.state, isA<SearchSearching>());
+      expect(viewModel.candidates.value, isNotEmpty);
 
-    viewModel.clearSearch();
-    expect(viewModel.state, isA<SearchIdle>());
-    expect(controller.text, isEmpty);
+      viewModel.clearSearch();
+      expect(viewModel.state, isA<SearchIdle>());
+      expect(viewModel.candidates.value, isEmpty);
 
-    gate.complete();
-    await pending;
-    await pumpEventQueue();
+      gate.complete();
+      await pending;
+      await pumpEventQueue();
 
-    expect(viewModel.state, isA<SearchIdle>());
-  });
+      expect(viewModel.state, isA<SearchIdle>());
+    },
+  );
 
   test('dispose is safe with a search in flight and stops notifying', () async {
     final gated = _GatedSearchDatabase();
@@ -217,27 +222,54 @@ void main() {
     expect(notifications, 0);
   });
 
-  test(
-    'controller edits update candidates and selecting a candidate is silent',
-    () async {
-      hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
+  test('updateCandidates uses the word at the cursor', () async {
+    hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
 
-      controller.value = const TextEditingValue(
+    await viewModel.updateCandidates(
+      const TextEditingValue(
         text: 'ד',
         selection: TextSelection.collapsed(offset: 1),
-      );
-      await pumpEventQueue();
+      ),
+    );
 
-      expect(hebrewGreekDatabase.lastPrefix, 'ד');
-      expect(viewModel.candidates.value, hebrewGreekDatabase.wordPrefixes);
+    expect(hebrewGreekDatabase.lastPrefix, 'ד');
+    expect(viewModel.candidates.value, hebrewGreekDatabase.wordPrefixes);
+  });
 
-      viewModel.selectCandidate('דָּוִד');
+  test('replaceWordAtCursor replaces the word and fixes final forms', () {
+    const candidate = 'דָּוִד';
+    final replaced = viewModel.replaceWordAtCursor(
+      const TextEditingValue(
+        text: 'שלום ד',
+        selection: TextSelection.collapsed(offset: 6),
+      ),
+      candidate,
+    );
 
-      expect(viewModel.candidates.value, isEmpty);
-      expect(hebrewGreekDatabase.lastPrefix, 'ד');
-      expect(controller.text, fixFinalForms('דָּוִד'));
-    },
-  );
+    expect(replaced.text, 'שלום ${fixFinalForms(candidate)}');
+    expect(
+      replaced.selection,
+      TextSelection.collapsed(offset: 5 + candidate.length),
+    );
+  });
+
+  test('submitSearch starts a search and clears candidates', () async {
+    hebrewGreekDatabase.wordPrefixes = ['דָּוִד'];
+    await viewModel.updateCandidates(
+      const TextEditingValue(
+        text: 'ד',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
+    expect(viewModel.candidates.value, isNotEmpty);
+
+    viewModel.submitSearch('דָּוִד');
+    await pumpEventQueue();
+
+    expect(viewModel.candidates.value, isEmpty);
+    final results = viewModel.state as VerseSearchResults;
+    expect(results.searchPhrase, 'דָּוִד');
+  });
 
   test('stale candidate lookup does not overwrite newer candidates', () async {
     final gated = _GatedSearchDatabase()
@@ -249,21 +281,26 @@ void main() {
     final secondGate = gated.gateNextPrefix();
     useDatabase(gated);
 
-    controller.value = const TextEditingValue(
-      text: 'א',
-      selection: TextSelection.collapsed(offset: 1),
+    final first = viewModel.updateCandidates(
+      const TextEditingValue(
+        text: 'א',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
     );
     await pumpEventQueue();
 
-    controller.value = const TextEditingValue(
-      text: 'ב',
-      selection: TextSelection.collapsed(offset: 1),
+    final second = viewModel.updateCandidates(
+      const TextEditingValue(
+        text: 'ב',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
     );
     await pumpEventQueue();
 
     firstGate.complete();
     await pumpEventQueue();
     secondGate.complete();
+    await Future.wait([first, second]);
     await pumpEventQueue();
 
     expect(viewModel.candidates.value, ['new']);

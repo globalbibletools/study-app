@@ -45,11 +45,6 @@ class VerseSearchResults extends SearchState {
 }
 
 class SearchViewModel extends ChangeNotifier {
-  SearchViewModel(this._textController) {
-    _textController.addListener(_onTextChanged);
-  }
-
-  final TextEditingController _textController;
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   final _settings = getIt<UserSettings>();
   final _commands = SerialQueue();
@@ -62,14 +57,8 @@ class SearchViewModel extends ChangeNotifier {
 
   int _searchGeneration = 0;
   int _candidateGeneration = 0;
-  bool _suppressTextListener = false;
 
-  void _onTextChanged() {
-    if (_suppressTextListener) return;
-    unawaited(_updateCandidates(_textController.value));
-  }
-
-  Future<void> _updateCandidates(TextEditingValue value) async {
+  Future<void> updateCandidates(TextEditingValue value) async {
     try {
       await searchWordPrefixAtCursor(value);
     } on SerialQueueClosed {
@@ -157,21 +146,14 @@ class SearchViewModel extends ChangeNotifier {
     );
   }
 
-  void selectCandidate(String word) {
+  void submitSearch(String searchPhrase) {
     clearCandidateList();
-    _suppressTextListener = true;
-    _textController.value = replaceWordAtCursor(_textController.value, word);
-    _suppressTextListener = false;
+    unawaited(_search(searchPhrase));
   }
 
-  void submitSearch() {
-    clearCandidateList();
-    unawaited(_searchFromController());
-  }
-
-  Future<void> _searchFromController() async {
+  Future<void> _search(String searchPhrase) async {
     try {
-      await searchVerses(_textController.text);
+      await searchVerses(searchPhrase);
     } on SerialQueueClosed {
       return;
     }
@@ -332,9 +314,6 @@ class SearchViewModel extends ChangeNotifier {
 
   void clearSearch() {
     _searchGeneration++;
-    _suppressTextListener = true;
-    _textController.clear();
-    _suppressTextListener = false;
     clearCandidateList();
     if (_state is! SearchIdle) {
       _setState(() {
@@ -368,7 +347,6 @@ class SearchViewModel extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _textController.removeListener(_onTextChanged);
     unawaited(() async {
       await _commands.close();
       _candidates.dispose();

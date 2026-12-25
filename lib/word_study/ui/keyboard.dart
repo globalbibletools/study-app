@@ -100,26 +100,24 @@ class _HebrewGreekKeyboardState extends State<HebrewGreekKeyboard> {
 
   @override
   Widget build(BuildContext context) {
-    return TextFieldTapRegion(
-      child: Container(
-        width: double.infinity,
-        color: widget.backgroundColor,
-        padding: const EdgeInsets.only(
-          left: 8,
-          top: _interkeySpace * 2,
-          right: 8,
-          bottom: 8,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildCandidateList(),
-            const SizedBox(height: _interkeySpace),
-            _buildKeyboardLayout(),
-            const SizedBox(height: _interkeySpace),
-            _buildActionRow(),
-          ],
-        ),
+    return Container(
+      width: double.infinity,
+      color: widget.backgroundColor,
+      padding: const EdgeInsets.only(
+        left: 8,
+        top: _interkeySpace * 2,
+        right: 8,
+        bottom: 8,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildCandidateList(),
+          const SizedBox(height: _interkeySpace),
+          _buildKeyboardLayout(),
+          const SizedBox(height: _interkeySpace),
+          _buildActionRow(),
+        ],
       ),
     );
   }

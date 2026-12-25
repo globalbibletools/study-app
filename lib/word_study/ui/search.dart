@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:database_builder/database_builder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
@@ -16,67 +18,43 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
-  late final TextEditingController _controller;
   late final SearchViewModel _viewModel;
   TextDirection _textDirection = TextDirection.rtl;
-  final _focusNode = FocusNode();
   bool _useSystemKeyboard = false;
-  bool _isSwitchingKeyboard = false;
+  String _searchText = '';
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController();
-    _viewModel = SearchViewModel(_controller);
-    _focusNode.addListener(_onFocusChange);
+    _viewModel = SearchViewModel();
     _textDirection = _viewModel.savedTextDirection();
     _useSystemKeyboard = _viewModel.shouldUseSystemKeyboard();
   }
 
-  void _onFocusChange() {
-    setState(() {});
+  void _toggleKeyboardType() {
+    setState(() {
+      _useSystemKeyboard = !_useSystemKeyboard;
+    });
+    _viewModel.setUseSystemKeyboard(_useSystemKeyboard);
   }
 
-  Future<void> _toggleKeyboardType() async {
-    // Switching FROM system keyboard TO in-app keyboard
-    if (_useSystemKeyboard) {
-      setState(() {
-        // Step 1: Start the transition.
-        // The _isSwitchingKeyboard flag prevents the in-app keyboard from appearing immediately.
-        _isSwitchingKeyboard = true;
-        _useSystemKeyboard = false;
-      });
-
-      // Wait for the system keyboard's dismiss animation to finish.
-      await Future.delayed(const Duration(milliseconds: 200));
-      if (!mounted) return;
-
-      setState(() {
-        // Step 2: End the transition.
-        // The system keyboard is now gone, so show the in-app keyboard.
-        _isSwitchingKeyboard = false;
-      });
-    } else {
-      // Switching FROM in-app keyboard TO system keyboard is simple.
-      // The in-app keyboard will disappear instantly, and the
-      // system keyboard will be triggered by the TextField becoming editable.
-      setState(() {
-        _useSystemKeyboard = true;
-      });
-    }
+  void _onDirectionChanged(TextDirection direction) {
+    _viewModel.saveDirection(direction);
+    _viewModel.clearSearch();
+    _searchText = '';
+    setState(() {
+      _textDirection = direction;
+    });
   }
 
   void _submitSearch() {
-    _viewModel.submitSearch();
-    _focusNode.unfocus();
+    _viewModel.submitSearch(_searchText);
+    FocusScope.of(context).unfocus();
   }
 
   @override
   void dispose() {
     _viewModel.dispose();
-    _controller.dispose();
-    _focusNode.removeListener(_onFocusChange);
-    _focusNode.dispose();
     super.dispose();
   }
 
@@ -95,10 +73,7 @@ class _SearchPageState extends State<SearchPage> {
                 icon: _useSystemKeyboard
                     ? Icons.keyboard_hide_outlined
                     : Icons.keyboard_alt_outlined,
-                onPressed: () {
-                  _toggleKeyboardType();
-                  _viewModel.setUseSystemKeyboard(_useSystemKeyboard);
-                },
+                onPressed: _toggleKeyboardType,
               ),
             ],
           ),
@@ -122,15 +97,25 @@ class _SearchPageState extends State<SearchPage> {
                                   context.scriptureTypography.hebrewGreek,
                             ),
                             child: TextInput(
-                              controller: _controller,
-                              focusNode: _focusNode,
                               autofocus: true,
-                              keyboardType: _useSystemKeyboard
-                                  ? null
-                                  : TextInputType.none,
                               textInputAction: TextInputAction.search,
                               leadingIcon: Icons.search,
-                              onSubmitted: (_) => _submitSearch(),
+                              onChanged: (value) => _searchText = value,
+                              onSubmitted: (value) {
+                                _searchText = value;
+                                _submitSearch();
+                              },
+                              keyboardBuilder: _useSystemKeyboard
+                                  ? null
+                                  : (context, controller) => _SearchKeyboard(
+                                      controller: controller,
+                                      viewModel: _viewModel,
+                                      isHebrew:
+                                          _textDirection == TextDirection.rtl,
+                                      onLanguageChange: _onDirectionChanged,
+                                      onTextChanged: (value) =>
+                                          _searchText = value,
+                                    ),
                             ),
                           ),
                         ),
@@ -156,38 +141,101 @@ class _SearchPageState extends State<SearchPage> {
                       ),
                     },
                   ),
-                  if (_focusNode.hasFocus &&
-                      !_useSystemKeyboard &&
-                      !_isSwitchingKeyboard)
-                    HebrewGreekKeyboard(
-                      controller: _controller,
-                      backgroundColor: Color.lerp(
-                        Theme.of(context).scaffoldBackgroundColor,
-                        Theme.of(context).colorScheme.surface,
-                        0.5,
-                      )!,
-                      keyColor: Theme.of(context).colorScheme.surface,
-                      keyTextColor: Theme.of(context).colorScheme.onSurface,
-                      onLanguageChange: (textDirection) {
-                        _viewModel.saveDirection(textDirection);
-                        setState(() {
-                          _textDirection = textDirection;
-                          _viewModel.clearSearch();
-                        });
-                      },
-                      fixFinalForms: fixFinalForms,
-                      isHebrew: _textDirection == TextDirection.rtl,
-                      candidates: _viewModel.candidates,
-                      onCandidateTapped: (candidate) {
-                        _viewModel.selectCandidate(candidate);
-                      },
-                    ),
                 ],
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _SearchKeyboard extends StatefulWidget {
+  const _SearchKeyboard({
+    required this.controller,
+    required this.viewModel,
+    required this.isHebrew,
+    required this.onLanguageChange,
+    required this.onTextChanged,
+  });
+
+  final TextEditingController controller;
+  final SearchViewModel viewModel;
+  final bool isHebrew;
+  final ValueChanged<TextDirection> onLanguageChange;
+  final ValueChanged<String> onTextChanged;
+
+  @override
+  State<_SearchKeyboard> createState() => _SearchKeyboardState();
+}
+
+class _SearchKeyboardState extends State<_SearchKeyboard> {
+  bool _applyingEdit = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+    unawaited(widget.viewModel.updateCandidates(widget.controller.value));
+  }
+
+  @override
+  void didUpdateWidget(covariant _SearchKeyboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      unawaited(widget.viewModel.updateCandidates(widget.controller.value));
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    widget.onTextChanged(widget.controller.text);
+    if (_applyingEdit) return;
+    unawaited(widget.viewModel.updateCandidates(widget.controller.value));
+  }
+
+  void _selectCandidate(String candidate) {
+    widget.viewModel.clearCandidateList();
+    _applyingEdit = true;
+    try {
+      widget.controller.value = widget.viewModel.replaceWordAtCursor(
+        widget.controller.value,
+        candidate,
+      );
+    } finally {
+      _applyingEdit = false;
+    }
+  }
+
+  void _onLanguageChange(TextDirection direction) {
+    widget.controller.clear();
+    widget.onLanguageChange(direction);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return HebrewGreekKeyboard(
+      controller: widget.controller,
+      backgroundColor: Color.lerp(
+        Theme.of(context).scaffoldBackgroundColor,
+        Theme.of(context).colorScheme.surface,
+        0.5,
+      )!,
+      keyColor: Theme.of(context).colorScheme.surface,
+      keyTextColor: Theme.of(context).colorScheme.onSurface,
+      onLanguageChange: _onLanguageChange,
+      fixFinalForms: fixFinalForms,
+      isHebrew: widget.isHebrew,
+      candidates: widget.viewModel.candidates,
+      onCandidateTapped: _selectCandidate,
     );
   }
 }
