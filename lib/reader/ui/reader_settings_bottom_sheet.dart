@@ -6,6 +6,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/section_bible.dart';
 import 'package:gbt/reader/ui/section_font_size.dart';
 import 'package:gbt/reader/ui/section_gloss_language.dart';
+import 'package:gbt/reader/ui/section_parallel_bible.dart';
 import 'package:gbt/reader/ui/section_verse_layout.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +42,10 @@ class ReaderSettingsBottomSheet extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.only(bottom: Spacing.md),
                 children: [
+                  ParallelBibleSection(
+                    enabled: settings.parallelBibleEnabled,
+                    onChanged: settings.setParallelBibleEnabled,
+                  ),
                   GlossLanguageSection(
                     currentLanguageName:
                         settings.currentGlossLanguageName ?? l10n.notSet,

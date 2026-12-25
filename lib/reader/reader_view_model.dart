@@ -5,6 +5,7 @@ import 'package:gbt/asyncutils/cancellation.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -109,6 +110,8 @@ class ReaderViewModel extends ChangeNotifier {
     final settingsChanges = settings?.changes ?? getIt<UserSettings>().changes;
     _settingsSubscription = settingsChanges.listen(_onSettingsChanged);
     _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
+    _parallelBibleEnabled = _readerSettings.parallelBibleEnabled;
+    _readerSettings.addListener(_onReaderSettingsChanged);
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -126,6 +129,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   final ReaderKind kind;
   final UserSettings? _settings;
+  final _readerSettings = getIt<ReaderSettingsViewModel>();
   final ReadingSessionViewModel? _session;
   final BibleService? _bibleService;
   StreamSubscription<SettingsChange>? _settingsSubscription;
@@ -184,7 +188,8 @@ class ReaderViewModel extends ChangeNotifier {
     final existing = _chapterViewModels[key];
     if (existing != null) return existing;
     final viewModel = ReaderChapterViewModel(
-      onTranslationUnavailable: closeBiblePanel,
+      onTranslationUnavailable: () =>
+          _readerSettings.setParallelBibleEnabled(false),
     );
     _chapterViewModels[key] = viewModel;
     return viewModel;
@@ -233,18 +238,14 @@ class ReaderViewModel extends ChangeNotifier {
 
   bool get lastUpdateIsSeek => _lastUpdateIsSeek;
 
-  bool _isSinglePanel = true;
-  bool get isSinglePanel => _isSinglePanel;
+  bool _parallelBibleEnabled = false;
+  bool get isSinglePanel => !_readerSettings.parallelBibleEnabled;
 
-  void togglePanelState() {
+  void _onReaderSettingsChanged() {
+    final enabled = _readerSettings.parallelBibleEnabled;
+    if (enabled == _parallelBibleEnabled) return;
+    _parallelBibleEnabled = enabled;
     reanchorToCurrentReference();
-    _isSinglePanel = !_isSinglePanel;
-    notifyListeners();
-  }
-
-  void closeBiblePanel() {
-    if (_isSinglePanel) return;
-    _isSinglePanel = true;
     notifyListeners();
   }
 
@@ -464,6 +465,7 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
+    _readerSettings.removeListener(_onReaderSettingsChanged);
     _bibleService?.removeBibleResourceChangeListener(_onBibleResourceChanged);
     _settingsSubscription?.cancel();
     _settingsSubscription = null;

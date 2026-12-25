@@ -6,6 +6,7 @@ import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
@@ -122,6 +123,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
 
     settings = UserSettings();
     await settings.init();

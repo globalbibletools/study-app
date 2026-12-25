@@ -8,6 +8,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -72,6 +73,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
 
     final settings = UserSettings();
     await settings.init();
@@ -103,7 +107,7 @@ void main() {
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
     addTearDown(reader.dispose);
-    reader.togglePanelState();
+    getIt<ReaderSettingsViewModel>().setParallelBibleEnabled(true);
 
     await tester.pumpWidget(
       MaterialApp(

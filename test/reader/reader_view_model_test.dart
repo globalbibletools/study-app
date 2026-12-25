@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
@@ -9,6 +10,7 @@ import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
 import 'package:scripture/scripture.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_audio_service.dart';
 import '../ui/home/common/fake_user_settings.dart';
@@ -90,13 +92,18 @@ void main() {
   late ReaderViewModel viewModel;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
     getIt.registerSingleton<AudioService>(FakeAudioService());
     bibleService = _FakeBibleService();
     getIt.registerSingleton<BibleService>(bibleService);
     settings = FakeUserSettings();
+    await settings.init();
     getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
     session = _FakeReadingSessionViewModel();
     viewModel = ReaderViewModel.root(settings: settings, session: session);
   });
@@ -805,7 +812,60 @@ void main() {
     expect(settings.saveCalls, 1);
   });
 
+  test('follows the shared parallel Bible setting and reanchors', () async {
+    final shared = getIt<ReaderSettingsViewModel>();
+    final reader = ReaderViewModel.ephemeral(initialReference: _verse);
+    addTearDown(reader.dispose);
+    reader.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
+    reader.setActiveSource('panel');
+    reader.reportPosition(
+      'panel',
+      _positionFor(const Reference(bookId: 1, chapter: 2, verse: 4)),
+      display: const Reference(bookId: 1, chapter: 2, verse: 4),
+    );
+
+    var notifications = 0;
+    reader.addListener(() => notifications++);
+    await shared.setHebrewFontScale(1.2);
+    expect(notifications, 0);
+    expect(
+      reader.anchor.value,
+      const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+
+    shared.setParallelBibleEnabled(true);
+
+    expect(reader.isSinglePanel, isFalse);
+    expect(notifications, 1);
+    expect(
+      reader.anchor.value,
+      const Reference(bookId: 1, chapter: 2, verse: 1),
+    );
+
+    shared.setParallelBibleEnabled(false);
+    expect(reader.isSinglePanel, isTrue);
+  });
+
+  test('every reader follows the shared parallel Bible setting', () {
+    final shared = getIt<ReaderSettingsViewModel>();
+    final first = ReaderViewModel.ephemeral(initialReference: _verse);
+    final second = ReaderViewModel.ephemeral(initialReference: _verse);
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+
+    shared.setParallelBibleEnabled(true);
+
+    expect(first.isSinglePanel, isFalse);
+    expect(second.isSinglePanel, isFalse);
+
+    shared.setParallelBibleEnabled(false);
+
+    expect(first.isSinglePanel, isTrue);
+    expect(second.isSinglePanel, isTrue);
+  });
+
   test('panel toggles reanchor and flip the panel state', () {
+    final shared = getIt<ReaderSettingsViewModel>();
     viewModel.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
     viewModel.setActiveSource('panel');
     viewModel.reportPosition(
@@ -814,7 +874,7 @@ void main() {
       display: const Reference(bookId: 1, chapter: 2, verse: 4),
     );
 
-    viewModel.togglePanelState();
+    shared.setParallelBibleEnabled(true);
 
     expect(viewModel.isSinglePanel, isFalse);
     expect(
@@ -822,7 +882,7 @@ void main() {
       const Reference(bookId: 1, chapter: 2, verse: 1),
     );
 
-    viewModel.closeBiblePanel();
+    shared.setParallelBibleEnabled(false);
     expect(viewModel.isSinglePanel, isTrue);
   });
 

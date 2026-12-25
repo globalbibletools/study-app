@@ -6,6 +6,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
@@ -15,6 +16,7 @@ import 'package:gbt/services/settings/user_settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
 import '../../../ui/home/common/fake_user_settings.dart';
@@ -72,8 +74,13 @@ void main() {
   late FakeUserSettings settings;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
     settings = FakeUserSettings(currentBible: 'first_bible');
+    await settings.init();
     bibleService = _FakeBibleService();
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<BibleService>(bibleService);
