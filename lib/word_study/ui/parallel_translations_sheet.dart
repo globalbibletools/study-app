@@ -3,7 +3,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/word_details/similar_verses_view_model.dart';
+import 'package:gbt/word_study/similar_verses_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ParallelTranslationsSheet extends StatelessWidget {

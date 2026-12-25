@@ -21,11 +21,11 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/word_details/ui/components/verse_results_list.dart';
+import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_details/similar_verses_view_model.dart';
-import 'package:gbt/word_details/ui/similar_verses_page.dart';
+import 'package:gbt/word_study/similar_verses_view_model.dart';
+import 'package:gbt/word_study/ui/similar_verses_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

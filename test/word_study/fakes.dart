@@ -7,7 +7,7 @@ import 'package:gbt/resources/download_service.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/word_details/data_access/lexicon_database.dart';
+import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:scripture/scripture.dart';
 
@@ -25,7 +25,14 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
   List<Reference> exactReferences = const [
     Reference(bookId: 8, chapter: 4, verse: 17),
   ];
+  List<Reference> searchReferences = const [
+    Reference(bookId: 8, chapter: 4, verse: 17),
+  ];
   List<HebrewGreekWord> verseWords = const [];
+  List<String> wordPrefixes = const [];
+  List<String>? lastSearchWords;
+  String? lastPrefix;
+  bool throwOnSearch = false;
 
   @override
   Future<HebrewGreekWord?> getWordForId(String wordId) async {
@@ -91,6 +98,35 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
   }) async {
     if (throwOnExact) throw StateError('exact failure');
     return _page(exactReferences, offset, limit);
+  }
+
+  @override
+  Future<List<String>> getWordsStartingWith(String prefix, {int? limit}) async {
+    lastPrefix = prefix;
+    if (limit != null && limit >= 0 && limit < wordPrefixes.length) {
+      return wordPrefixes.sublist(0, limit);
+    }
+    return wordPrefixes;
+  }
+
+  @override
+  Future<int> countSearchVersesByNormalizedWords(
+    List<String> normalizedWords,
+  ) async {
+    if (throwOnSearch) throw StateError('search failure');
+    lastSearchWords = List.of(normalizedWords);
+    return searchReferences.length;
+  }
+
+  @override
+  Future<List<Reference>> searchVersesByNormalizedWordsPage(
+    List<String> normalizedWords, {
+    required int offset,
+    required int limit,
+  }) async {
+    if (throwOnSearch) throw StateError('search failure');
+    lastSearchWords = List.of(normalizedWords);
+    return _page(searchReferences, offset, limit);
   }
 
   @override

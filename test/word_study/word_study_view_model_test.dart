@@ -6,11 +6,11 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/word_details/data_access/lexicon_database.dart';
+import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/services/settings/user_settings.dart';
-import 'package:gbt/word_details/word_study_view_model.dart';
+import 'package:gbt/word_study/word_study_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
