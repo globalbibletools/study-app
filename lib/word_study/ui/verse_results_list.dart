@@ -50,11 +50,13 @@ class VerseResultsList extends StatefulWidget {
     super.key,
     required this.loader,
     required this.textDirection,
+    this.totalCount,
     this.pageSize = defaultWindowedListPageSize,
   });
 
   final WindowedListLoader<VerseResult> loader;
   final TextDirection textDirection;
+  final int? totalCount;
   final int pageSize;
 
   @override
@@ -62,7 +64,22 @@ class VerseResultsList extends StatefulWidget {
 }
 
 class _VerseResultsListState extends State<VerseResultsList> {
-  int _totalCount = 0;
+  late int _totalCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _totalCount = widget.totalCount ?? 0;
+  }
+
+  @override
+  void didUpdateWidget(covariant VerseResultsList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final totalCount = widget.totalCount;
+    if (totalCount != null) {
+      _totalCount = totalCount;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
