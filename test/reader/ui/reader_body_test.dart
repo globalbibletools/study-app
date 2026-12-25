@@ -92,6 +92,7 @@ void main() {
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
 
     settings = ReaderSettingsViewModel();
+    getIt.registerSingleton<ReaderSettingsViewModel>(settings);
     reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
@@ -105,28 +106,25 @@ void main() {
   testWidgets('shared setting shows and hides the parallel Bible panel', (
     tester,
   ) async {
-    final shared = ReaderSettingsViewModel();
-    addTearDown(shared.dispose);
     final sharedReader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
-      readerSettings: shared,
     );
     addTearDown(sharedReader.dispose);
 
     await tester.pumpWidget(
-      _wrap(ReaderBody(reader: sharedReader, settings: shared)),
+      _wrap(ReaderBody(reader: sharedReader, settings: settings)),
     );
     await tester.pump();
 
     expect(find.byType(BiblePanel), findsNothing);
 
-    shared.setParallelBibleEnabled(true);
+    settings.setParallelBibleEnabled(true);
     await tester.pump();
 
     expect(find.byType(BiblePanel), findsOneWidget);
     expect(sharedReader.isSinglePanel, isFalse);
 
-    shared.setParallelBibleEnabled(false);
+    settings.setParallelBibleEnabled(false);
     await tester.pump();
 
     expect(find.byType(BiblePanel), findsNothing);

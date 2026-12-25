@@ -325,7 +325,6 @@ void main() {
     final readerSettings = getIt<ReaderSettingsViewModel>();
     final reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
-      readerSettings: readerSettings,
     );
     addTearDown(reader.dispose);
 

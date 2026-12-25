@@ -92,13 +92,18 @@ void main() {
   late ReaderViewModel viewModel;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
     getIt.registerSingleton<AudioService>(FakeAudioService());
     bibleService = _FakeBibleService();
     getIt.registerSingleton<BibleService>(bibleService);
     settings = FakeUserSettings();
+    await settings.init();
     getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerLazySingleton<ReaderSettingsViewModel>(
+      () => ReaderSettingsViewModel(),
+    );
     session = _FakeReadingSessionViewModel();
     viewModel = ReaderViewModel.root(settings: settings, session: session);
   });
@@ -808,17 +813,8 @@ void main() {
   });
 
   test('follows the shared parallel Bible setting and reanchors', () async {
-    SharedPreferences.setMockInitialValues({});
-    final sharedSettings = UserSettings();
-    await sharedSettings.init();
-    await getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(sharedSettings);
-    final shared = ReaderSettingsViewModel();
-    addTearDown(shared.dispose);
-    final reader = ReaderViewModel.ephemeral(
-      initialReference: _verse,
-      readerSettings: shared,
-    );
+    final shared = getIt<ReaderSettingsViewModel>();
+    final reader = ReaderViewModel.ephemeral(initialReference: _verse);
     addTearDown(reader.dispose);
     reader.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
     reader.setActiveSource('panel');
@@ -856,22 +852,10 @@ void main() {
     expect(reader.isSinglePanel, isTrue);
   });
 
-  test('every reader follows the shared parallel Bible setting', () async {
-    SharedPreferences.setMockInitialValues({});
-    final sharedSettings = UserSettings();
-    await sharedSettings.init();
-    await getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(sharedSettings);
-    final shared = ReaderSettingsViewModel();
-    addTearDown(shared.dispose);
-    final first = ReaderViewModel.ephemeral(
-      initialReference: _verse,
-      readerSettings: shared,
-    );
-    final second = ReaderViewModel.ephemeral(
-      initialReference: _verse,
-      readerSettings: shared,
-    );
+  test('every reader follows the shared parallel Bible setting', () {
+    final shared = getIt<ReaderSettingsViewModel>();
+    final first = ReaderViewModel.ephemeral(initialReference: _verse);
+    final second = ReaderViewModel.ephemeral(initialReference: _verse);
     addTearDown(first.dispose);
     addTearDown(second.dispose);
 

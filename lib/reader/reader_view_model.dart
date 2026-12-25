@@ -77,40 +77,28 @@ class ReaderViewModel extends ChangeNotifier {
   ReaderViewModel.root({
     required UserSettings settings,
     required ReadingSessionViewModel session,
-    ReaderSettingsViewModel? readerSettings,
   }) : this._(
          settings: settings,
          session: session,
-         readerSettings: readerSettings ?? _registeredReaderSettings(),
          initialReference: settings.currentReference,
          kind: ReaderKind.root,
        );
 
-  ReaderViewModel.ephemeral({
-    required Reference initialReference,
-    ReaderSettingsViewModel? readerSettings,
-  }) : this._(
-         settings: null,
-         session: null,
-         readerSettings: readerSettings ?? _registeredReaderSettings(),
-         initialReference: initialReference,
-         kind: ReaderKind.preview,
-       );
-
-  static ReaderSettingsViewModel? _registeredReaderSettings() {
-    if (!getIt.isRegistered<ReaderSettingsViewModel>()) return null;
-    return getIt<ReaderSettingsViewModel>();
-  }
+  ReaderViewModel.ephemeral({required Reference initialReference})
+    : this._(
+        settings: null,
+        session: null,
+        initialReference: initialReference,
+        kind: ReaderKind.preview,
+      );
 
   ReaderViewModel._({
     required UserSettings? settings,
     required ReadingSessionViewModel? session,
-    required ReaderSettingsViewModel? readerSettings,
     required Reference initialReference,
     required this.kind,
   }) : _settings = settings,
        _session = session,
-       _readerSettings = readerSettings,
        _bibleService = settings == null ? null : getIt<BibleService>(),
        _currentBible =
            settings?.currentBible ?? getIt<UserSettings>().currentBible,
@@ -122,8 +110,8 @@ class ReaderViewModel extends ChangeNotifier {
     final settingsChanges = settings?.changes ?? getIt<UserSettings>().changes;
     _settingsSubscription = settingsChanges.listen(_onSettingsChanged);
     _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
-    _parallelBibleEnabled = readerSettings?.parallelBibleEnabled ?? false;
-    readerSettings?.addListener(_onReaderSettingsChanged);
+    _parallelBibleEnabled = _readerSettings.parallelBibleEnabled;
+    _readerSettings.addListener(_onReaderSettingsChanged);
 
     final top = Anchor(ref, AnchorEnd.start);
     _applyPosition(
@@ -141,7 +129,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   final ReaderKind kind;
   final UserSettings? _settings;
-  final ReaderSettingsViewModel? _readerSettings;
+  final _readerSettings = getIt<ReaderSettingsViewModel>();
   final ReadingSessionViewModel? _session;
   final BibleService? _bibleService;
   StreamSubscription<SettingsChange>? _settingsSubscription;
@@ -249,14 +237,11 @@ class ReaderViewModel extends ChangeNotifier {
 
   bool get lastUpdateIsSeek => _lastUpdateIsSeek;
 
-  bool _isSinglePanel = true;
   bool _parallelBibleEnabled = false;
-  bool get isSinglePanel => _readerSettings == null
-      ? _isSinglePanel
-      : !_readerSettings.parallelBibleEnabled;
+  bool get isSinglePanel => !_readerSettings.parallelBibleEnabled;
 
   void _onReaderSettingsChanged() {
-    final enabled = _readerSettings?.parallelBibleEnabled ?? false;
+    final enabled = _readerSettings.parallelBibleEnabled;
     if (enabled == _parallelBibleEnabled) return;
     _parallelBibleEnabled = enabled;
     reanchorToCurrentReference();
@@ -264,25 +249,12 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   void togglePanelState() {
-    final readerSettings = _readerSettings;
-    if (readerSettings != null) {
-      readerSettings.toggleParallelBible();
-      return;
-    }
-    reanchorToCurrentReference();
-    _isSinglePanel = !_isSinglePanel;
-    notifyListeners();
+    _readerSettings.toggleParallelBible();
   }
 
   void closeBiblePanel() {
     if (isSinglePanel) return;
-    final readerSettings = _readerSettings;
-    if (readerSettings != null) {
-      readerSettings.setParallelBibleEnabled(false);
-      return;
-    }
-    _isSinglePanel = true;
-    notifyListeners();
+    _readerSettings.setParallelBibleEnabled(false);
   }
 
   void navigateTo(Reference ref, {bool animated = false}) {
@@ -501,7 +473,7 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
-    _readerSettings?.removeListener(_onReaderSettingsChanged);
+    _readerSettings.removeListener(_onReaderSettingsChanged);
     _bibleService?.removeBibleResourceChangeListener(_onBibleResourceChanged);
     _settingsSubscription?.cancel();
     _settingsSubscription = null;
