@@ -188,7 +188,8 @@ class ReaderViewModel extends ChangeNotifier {
     final existing = _chapterViewModels[key];
     if (existing != null) return existing;
     final viewModel = ReaderChapterViewModel(
-      onTranslationUnavailable: closeBiblePanel,
+      onTranslationUnavailable: () =>
+          _readerSettings.setParallelBibleEnabled(false),
     );
     _chapterViewModels[key] = viewModel;
     return viewModel;
@@ -246,15 +247,6 @@ class ReaderViewModel extends ChangeNotifier {
     _parallelBibleEnabled = enabled;
     reanchorToCurrentReference();
     notifyListeners();
-  }
-
-  void togglePanelState() {
-    _readerSettings.toggleParallelBible();
-  }
-
-  void closeBiblePanel() {
-    if (isSinglePanel) return;
-    _readerSettings.setParallelBibleEnabled(false);
   }
 
   void navigateTo(Reference ref, {bool animated = false}) {

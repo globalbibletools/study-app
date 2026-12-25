@@ -107,7 +107,7 @@ void main() {
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
     addTearDown(reader.dispose);
-    reader.togglePanelState();
+    getIt<ReaderSettingsViewModel>().setParallelBibleEnabled(true);
 
     await tester.pumpWidget(
       MaterialApp(

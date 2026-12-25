@@ -842,13 +842,7 @@ void main() {
       const Reference(bookId: 1, chapter: 2, verse: 1),
     );
 
-    reader.togglePanelState();
-    expect(shared.parallelBibleEnabled, isFalse);
-    expect(reader.isSinglePanel, isTrue);
-
-    shared.setParallelBibleEnabled(true);
-    reader.closeBiblePanel();
-    expect(shared.parallelBibleEnabled, isFalse);
+    shared.setParallelBibleEnabled(false);
     expect(reader.isSinglePanel, isTrue);
   });
 
@@ -859,20 +853,19 @@ void main() {
     addTearDown(first.dispose);
     addTearDown(second.dispose);
 
-    first.togglePanelState();
+    shared.setParallelBibleEnabled(true);
 
-    expect(shared.parallelBibleEnabled, isTrue);
     expect(first.isSinglePanel, isFalse);
     expect(second.isSinglePanel, isFalse);
 
-    second.closeBiblePanel();
+    shared.setParallelBibleEnabled(false);
 
-    expect(shared.parallelBibleEnabled, isFalse);
     expect(first.isSinglePanel, isTrue);
     expect(second.isSinglePanel, isTrue);
   });
 
   test('panel toggles reanchor and flip the panel state', () {
+    final shared = getIt<ReaderSettingsViewModel>();
     viewModel.navigateTo(const Reference(bookId: 1, chapter: 1, verse: 1));
     viewModel.setActiveSource('panel');
     viewModel.reportPosition(
@@ -881,7 +874,7 @@ void main() {
       display: const Reference(bookId: 1, chapter: 2, verse: 4),
     );
 
-    viewModel.togglePanelState();
+    shared.setParallelBibleEnabled(true);
 
     expect(viewModel.isSinglePanel, isFalse);
     expect(
@@ -889,7 +882,7 @@ void main() {
       const Reference(bookId: 1, chapter: 2, verse: 1),
     );
 
-    viewModel.closeBiblePanel();
+    shared.setParallelBibleEnabled(false);
     expect(viewModel.isSinglePanel, isTrue);
   });
 
