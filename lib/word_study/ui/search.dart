@@ -4,10 +4,9 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/word_study/search_view_model.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/word_study/ui/keyboard.dart';
-
-import 'search_manager.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -17,8 +16,8 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
-  final manager = SearchPageManager();
   late final TextEditingController _controller;
+  late final SearchViewModel _viewModel;
   TextDirection _textDirection = TextDirection.rtl;
   final _focusNode = FocusNode();
   bool _useSystemKeyboard = false;
@@ -28,14 +27,10 @@ class _SearchPageState extends State<SearchPage> {
   void initState() {
     super.initState();
     _controller = TextEditingController();
-    _controller.addListener(_onTextChanged);
+    _viewModel = SearchViewModel(_controller);
     _focusNode.addListener(_onFocusChange);
-    _textDirection = manager.savedTextDirection();
-    _useSystemKeyboard = manager.shouldUseSystemKeyboard();
-  }
-
-  void _onTextChanged() {
-    manager.searchWordPrefixAtCursor(_controller.value);
+    _textDirection = _viewModel.savedTextDirection();
+    _useSystemKeyboard = _viewModel.shouldUseSystemKeyboard();
   }
 
   void _onFocusChange() {
@@ -71,29 +66,14 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
-  void _updateControllerWithoutTriggeringSearch(String word) {
-    _controller.removeListener(_onTextChanged);
-    manager.clearCandidateList();
-    _controller.value = manager.replaceWordAtCursor(_controller.value, word);
-    _controller.addListener(_onTextChanged);
-  }
-
-  void _clearScreen() {
-    _controller.clear();
-    manager.searchWordPrefixAtCursor(_controller.value);
-    manager.clearCandidateList();
-    manager.clearVerseResults();
-  }
-
   void _submitSearch() {
-    manager.clearCandidateList();
-    manager.searchVerses(_controller.text);
+    _viewModel.submitSearch();
     _focusNode.unfocus();
   }
 
   @override
   void dispose() {
-    _controller.removeListener(_onTextChanged);
+    _viewModel.dispose();
     _controller.dispose();
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
@@ -103,106 +83,111 @@ class _SearchPageState extends State<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final isRtl = _textDirection == TextDirection.rtl;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context)!.search),
-        actions: [
-          Button.icon(
-            icon: _useSystemKeyboard
-                ? Icons.keyboard_hide_outlined
-                : Icons.keyboard_alt_outlined,
-            onPressed: () {
-              _toggleKeyboardType();
-              manager.setUseSystemKeyboard(_useSystemKeyboard);
-            },
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Directionality(
-          textDirection: _textDirection,
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.only(
-                  left: isRtl ? 8 : 16,
-                  top: 8,
-                  right: isRtl ? 16 : 8,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Theme(
-                        data: Theme.of(context).copyWith(
-                          textTheme: context.scriptureTypography.hebrewGreek,
-                        ),
-                        child: TextInput(
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          autofocus: true,
-                          keyboardType: _useSystemKeyboard
-                              ? null
-                              : TextInputType.none,
-                          textInputAction: TextInputAction.search,
-                          leadingIcon: Icons.search,
-                          onSubmitted: manager.searchVerses,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Button.filled(
-                      text: AppLocalizations.of(context)!.search,
-                      onPressed: _submitSearch,
-                    ),
-                  ],
-                ),
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, child) {
+        final state = _viewModel.state;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(AppLocalizations.of(context)!.search),
+            actions: [
+              Button.icon(
+                icon: _useSystemKeyboard
+                    ? Icons.keyboard_hide_outlined
+                    : Icons.keyboard_alt_outlined,
+                onPressed: () {
+                  _toggleKeyboardType();
+                  _viewModel.setUseSystemKeyboard(_useSystemKeyboard);
+                },
               ),
-              Expanded(
-                child: ValueListenableBuilder<VerseSearchResults?>(
-                  valueListenable: manager.verseResultsNotifier,
-                  builder: (context, results, child) {
-                    if (results == null) {
-                      return const SizedBox();
-                    }
-
-                    return VerseResultsList(
-                      key: ValueKey(results.searchPhrase),
-                      loader: results.loader,
-                      textDirection: _textDirection,
-                    );
-                  },
-                ),
-              ),
-              if (_focusNode.hasFocus &&
-                  !_useSystemKeyboard &&
-                  !_isSwitchingKeyboard)
-                HebrewGreekKeyboard(
-                  controller: _controller,
-                  backgroundColor: Color.lerp(
-                    Theme.of(context).scaffoldBackgroundColor,
-                    Theme.of(context).colorScheme.surface,
-                    0.5,
-                  )!,
-                  keyColor: Theme.of(context).colorScheme.surface,
-                  keyTextColor: Theme.of(context).colorScheme.onSurface,
-                  onLanguageChange: (textDirection) {
-                    setState(() {
-                      _textDirection = textDirection;
-                      manager.saveDirection(textDirection);
-                      _clearScreen();
-                    });
-                  },
-                  fixFinalForms: fixFinalForms,
-                  isHebrew: _textDirection == TextDirection.rtl,
-                  candidatesNotifier: manager.candidatesNotifier,
-                  onCandidateTapped: (candidate) {
-                    _updateControllerWithoutTriggeringSearch(candidate);
-                  },
-                ),
             ],
           ),
-        ),
-      ),
+          body: SafeArea(
+            child: Directionality(
+              textDirection: _textDirection,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: isRtl ? 8 : 16,
+                      top: 8,
+                      right: isRtl ? 16 : 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Theme(
+                            data: Theme.of(context).copyWith(
+                              textTheme:
+                                  context.scriptureTypography.hebrewGreek,
+                            ),
+                            child: TextInput(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              autofocus: true,
+                              keyboardType: _useSystemKeyboard
+                                  ? null
+                                  : TextInputType.none,
+                              textInputAction: TextInputAction.search,
+                              leadingIcon: Icons.search,
+                              onSubmitted: (_) => _submitSearch(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Button.filled(
+                          text: AppLocalizations.of(context)!.search,
+                          onPressed: _submitSearch,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: switch (state) {
+                      SearchIdle() => const SizedBox(),
+                      SearchSearching() => const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      final VerseSearchResults results => VerseResultsList(
+                        key: ValueKey(results.searchPhrase),
+                        loader: results.loader,
+                        totalCount: results.count,
+                        textDirection: _textDirection,
+                      ),
+                    },
+                  ),
+                  if (_focusNode.hasFocus &&
+                      !_useSystemKeyboard &&
+                      !_isSwitchingKeyboard)
+                    HebrewGreekKeyboard(
+                      controller: _controller,
+                      backgroundColor: Color.lerp(
+                        Theme.of(context).scaffoldBackgroundColor,
+                        Theme.of(context).colorScheme.surface,
+                        0.5,
+                      )!,
+                      keyColor: Theme.of(context).colorScheme.surface,
+                      keyTextColor: Theme.of(context).colorScheme.onSurface,
+                      onLanguageChange: (textDirection) {
+                        _viewModel.saveDirection(textDirection);
+                        setState(() {
+                          _textDirection = textDirection;
+                          _viewModel.clearSearch();
+                        });
+                      },
+                      fixFinalForms: fixFinalForms,
+                      isHebrew: _textDirection == TextDirection.rtl,
+                      candidates: _viewModel.candidates,
+                      onCandidateTapped: (candidate) {
+                        _viewModel.selectCandidate(candidate);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

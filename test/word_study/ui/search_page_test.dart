@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
@@ -16,6 +18,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fakes.dart';
+
+class _GatedSearchDatabase extends FakeWordStudyHebrewGreekDatabase {
+  final countGate = Completer<void>();
+
+  @override
+  Future<int> countSearchVersesByNormalizedWords(
+    List<String> normalizedWords,
+  ) async {
+    await countGate.future;
+    return super.countSearchVersesByNormalizedWords(normalizedWords);
+  }
+}
 
 Widget _wrap(Widget home) {
   return MaterialApp(
@@ -71,5 +85,58 @@ void main() {
     expect(find.text('2 results'), findsOneWidget);
     expect(find.text('Ruth 4:17'), findsOneWidget);
     expect(find.text('Ruth 4:22'), findsOneWidget);
+  });
+
+  testWidgets('shows searching state until the result count resolves', (
+    tester,
+  ) async {
+    final gated = _GatedSearchDatabase()
+      ..searchReferences = const [
+        Reference(bookId: 8, chapter: 4, verse: 17),
+        Reference(bookId: 8, chapter: 4, verse: 22),
+      ];
+    getIt.unregister<HebrewGreekDatabase>();
+    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), 'דָּוִד');
+    await tester.tap(find.widgetWithText(Button, 'Search'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(VerseResultsList), findsNothing);
+
+    gated.countGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(VerseResultsList), findsOneWidget);
+    expect(find.text('2 results'), findsOneWidget);
+  });
+
+  testWidgets('disposing the page is safe while a search is in flight', (
+    tester,
+  ) async {
+    final gated = _GatedSearchDatabase();
+    getIt.unregister<HebrewGreekDatabase>();
+    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+
+    await tester.pumpWidget(_wrap(const SearchPage()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), 'דָּוִד');
+    await tester.tap(find.widgetWithText(Button, 'Search'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pumpWidget(_wrap(const SizedBox()));
+    gated.countGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
   });
 }

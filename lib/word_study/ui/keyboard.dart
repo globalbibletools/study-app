@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _interkeySpace = 2.0;
 const _innerKeyVerticalPadding = 12.0;
@@ -14,10 +15,8 @@ class HebrewGreekKeyboard extends StatefulWidget {
   final Color keyColor;
   final Color keyTextColor;
 
-  /// A notifier that the keyboard listens to for candidate word updates.
-  /// The parent widget holds and updates this notifier. When the notifier's
-  /// value changes, the keyboard will update the candidate list internally.
-  final ValueNotifier<List<String>>? candidatesNotifier;
+  /// Candidate words that the keyboard listens to for updates.
+  final ValueListenable<List<String>>? candidates;
 
   /// A callback that is triggered when a candidate word is tapped.
   final void Function(String candidate)? onCandidateTapped;
@@ -31,7 +30,7 @@ class HebrewGreekKeyboard extends StatefulWidget {
     this.backgroundColor = const Color(0xFFD1D5DB),
     this.keyColor = Colors.white,
     this.keyTextColor = Colors.black,
-    this.candidatesNotifier,
+    this.candidates,
     this.onCandidateTapped,
   });
 
@@ -132,12 +131,13 @@ class _HebrewGreekKeyboardState extends State<HebrewGreekKeyboard> {
 
     // If no notifier is provided, just return a fixed-size empty box
     // to prevent the keyboard from changing height.
-    if (widget.candidatesNotifier == null) {
+    final candidates = widget.candidates;
+    if (candidates == null) {
       return const SizedBox(height: candidateRowHeight);
     }
 
     return ValueListenableBuilder<List<String>>(
-      valueListenable: widget.candidatesNotifier!,
+      valueListenable: candidates,
       builder: (context, candidates, child) {
         final direction = widget.isHebrew
             ? TextDirection.rtl
