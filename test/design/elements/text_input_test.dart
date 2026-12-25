@@ -89,11 +89,127 @@ void main() {
     expect(find.byType(Icon), findsNothing);
   });
 
-  testWidgets('maps TextInputType.none to a read-only field', (tester) async {
+  testWidgets('does not derive read-only from the keyboard type', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       wrap(const TextInput(keyboardType: TextInputType.none)),
     );
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
+  });
+
+  testWidgets('makes the field read-only when a keyboard builder is provided', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        TextInput(
+          keyboardBuilder: (context, controller) =>
+              const SizedBox(key: Key('keyboard')),
+        ),
+      ),
+    );
     expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+    expect(find.byKey(const Key('keyboard')), findsNothing);
+  });
+
+  testWidgets('renders the keyboard below the field while focused', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        TextInput(
+          keyboardBuilder: (context, controller) => const SizedBox(
+            key: Key('keyboard'),
+            height: 50,
+            child: Text('keys'),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('keyboard')), findsNothing);
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+
+    expect(find.byKey(const Key('keyboard')), findsOneWidget);
+    final fieldRect = tester.getRect(find.byType(TextField));
+    final keyboardRect = tester.getRect(find.byKey(const Key('keyboard')));
+    expect(fieldRect.height, closeTo(36.0, 0.1));
+    expect(keyboardRect.top, closeTo(fieldRect.bottom, 0.1));
+  });
+
+  testWidgets('uses an externally provided focus node', (tester) async {
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+
+    await tester.pumpWidget(
+      wrap(
+        TextInput(
+          focusNode: focusNode,
+          keyboardBuilder: (context, controller) =>
+              const SizedBox(key: Key('keyboard')),
+        ),
+      ),
+    );
+
+    focusNode.requestFocus();
+    await tester.pump();
+    expect(find.byKey(const Key('keyboard')), findsOneWidget);
+  });
+
+  testWidgets('hands the owned controller to the keyboard builder', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        TextInput(
+          keyboardBuilder: (context, controller) => GestureDetector(
+            key: const Key('keyboard'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => controller.value = const TextEditingValue(
+              text: 'abc',
+              selection: TextSelection.collapsed(offset: 3),
+            ),
+            child: const SizedBox(height: 50, child: Text('keys')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('keyboard')));
+    await tester.pump();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'abc');
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(find.byKey(const Key('keyboard')), findsOneWidget);
+  });
+
+  testWidgets('hands an externally provided controller to the builder', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    TextEditingController? builtController;
+
+    await tester.pumpWidget(
+      wrap(
+        TextInput(
+          controller: controller,
+          keyboardBuilder: (context, value) {
+            builtController = value;
+            return const SizedBox(key: Key('keyboard'), height: 50);
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+
+    expect(builtController, same(controller));
   });
 
   testWidgets('reports changed and submitted text', (tester) async {
