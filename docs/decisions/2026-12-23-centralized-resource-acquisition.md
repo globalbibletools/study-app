@@ -35,12 +35,14 @@ included; callers opt out of consulting the cache when they must always ask
 (notably Bible acquisition). Failures are not cached so retries remain
 possible.
 
-**Services acquire internally.** `GlossService.glossForId` acquires on a
-missing database, reopens, and retries once; it gains an `acquire` option for
-callers that must stay silent. `BibleService.getChapter` coalesces concurrent
-calls into one acquire-and-open future per bible id. Services collapse
-acquisition failures into an unavailable outcome for views; the failure
-message is shown once by the injected UI through `MessengerViewModel`.
+**Read paths acquire on demand where they are called.** `GlossService.glossForId`
+acquires on a missing database, reopens, and retries once; it gains an
+`acquire` option for callers that must stay silent. Reader view models query
+`BibleRepository` directly and acquire a missing bible through
+`ResourceService` before retrying; concurrent callers share the service's
+in-flight acquisition future. Acquisition failures collapse into an
+unavailable outcome for views; the failure message is shown once by the
+injected UI through `MessengerViewModel`.
 
 **The injected UI lives at the app root.** The UI implementation resolves a
 root `GlobalKey<NavigatorState>` installed on `MaterialApp` for dialogs and

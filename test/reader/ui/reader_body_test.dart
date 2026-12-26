@@ -13,18 +13,19 @@ import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
 import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
-import 'package:gbt/resources/resource_language.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_bible_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
@@ -34,20 +35,6 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeBibleService extends Fake implements BibleService {
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async => const [];
 }
 
 class _TrackingReader extends ReaderViewModel {
@@ -88,7 +75,8 @@ void main() {
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());
-    getIt.registerSingleton<BibleService>(_FakeBibleService());
+    getIt.registerSingleton<BibleRepository>(FakeBibleRepository());
+    getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
 
     settings = ReaderSettingsViewModel();

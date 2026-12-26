@@ -9,8 +9,8 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,44 +19,9 @@ import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
+import '../../../fixtures/fake_bible_repository.dart';
+import '../../../fixtures/fake_resource_service.dart';
 import '../../../ui/home/common/fake_user_settings.dart';
-
-class _FakeBibleService implements BibleService {
-  final linesByBible = <String, List<UsfmLine>>{
-    'first_bible': [_line('First translation')],
-    'second_bible': [_line('Second translation')],
-  };
-  final requestedBibleIds = <String>[];
-
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
-
-  @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
-
-  @override
-  Future<bool> bibleExists(String bibleId) async => true;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async {
-    requestedBibleIds.add(bibleId);
-    return linesByBible[bibleId] ?? const [];
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _FakeReadingSessionViewModel extends Fake
     implements ReadingSessionViewModel {
@@ -70,7 +35,7 @@ UsfmLine _line(String text) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late _FakeBibleService bibleService;
+  late FakeBibleRepository repository;
   late FakeUserSettings settings;
 
   setUp(() async {
@@ -81,9 +46,15 @@ void main() {
     );
     settings = FakeUserSettings(currentBible: 'first_bible');
     await settings.init();
-    bibleService = _FakeBibleService();
+    repository = FakeBibleRepository(
+      linesByBible: {
+        'first_bible': [_line('First translation')],
+        'second_bible': [_line('Second translation')],
+      },
+    );
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<BibleService>(bibleService);
+    getIt.registerSingleton<BibleRepository>(repository);
+    getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
     getIt.registerSingleton<AudioService>(FakeAudioService());
   });
@@ -121,19 +92,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(bibleService.requestedBibleIds, ['first_bible']);
+    expect(repository.requestedBibleIds, ['first_bible']);
     expect(chapter.translation.value!.first.text, 'First translation');
 
     await settings.currentBible.set('second_bible');
     await tester.pumpAndSettle();
 
-    expect(bibleService.requestedBibleIds, ['first_bible', 'second_bible']);
+    expect(repository.requestedBibleIds, ['first_bible', 'second_bible']);
     expect(chapter.translation.value!.first.text, 'Second translation');
 
     reader.reloadChaptersForBible('second_bible');
     await tester.pumpAndSettle();
 
-    expect(bibleService.requestedBibleIds, [
+    expect(repository.requestedBibleIds, [
       'first_bible',
       'second_bible',
       'second_bible',

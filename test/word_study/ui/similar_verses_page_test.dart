@@ -15,7 +15,6 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
-import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/download_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
@@ -69,7 +68,6 @@ void main() {
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(FakeGlossService());
-    getIt.registerSingleton<BibleService>(FakeBibleService());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );

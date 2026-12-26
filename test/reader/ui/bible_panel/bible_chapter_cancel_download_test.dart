@@ -10,7 +10,6 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -98,7 +97,6 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
-    getIt.registerSingleton<BibleService>(BibleService());
     getIt.registerSingleton<MessengerViewModel>(messenger);
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),

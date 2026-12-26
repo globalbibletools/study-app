@@ -5,20 +5,22 @@ import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_audio_service.dart';
+import '../fixtures/fake_bible_repository.dart';
+import '../fixtures/fake_resource_service.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   _FakeHebrewGreekDatabase(this.wordsByChapter);
@@ -31,51 +33,6 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
     final key = (bookId, chapter);
     loadCounts[key] = (loadCounts[key] ?? 0) + 1;
     return wordsByChapter[key] ?? const [];
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeBibleService implements BibleService {
-  _FakeBibleService({required this.linesByChapter});
-
-  final Map<(int, int), List<UsfmLine>> linesByChapter;
-  final loadCounts = <(int, int), int>{};
-  final requestedBibleIds = <String>[];
-  final gates = <Completer<List<UsfmLine>>>[];
-  bool missing = false;
-
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
-
-  @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
-
-  @override
-  Future<bool> bibleExists(String bibleId) async => true;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async {
-    final key = (bookId, chapter);
-    loadCounts[key] = (loadCounts[key] ?? 0) + 1;
-    requestedBibleIds.add(bibleId);
-    if (gates.isNotEmpty) return gates.removeAt(0).future;
-    if (missing) {
-      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
-    }
-    return linesByChapter[key] ?? const [];
   }
 
   @override
@@ -117,7 +74,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _FakeHebrewGreekDatabase hebrewGreekDb;
-  late _FakeBibleService bibleService;
+  late FakeBibleRepository repository;
+  late FakeResourceService resourceService;
   late SettingsRepository settings;
 
   setUp(() async {
@@ -132,12 +90,14 @@ void main() {
     await settings.currentBible.set('test_bible');
 
     hebrewGreekDb = _FakeHebrewGreekDatabase({(1, 2): _words(2, verse: 1)});
-    bibleService = _FakeBibleService(linesByChapter: {(1, 2): _lines()});
+    repository = FakeBibleRepository(linesByChapter: {(1, 2): _lines()});
+    resourceService = FakeResourceService();
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
     getIt.registerSingleton<GlossService>(_FakeGlossService());
-    getIt.registerSingleton<BibleService>(bibleService);
+    getIt.registerSingleton<BibleRepository>(repository);
+    getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31, (1, 2): 25, (1, 3): 24}),
     );
@@ -179,9 +139,10 @@ void main() {
       await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
       await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
 
-      expect(bibleService.loadCounts[(1, 2)], 1);
+      expect(repository.loadCounts[(1, 2)], 1);
       expect(viewModel.translation.value, hasLength(1));
-      expect(bibleService.requestedBibleIds, ['test_bible']);
+      expect(repository.requestedBibleIds, ['test_bible']);
+      expect(resourceService.acquireCalls, 0);
     });
 
     test('reloads when a different bible id is requested', () async {
@@ -191,8 +152,8 @@ void main() {
       await viewModel.loadTranslation(1, 2, bibleId: 'first_bible');
       await viewModel.loadTranslation(1, 2, bibleId: 'second_bible');
 
-      expect(bibleService.loadCounts[(1, 2)], 2);
-      expect(bibleService.requestedBibleIds, ['first_bible', 'second_bible']);
+      expect(repository.loadCounts[(1, 2)], 2);
+      expect(repository.requestedBibleIds, ['first_bible', 'second_bible']);
     });
 
     test('invalidation forces a reload for the same bible id', () async {
@@ -200,13 +161,13 @@ void main() {
       addTearDown(viewModel.dispose);
 
       await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
-      expect(bibleService.loadCounts[(1, 2)], 1);
+      expect(repository.loadCounts[(1, 2)], 1);
 
       expect(viewModel.invalidateTranslation(bibleId: 'test_bible'), isTrue);
       expect(viewModel.translationNeedsReload, isTrue);
 
       await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
-      expect(bibleService.loadCounts[(1, 2)], 2);
+      expect(repository.loadCounts[(1, 2)], 2);
       expect(viewModel.translationNeedsReload, isFalse);
     });
 
@@ -218,6 +179,35 @@ void main() {
       expect(viewModel.translationNeedsReload, isFalse);
     });
 
+    test('reads text direction from the bible resource language', () async {
+      resourceService.language = ResourceLanguage(
+        code: 'heb',
+        name: 'Hebrew',
+        textDirection: ResourceLanguageTextDirection.rtl,
+      );
+      final viewModel = ReaderChapterViewModel();
+      addTearDown(viewModel.dispose);
+
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+
+      expect(viewModel.textDirection, ResourceLanguageTextDirection.rtl);
+    });
+
+    test('acquires a missing bible and retries the repository', () async {
+      repository.isMissing = (bibleId) =>
+          !resourceService.acquiredIds.contains(bibleId);
+      final viewModel = ReaderChapterViewModel();
+      addTearDown(viewModel.dispose);
+
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+
+      expect(resourceService.acquireCalls, 1);
+      expect(resourceService.acquiredIds, ['test_bible']);
+      expect(resourceService.lastRespectDeclineCache, isFalse);
+      expect(repository.loadCounts[(1, 2)], 2);
+      expect(viewModel.translation.value, hasLength(1));
+    });
+
     test(
       'reports unavailable and retries after the resource is resolved',
       () async {
@@ -226,20 +216,42 @@ void main() {
           onTranslationUnavailable: () => unavailableCalls++,
         );
         addTearDown(viewModel.dispose);
-        bibleService.missing = true;
+        repository.missing = true;
 
         await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
         expect(viewModel.translation.value, isEmpty);
         expect(unavailableCalls, 1);
+        expect(resourceService.acquireCalls, 1);
+        expect(repository.loadCounts[(1, 2)], 2);
 
-        bibleService.missing = false;
+        repository.missing = false;
         await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
 
-        expect(bibleService.loadCounts[(1, 2)], 2);
+        expect(repository.loadCounts[(1, 2)], 3);
         expect(viewModel.translation.value, hasLength(1));
         expect(unavailableCalls, 1);
       },
     );
+
+    test('reports unavailable when acquisition is declined', () async {
+      var unavailableCalls = 0;
+      final viewModel = ReaderChapterViewModel(
+        onTranslationUnavailable: () => unavailableCalls++,
+      );
+      addTearDown(viewModel.dispose);
+      repository.missing = true;
+      resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+        ResourceType.bible,
+        'test_bible',
+      );
+
+      await viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
+
+      expect(viewModel.translation.value, isEmpty);
+      expect(unavailableCalls, 1);
+      expect(resourceService.acquireCalls, 1);
+      expect(repository.loadCounts[(1, 2)], 1);
+    });
 
     test('stale failed loads do not overwrite fresh translation', () async {
       var unavailableCalls = 0;
@@ -249,7 +261,7 @@ void main() {
       addTearDown(viewModel.dispose);
       final stale = Completer<List<UsfmLine>>();
       final fresh = Completer<List<UsfmLine>>();
-      bibleService.gates.addAll([stale, fresh]);
+      repository.gates.addAll([stale, fresh]);
 
       final staleLoad = viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
       await pumpEventQueue();
@@ -280,7 +292,7 @@ void main() {
       addTearDown(viewModel.dispose);
       final stale = Completer<List<UsfmLine>>();
       final fresh = Completer<List<UsfmLine>>();
-      bibleService.gates.addAll([stale, fresh]);
+      repository.gates.addAll([stale, fresh]);
 
       final staleLoad = viewModel.loadTranslation(1, 2, bibleId: 'test_bible');
       await pumpEventQueue();
