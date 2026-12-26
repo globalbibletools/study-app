@@ -12,11 +12,7 @@ import 'package:sqflite/sqflite.dart';
 class BibleRepository {
   final _resourceService = getIt<ResourceService>();
 
-  final Map<String, Database> _handles = {};
-  final Map<String, String> _paths = {};
-  final Map<String, Future<Database>> _pendingOpens = {};
-  final Map<String, Future<void>> _pendingCloses = {};
-  final Map<String, int> _generations = {};
+  final Map<String, Future<Database?>> _entries = {};
 
   BibleRepository() {
     _resourceService.addResourceChangeListener(
@@ -25,67 +21,86 @@ class BibleRepository {
     );
   }
 
-  Future<Database> _handleFor(String bibleId) {
-    final existing = _handles[bibleId];
-    if (existing != null) return Future.value(existing);
-
-    final pending = _pendingOpens[bibleId];
-    if (pending != null) return pending;
-
-    final generation = _generations[bibleId] ?? 0;
-    late final Future<Database> future;
-    future = _openHandle(bibleId, generation).whenComplete(() {
-      if (identical(_pendingOpens[bibleId], future)) {
-        _pendingOpens.remove(bibleId);
+  Future<(Database, Future<Database?>)> _handleFor(String bibleId) async {
+    while (true) {
+      final entry = _entries[bibleId] ?? _startOpen(bibleId);
+      final database = await entry;
+      if (database == null) continue;
+      if (!identical(_entries[bibleId], entry)) {
+        throw ResourceMissingException(ResourceType.bible, bibleId);
       }
-    });
-    _pendingOpens[bibleId] = future;
-    return future;
+      return (database, entry);
+    }
   }
 
-  Future<Database> _openHandle(String bibleId, int generation) async {
-    final pendingClose = _pendingCloses[bibleId];
-    if (pendingClose != null) {
-      await pendingClose;
-    }
+  Future<Database?> _startOpen(String bibleId) {
+    late final Future<Database?> entry;
+    entry = _openHandle(bibleId).then<Database?>(
+      (database) => database,
+      onError: (Object error, StackTrace stackTrace) {
+        if (identical(_entries[bibleId], entry)) {
+          _entries.remove(bibleId);
+        }
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    );
+    _entries[bibleId] = entry;
+    return entry;
+  }
 
+  Future<Database> _openHandle(String bibleId) async {
     final path = await _resourceService.getResourceLocalPath(
       ResourceType.bible,
       bibleId,
     );
 
-    final Database database;
     try {
-      database = await openDatabase(path, readOnly: true);
+      return await openDatabase(path, readOnly: true);
     } catch (_) {
       if (!await File(path).exists()) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
       }
       rethrow;
     }
+  }
 
-    if ((_generations[bibleId] ?? 0) != generation) {
-      await database.close();
-      throw ResourceMissingException(ResourceType.bible, bibleId);
-    }
+  Future<void> _invalidate(String bibleId) {
+    final current = _entries[bibleId];
+    if (current == null) return Future.value();
 
-    _handles[bibleId] = database;
-    _paths[bibleId] = path;
-    return database;
+    late final Future<Database?> closing;
+    closing = current
+        .then<Database?>((database) async {
+          if (database != null) {
+            try {
+              await database.close();
+            } catch (_) {}
+          }
+          return null;
+        }, onError: (Object _, StackTrace _) async => null)
+        .whenComplete(() {
+          if (identical(_entries[bibleId], closing)) {
+            _entries.remove(bibleId);
+          }
+        });
+    _entries[bibleId] = closing;
+    return closing.then((_) {});
   }
 
   Future<T> _runQuery<T>(
     String bibleId,
     Future<T> Function(Database database) query,
   ) async {
+    Database? database;
+    Future<Database?>? entry;
     try {
-      final database = await _handleFor(bibleId);
+      (database, entry) = await _handleFor(bibleId);
       return await query(database);
     } catch (_) {
-      final path = _paths[bibleId];
-      _generations[bibleId] = (_generations[bibleId] ?? 0) + 1;
-      _pendingOpens.remove(bibleId);
-      _dropHandle(bibleId);
+      final path = database?.path;
+      if (entry != null && identical(_entries[bibleId], entry)) {
+        await _invalidate(bibleId);
+      }
       if (path != null && !await File(path).exists()) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
       }
@@ -93,32 +108,8 @@ class BibleRepository {
     }
   }
 
-  void _dropHandle(String bibleId) {
-    final handle = _handles.remove(bibleId);
-    _paths.remove(bibleId);
-    if (handle == null) return;
-
-    final previous = _pendingCloses[bibleId] ?? Future<void>.value();
-    late final Future<void> close;
-    close = previous
-        .then<void>((_) async {
-          try {
-            await handle.close();
-          } catch (_) {}
-        })
-        .whenComplete(() {
-          if (identical(_pendingCloses[bibleId], close)) {
-            _pendingCloses.remove(bibleId);
-          }
-        });
-    _pendingCloses[bibleId] = close;
-    unawaited(close);
-  }
-
   void _onBibleResourceChanged(ResourceType type, String id) {
-    _generations[id] = (_generations[id] ?? 0) + 1;
-    _pendingOpens.remove(id);
-    _dropHandle(id);
+    unawaited(_invalidate(id));
   }
 
   Future<Map<Reference, String>> getVerses(

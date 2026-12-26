@@ -338,6 +338,32 @@ void main() {
       );
     });
 
+    test('invalidates a pending open when a resource change arrives', () async {
+      final updatedPath = p.join(tempDir.path, 'pending_updated.db');
+      await _createBibleDatabase(
+        updatedPath,
+        rows: [
+          {
+            BibleSchema.colReference: 1001001,
+            BibleSchema.colText: 'Pending updated translation',
+            BibleSchema.colFormat: 'p',
+          },
+        ],
+      );
+
+      resourceService.pathGate = Completer<void>();
+      final pending = repository.getChapter('test_bible', 1, 1);
+      await pumpEventQueue();
+
+      resourceService.paths['test_bible'] = updatedPath;
+      resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
+      resourceService.pathGate!.complete();
+
+      await expectLater(pending, throwsA(isA<ResourceMissingException>()));
+      final lines = await repository.getChapter('test_bible', 1, 1);
+      expect(lines.first.text, 'Pending updated translation');
+    });
+
     test('reopens a handle after a resource change closes it', () async {
       expect(
         (await repository.getChapter('test_bible', 1, 1)).first.text,

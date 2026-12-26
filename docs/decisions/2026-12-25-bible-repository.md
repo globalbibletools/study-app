@@ -59,6 +59,9 @@ Streams are reserved for mutable databases.
 - `lib/data/bible_repository.dart` is the first file in the shared `lib/data/`
   foundation.
 - Queries take the bible id as a parameter: `getChapter` and `getVerses`.
+- Per-bible registry state is one future entry that resolves to the open handle
+  or to `null` while closing. Opens and closes chain onto that entry, so a
+  reopen waits for the prior close and concurrent opens share one future.
 - The old `lib/services/bible/bible_database.dart` is removed; its query code
   and tests move to the repository and `test/data/`.
 - `BibleService.getChapter` queries the repository first and only acquires in
