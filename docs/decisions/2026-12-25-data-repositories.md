@@ -70,8 +70,8 @@ after its active leases release, and new checkouts wait for retirement to
 finish and then open the fresh handle. A pending open that races with an
 invalidation closes its handle and its caller retries against the fresh entry.
 A query failure retires the checked-out handle before surfacing or translating
-the error. Handle invalidation uses registered resource handles so the database closes
-before deletion or replacement; see
+the error. Handle invalidation uses registered resource handles so the
+database closes before deletion or replacement; see
 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md).
 
 **Acquisition stays out of repositories.** `ResourceService` owns acquisition
@@ -88,7 +88,10 @@ which this decision references rather than supersedes.
 
 # Implementation Notes
 
-- `lib/data/bible_repository.dart` is the first file in the shared `lib/data/`
+- Amended 2026-12-26: repositories live in `lib/domains/<domain>/` per
+  [Domains and Features](2026-12-26-domains-and-features.md); the
+  repository rules in this record are unchanged.
+- `lib/data/bible_repository.dart` was the first file in the shared data
   foundation.
 - Queries take bible ids as parameters: `getChapter` takes one id, while
   `getVerses` takes a set of ids and returns per-bible verse maps.

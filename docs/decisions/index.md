@@ -1,6 +1,7 @@
 # Architecture Decision Records
 
 * 2026-12-27 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md) [In Review]
+* 2026-12-26 [Domains and Features](2026-12-26-domains-and-features.md) [In Review]
 * 2026-12-26 [Per-Field Reactive Settings Repository](2026-12-26-settings-repository.md) [In Review]
 * 2026-12-25 [Data Repositories](2026-12-25-data-repositories.md) [In Review]
 * 2026-12-23 [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md) [In Review]
@@ -16,7 +17,7 @@
 * 2026-11-25 [Serialized View Model Commands](2026-11-25-serialized-view-model-commands.md) [In Review]
 * 2026-11-25 [Unit-of-Work Pattern for Database Transactions](2026-11-25-unit-of-work.md) [In Review]
 * 2026-11-23 [App-Level Ephemeral Messages](2026-11-23-ephemeral-messages.md) [In Review]
-* 2026-11-19 [Vertical Slices](2026-11-19-vertical-slices.md) [In Review]
+* 2026-11-19 [Vertical Slices](2026-11-19-vertical-slices.md) [Superseded]
 * 2026-11-18 [Cancel-and-Replace Cancellation](2026-11-18-cancel-and-replace.md) [Superseded]
 * 2026-11-18 [Four-Layer Architecture](2026-11-18-four-layer-architecture.md) [Accepted]
 * 2026-11-18 [Reactivity Patterns](2026-11-18-reactivity-patterns.md) [Accepted]
