@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-27 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md) [In Review]
 * 2026-12-26 [Domains and Features](2026-12-26-domains-and-features.md) [In Review]
 * 2026-12-26 [Per-Field Reactive Settings Repository](2026-12-26-settings-repository.md) [In Review]
 * 2026-12-25 [Data Repositories](2026-12-25-data-repositories.md) [In Review]

@@ -33,6 +33,18 @@ class _FakeResourceService implements ResourceService {
   }
 
   @override
+  Future<ResourceHandle> getResourceHandle(
+    ResourceType type,
+    String id, {
+    required ResourceHandleCallback onChange,
+  }) async {
+    return ResourceHandle(
+      path: await getResourceLocalPath(type, id),
+      close: () {},
+    );
+  }
+
+  @override
   Future<ResourceLanguage?> getLanguageForResource(
     ResourceType type,
     String id,

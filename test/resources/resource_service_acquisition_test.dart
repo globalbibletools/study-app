@@ -16,6 +16,7 @@ class _FakeDownloadService implements DownloadService {
   final List<Resource> resources = [];
   int downloadCalls = 0;
   Object? downloadError;
+  String downloadedContent = 'fake resource';
 
   Map<String, dynamic> _toJson(Resource resource) {
     final details = resource.installableDetails!;
@@ -50,6 +51,7 @@ class _FakeDownloadService implements DownloadService {
     required String localPath,
     ValueChanged<double>? onProgress,
     CancelToken? cancelToken,
+    DownloadReplaceFile? replaceFile,
   }) async {
     downloadCalls++;
     if (cancelToken?.isCancelled ?? false) throw DownloadCanceledException();
@@ -57,7 +59,15 @@ class _FakeDownloadService implements DownloadService {
     onProgress?.call(1.0);
     final file = File(localPath);
     await file.parent.create(recursive: true);
-    await file.writeAsString('fake resource');
+    Future<void> replace() async {
+      await file.writeAsString(downloadedContent);
+    }
+
+    if (replaceFile != null) {
+      await replaceFile(replace);
+    } else {
+      await replace();
+    }
   }
 
   @override
@@ -282,5 +292,105 @@ void main() {
     expect(downloadService.downloadCalls, 1);
     await service.acquireResource(ResourceType.gloss, 'spa');
     expect(uiCalls, 1);
+  });
+
+  test('notifies registered handles before deleting a resource file', () async {
+    await service.acquireResource(ResourceType.gloss, 'spa');
+    var fileExistedDuringRelease = false;
+    final handle = await service.getResourceHandle(
+      ResourceType.gloss,
+      'spa',
+      onChange: (changedHandle) async {
+        fileExistedDuringRelease = await File(changedHandle.path).exists();
+        changedHandle.close();
+      },
+    );
+
+    await service.deleteResource(ResourceType.gloss, 'spa');
+
+    expect(fileExistedDuringRelease, isTrue);
+    expect(await File(handle.path).exists(), isFalse);
+    expect(await service.resourceExists(ResourceType.gloss, 'spa'), isFalse);
+  });
+
+  test('closed handles are not notified', () async {
+    await service.acquireResource(ResourceType.gloss, 'spa');
+    var notified = false;
+    final handle = await service.getResourceHandle(
+      ResourceType.gloss,
+      'spa',
+      onChange: (_) async {
+        notified = true;
+      },
+    );
+    handle.close();
+
+    await service.deleteResource(ResourceType.gloss, 'spa');
+
+    expect(notified, isFalse);
+  });
+
+  test('notifies handles before replacing a resource file', () async {
+    await service.acquireResource(ResourceType.gloss, 'spa');
+    String? contentDuringRelease;
+    final handle = await service.getResourceHandle(
+      ResourceType.gloss,
+      'spa',
+      onChange: (changedHandle) async {
+        contentDuringRelease = await File(changedHandle.path).readAsString();
+        changedHandle.close();
+      },
+    );
+    downloadService.downloadedContent = 'updated resource';
+
+    await service.downloadResource(
+      ResourceType.gloss,
+      'spa',
+      cancelToken: CancelToken(),
+    );
+
+    expect(contentDuringRelease, 'fake resource');
+    expect(await File(handle.path).readAsString(), 'updated resource');
+  });
+
+  test('callback failures are logged and do not block deletion', () async {
+    await service.acquireResource(ResourceType.gloss, 'spa');
+    final handle = await service.getResourceHandle(
+      ResourceType.gloss,
+      'spa',
+      onChange: (_) async {
+        throw StateError('release failed');
+      },
+    );
+
+    await service.deleteResource(ResourceType.gloss, 'spa');
+
+    expect(await File(handle.path).exists(), isFalse);
+  });
+
+  test('timing out a handle callback aborts deletion', () async {
+    final shortService = ResourceService(
+      acquisitionUi: fakeUi,
+      fileHolderReleaseTimeout: const Duration(milliseconds: 20),
+    );
+    await shortService.refreshResources();
+    await shortService.acquireResource(ResourceType.gloss, 'spa');
+    final never = Completer<void>();
+    final handle = await shortService.getResourceHandle(
+      ResourceType.gloss,
+      'spa',
+      onChange: (_) => never.future,
+    );
+
+    await expectLater(
+      shortService.deleteResource(ResourceType.gloss, 'spa'),
+      throwsA(isA<ResourceInUseException>()),
+    );
+
+    expect(await File(handle.path).exists(), isTrue);
+    expect(
+      await shortService.resourceExists(ResourceType.gloss, 'spa'),
+      isTrue,
+    );
   });
 }

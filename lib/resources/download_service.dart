@@ -18,6 +18,9 @@ class HttpNotFoundException implements Exception {
   String toString() => 'HttpNotFoundException: url=$url';
 }
 
+typedef DownloadReplaceFile =
+    Future<void> Function(Future<void> Function() replace);
+
 class DownloadService {
   final HttpClient _httpClient = HttpClient();
   final _fileService = getIt<FileService>();
@@ -99,6 +102,7 @@ class DownloadService {
     required String localPath,
     ValueChanged<double>? onProgress,
     CancelToken? cancelToken,
+    DownloadReplaceFile? replaceFile,
   }) async {
     Directory? extractDir;
 
@@ -155,15 +159,23 @@ class DownloadService {
 
       if (cancelToken?.isCancelled ?? false) throw DownloadCanceledException();
 
-      final destFile = File(localPath);
-      final destDir = Directory(localPath);
-      if (await destFile.exists()) {
-        await destFile.delete();
-      } else if (await destDir.exists()) {
-        await destDir.delete(recursive: true);
+      Future<void> replaceDestination() async {
+        final destFile = File(localPath);
+        final destDir = Directory(localPath);
+        if (await destFile.exists()) {
+          await destFile.delete();
+        } else if (await destDir.exists()) {
+          await destDir.delete(recursive: true);
+        }
+
+        await extractedEntity.rename(localPath);
       }
 
-      await extractedEntity.rename(localPath);
+      if (replaceFile != null) {
+        await replaceFile(replaceDestination);
+      } else {
+        await replaceDestination();
+      }
     } finally {
       if (extractDir != null && await extractDir.exists()) {
         await extractDir.delete(recursive: true);
