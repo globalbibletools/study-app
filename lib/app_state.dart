@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 class AppState extends ChangeNotifier {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
 
   void init() {
     _locale = _settings.locale;
-    _loadThemeMode();
+    _themeMode = _settings.themeMode;
     notifyListeners();
   }
 
@@ -23,27 +23,10 @@ class AppState extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
 
-  void _loadThemeMode() {
-    final mode = _settings.themeMode;
-    if (mode == 'light') {
-      _themeMode = ThemeMode.light;
-    } else if (mode == 'dark') {
-      _themeMode = ThemeMode.dark;
-    } else {
-      _themeMode = ThemeMode.system;
-    }
-  }
-
   void updateThemeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
     _themeMode = mode;
-
-    // Save to settings
-    String? value;
-    if (mode == ThemeMode.light) value = 'light';
-    if (mode == ThemeMode.dark) value = 'dark';
-    _settings.setThemeMode(value);
-
+    _settings.setThemeMode(mode);
     notifyListeners();
   }
 }

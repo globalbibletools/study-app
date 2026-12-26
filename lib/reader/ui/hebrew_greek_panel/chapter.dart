@@ -12,7 +12,7 @@ import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';

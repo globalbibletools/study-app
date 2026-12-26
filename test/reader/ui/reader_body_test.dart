@@ -17,7 +17,7 @@ import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
@@ -82,9 +82,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    final userSettings = UserSettings();
+    final userSettings = SettingsRepository();
     await userSettings.init();
-    getIt.registerSingleton<UserSettings>(userSettings);
+    getIt.registerSingleton<SettingsRepository>(userSettings);
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());

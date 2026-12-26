@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 class AppGuideManager {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 
   final checkBoxSpotlightRect = ValueNotifier<Rect?>(null);

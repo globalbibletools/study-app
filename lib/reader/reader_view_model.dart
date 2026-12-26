@@ -9,7 +9,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 enum ReaderKind { root, preview }
 
@@ -75,7 +75,7 @@ const Duration _scrollPersistDebounce = Duration(milliseconds: 400);
 
 class ReaderViewModel extends ChangeNotifier {
   ReaderViewModel.root({
-    required UserSettings settings,
+    required SettingsRepository settings,
     required ReadingSessionViewModel session,
   }) : this._(
          settings: settings,
@@ -93,7 +93,7 @@ class ReaderViewModel extends ChangeNotifier {
       );
 
   ReaderViewModel._({
-    required UserSettings? settings,
+    required SettingsRepository? settings,
     required ReadingSessionViewModel? session,
     required Reference initialReference,
     required this.kind,
@@ -101,14 +101,16 @@ class ReaderViewModel extends ChangeNotifier {
        _session = session,
        _bibleService = settings == null ? null : getIt<BibleService>(),
        _currentBible =
-           settings?.currentBible ?? getIt<UserSettings>().currentBible,
+           settings?.currentBible ?? getIt<SettingsRepository>().currentBible,
        audioPlayerViewModel = AudioPlayerViewModel(),
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
 
-    final settingsChanges = settings?.changes ?? getIt<UserSettings>().changes;
-    _settingsSubscription = settingsChanges.listen(_onSettingsChanged);
+    _currentBibleListenable =
+        settings?.currentBibleListenable ??
+        getIt<SettingsRepository>().currentBibleListenable;
+    _currentBibleListenable.addListener(_onCurrentBibleChanged);
     _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
     _parallelBibleEnabled = _readerSettings.parallelBibleEnabled;
     _readerSettings.addListener(_onReaderSettingsChanged);
@@ -128,11 +130,11 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   final ReaderKind kind;
-  final UserSettings? _settings;
+  final SettingsRepository? _settings;
   final _readerSettings = getIt<ReaderSettingsViewModel>();
   final ReadingSessionViewModel? _session;
   final BibleService? _bibleService;
-  StreamSubscription<SettingsChange>? _settingsSubscription;
+  late final ValueListenable<String> _currentBibleListenable;
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
 
@@ -143,10 +145,9 @@ class ReaderViewModel extends ChangeNotifier {
   String _currentBible;
   String get currentBible => _currentBible;
 
-  void _onSettingsChanged(SettingsChange change) {
-    if (change.key != UserSettings.currentBibleKey) return;
-    final bibleId = change.value;
-    if (bibleId is! String || bibleId == _currentBible) return;
+  void _onCurrentBibleChanged() {
+    final bibleId = _currentBibleListenable.value;
+    if (bibleId == _currentBible) return;
     _currentBible = bibleId;
     for (final viewModel in _chapterViewModels.values) {
       viewModel.invalidateTranslation();
@@ -467,8 +468,7 @@ class ReaderViewModel extends ChangeNotifier {
     _flushCurrentReferencePersist();
     _readerSettings.removeListener(_onReaderSettingsChanged);
     _bibleService?.removeBibleResourceChangeListener(_onBibleResourceChanged);
-    _settingsSubscription?.cancel();
-    _settingsSubscription = null;
+    _currentBibleListenable.removeListener(_onCurrentBibleChanged);
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();
     _flashTimer = null;

@@ -20,7 +20,7 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -57,11 +57,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    final settings = UserSettings();
+    final settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
     messenger = FakeMessengerViewModel();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<AudioService>(FakeAudioService());

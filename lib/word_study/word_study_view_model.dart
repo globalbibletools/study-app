@@ -7,14 +7,14 @@ import 'package:gbt/services/hebrew_greek/hebrew_grammar.dart';
 import 'package:gbt/services/hebrew_greek/srgnt_grammar.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   final _glossService = getIt<GlossService>();
   final _lexiconDb = getIt<LexiconsDatabase>();
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
 
   WordStudyViewModel._();
 

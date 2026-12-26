@@ -8,7 +8,7 @@ import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log_statement.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/recording_log_writer.dart';
@@ -18,7 +18,7 @@ void main() {
 
   late Map<String, String> assets;
   late List<String> requestedPaths;
-  late UserSettings settings;
+  late SettingsRepository settings;
   late List<LogStatement> logs;
 
   Future<String> loadAsset(String path) async {
@@ -30,9 +30,9 @@ void main() {
 
   Future<void> createSettings([Map<String, Object> values = const {}]) async {
     SharedPreferences.setMockInitialValues(values);
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     logs.clear();
   }
 

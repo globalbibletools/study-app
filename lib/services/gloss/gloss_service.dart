@@ -1,10 +1,10 @@
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 class GlossService {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
 
   GlossDatabase? _db;

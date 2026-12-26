@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrap({
@@ -12,8 +12,8 @@ Widget _wrap({
     home: Center(
       child: ZoomWrapper(
         initialScale: initialScale,
-        minScale: UserSettings.minFontScale,
-        maxScale: UserSettings.maxFontScale,
+        minScale: SettingsRepository.minFontScale,
+        maxScale: SettingsRepository.maxFontScale,
         onScaleChanged: onScaleChanged,
         builder: (context, textTheme) => SizedBox(
           width: 200,
@@ -33,8 +33,8 @@ Widget _wrapScrollable({
     home: Center(
       child: ZoomWrapper(
         initialScale: 1.0,
-        minScale: UserSettings.minFontScale,
-        maxScale: UserSettings.maxFontScale,
+        minScale: SettingsRepository.minFontScale,
+        maxScale: SettingsRepository.maxFontScale,
         onScaleChanged: onScaleChanged,
         builder: (context, textTheme) => SizedBox(
           width: 200,
@@ -72,8 +72,8 @@ class _LiveZoomHarnessState extends State<_LiveZoomHarness> {
       home: Center(
         child: ZoomWrapper(
           initialScale: _scale,
-          minScale: UserSettings.minFontScale,
-          maxScale: UserSettings.maxFontScale,
+          minScale: SettingsRepository.minFontScale,
+          maxScale: SettingsRepository.maxFontScale,
           onScaleChanged: (scale) => setState(() => _scale = scale),
           builder: (context, textTheme) => SizedBox(
             width: 200,
@@ -125,7 +125,7 @@ void main() {
       changes,
       everyElement(
         predicate<double>(
-          (scale) => scale == UserSettings.normalizeFontScale(scale),
+          (scale) => scale == SettingsRepository.normalizeFontScale(scale),
         ),
       ),
     );
@@ -286,8 +286,8 @@ void main() {
         theme: ThemeData(textTheme: TypeScale.textTheme),
         home: ZoomWrapper(
           initialScale: 1.5,
-          minScale: UserSettings.minFontScale,
-          maxScale: UserSettings.maxFontScale,
+          minScale: SettingsRepository.minFontScale,
+          maxScale: SettingsRepository.maxFontScale,
           onScaleChanged: (_) {},
           builder: (context, textTheme) => SizedBox(
             width: 200,

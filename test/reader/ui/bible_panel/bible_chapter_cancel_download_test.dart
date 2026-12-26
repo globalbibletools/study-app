@@ -12,7 +12,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,12 +77,12 @@ void main() {
       () => ReaderSettingsViewModel(),
     );
 
-    final settings = UserSettings();
+    final settings = SettingsRepository();
     await settings.init();
     resourceService = _FakeResourceService();
     messenger = FakeMessengerViewModel();
 
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<BibleService>(BibleService());
     getIt.registerSingleton<MessengerViewModel>(messenger);

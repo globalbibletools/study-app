@@ -9,7 +9,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,7 +18,7 @@ import 'fakes.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
   late FakeGlossService glossService;
   late FakeLexiconsDatabase lexiconsDatabase;
@@ -34,7 +34,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..word = word
@@ -57,7 +57,7 @@ void main() {
         ),
       ];
 
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(glossService);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
@@ -139,10 +139,10 @@ void main() {
 
   test('saveFontScale persists scale and notifies listeners', () async {
     SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.3});
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.unregister<SettingsRepository>();
+    getIt.registerSingleton<SettingsRepository>(settings);
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
@@ -210,10 +210,10 @@ void main() {
 
   test('initialFontScale clamps and snaps persisted values', () async {
     SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.44});
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.unregister<SettingsRepository>();
+    getIt.registerSingleton<SettingsRepository>(settings);
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);

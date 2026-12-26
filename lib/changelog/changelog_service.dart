@@ -4,12 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:gbt/changelog/changelog_entry.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 typedef ChangelogAssetLoader = Future<String> Function(String path);
 
 class ChangelogService {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
 
   ChangelogService({ChangelogAssetLoader? assetLoader})
     : _loadAsset = assetLoader ?? rootBundle.loadString;

@@ -8,7 +8,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/similar_verses_view_model.dart';
 import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +22,7 @@ void main() {
   const testWord = 'דָּוִד';
   const testStrongsCode = 'H1732';
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late FakeResourceService resourceService;
 
   final testBibles = [
@@ -60,10 +60,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     resourceService = FakeResourceService(bibles: testBibles);
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(
       FakeWordStudyHebrewGreekDatabase(),
     );

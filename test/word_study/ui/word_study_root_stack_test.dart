@@ -28,7 +28,7 @@ import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/word_study/ui/similar_verses_page.dart';
 import 'package:gbt/word_study/ui/word_study_bottom_sheet.dart';
@@ -269,7 +269,7 @@ Offset _findWordCenter(WidgetTester tester, String wordId) {
 }
 
 Future<ReaderViewModel> _rootReader(Reference reference) async {
-  final settings = getIt<UserSettings>();
+  final settings = getIt<SettingsRepository>();
   await settings.setCurrentReference(reference);
   return ReaderViewModel.root(
     settings: settings,
@@ -309,9 +309,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    final settings = UserSettings();
+    final settings = SettingsRepository();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<AudioService>(FakeAudioService());
