@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -102,6 +103,7 @@ void main() {
     await getIt.reset();
     resourceService = _FakeResourceService(dbPath);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
     bibleService = BibleService();
   });
 
@@ -119,7 +121,9 @@ void main() {
 
       final first = bibleService.getChapter(1, 1, bibleId: 'test_bible');
       final second = bibleService.getChapter(1, 1, bibleId: 'test_bible');
-      await pumpEventQueue();
+      for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
+        await pumpEventQueue(times: 1);
+      }
 
       expect(resourceService.acquireCalls, 1);
       expect(resourceService.pathCalls, 1);

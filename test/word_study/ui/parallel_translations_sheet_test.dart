@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
@@ -68,6 +69,7 @@ void main() {
       FakeWordStudyHebrewGreekDatabase(),
     );
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
   });
 
   tearDown(() async {
@@ -154,6 +156,8 @@ void main() {
     );
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<BibleRepository>();
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
 
     final viewModel = await createViewModel();
     addTearDown(viewModel.dispose);
@@ -192,6 +196,8 @@ void main() {
     resourceService = FakeResourceService(bibles: [notInstalled]);
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<BibleRepository>();
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
 
     final viewModel = await createViewModel();
     addTearDown(viewModel.dispose);

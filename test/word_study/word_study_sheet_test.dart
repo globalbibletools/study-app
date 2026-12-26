@@ -10,6 +10,7 @@ import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -150,6 +151,7 @@ void main() {
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(glossService);

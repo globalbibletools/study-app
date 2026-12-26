@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-25 [Shared Bible Repository](2026-12-25-bible-repository.md) [In Review]
 * 2026-12-23 [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md) [In Review]
 * 2026-12-23 [Word Study Bottom Sheet](2026-12-23-word-study-bottom-sheet.md) [In Review]
 * 2026-12-23 [Reading Plan Bottom Sheet and Dialog Pages](2026-12-23-reading-plan-bottom-sheet-and-dialog-pages.md) [In Review]

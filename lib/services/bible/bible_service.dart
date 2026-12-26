@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
-import 'package:gbt/services/bible/bible_database.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
@@ -8,15 +8,16 @@ typedef BibleResourceChangeListener = void Function(String bibleId);
 
 class BibleService {
   final _resourceService = getIt<ResourceService>();
+  final _repository = getIt<BibleRepository>();
 
-  BibleDatabase? _db;
-  String? _openBibleId;
+  String? _currentBibleId;
   ResourceLanguage? _currentLanguage;
 
   ResourceLanguageTextDirection get currentTextDirection =>
       _currentLanguage?.textDirection ?? ResourceLanguageTextDirection.ltr;
 
   final List<BibleResourceChangeListener> _resourceChangeListeners = [];
+  final _pendingAcquisitions = <String, Future<void>>{};
 
   BibleService() {
     _resourceService.addResourceChangeListener(
@@ -34,9 +35,10 @@ class BibleService {
   }
 
   void _onBibleResourceChanged(ResourceType type, String id) {
-    if (_openBibleId == null || id != _openBibleId) return;
-
-    _close();
+    if (_currentBibleId == id) {
+      _currentBibleId = null;
+      _currentLanguage = null;
+    }
 
     for (final listener in _resourceChangeListeners) {
       try {
@@ -57,38 +59,8 @@ class BibleService {
     required String bibleId,
     bool acquire = true,
   }) async {
-    if (_openBibleId != bibleId || _db == null) {
-      await _ensureOpenForBible(bibleId, acquire: acquire);
-    }
-
-    final db = _db;
-    if (db == null || _openBibleId != bibleId) {
-      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
-    }
-    return db.getChapter(bookId, chapter);
-  }
-
-  final _pendingOpens = <String, Future<void>>{};
-
-  Future<void> _ensureOpenForBible(String bibleId, {required bool acquire}) {
-    final pending = _pendingOpens[bibleId];
-    if (pending != null) return pending;
-
-    final future = _openForBibleOrAcquire(bibleId, acquire: acquire)
-        .whenComplete(() {
-          _pendingOpens.remove(bibleId);
-        });
-    _pendingOpens[bibleId] = future;
-    return future;
-  }
-
-  Future<void> _openForBibleOrAcquire(
-    String bibleId, {
-    required bool acquire,
-  }) async {
     try {
-      await _openForBible(bibleId);
-      return;
+      return await _readChapter(bookId, chapter, bibleId: bibleId);
     } on ResourceMissingException catch (e) {
       if (!acquire) {
         throw ResourceAcquisitionFailedException(
@@ -99,14 +71,10 @@ class BibleService {
       }
     }
 
-    await _resourceService.acquireResource(
-      ResourceType.bible,
-      bibleId,
-      respectDeclineCache: false,
-    );
+    await _acquire(bibleId);
 
     try {
-      await _openForBible(bibleId);
+      return await _readChapter(bookId, chapter, bibleId: bibleId);
     } on ResourceMissingException catch (e) {
       throw ResourceAcquisitionFailedException(
         ResourceType.bible,
@@ -116,30 +84,40 @@ class BibleService {
     }
   }
 
-  Future<void> _openForBible(String bibleId) async {
-    final path = await _resourceService.getResourceLocalPath(
-      ResourceType.bible,
-      bibleId,
-    );
-    final language = await _resourceService.getLanguageForResource(
-      ResourceType.bible,
-      bibleId,
-    );
-
-    await _close();
-
-    _db = await BibleDatabase.open(path);
-    _openBibleId = bibleId;
-    _currentLanguage = language;
+  Future<List<UsfmLine>> _readChapter(
+    int bookId,
+    int chapter, {
+    required String bibleId,
+  }) async {
+    final lines = await _repository.getChapter(bibleId, bookId, chapter);
+    if (_currentBibleId != bibleId) {
+      final language = await _resourceService.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      _currentBibleId = bibleId;
+      _currentLanguage = language;
+    }
+    return lines;
   }
 
-  Future<void> _close() async {
-    final db = _db;
-    _db = null;
-    _openBibleId = null;
-    _currentLanguage = null;
-    if (db != null) {
-      await db.close();
-    }
+  Future<void> _acquire(String bibleId) {
+    final pending = _pendingAcquisitions[bibleId];
+    if (pending != null) return pending;
+
+    late final Future<void> future;
+    future = _resourceService
+        .acquireResource(
+          ResourceType.bible,
+          bibleId,
+          respectDeclineCache: false,
+        )
+        .whenComplete(() {
+          if (identical(_pendingAcquisitions[bibleId], future)) {
+            _pendingAcquisitions.remove(bibleId);
+          }
+        });
+    _pendingAcquisitions[bibleId] = future;
+    return future;
   }
 }

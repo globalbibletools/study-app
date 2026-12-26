@@ -1,0 +1,367 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:database_builder/database_builder.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:path/path.dart' as p;
+import 'package:scripture/scripture_core.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _FakeResourceService implements ResourceService {
+  final Map<String, String> paths = {};
+  final Map<ResourceType, List<void Function(ResourceType, String)>>
+  _listeners = {};
+  int pathCalls = 0;
+  Completer<void>? pathGate;
+
+  @override
+  Future<String> getResourceLocalPath(ResourceType type, String id) async {
+    pathCalls++;
+    if (pathGate != null) await pathGate!.future;
+    final path = paths[id];
+    if (path == null) throw ResourceMissingException(type, id);
+    return path;
+  }
+
+  @override
+  void addResourceChangeListener(
+    ResourceType type,
+    void Function(ResourceType type, String id) listener,
+  ) {
+    (_listeners[type] ??= []).add(listener);
+  }
+
+  @override
+  void removeResourceChangeListener(
+    ResourceType type,
+    void Function(ResourceType type, String id) listener,
+  ) {
+    _listeners[type]?.remove(listener);
+  }
+
+  void emitResourceChange(ResourceType type, String id) {
+    for (final listener in List.of(_listeners[type] ?? const [])) {
+      listener(type, id);
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _createBibleDatabase(
+  String path, {
+  required List<Map<String, Object?>> rows,
+}) async {
+  final db = await openDatabase(
+    path,
+    version: 1,
+    onCreate: (db, version) async {
+      await db.execute('''
+        CREATE TABLE ${BibleSchema.bibleTextTable} (
+          ${BibleSchema.colId} INTEGER PRIMARY KEY AUTOINCREMENT,
+          ${BibleSchema.colReference} INTEGER NOT NULL,
+          ${BibleSchema.colText} TEXT NOT NULL,
+          ${BibleSchema.colFormat} TEXT NOT NULL
+        );
+      ''');
+      for (final row in rows) {
+        await db.insert(BibleSchema.bibleTextTable, row);
+      }
+    },
+  );
+  await db.close();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempDir;
+  late _FakeResourceService resourceService;
+  late BibleRepository repository;
+
+  setUp(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    await getIt.reset();
+    tempDir = await Directory.systemTemp.createTemp('bible_repository_test_');
+    resourceService = _FakeResourceService();
+    getIt.registerSingleton<ResourceService>(resourceService);
+    repository = BibleRepository();
+  });
+
+  tearDown(() async {
+    await getIt.reset();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  group('Reference packed integer encoding & decoding', () {
+    test('encodes Reference into 32-bit BBCCCVVV integer', () {
+      const ref = Reference(bookId: 8, chapter: 4, verse: 17);
+      expect(ref.toPackedInt, 8004017);
+    });
+
+    test('decodes 32-bit BBCCCVVV integer into Reference', () {
+      final ref = Reference.fromPackedInt(8004017);
+      expect(ref.bookId, 8);
+      expect(ref.chapter, 4);
+      expect(ref.verse, 17);
+    });
+
+    test('round-trip packing and unpacking preserves values', () {
+      for (final bookId in [1, 19, 40, 66]) {
+        for (final chapter in [1, 23, 119, 150]) {
+          for (final verse in [1, 15, 99, 176]) {
+            final original = Reference(
+              bookId: bookId,
+              chapter: chapter,
+              verse: verse,
+            );
+            final unpacked = Reference.fromPackedInt(original.toPackedInt);
+            expect(unpacked, equals(original));
+          }
+        }
+      }
+    });
+  });
+
+  group('getVerses', () {
+    late String dbPath;
+
+    setUp(() async {
+      dbPath = p.join(tempDir.path, 'test_bible.db');
+      await _createBibleDatabase(
+        dbPath,
+        rows: [
+          {
+            BibleSchema.colReference: 8004017,
+            BibleSchema.colText:
+                'And the women said: There is a son born to Naomi.',
+            BibleSchema.colFormat: 'p',
+          },
+          {
+            BibleSchema.colReference: 19023000,
+            BibleSchema.colText: 'The Lord is My Shepherd',
+            BibleSchema.colFormat: 's1',
+          },
+          {
+            BibleSchema.colReference: 19023001,
+            BibleSchema.colText: 'The LORD is my shepherd;',
+            BibleSchema.colFormat: 'q1',
+          },
+          {
+            BibleSchema.colReference: 19023001,
+            BibleSchema.colText: 'I shall not want.',
+            BibleSchema.colFormat: 'q2',
+          },
+        ],
+      );
+      resourceService.paths['test_bible'] = dbPath;
+    });
+
+    test('empty reference list returns empty map', () async {
+      final verses = await repository.getVerses('test_bible', []);
+      expect(verses, isEmpty);
+      expect(resourceService.pathCalls, 0);
+    });
+
+    test('queries single verse correctly', () async {
+      const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
+      final verses = await repository.getVerses('test_bible', [ruth417]);
+      expect(verses.length, 1);
+      expect(
+        verses[ruth417],
+        'And the women said: There is a son born to Naomi.',
+      );
+    });
+
+    test(
+      'joins multi-row poetic lines with space and excludes section headers',
+      () async {
+        const psalm231 = Reference(bookId: 19, chapter: 23, verse: 1);
+        final verses = await repository.getVerses('test_bible', [psalm231]);
+        expect(verses.length, 1);
+        expect(verses[psalm231], 'The LORD is my shepherd; I shall not want.');
+      },
+    );
+
+    test(
+      'queries multiple references and ignores unseeded references',
+      () async {
+        const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
+        const psalm231 = Reference(bookId: 19, chapter: 23, verse: 1);
+        const missingRef = Reference(bookId: 1, chapter: 1, verse: 1);
+
+        final verses = await repository.getVerses('test_bible', [
+          ruth417,
+          psalm231,
+          missingRef,
+        ]);
+        expect(verses.length, 2);
+        expect(verses.containsKey(missingRef), isFalse);
+      },
+    );
+
+    test('handles large reference lists (> 500) by chunking safely', () async {
+      final refs = <Reference>[];
+      for (var i = 1; i <= 550; i++) {
+        refs.add(Reference(bookId: 19, chapter: 1, verse: i));
+      }
+      final verses = await repository.getVerses('test_bible', refs);
+      expect(verses, isA<Map<Reference, String>>());
+    });
+
+    test('stripParatext removes footnotes and character markers cleanly', () {
+      const raw =
+          r'In the beginning \f + \ft Some footnote\f* God created \add the heavens\add* and the earth.';
+      final cleaned = BibleRepository.stripParatext(raw);
+      expect(
+        cleaned,
+        'In the beginning God created the heavens and the earth.',
+      );
+    });
+  });
+
+  group('getChapter', () {
+    late String dbPath;
+
+    setUp(() async {
+      dbPath = p.join(tempDir.path, 'chapter_bible.db');
+      await _createBibleDatabase(
+        dbPath,
+        rows: [
+          {
+            BibleSchema.colReference: 1001001,
+            BibleSchema.colText: 'In the beginning',
+            BibleSchema.colFormat: 'p',
+          },
+          {
+            BibleSchema.colReference: 1001002,
+            BibleSchema.colText: 'And the earth was formless',
+            BibleSchema.colFormat: 'q1',
+          },
+          {
+            BibleSchema.colReference: 1002001,
+            BibleSchema.colText: 'Chapter two',
+            BibleSchema.colFormat: 'p',
+          },
+        ],
+      );
+      resourceService.paths['test_bible'] = dbPath;
+    });
+
+    test('returns the requested chapter lines from the bible', () async {
+      final lines = await repository.getChapter('test_bible', 1, 1);
+
+      expect(lines, hasLength(2));
+      expect(lines[0].bookChapterVerse, 1001001);
+      expect(lines[0].text, 'In the beginning');
+      expect(lines[0].format, ParagraphFormat.p);
+      expect(lines[1].bookChapterVerse, 1001002);
+      expect(lines[1].format, ParagraphFormat.q1);
+    });
+
+    test('opens each bible id on demand and reuses its handle', () async {
+      final secondPath = p.join(tempDir.path, 'second_bible.db');
+      await _createBibleDatabase(
+        secondPath,
+        rows: [
+          {
+            BibleSchema.colReference: 1001001,
+            BibleSchema.colText: 'Second translation',
+            BibleSchema.colFormat: 'p',
+          },
+        ],
+      );
+      resourceService.paths['second_bible'] = secondPath;
+
+      final first = await repository.getChapter('test_bible', 1, 1);
+      final second = await repository.getChapter('second_bible', 1, 1);
+      expect(first.first.text, 'In the beginning');
+      expect(second.single.text, 'Second translation');
+      expect(resourceService.pathCalls, 2);
+
+      await repository.getChapter('test_bible', 1, 1);
+      await repository.getChapter('second_bible', 1, 1);
+      expect(resourceService.pathCalls, 2);
+    });
+
+    test('coalesces concurrent opens for the same bible id', () async {
+      resourceService.pathGate = Completer<void>();
+
+      final first = repository.getChapter('test_bible', 1, 1);
+      final second = repository.getChapter('test_bible', 1, 1);
+      await pumpEventQueue();
+      expect(resourceService.pathCalls, 1);
+
+      resourceService.pathGate!.complete();
+      final chapters = await Future.wait([first, second]);
+      expect(chapters[0].first.text, 'In the beginning');
+      expect(chapters[1].first.text, 'In the beginning');
+      expect(resourceService.pathCalls, 1);
+    });
+
+    test('throws the missing error when the bible is not local', () async {
+      await expectLater(
+        repository.getChapter('missing_bible', 1, 1),
+        throwsA(isA<ResourceMissingException>()),
+      );
+    });
+
+    test(
+      'throws the missing error when the file vanishes before open',
+      () async {
+        final vanishedPath = p.join(tempDir.path, 'vanished.db');
+        resourceService.paths['vanished'] = vanishedPath;
+
+        await expectLater(
+          repository.getChapter('vanished', 1, 1),
+          throwsA(isA<ResourceMissingException>()),
+        );
+      },
+    );
+
+    test('rethrows non-missing database failures', () async {
+      final corruptPath = p.join(tempDir.path, 'corrupt.db');
+      await File(corruptPath).writeAsString('not a sqlite database');
+      resourceService.paths['corrupt'] = corruptPath;
+
+      await expectLater(
+        repository.getChapter('corrupt', 1, 1),
+        throwsA(isNot(isA<ResourceMissingException>())),
+      );
+    });
+
+    test('reopens a handle after a resource change closes it', () async {
+      expect(
+        (await repository.getChapter('test_bible', 1, 1)).first.text,
+        'In the beginning',
+      );
+
+      final updatedPath = p.join(tempDir.path, 'updated_bible.db');
+      await _createBibleDatabase(
+        updatedPath,
+        rows: [
+          {
+            BibleSchema.colReference: 1001001,
+            BibleSchema.colText: 'Updated translation',
+            BibleSchema.colFormat: 'p',
+          },
+        ],
+      );
+      resourceService.paths['test_bible'] = updatedPath;
+
+      resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
+
+      final lines = await repository.getChapter('test_bible', 1, 1);
+      expect(lines.first.text, 'Updated translation');
+      expect(resourceService.pathCalls, 2);
+    });
+  });
+}

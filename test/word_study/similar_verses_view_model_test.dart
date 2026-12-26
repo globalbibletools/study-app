@@ -6,6 +6,7 @@ import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -127,6 +128,7 @@ void main() {
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
   });
 
   tearDown(() async {
@@ -311,6 +313,8 @@ void main() {
     );
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<BibleRepository>();
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
     resourceService.localPaths['eng_ult'] = dbPath;
 
     final viewModel = await SimilarVersesViewModel.create(
@@ -343,6 +347,8 @@ void main() {
     resourceService = FakeResourceService(bibles: [bible]);
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<BibleRepository>();
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
@@ -385,6 +391,8 @@ void main() {
     );
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<BibleRepository>();
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
@@ -407,6 +415,8 @@ void main() {
     resourceService = _GatedResourceService(bibles: [bible]);
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<BibleRepository>();
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,

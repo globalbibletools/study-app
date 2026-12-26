@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
@@ -84,6 +85,7 @@ void main() {
 
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<BibleService>(BibleService());
     getIt.registerSingleton<MessengerViewModel>(messenger);
     getIt.registerSingleton<BibleNavigation>(
@@ -125,6 +127,11 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
     await tester.pump();
 
     expect(resourceService.acquireCalls, 1);
