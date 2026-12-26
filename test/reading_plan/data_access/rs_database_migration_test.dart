@@ -15,7 +15,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
-import '../../fixtures/user_settings_fixture.dart';
+import '../../fixtures/settings_repository_fixture.dart';
 
 typedef _BookStatsSnapshot = ({
   int totalVerses,
@@ -60,7 +60,7 @@ void main() {
 
   Future<void> openReadingDatabase({String? legacyDailyGoal}) async {
     getIt.registerSingleton(
-      await createTestUserSettings(legacyDailyGoal: legacyDailyGoal),
+      await createTestSettingsRepository(legacyDailyGoal: legacyDailyGoal),
     );
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     database = ReadingSessionDatabase();

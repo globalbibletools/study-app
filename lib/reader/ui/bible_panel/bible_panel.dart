@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 
@@ -37,8 +37,8 @@ class BiblePanelState extends State<BiblePanel> {
         final currentScale = widget.settings.bibleFontScale;
         return ZoomWrapper(
           initialScale: currentScale,
-          minScale: UserSettings.minFontScale,
-          maxScale: UserSettings.maxFontScale,
+          minScale: SettingsRepository.minFontScale,
+          maxScale: SettingsRepository.maxFontScale,
           onScaleChanged: (newScale) => widget.settings.saveFontScale(newScale),
           builder: (context, textTheme) {
             final fontSize =

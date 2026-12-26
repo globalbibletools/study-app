@@ -12,7 +12,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
@@ -82,7 +82,7 @@ void main() {
     settings = FakeUserSettings(currentBible: 'first_bible');
     await settings.init();
     bibleService = _FakeBibleService();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<BibleService>(bibleService);
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
     getIt.registerSingleton<AudioService>(FakeAudioService());

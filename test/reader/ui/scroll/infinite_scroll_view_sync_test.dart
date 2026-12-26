@@ -7,7 +7,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
@@ -145,7 +145,7 @@ void main() {
     getIt.registerSingleton<AudioService>(FakeAudioService());
     final settings = FakeUserSettings();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );

@@ -1,22 +1,28 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _RecordingSettings extends UserSettings {
+class _RecordingSettings extends SettingsRepository {
   _RecordingSettings({
     String glossLang = 'eng',
-    String currentBible = UserSettings.defaultCurrentBible,
+    String currentBible = SettingsRepository.defaultCurrentBible,
   }) : _glossLang = glossLang,
-       _currentBible = currentBible;
+       _currentBible = currentBible {
+    _glossLangListenable = ValueNotifier(_glossLang);
+    _currentBibleListenable = ValueNotifier(_currentBible);
+  }
 
   String _glossLang;
+  late final ValueNotifier<String> _glossLangListenable;
   String _currentBible;
+  late final ValueNotifier<String> _currentBibleListenable;
 
   final List<String> glossWrites = [];
   final List<String> bibleWrites = [];
@@ -25,18 +31,26 @@ class _RecordingSettings extends UserSettings {
   String get glossLang => _glossLang;
 
   @override
+  ValueListenable<String> get glossLangListenable => _glossLangListenable;
+
+  @override
   Future<void> setGlossLang(String code) async {
     glossWrites.add(code);
     _glossLang = code;
+    _glossLangListenable.value = code;
   }
 
   @override
   String get currentBible => _currentBible;
 
   @override
+  ValueListenable<String> get currentBibleListenable => _currentBibleListenable;
+
+  @override
   Future<void> setCurrentBible(String bibleId) async {
     bibleWrites.add(bibleId);
     _currentBible = bibleId;
+    _currentBibleListenable.value = bibleId;
   }
 }
 
@@ -87,15 +101,15 @@ class _FakeResourceService implements ResourceService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late ReaderSettingsViewModel viewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     viewModel = ReaderSettingsViewModel();
   });
 
@@ -146,7 +160,7 @@ void main() {
     expect(viewModel.greekFontScale, 1.5);
     expect(viewModel.bibleFontScale, 1.4);
     expect(viewModel.verseLayout, VerseLayout.versePerLine);
-    expect(viewModel.baseFontSize, settings.baseFontSize);
+    expect(viewModel.baseFontSize, SettingsRepository.baseFontSize);
   });
 
   test('subscribes to settings changes made outside the reader', () async {
@@ -169,10 +183,10 @@ void main() {
       'bibleFontScale': 3.0,
       'wordDetailsFontScale': 1.34,
     });
-    final staleSettings = UserSettings();
+    final staleSettings = SettingsRepository();
     await staleSettings.init();
     await getIt.reset();
-    getIt.registerSingleton<UserSettings>(staleSettings);
+    getIt.registerSingleton<SettingsRepository>(staleSettings);
     final stale = ReaderSettingsViewModel();
     addTearDown(stale.dispose);
 
@@ -270,7 +284,7 @@ void main() {
       await getIt.reset();
       recordingSettings = _RecordingSettings(glossLang: 'eng');
       await recordingSettings.init();
-      getIt.registerSingleton<UserSettings>(recordingSettings);
+      getIt.registerSingleton<SettingsRepository>(recordingSettings);
       resourceService = _FakeResourceService(resources: resources);
       getIt.registerSingleton<ResourceService>(resourceService);
       resourceViewModel = ReaderSettingsViewModel();
@@ -313,7 +327,10 @@ void main() {
 
       expect(selected, isFalse);
       expect(recordingSettings.bibleWrites, isEmpty);
-      expect(recordingSettings.currentBible, UserSettings.defaultCurrentBible);
+      expect(
+        recordingSettings.currentBible,
+        SettingsRepository.defaultCurrentBible,
+      );
     });
 
     test('bible download failure leaves the previous bible', () async {
@@ -356,7 +373,7 @@ void main() {
       resourceViewModel.dispose();
       await getIt.reset();
       getIt.registerSingleton<ResourceService>(resourceService);
-      getIt.registerSingleton<UserSettings>(recordingSettings);
+      getIt.registerSingleton<SettingsRepository>(recordingSettings);
       resourceViewModel = ReaderSettingsViewModel();
 
       final selected = await resourceViewModel.selectBible('eng_bsb');

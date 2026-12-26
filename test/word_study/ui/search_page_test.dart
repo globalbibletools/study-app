@@ -12,7 +12,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/ui/keyboard.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/word_study/ui/search.dart';
@@ -51,20 +51,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
-  late UserSettings settings;
+  late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'useSystemKeyboard': true});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..searchReferences = const [
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
       ];
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(FakeGlossService());
   });

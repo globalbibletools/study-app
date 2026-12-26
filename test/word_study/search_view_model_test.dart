@@ -7,7 +7,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/search_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,7 +68,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
-  late UserSettings settings;
+  late SettingsRepository settings;
   late SearchViewModel viewModel;
 
   void rebuildViewModel() {
@@ -87,10 +87,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     viewModel = SearchViewModel();
   });

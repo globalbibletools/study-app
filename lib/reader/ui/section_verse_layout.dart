@@ -1,5 +1,5 @@
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class VerseLayoutSection extends StatelessWidget {

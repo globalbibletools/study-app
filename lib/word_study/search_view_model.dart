@@ -9,7 +9,7 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 sealed class SearchState {
@@ -46,7 +46,7 @@ class VerseSearchResults extends SearchState {
 
 class SearchViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _commands = SerialQueue();
   final _candidates = ValueNotifier<List<String>>(const []);
 

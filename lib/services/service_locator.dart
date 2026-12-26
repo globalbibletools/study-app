@@ -22,15 +22,14 @@ import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/resources/ui/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-
-import 'settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 final getIt = GetIt.instance;
 
 void setupServiceLocator() {
   getIt.registerSingleton<AppLogger>(AppLogger.createDefault());
-  getIt.registerSingletonAsync<UserSettings>(() async {
-    final settings = UserSettings();
+  getIt.registerSingletonAsync<SettingsRepository>(() async {
+    final settings = SettingsRepository();
     await settings.init();
     return settings;
   });
@@ -48,7 +47,7 @@ void setupServiceLocator() {
         BibleNavigation.create(await getIt.getAsync<HebrewGreekDatabase>()),
   );
   getIt.registerSingletonAsync<ReadingSessionDatabase>(() async {
-    final settings = await getIt.getAsync<UserSettings>();
+    final settings = await getIt.getAsync<SettingsRepository>();
     await getIt.getAsync<BibleNavigation>();
     final database = ReadingSessionDatabase();
     await database.init();

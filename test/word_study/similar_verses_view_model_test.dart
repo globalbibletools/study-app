@@ -9,7 +9,7 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/similar_verses_view_model.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/design/components/windowed_list.dart';
@@ -107,7 +107,7 @@ void main() {
   const testStrongsCode = 'H1732';
   const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
   late FakeResourceService resourceService;
 
@@ -120,11 +120,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
     resourceService = FakeResourceService();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<ResourceService>(resourceService);
   });
@@ -294,10 +294,10 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'occurrenceParallelBibles': ['eng_ult'],
     });
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.unregister<SettingsRepository>();
+    getIt.registerSingleton<SettingsRepository>(settings);
 
     final bible = _bible(id: 'eng_ult', name: 'Unlocked Literal Translation');
     resourceService = FakeResourceService(

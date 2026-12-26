@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ZoomWrapper extends StatefulWidget {
@@ -11,8 +11,8 @@ class ZoomWrapper extends StatefulWidget {
     this.onZoomStart,
     required this.onScaleChanged,
     required this.builder,
-    this.minScale = UserSettings.minFontScale,
-    this.maxScale = UserSettings.maxFontScale,
+    this.minScale = SettingsRepository.minFontScale,
+    this.maxScale = SettingsRepository.maxFontScale,
   });
 
   final double initialScale;
@@ -35,7 +35,7 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
       widget.getInitialScale?.call() ?? widget.initialScale;
 
   double _normalizeScale(double value) {
-    return UserSettings.normalizeFontScale(
+    return SettingsRepository.normalizeFontScale(
       value,
       min: widget.minScale,
       max: widget.maxScale,

@@ -10,7 +10,7 @@ import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 

@@ -6,7 +6,7 @@ import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 typedef _SettingsSnapshot = ({
   double hebrewFontScale,
@@ -19,18 +19,27 @@ typedef _SettingsSnapshot = ({
 });
 
 class ReaderSettingsViewModel extends ChangeNotifier {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   late final _resources = getIt<ResourceService>();
   final _commands = SerialQueue();
 
   ReaderSettingsViewModel() {
     _snapshot = _readSnapshot();
-    _changesSubscription = _settings.changes.listen((_) {
-      refreshFromSettings();
-    });
+    _settingListenables = [
+      _settings.hebrewFontScaleListenable,
+      _settings.greekFontScaleListenable,
+      _settings.bibleFontScaleListenable,
+      _settings.wordDetailsFontScaleListenable,
+      _settings.verseLayoutListenable,
+      _settings.currentBibleListenable,
+      _settings.glossLangListenable,
+    ];
+    for (final listenable in _settingListenables) {
+      listenable.addListener(_onSettingChanged);
+    }
   }
 
-  late final StreamSubscription<SettingsChange> _changesSubscription;
+  late final List<Listenable> _settingListenables;
   late _SettingsSnapshot _snapshot;
 
   double get hebrewFontScale => _settings.hebrewFontScale;
@@ -52,7 +61,7 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   bool _parallelBibleEnabled = false;
   bool get parallelBibleEnabled => _parallelBibleEnabled;
 
-  double get baseFontSize => _settings.baseFontSize;
+  double get baseFontSize => SettingsRepository.baseFontSize;
 
   List<Resource> _bibleResources = const [];
   List<Resource> get bibleResources => UnmodifiableListView(_bibleResources);
@@ -221,6 +230,10 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     refreshFromSettings();
   }
 
+  void _onSettingChanged() {
+    refreshFromSettings();
+  }
+
   void refreshFromSettings() {
     if (_disposed) return;
     final next = _readSnapshot();
@@ -240,7 +253,9 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _changesSubscription.cancel();
+    for (final listenable in _settingListenables) {
+      listenable.removeListener(_onSettingChanged);
+    }
     unawaited(() async {
       await _commands.close();
       super.dispose();

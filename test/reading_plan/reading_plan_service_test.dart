@@ -12,7 +12,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../fixtures/bible_navigation_fixture.dart';
-import '../fixtures/user_settings_fixture.dart';
+import '../fixtures/settings_repository_fixture.dart';
 
 typedef _BookStatsSnapshot = ({
   int totalVerses,
@@ -43,7 +43,7 @@ void main() {
   });
 
   setUp(() async {
-    getIt.registerSingleton(await createTestUserSettings());
+    getIt.registerSingleton(await createTestSettingsRepository());
     getIt.registerSingleton(createTestBibleNavigation());
     database = ReadingSessionDatabase.inMemory();
     await database.init();
