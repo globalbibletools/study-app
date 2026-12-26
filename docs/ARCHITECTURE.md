@@ -40,7 +40,8 @@ not warranted.
 
 Abstracts a data model, not a database file. It owns its backing storage
 details — opening database handles, running queries, translating rows into
-domain models — and exposes queries keyed by data ids or parameters.
+domain models — and exposes queries keyed by data ids or parameters. The
+full decision is [Data Repositories](decisions/2026-12-25-data-repositories.md).
 
 - Knows: its own storage and schema, its own domain models, and shared
   foundations it depends on (for example `ResourceService`). It may expose
@@ -50,13 +51,16 @@ domain models — and exposes queries keyed by data ids or parameters.
   or *why* anyone wants the data.
 - Is a process singleton registered in the service locator. Repositories are
   shared, not feature-owned, and are the coupling point for data changes.
+  Anything — widgets, view models, or services — may depend on them.
 - Defines how data is observed; services define how data is mutated.
   Repositories are the home for state several views depend on. Immutable
   data (such as bible text) may stay query-only with no reactive surface;
   mutable stores add streams or listenables when they need them.
 - Never acquires downloads or prompts. A resource-backed repository asks the
   resource subsystem where available data lives and throws a typed missing
-  error when it is absent; services own acquisition and retry policy.
+  error when it is absent. Services own acquisition and retry policy, per
+  [Centralized Resource
+  Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
 
 Services get atomic access through a **unit of work**. A repository's
 `unitOfWork` method runs a closure inside one transaction and hands it a
@@ -69,7 +73,10 @@ sqflite has no nested transactions.
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending
 opens, and closes them when the data source changes, waiting for in-flight
-queries to release before closing.
+queries to release before closing. Long-lived resource-file handles are
+registered with the resource subsystem so deletion or replacement waits for
+the handles to close before touching the file; see [Resource Handles and
+File-change Callbacks](decisions/2026-12-27-resource-file-holder-callbacks.md).
 
 ### Service
 
@@ -83,10 +90,14 @@ happen when it does not.
 - Exists only when there is mutation or coordination logic to encapsulate.
   Without such rules, callers use the repository directly.
 
-Services define mutation and orchestration on top of repositories. They may
-cache data when it improves performance, but repositories remain the owner of
-shared data state. Services talk to view models only through return values
-and streams; a service never receives a view model.
+Services define mutation and orchestration on top of repositories. They also
+own resource acquisition for the data they expose: a service catches the
+repository's typed missing error, acquires through the resource subsystem,
+and retries once, per [Centralized Resource
+Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md). They
+may cache data when it improves performance, but repositories remain the
+owner of shared data state. Services talk to view models only through return
+values and streams; a service never receives a view model.
 
 ### ViewModel
 
@@ -152,6 +163,9 @@ group:
   interaction state — selection, scroll, pending work, panel state — and
   nothing else.
 
+The rules are recorded in [Domains and
+Features](decisions/2026-12-26-domains-and-features.md).
+
 Data needed by two features is domain data by definition. When a second
 feature starts reading a feature's state, the state moves down into a
 domain rather than being shared feature-to-feature. Settings are the
@@ -198,6 +212,8 @@ from `app/`.
 Shared foundations stay outside both groups: `lib/design/` for
 presentation, `lib/common/` for cross-cutting models and utilities,
 `lib/logging/`, `lib/asyncutils/`, `lib/rxutils/`, and `lib/l10n/`.
+`lib/data/` is the current shared home for repositories until migration
+moves them into their domains.
 
 ### Import boundaries
 
@@ -223,12 +239,13 @@ Most state stays local. A local view model is paired with the widget that
 constructs, owns, disposes, and uses it; no other feature reaches into
 it.
 
-Shared state lives in a domain repository, never in a view model. View
-models must not own state other views depend on. Globally registered
-view models are reserved for app-level UI coordination and events —
-`MessengerViewModel`, `ReadingSessionViewModel`, the audio player — and
-the domain data they mirror stays owned by the domain. Their changes go
-through their methods, per [Who writes](#who-writes).
+Shared state lives in a domain repository, never in a view model —
+including globally registered ones. View models must not own state other
+views depend on. Globally registered view models are reserved for app-level
+UI coordination and events — `MessengerViewModel`,
+`ReadingSessionViewModel`, the audio player — and the domain data they
+mirror stays owned by the domain repository. Their changes go through
+their methods, per [Who writes](#who-writes).
 
 ### Reads, writes, and read models
 
@@ -236,7 +253,10 @@ Repositories are the read surface: any view model may query any
 repository, and widgets may read repositories directly for simple
 presentation. Writes go through the owning domain's service — or, when the
 data carries no rules beyond storage, through the data object itself
-(`Setting.set`).
+(`Setting.set`). `SettingsRepository` is the canonical case: each setting
+is a public `Setting<T>` listenable whose `set`/`clear` persist optimistically
+through the repository; see [Per-Field Reactive Settings
+Repository](decisions/2026-12-26-settings-repository.md).
 
 Repositories answer questions about their own data in canonical shapes;
 `VerseReadState` is the reading-plans domain's answer to "is this verse
@@ -278,7 +298,10 @@ may cross a boundary.
 ### Migration
 
 Directories move when they are worked on; there is no big-bang
-reorganization. The initial mapping:
+reorganization. Slice-local `data_access/` directories are transitional and
+follow [Reads, writes, and read models](#reads-writes-and-read-models):
+canonical queries move into the domain, consumer-shaped read models into the
+feature. The initial mapping:
 
 - `lib/data/` and `lib/services/bible/`, `gloss/`, `hebrew_greek/`, and
   `settings/` become the `bible`, `gloss`, `text`, and `settings`
@@ -305,6 +328,7 @@ reorganization. The initial mapping:
 
 Tests mirror the path: `test/domains/<domain>/` and
 `test/features/<feature>/`; `test/data/` moves with its repositories.
+
 ## Dependency injection
 
 - Dependency injection exists for **shared references**: repositories,
