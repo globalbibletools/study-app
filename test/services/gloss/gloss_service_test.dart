@@ -17,20 +17,34 @@ class _FakeResourceService implements ResourceService {
   bool installed = false;
   int acquireCalls = 0;
   Object? acquireError;
-  final List<ResourceFileHolder> holders = [];
+  final List<({ResourceHandle handle, ResourceHandleCallback onChange})>
+  handles = [];
 
   @override
   Future<bool> resourceExists(ResourceType type, String id) async => installed;
 
   @override
-  Future<String> getResourceLocalPath(
+  Future<String> getResourceLocalPath(ResourceType type, String id) async {
+    if (!installed) throw ResourceMissingException(type, id);
+    return dbPath;
+  }
+
+  @override
+  Future<ResourceHandle> getResourceHandle(
     ResourceType type,
     String id, {
-    ResourceFileHolder? holder,
+    required ResourceHandleCallback onChange,
   }) async {
     if (!installed) throw ResourceMissingException(type, id);
-    if (holder != null) holders.add(holder);
-    return dbPath;
+    late final ResourceHandle handle;
+    handle = ResourceHandle(
+      path: dbPath,
+      close: () => handles.removeWhere(
+        (registered) => identical(registered.handle, handle),
+      ),
+    );
+    handles.add((handle: handle, onChange: onChange));
+    return handle;
   }
 
   @override
@@ -48,15 +62,6 @@ class _FakeResourceService implements ResourceService {
     acquireCalls++;
     if (acquireError != null) throw acquireError!;
     installed = true;
-  }
-
-  @override
-  void unregisterResourceFileHolder(
-    ResourceType type,
-    String id,
-    ResourceFileHolder holder,
-  ) {
-    holders.removeWhere((registered) => identical(registered, holder));
   }
 
   @override
@@ -153,17 +158,18 @@ void main() {
     expect(gloss, isNull);
   });
 
-  test('registers its open database and closes on release', () async {
+  test('registers its open database and closes on replace', () async {
     resourceService.installed = true;
     final gloss = await glossService.glossForId(wordId: 'w1');
     expect(gloss?.gloss, 'created');
-    expect(resourceService.holders, hasLength(1));
+    expect(resourceService.handles, hasLength(1));
 
-    await resourceService.holders.single.release();
+    final registered = resourceService.handles.single;
+    await registered.onChange(registered.handle, ResourceHandleAction.replace);
 
-    expect(resourceService.holders, isEmpty);
+    expect(resourceService.handles, isEmpty);
     final reopened = await glossService.glossForId(wordId: 'w1');
     expect(reopened?.gloss, 'created');
-    expect(resourceService.holders, hasLength(1));
+    expect(resourceService.handles, hasLength(1));
   });
 }

@@ -70,9 +70,9 @@ after its active leases release, and new checkouts wait for retirement to
 finish and then open the fresh handle. A pending open that races with an
 invalidation closes its handle and its caller retries against the fresh entry.
 A query failure retires the checked-out handle before surfacing or translating
-the error. Handle invalidation uses registered resource-file holder callbacks
-so the handle closes before deletion or replacement; see
-[Resource-file Holder Callbacks](2026-12-27-resource-file-holder-callbacks.md).
+the error. Handle invalidation uses registered resource handles so the database closes
+before deletion or replacement; see
+[Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md).
 
 **Acquisition stays out of repositories.** `ResourceService` owns acquisition
 state, prompts, decline caching, and in-flight deduplication. Repositories

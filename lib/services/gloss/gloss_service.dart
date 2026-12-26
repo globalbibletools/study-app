@@ -10,8 +10,7 @@ class GlossService {
   GlossDatabase? _db;
   String? _currentLangCode;
   ResourceLanguage? _currentLanguage;
-  ResourceFileHolder? _holder;
-  String? _holderLangCode;
+  ResourceHandle? _handle;
 
   Future<bool> glossesExists(String langCode) async {
     return _resourceService.resourceExists(ResourceType.gloss, langCode);
@@ -48,26 +47,18 @@ class GlossService {
 
   Future<void> _openForLang(String langCode) async {
     var released = false;
-    late final ResourceFileHolder holder;
-    holder = ResourceFileHolder(() async {
-      released = true;
-      await _close();
-      _resourceService.unregisterResourceFileHolder(
-        ResourceType.gloss,
-        langCode,
-        holder,
-      );
-    });
+    final handle = await _resourceService.getResourceHandle(
+      ResourceType.gloss,
+      langCode,
+      onChange: (resourceHandle, _) async {
+        released = true;
+        resourceHandle.close();
+        await _close();
+      },
+    );
 
-    var acquiredPath = false;
     GlossDatabase? opened;
     try {
-      final path = await _resourceService.getResourceLocalPath(
-        ResourceType.gloss,
-        langCode,
-        holder: holder,
-      );
-      acquiredPath = true;
       final language = await _resourceService.getLanguageForResource(
         ResourceType.gloss,
         langCode,
@@ -77,25 +68,21 @@ class GlossService {
         throw ResourceMissingException(ResourceType.gloss, langCode);
       }
       await _close();
-      opened = await GlossDatabase.open(path);
+      if (released) {
+        throw ResourceMissingException(ResourceType.gloss, langCode);
+      }
+      opened = await GlossDatabase.open(handle.path);
       if (released) {
         throw ResourceMissingException(ResourceType.gloss, langCode);
       }
 
       _db = opened;
-      _holder = holder;
-      _holderLangCode = langCode;
+      _handle = handle;
       _currentLangCode = langCode;
       _currentLanguage = language;
       opened = null;
     } catch (_) {
-      if (acquiredPath) {
-        _resourceService.unregisterResourceFileHolder(
-          ResourceType.gloss,
-          langCode,
-          holder,
-        );
-      }
+      handle.close();
       if (opened != null) {
         try {
           await opened.close();
@@ -106,23 +93,18 @@ class GlossService {
   }
 
   Future<void> _close() async {
-    final holder = _holder;
-    final holderLangCode = _holderLangCode;
-    _holder = null;
-    _holderLangCode = null;
-    if (holder != null && holderLangCode != null) {
-      _resourceService.unregisterResourceFileHolder(
-        ResourceType.gloss,
-        holderLangCode,
-        holder,
-      );
-    }
+    final handle = _handle;
+    _handle = null;
     final db = _db;
     _db = null;
     _currentLangCode = null;
     _currentLanguage = null;
-    if (db != null) {
-      await db.close();
+    try {
+      if (db != null) {
+        await db.close();
+      }
+    } finally {
+      handle?.close();
     }
   }
 }

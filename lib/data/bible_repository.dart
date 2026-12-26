@@ -43,38 +43,20 @@ class BibleRepository {
   }
 
   Future<_BibleHandle> _openHandle(String bibleId) async {
-    final holder = ResourceFileHolder(() => _invalidate(bibleId));
-    final String path;
-    try {
-      path = await _resourceService.getResourceLocalPath(
-        ResourceType.bible,
-        bibleId,
-        holder: holder,
-      );
-    } catch (_) {
-      _resourceService.unregisterResourceFileHolder(
-        ResourceType.bible,
-        bibleId,
-        holder,
-      );
-      rethrow;
-    }
+    final resourceHandle = await _resourceService.getResourceHandle(
+      ResourceType.bible,
+      bibleId,
+      onChange: (_, _) => _invalidate(bibleId),
+    );
 
     try {
-      return _BibleHandle(await openDatabase(path, readOnly: true), () {
-        _resourceService.unregisterResourceFileHolder(
-          ResourceType.bible,
-          bibleId,
-          holder,
-        );
-      });
-    } catch (_) {
-      _resourceService.unregisterResourceFileHolder(
-        ResourceType.bible,
-        bibleId,
-        holder,
+      return _BibleHandle(
+        await openDatabase(resourceHandle.path, readOnly: true),
+        resourceHandle,
       );
-      if (!await File(path).exists()) {
+    } catch (_) {
+      resourceHandle.close();
+      if (!await File(resourceHandle.path).exists()) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
       }
       rethrow;
@@ -243,10 +225,10 @@ class BibleRepository {
 }
 
 class _BibleHandle {
-  _BibleHandle(this.database, this._onClose);
+  _BibleHandle(this.database, this._resourceHandle);
 
   final Database database;
-  final void Function() _onClose;
+  final ResourceHandle _resourceHandle;
   int _leases = 0;
   bool _retired = false;
   Completer<void>? _drained;
@@ -284,7 +266,7 @@ class _BibleHandle {
       await database.close();
     } catch (_) {
     } finally {
-      _onClose();
+      _resourceHandle.close();
     }
   }
 }

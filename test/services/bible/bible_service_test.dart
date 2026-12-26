@@ -26,14 +26,22 @@ class _FakeResourceService implements ResourceService {
   Future<bool> resourceExists(ResourceType type, String id) async => installed;
 
   @override
-  Future<String> getResourceLocalPath(
-    ResourceType type,
-    String id, {
-    ResourceFileHolder? holder,
-  }) async {
+  Future<String> getResourceLocalPath(ResourceType type, String id) async {
     pathCalls++;
     if (!installed) throw ResourceMissingException(type, id);
     return dbPath;
+  }
+
+  @override
+  Future<ResourceHandle> getResourceHandle(
+    ResourceType type,
+    String id, {
+    required ResourceHandleCallback onChange,
+  }) async {
+    return ResourceHandle(
+      path: await getResourceLocalPath(type, id),
+      close: () {},
+    );
   }
 
   @override
@@ -73,13 +81,6 @@ class _FakeResourceService implements ResourceService {
     if (acquireError != null) throw acquireError!;
     installed = true;
   }
-
-  @override
-  void unregisterResourceFileHolder(
-    ResourceType type,
-    String id,
-    ResourceFileHolder holder,
-  ) {}
 
   @override
   void addResourceChangeListener(

@@ -166,11 +166,20 @@ class FakeResourceService implements ResourceService {
   Future<bool> resourceExists(ResourceType type, String id) async => false;
 
   @override
-  Future<String> getResourceLocalPath(
+  Future<String> getResourceLocalPath(ResourceType type, String id) async =>
+      '/mock/$id.db';
+
+  @override
+  Future<ResourceHandle> getResourceHandle(
     ResourceType type,
     String id, {
-    ResourceFileHolder? holder,
-  }) async => '/mock/$id.db';
+    required ResourceHandleCallback onChange,
+  }) async {
+    return ResourceHandle(
+      path: await getResourceLocalPath(type, id),
+      close: () {},
+    );
+  }
 
   @override
   Future<List<Resource>> getResourcesByType(
@@ -178,13 +187,6 @@ class FakeResourceService implements ResourceService {
     bool includeRemoved = true,
     String? langCode,
   }) async => [];
-
-  @override
-  void unregisterResourceFileHolder(
-    ResourceType type,
-    String id,
-    ResourceFileHolder holder,
-  ) {}
 
   @override
   void addResourceChangeListener(

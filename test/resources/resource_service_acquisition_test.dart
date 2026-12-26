@@ -294,59 +294,57 @@ void main() {
     expect(uiCalls, 1);
   });
 
-  test('notifies registered holders before deleting a resource file', () async {
+  test('notifies registered handles before deleting a resource file', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
     var fileExistedDuringRelease = false;
-    late final String path;
-    late final ResourceFileHolder holder;
-    holder = ResourceFileHolder(() async {
-      fileExistedDuringRelease = await File(path).exists();
-      service.unregisterResourceFileHolder(ResourceType.gloss, 'spa', holder);
-    });
-    path = await service.getResourceLocalPath(
+    var actionSeen = ResourceHandleAction.delete;
+    final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      holder: holder,
+      onChange: (changedHandle, action) async {
+        actionSeen = action;
+        fileExistedDuringRelease = await File(changedHandle.path).exists();
+        changedHandle.close();
+      },
     );
 
     await service.deleteResource(ResourceType.gloss, 'spa');
 
+    expect(actionSeen, ResourceHandleAction.delete);
     expect(fileExistedDuringRelease, isTrue);
-    expect(await File(path).exists(), isFalse);
+    expect(await File(handle.path).exists(), isFalse);
     expect(await service.resourceExists(ResourceType.gloss, 'spa'), isFalse);
   });
 
-  test('unregistered holders are not notified', () async {
+  test('closed handles are not notified', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
     var notified = false;
-    final holder = ResourceFileHolder(() async {
-      notified = true;
-    });
-    await service.getResourceLocalPath(
+    final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      holder: holder,
+      onChange: (_, _) async {
+        notified = true;
+      },
     );
-    service.unregisterResourceFileHolder(ResourceType.gloss, 'spa', holder);
+    handle.close();
 
     await service.deleteResource(ResourceType.gloss, 'spa');
 
     expect(notified, isFalse);
   });
 
-  test('notifies holders before replacing a resource file', () async {
+  test('notifies handles before replacing a resource file', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
     String? contentDuringRelease;
-    late final String path;
-    late final ResourceFileHolder holder;
-    holder = ResourceFileHolder(() async {
-      contentDuringRelease = await File(path).readAsString();
-      service.unregisterResourceFileHolder(ResourceType.gloss, 'spa', holder);
-    });
-    path = await service.getResourceLocalPath(
+    var actionSeen = ResourceHandleAction.delete;
+    final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      holder: holder,
+      onChange: (changedHandle, action) async {
+        actionSeen = action;
+        contentDuringRelease = await File(changedHandle.path).readAsString();
+        changedHandle.close();
+      },
     );
     downloadService.downloadedContent = 'updated resource';
 
@@ -356,27 +354,27 @@ void main() {
       cancelToken: CancelToken(),
     );
 
+    expect(actionSeen, ResourceHandleAction.replace);
     expect(contentDuringRelease, 'fake resource');
-    expect(await File(path).readAsString(), 'updated resource');
+    expect(await File(handle.path).readAsString(), 'updated resource');
   });
 
-  test('release failures are logged and do not block deletion', () async {
+  test('callback failures are logged and do not block deletion', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
-    final holder = ResourceFileHolder(() async {
-      throw StateError('release failed');
-    });
-    final path = await service.getResourceLocalPath(
+    final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      holder: holder,
+      onChange: (_, _) async {
+        throw StateError('release failed');
+      },
     );
 
     await service.deleteResource(ResourceType.gloss, 'spa');
 
-    expect(await File(path).exists(), isFalse);
+    expect(await File(handle.path).exists(), isFalse);
   });
 
-  test('timing out holder release aborts deletion', () async {
+  test('timing out a handle callback aborts deletion', () async {
     final shortService = ResourceService(
       acquisitionUi: fakeUi,
       fileHolderReleaseTimeout: const Duration(milliseconds: 20),
@@ -384,11 +382,10 @@ void main() {
     await shortService.refreshResources();
     await shortService.acquireResource(ResourceType.gloss, 'spa');
     final never = Completer<void>();
-    final holder = ResourceFileHolder(() => never.future);
-    final path = await shortService.getResourceLocalPath(
+    final handle = await shortService.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      holder: holder,
+      onChange: (_, _) => never.future,
     );
 
     await expectLater(
@@ -396,7 +393,7 @@ void main() {
       throwsA(isA<ResourceInUseException>()),
     );
 
-    expect(await File(path).exists(), isTrue);
+    expect(await File(handle.path).exists(), isTrue);
     expect(
       await shortService.resourceExists(ResourceType.gloss, 'spa'),
       isTrue,

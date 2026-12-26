@@ -24,12 +24,17 @@ export 'package:gbt/resources/resource_database.dart' show PathMatcher;
 typedef ResourceChangeListener = void Function(ResourceType type);
 typedef ResourceTypeChangeListener =
     void Function(ResourceType type, String id);
-typedef ResourceFileReleaseCallback = Future<void> Function();
 
-class ResourceFileHolder {
-  ResourceFileHolder(this.release);
+enum ResourceHandleAction { delete, replace }
 
-  final ResourceFileReleaseCallback release;
+typedef ResourceHandleCallback =
+    Future<void> Function(ResourceHandle handle, ResourceHandleAction action);
+
+class ResourceHandle {
+  const ResourceHandle({required this.path, required this.close});
+
+  final String path;
+  final void Function() close;
 }
 
 class ResourceTypeConfig {
@@ -106,7 +111,8 @@ class ResourceService {
 
   final _declinedAt = <String, DateTime>{};
   final _inFlightAcquisitions = <String, Future<void>>{};
-  final Map<(ResourceType, String), List<ResourceFileHolder>> _fileHolders = {};
+  final Map<(ResourceType, String), List<_RegisteredResourceHandle>> _handles =
+      {};
   final Map<(ResourceType, String), Future<void>> _fileOperations = {};
 
   final outdatedResourceCounts = ValueNotifier<OutdatedResourceCounts>(
@@ -210,69 +216,82 @@ class ResourceService {
     }
   }
 
-  Future<String> getResourceLocalPath(
+  Future<String> getResourceLocalPath(ResourceType resourceType, String id) {
+    return _serializeFileOperation(
+      resourceType,
+      id,
+      () => _resolveAvailablePath(resourceType, id),
+    );
+  }
+
+  Future<ResourceHandle> getResourceHandle(
     ResourceType resourceType,
     String id, {
-    ResourceFileHolder? holder,
+    required ResourceHandleCallback onChange,
   }) {
     return _serializeFileOperation(resourceType, id, () async {
-      final installed = await _resourceDatabase.isInstalled(resourceType, id);
-      if (!installed) {
-        throw ResourceMissingException(resourceType, id);
-      }
-
-      final filePath = await _resolveLocalFilePath(resourceType, id);
-      final pathType = await FileSystemEntity.type(filePath);
-      if (pathType == FileSystemEntityType.notFound) {
-        throw ResourceMissingException(resourceType, id);
-      }
-
-      if (holder != null) {
-        _registerFileHolder(resourceType, id, holder);
-      }
-      return filePath;
+      final filePath = await _resolveAvailablePath(resourceType, id);
+      late final ResourceHandle handle;
+      handle = ResourceHandle(
+        path: filePath,
+        close: () => _unregisterHandle(resourceType, id, handle),
+      );
+      final key = (resourceType, id);
+      (_handles[key] ??= []).add(
+        _RegisteredResourceHandle(handle: handle, onChange: onChange),
+      );
+      return handle;
     });
   }
 
-  void unregisterResourceFileHolder(
+  Future<String> _resolveAvailablePath(
     ResourceType resourceType,
     String id,
-    ResourceFileHolder holder,
+  ) async {
+    final installed = await _resourceDatabase.isInstalled(resourceType, id);
+    if (!installed) {
+      throw ResourceMissingException(resourceType, id);
+    }
+
+    final filePath = await _resolveLocalFilePath(resourceType, id);
+    final pathType = await FileSystemEntity.type(filePath);
+    if (pathType == FileSystemEntityType.notFound) {
+      throw ResourceMissingException(resourceType, id);
+    }
+
+    return filePath;
+  }
+
+  void _unregisterHandle(
+    ResourceType resourceType,
+    String id,
+    ResourceHandle handle,
   ) {
     final key = (resourceType, id);
-    final holders = _fileHolders[key];
-    if (holders == null) return;
-    holders.removeWhere((registered) => identical(registered, holder));
-    if (holders.isEmpty) {
-      _fileHolders.remove(key);
+    final handles = _handles[key];
+    if (handles == null) return;
+    handles.removeWhere((registered) => identical(registered.handle, handle));
+    if (handles.isEmpty) {
+      _handles.remove(key);
     }
   }
 
-  void _registerFileHolder(
+  Future<void> _notifyHandles(
     ResourceType resourceType,
     String id,
-    ResourceFileHolder holder,
-  ) {
-    final key = (resourceType, id);
-    final holders = _fileHolders.putIfAbsent(key, () => []);
-    if (holders.any((registered) => identical(registered, holder))) {
-      throw StateError('Resource file holder is already registered');
-    }
-    holders.add(holder);
-  }
-
-  Future<void> _notifyFileHolders(ResourceType resourceType, String id) async {
-    final holders = List<ResourceFileHolder>.of(
-      _fileHolders[(resourceType, id)] ?? const [],
+    ResourceHandleAction action,
+  ) async {
+    final handles = List<_RegisteredResourceHandle>.of(
+      _handles[(resourceType, id)] ?? const [],
     );
-    if (holders.isEmpty) return;
+    if (handles.isEmpty) return;
 
-    Future<void> release(ResourceFileHolder holder) async {
+    Future<void> notify(_RegisteredResourceHandle registered) async {
       try {
-        await holder.release();
+        await registered.onChange(registered.handle, action);
       } catch (e, stackTrace) {
         error(
-          'Resource file holder release callback threw',
+          'Resource handle callback threw',
           error: e,
           stackTrace: stackTrace,
         );
@@ -280,9 +299,7 @@ class ResourceService {
     }
 
     try {
-      await Future.wait(
-        holders.map(release),
-      ).timeout(_fileHolderReleaseTimeout);
+      await Future.wait(handles.map(notify)).timeout(_fileHolderReleaseTimeout);
     } on TimeoutException {
       throw ResourceInUseException(resourceType, id);
     }
@@ -330,7 +347,7 @@ class ResourceService {
 
   Future<void> deleteResource(ResourceType resourceType, String id) async {
     await _serializeFileOperation(resourceType, id, () async {
-      await _notifyFileHolders(resourceType, id);
+      await _notifyHandles(resourceType, id, ResourceHandleAction.delete);
       await _resourceDatabase.setInstallState(id, InstallState.notInstalled);
 
       final filePath = await _resolveLocalFilePath(resourceType, id);
@@ -465,7 +482,11 @@ class ResourceService {
         cancelToken: cancelToken,
         replaceFile: (replace) =>
             _serializeFileOperation(resourceType, id, () async {
-              await _notifyFileHolders(resourceType, id);
+              await _notifyHandles(
+                resourceType,
+                id,
+                ResourceHandleAction.replace,
+              );
               if (cancelToken.isCancelled) throw DownloadCanceledException();
               await replace();
             }),
@@ -609,4 +630,14 @@ class ResourceTypeListenerGroup {
   void removeResourceListener(ResourceTypeChangeListener listener) {
     resourceListeners.remove(listener);
   }
+}
+
+class _RegisteredResourceHandle {
+  const _RegisteredResourceHandle({
+    required this.handle,
+    required this.onChange,
+  });
+
+  final ResourceHandle handle;
+  final ResourceHandleCallback onChange;
 }
