@@ -27,10 +27,14 @@ serves every bible database because all bibles share the same schema.
 **The registry opens handles on demand and keeps them open.** The repository
 maps bible id to an open read-only handle. Concurrent opens for the same id
 share one pending future; different ids open independently. Handles stay open
-for the process lifetime rather than being evicted, and close when a resource
-change or delete event for that id arrives. A pending open that races with an
-invalidation closes its handle instead of storing it, and a query failure
-drops the cached handle before surfacing or translating the error.
+for the process lifetime rather than being evicted, and retire when a resource
+change or delete event for that id arrives. Queries check out a lease on a
+handle; retirement stops new checkouts immediately and closes the handle only
+after its active leases release, so an in-flight query is never closed
+underneath. New checkouts wait for retirement to finish closing and then open a
+fresh handle. A pending open that races with an invalidation closes its handle
+instead of handing it out, and a query failure retires the checked-out handle
+before surfacing or translating the error.
 
 **The repository depends on `ResourceService` directly.** It asks the
 resource subsystem where an available bible lives and observes resource
@@ -59,9 +63,11 @@ Streams are reserved for mutable databases.
 - `lib/data/bible_repository.dart` is the first file in the shared `lib/data/`
   foundation.
 - Queries take the bible id as a parameter: `getChapter` and `getVerses`.
-- Per-bible registry state is one future entry that resolves to the open handle
-  or to `null` while closing. Opens and closes chain onto that entry, so a
-  reopen waits for the prior close and concurrent opens share one future.
+- Per-bible registry state is one future entry that resolves to a handle slot
+  or to `null` while retiring and closing. Opens and retirements chain onto that
+  entry, so a reopen waits for the prior close and concurrent opens share one
+  future. The handle slot tracks checked-out leases and closes once the last
+  lease releases.
 - The old `lib/services/bible/bible_database.dart` is removed; its query code
   and tests move to the repository and `test/data/`.
 - `BibleService.getChapter` queries the repository first and only acquires in

@@ -10,6 +10,9 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
 import 'package:scripture/scripture_core.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+// ignore: implementation_imports
+import 'package:sqflite/src/sqflite_import.dart'
+    show SqfliteDatabaseFactoryBase;
 
 class _FakeResourceService implements ResourceService {
   final Map<String, String> paths = {};
@@ -47,6 +50,82 @@ class _FakeResourceService implements ResourceService {
     for (final listener in List.of(_listeners[type] ?? const [])) {
       listener(type, id);
     }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _GatedDatabaseFactory extends SqfliteDatabaseFactoryBase {
+  _GatedDatabaseFactory(this._inner, this._gate, this._queryStarted);
+
+  final DatabaseFactory _inner;
+  final Future<void> _gate;
+  final Completer<void> _queryStarted;
+  final List<_GatedDatabase> databases = [];
+
+  @override
+  Future<Database> openDatabase(
+    String path, {
+    OpenDatabaseOptions? options,
+  }) async {
+    final database = await _inner.openDatabase(path, options: options);
+    final gated = _GatedDatabase(database, _gate, _queryStarted);
+    databases.add(gated);
+    return gated;
+  }
+
+  @override
+  Future<T> invokeMethod<T>(String method, [Object? arguments]) =>
+      throw UnimplementedError();
+}
+
+class _GatedDatabase implements Database {
+  _GatedDatabase(this._inner, this._gate, this._queryStarted);
+
+  final Database _inner;
+  final Future<void> _gate;
+  final Completer<void> _queryStarted;
+  bool closed = false;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  Future<void> close() {
+    closed = true;
+    return _inner.close();
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) async {
+    if (!_queryStarted.isCompleted) {
+      _queryStarted.complete();
+    }
+    await _gate;
+    return _inner.query(
+      table,
+      distinct: distinct,
+      columns: columns,
+      where: where,
+      whereArgs: whereArgs,
+      groupBy: groupBy,
+      having: having,
+      orderBy: orderBy,
+      limit: limit,
+      offset: offset,
+    );
   }
 
   @override
@@ -362,6 +441,49 @@ void main() {
       await expectLater(pending, throwsA(isA<ResourceMissingException>()));
       final lines = await repository.getChapter('test_bible', 1, 1);
       expect(lines.first.text, 'Pending updated translation');
+    });
+
+    test('defers closing a handle until in-flight queries finish', () async {
+      final updatedPath = p.join(tempDir.path, 'leased_updated.db');
+      await _createBibleDatabase(
+        updatedPath,
+        rows: [
+          {
+            BibleSchema.colReference: 1001001,
+            BibleSchema.colText: 'Updated translation',
+            BibleSchema.colFormat: 'p',
+          },
+        ],
+      );
+
+      final gate = Completer<void>();
+      final queryStarted = Completer<void>();
+      final factory = _GatedDatabaseFactory(
+        databaseFactoryFfi,
+        gate.future,
+        queryStarted,
+      );
+      databaseFactory = factory;
+      addTearDown(() => databaseFactory = databaseFactoryFfi);
+
+      final first = repository.getChapter('test_bible', 1, 1);
+      await queryStarted.future;
+
+      resourceService.paths['test_bible'] = updatedPath;
+      resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
+      await pumpEventQueue();
+      final firstHandle = factory.databases.single;
+      expect(firstHandle.closed, isFalse);
+
+      final second = repository.getChapter('test_bible', 1, 1);
+      await pumpEventQueue();
+      expect(factory.databases, hasLength(1));
+
+      gate.complete();
+      expect((await first).first.text, 'In the beginning');
+      expect((await second).first.text, 'Updated translation');
+      expect(firstHandle.closed, isTrue);
+      expect(factory.databases, hasLength(2));
     });
 
     test('reopens a handle after a resource change closes it', () async {

@@ -12,7 +12,7 @@ import 'package:sqflite/sqflite.dart';
 class BibleRepository {
   final _resourceService = getIt<ResourceService>();
 
-  final Map<String, Future<Database?>> _entries = {};
+  final Map<String, Future<_BibleHandle?>> _entries = {};
 
   BibleRepository() {
     _resourceService.addResourceChangeListener(
@@ -21,22 +21,23 @@ class BibleRepository {
     );
   }
 
-  Future<(Database, Future<Database?>)> _handleFor(String bibleId) async {
+  Future<_BibleLease> _checkout(String bibleId) async {
     while (true) {
       final entry = _entries[bibleId] ?? _startOpen(bibleId);
-      final database = await entry;
-      if (database == null) continue;
+      final handle = await entry;
+      if (handle == null) continue;
       if (!identical(_entries[bibleId], entry)) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
       }
-      return (database, entry);
+      handle.checkout();
+      return _BibleLease(handle, entry);
     }
   }
 
-  Future<Database?> _startOpen(String bibleId) {
-    late final Future<Database?> entry;
-    entry = _openHandle(bibleId).then<Database?>(
-      (database) => database,
+  Future<_BibleHandle?> _startOpen(String bibleId) {
+    late final Future<_BibleHandle?> entry;
+    entry = _openHandle(bibleId).then<_BibleHandle?>(
+      (handle) => handle,
       onError: (Object error, StackTrace stackTrace) {
         if (identical(_entries[bibleId], entry)) {
           _entries.remove(bibleId);
@@ -48,14 +49,14 @@ class BibleRepository {
     return entry;
   }
 
-  Future<Database> _openHandle(String bibleId) async {
+  Future<_BibleHandle> _openHandle(String bibleId) async {
     final path = await _resourceService.getResourceLocalPath(
       ResourceType.bible,
       bibleId,
     );
 
     try {
-      return await openDatabase(path, readOnly: true);
+      return _BibleHandle(await openDatabase(path, readOnly: true));
     } catch (_) {
       if (!await File(path).exists()) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
@@ -68,13 +69,11 @@ class BibleRepository {
     final current = _entries[bibleId];
     if (current == null) return Future.value();
 
-    late final Future<Database?> closing;
+    late final Future<_BibleHandle?> closing;
     closing = current
-        .then<Database?>((database) async {
-          if (database != null) {
-            try {
-              await database.close();
-            } catch (_) {}
+        .then<_BibleHandle?>((handle) async {
+          if (handle != null) {
+            await handle.retire();
           }
           return null;
         }, onError: (Object _, StackTrace _) async => null)
@@ -91,20 +90,20 @@ class BibleRepository {
     String bibleId,
     Future<T> Function(Database database) query,
   ) async {
-    Database? database;
-    Future<Database?>? entry;
+    final lease = await _checkout(bibleId);
     try {
-      (database, entry) = await _handleFor(bibleId);
-      return await query(database);
+      return await query(lease.database);
     } catch (_) {
-      final path = database?.path;
-      if (entry != null && identical(_entries[bibleId], entry)) {
-        await _invalidate(bibleId);
+      final path = lease.database.path;
+      if (identical(_entries[bibleId], lease.entry)) {
+        unawaited(_invalidate(bibleId));
       }
-      if (path != null && !await File(path).exists()) {
+      if (!await File(path).exists()) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
       }
       rethrow;
+    } finally {
+      lease.release();
     }
   }
 
@@ -216,4 +215,58 @@ class BibleRepository {
         bookId * bookMultiplier + (chapter + 1) * chapterMultiplier;
     return (lowerBound, upperBound);
   }
+}
+
+class _BibleHandle {
+  _BibleHandle(this.database);
+
+  final Database database;
+  int _leases = 0;
+  bool _retired = false;
+  Completer<void>? _drained;
+  Future<void>? _closeFuture;
+
+  void checkout() {
+    if (_retired) {
+      throw StateError('Cannot check out a retired bible handle');
+    }
+    _leases++;
+  }
+
+  void release() {
+    assert(_leases > 0);
+    _leases--;
+    if (_leases == 0) {
+      final drained = _drained;
+      _drained = null;
+      drained?.complete();
+    }
+  }
+
+  Future<void> retire() {
+    _retired = true;
+    return _closeFuture ??= _closeWhenDrained();
+  }
+
+  Future<void> _closeWhenDrained() async {
+    if (_leases > 0) {
+      final drained = Completer<void>();
+      _drained = drained;
+      await drained.future;
+    }
+    try {
+      await database.close();
+    } catch (_) {}
+  }
+}
+
+class _BibleLease {
+  _BibleLease(this.handle, this.entry);
+
+  final _BibleHandle handle;
+  final Future<_BibleHandle?> entry;
+
+  Database get database => handle.database;
+
+  void release() => handle.release();
 }
