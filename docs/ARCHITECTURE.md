@@ -5,80 +5,101 @@ document governs how code *should* be written; the codebase does not fully
 conform yet. When making a change, move code toward this document, and when
 a rule here conflicts with reality, flag it and fix the doc or the code.
 
-## The four layers
+## Layers
 
-The app is built from four layers, each depending only on the layer below:
+The app is built around shared repositories at the bottom. Services and view
+models are optional layers above them:
 
 ```
-Widget ──calls──▶ ViewModel ──calls──▶ Service ──queries──▶ Database
-   ▲                 │                     │
-   └── subscribes ───┴──ChangeNotifier/ValueNotifier/streams──▶ (service emits)
+Widget ──┬──▶ ViewModel (optional) ──┬──▶ Service (optional) ──▶ Repository
+         └────────────────────────────┴──────────────────────────▶
+   ▲                                                             │
+   └────────── listenables / streams / return values ────────────┘
 ```
 
-Calls flow one way, down. Reactivity flows back up: lower layers announce
-changes, upper layers subscribe. Nothing ever calls up the stack.
+A layer may call any layer below it; optional layers are skipped when a
+feature does not need them. Calls flow one way, down. Reactivity flows back
+up: repositories and services announce changes, upper layers subscribe.
+Nothing ever calls up the stack.
 
 Each layer has a distinct *reason to change*, which is the practical test
 for whether code belongs in it:
 
-- **Database** changes when the shape of the data changes.
-- **Service** changes when business rules change.
-- **ViewModel** changes when the interaction changes.
+- **Repository** changes when the shape of the data changes.
+- **Service** changes when business rules for how data changes change.
+- **ViewModel** changes when the interaction or state separation changes.
 - **Widget** changes when the visuals change.
 
 If a change to a business rule forces edits in a widget file, or a visual
-change forces edits in a database, a boundary is wrong.
+change forces edits in a repository, a boundary is wrong. A view model is
+warranted only when separating state from the UI adds value; a service only
+to encapsulate business logic for how data changes. A pass-through layer is
+not warranted.
 
-### Database
+### Repository
 
-Owns the bytes on disk: opens the SQLite file, translates rows into domain
-models, and runs queries. That is all.
+Abstracts a data model, not a database file. It owns its backing storage
+details — opening database handles, running queries, translating rows into
+domain models — and exposes queries keyed by data ids or parameters.
 
-- Knows: sqflite, its own domain models, its own schema and migrations.
-- Does not know: other databases, services, settings, or Flutter's
-  reactivity types. No `ChangeNotifier` or `ValueNotifier` here.
-- Does not know *why* anyone wants the data.
+- Knows: its own storage and schema, its own domain models, and shared
+  foundations it depends on (for example `ResourceService`). It may expose
+  reactive data through Flutter's *foundation* reactivity types
+  (`ChangeNotifier`, `ValueNotifier`, `Stream`) when the data can change.
+- Does not know: business rules, services, view models, widgets, navigation,
+  or *why* anyone wants the data.
+- Is a process singleton registered in the service locator. Repositories are
+  shared, not slice-owned, and are the coupling point for data changes.
+- Defines how data is observed; services define how data is mutated.
+  Repositories are the home for state several views depend on. Immutable
+  data (such as bible text) may stay query-only with no reactive surface;
+  mutable stores add streams or listenables when they need them.
+- Never acquires downloads or prompts. A resource-backed repository asks the
+  resource subsystem where available data lives and throws a typed missing
+  error when it is absent; services own acquisition and retry policy.
 
-When a database needs something owned elsewhere, it declares that need and
-lets the caller provide it, rather than reaching sideways.
-
-Services get atomic access through a **unit of work**. A database's
+Services get atomic access through a **unit of work**. A repository's
 `unitOfWork` method runs a closure inside one transaction and hands it a
-`UnitOfWork` exposing the database's repositories bound to that transaction.
-Success commits; a throw rolls back; there is no manual commit. Repositories
-take their executor in the constructor and never open transactions of their
-own. Units of work never nest, because sqflite has no nested transactions.
+`UnitOfWork` exposing the repository's operations bound to that transaction.
+Success commits; a throw rolls back; there is no manual commit.
+Transaction-bound repositories take their executor in the constructor and
+never open transactions of their own. Units of work never nest, because
+sqflite has no nested transactions.
 
-Lifetime is not the database's concern: whoever opens a database closes it.
-Some databases are process-wide singletons (the HebrewGreek text); others
-are opened per resource on demand (a downloaded bible), and deciding which
-is a service-layer decision.
+Repositories are never disposed, but a registry-style repository owns the
+lifetime of its backing handles: it opens them on demand, shares pending
+opens, and closes them when the data source changes, waiting for in-flight
+queries to release before closing.
 
 ### Service
 
-Holds business rules and orchestrates data sources: what counts as a book being
-complete, whether a gloss exists yet and what should happen when it does not.
+Optional layer that encapsulates business rules for how data changes: what
+counts as a book being complete, whether a gloss exists yet and what should
+happen when it does not.
 
-- Knows: databases and other services (few).
+- Knows: repositories, shared foundations, and other services (few).
 - Does not know: widgets, view models, navigation, `BuildContext`,
   `GlobalKey` — anything from the UI world.
+- Exists only when there is mutation or coordination logic to encapsulate.
+  Without such rules, callers use the repository directly.
 
-Services can expose queries of persisted state, but they should otherwise be
-stateless except in cases where caching can improve preformance.
-This is invisible to callers; they ask and the service figures out how to answer.
-
-Services talk to view models only through return values and streams. A
-service never receives a view model.
+Services define mutation and orchestration on top of repositories. They may
+cache data when it improves performance, but repositories remain the owner of
+shared data state. Services talk to view models only through return values
+and streams; a service never receives a view model.
 
 ### ViewModel
 
-Holds application and UI state, translates user intent into service calls,
-and exposes the results in a form widgets can subscribe to cheaply and precisely.
+Optional layer that holds local application and UI state, translates user
+intent into service or repository calls, and exposes the results in a form
+widgets can subscribe to cheaply and precisely.
 
-- Knows: services, references, domain models, and Flutter's *foundation*
-  reactivity types (`ChangeNotifier`, `ValueNotifier`, `Stream`).
+- Knows: repositories, services, references, domain models, and Flutter's
+  *foundation* reactivity types (`ChangeNotifier`, `ValueNotifier`, `Stream`).
 - Does not know: the widget tree. No `BuildContext`, no `GlobalKey`, no
   widgets. It exposes state; it does not decide where or how it is drawn.
+- Owns local view state. State that other views or slices depend on belongs
+  in a repository, not a view model.
 
 A view model is where async gets tamed. Mutating work becomes serialized
 commands, and read results become guarded updates: completion is checked
@@ -90,8 +111,8 @@ models](#asynchrony-in-view-models).
 View models may reference other view models, but only along the ownership
 tree: a view model may know view models *above* it (its owner, an
 app-scope view model) — never sideways. A page-scope view model depending
-on a sibling page-scope view model is a sign the shared state belongs in an
-ancestor view model or a service.
+on a sibling page-scope view model is a sign the shared state belongs in a
+repository.
 
 Lifetime follows the page that owns it: created with the page, disposed
 with the page, and self-cleaning — a view model cancels its own
@@ -99,44 +120,46 @@ subscriptions and disposal is safe even with async work in flight.
 
 ### Widget
 
-Renders what the view model exposes and forwards user gestures to it.
+Renders what a view model or repository exposes and forwards user gestures.
 
-- Knows: its view model, theming, l10n, layout, animations.
-- Does not know: services, databases, or any decision logic beyond "if
-  this flag, show that".
+- Knows: repositories, services, its view model when it has one, theming,
+  l10n, layout, animations.
+- Does not know: databases, storage details, or any decision logic beyond
+  "if this flag, show that".
 - Never owns data. A `StatefulWidget`'s mutable fields hold transient
   widget-local concerns (scroll controllers, animation controllers), never
   domain data.
 
-Because data lives in the view model, a widget that constructs a view model
-also owns and disposes it; a widget disposing something it did not
-construct is a layering violation. Widgets subscribe with
-`ListenableBuilder` / `ValueListenableBuilder`, scoped as narrowly as
-possible, and never use `setState` to propagate data changes upward or
-sideways.
+When a widget owns a local view model, it also constructs and disposes it;
+a widget disposing something it did not construct is a layering violation.
+Widgets may read repositories directly for simple presentation without a
+view model. They subscribe with `ListenableBuilder` /
+`ValueListenableBuilder`, scoped as narrowly as possible, and never use
+`setState` to propagate data changes upward or sideways.
 
 ## Vertical slices
 
-A vertical slice is everything needed to deliver one capability: its
-database and models, service, local view models, and widgets. Layers answer
-"what kind of code is this?"; slices answer "what does this code belong
-to?" A slice contains multiple layers, and every file still obeys the layer
-rules above.
+A vertical slice is everything needed to deliver one capability: its widgets,
+local view models, and the services and repository operations it uses. Layers
+answer "what kind of code is this?"; slices answer "what does this code
+belong to?" Shared data and shared infrastructure live outside slices.
 
 ### Directories make slices visible
 
-Each slice owns a directory under `lib/<slice>/`, with tests under
+Each feature slice owns a directory under `lib/<slice>/`, with tests under
 `test/<slice>/`. A file belongs where its capability belongs, not in a
-global `services/` or `ui/` tree. The directory is the visible expression of
-the boundary, not the boundary itself: moving files together without the
-ownership rules below is only cosmetic.
+global `ui/` tree. Shared foundations live outside slices: `lib/data/` for
+repositories, `lib/resources/` for downloadable resources, `lib/design/` for
+presentation, and shared services for cross-cutting business logic. The
+directory is the visible expression of the boundary, not the boundary itself:
+moving files together without the ownership rules below is only cosmetic.
 
 Imports use `package:gbt/<slice>/...` so files do not depend on their
-physical depth. A slice directory is not a new layer. Keep database,
+physical depth. A slice directory is not a new layer. Keep repository,
 service, view model, and widget files distinguishable by name and
 responsibility: widget files are named after their primary class without a
-`_widget` suffix; non-widget roles keep their `_service`, `_view_model`, and
-`_database` suffixes.
+`_widget` suffix; non-widget roles keep their `_repository`, `_service`,
+`_view_model`, and `_database` suffixes.
 
 ### State ownership
 
@@ -145,11 +168,12 @@ slice. Most state stays local. A local view model is paired with the widget
 that constructs, owns, disposes, and uses it; no other slice reaches into
 it.
 
-When state must be shared, promote it deliberately to a globally registered
-view model with a clear owning slice, rather than duplicating it or reaching
-into another slice's local state. `MessengerViewModel` is the canonical
-example: it is global by design and may be used from any slice. State
-changes still go through its methods, per [Who writes](#who-writes).
+When state must be shared across views or slices, put it in a repository in
+`lib/data/` rather than duplicating it or giving it to a view model. View
+models must not own state other views depend on. Global view models are
+reserved for app-level UI coordination and events, such as
+`MessengerViewModel`; their changes still go through their methods, per
+[Who writes](#who-writes).
 
 ### Cross-slice references
 
@@ -160,19 +184,22 @@ Coupling is governed by ownership, not by forbidding references. A slice may:
   that view model around or call into it.
 - use globally registered view models, such as `MessengerViewModel`.
 - call into another slice's services.
+- use shared repositories in `lib/data/` and shared foundations.
 
 A slice may not:
 
-- reference another slice's database classes. The owning service is the only
-  entry point to that data.
+- reference another slice's private database classes. Shared data goes
+  through a repository in `lib/data/`.
 - talk to another slice's local view models outside their paired widgets.
 
 Infrastructure used by several slices (logging, downloads, resources) remains
 shared rather than being copied into each slice.
 
 Slices integrate a feature across every layer; shared foundations integrate
-a consistent pattern across a layer for all slices. Presentation has one
-such foundation: `lib/design/` holds tokens at its root (theme
+a consistent pattern across a layer for all slices. Data has one such
+foundation: `lib/data/` holds repositories that own shared data models and
+storage. Presentation has one such foundation: `lib/design/` holds tokens at
+its root (theme
 construction, constant classes, extensions) plus three widget groups:
 `elements/` for atoms, `components/` for molecules and organisms, and
 `templates/` for shared layouts (page scaffolds, dialog chrome). Chrome and
@@ -192,25 +219,29 @@ view models. The full rules are in
 Keep the surface area of a slice small. This is a design goal, not an
 enforcement rule yet. The first phase is organization and ownership;
 narrowing each slice's public interface so coupling can be controlled comes
-later. When in doubt, expose intent through the slice's service or global
-view model methods rather than widening what may cross the boundary.
+later. When in doubt, expose intent through a slice's service methods, a
+shared repository in `lib/data/`, or a global UI view model rather than
+widening what may cross the boundary.
 
 ### Migration
 
 Slices move when they are being worked on; there is no big-bang
-reorganization. Tests mirror the slice path under `test/<slice>/`, the same
-convention as `lib/services` → `test/services` without a `lib/` segment.
+reorganization. Shared data moves into `lib/data/` repositories as its slice
+is touched; existing slice-local `data_access/` directories may remain until
+migrated. Tests mirror the slice path under `test/<slice>/`, the same
+convention as `lib/services` → `test/services` without a `lib/` segment;
+repository tests live under `test/data/`.
 
 ## Dependency injection
 
-- Dependency injection exists for **shared references**: databases, services,
-  and global view models.
+- Dependency injection exists for **shared references**: repositories,
+  services, and global view models.
 - These are things whose lifetime is the process and which several parts of the
   app need. These objects should not be disposed.
 - Register shared references in the service locator.
-- View models are eagerly initialized because they are global app state.
-- Other non-critical references like services and databases can be lazy initialized for
-  faster startup.
+- Global view models are eagerly initialized because they are global app state.
+- Other non-critical references like services and repositories can be lazy
+  initialized for faster startup.
 - Widgets are never registered as shared references.
 - Import cycles among shared references are prohibited.
 - Declare shared references at the top of the class or static function,
@@ -277,25 +308,28 @@ only narrows who hears about one field.
 
 View model state is written only by the view model. All changes go through
 view model methods, where guards, persistence, and side effects live in one
-place. (There are violations of this in the code today to be addressed.)
+place. Repository state is written only through repository methods or through
+services that own the mutation rules. (There are violations of this in the
+code today to be addressed.)
 
 Widgets are given **`ValueListenable`**, never `ValueNotifier`. The read
-side is public; the write side stays inside the view model. `ChangeNotifier`
-view models are inherently read-only to widgets, since their state changes
-only through methods.
+side is public; the write side stays inside the owner of the state.
+`ChangeNotifier` view models and repositories are inherently read-only to
+widgets, since their state changes only through methods.
 
 ### Streams across layers
 
-Services announce changes through streams rather than callback registries.
-Streams do not have to stop at the view model: a view model may consume a
-service stream and republish it as notifier state, or may map a stream into
-a new stream. Mapping may well become the preferred pattern for change
-notification originating at a database, but that is not yet decided.
+Repositories and services announce changes through streams or listenables
+rather than callback registries. Repositories define how their data is
+observed; immutable data may expose no reactive surface at all. Upper layers
+may consume a repository stream and republish it as notifier state, or map
+it into a new stream.
 
-Whatever the endpoint, a widget never subscribes to a service stream
-directly — doing so makes the widget do view model work. View models own
-their subscriptions: every subscription and notifier is disposed with the
-view model, and streams used for events are broadcast.
+A widget may subscribe directly to a repository listenable or stream when
+no view model state is needed. It does not subscribe to a service stream
+directly — a service change that drives UI should be exposed as view model
+state. View models own their subscriptions: every subscription and notifier
+is disposed with the view model, and streams used for events are broadcast.
 
 ## Asynchrony in view models
 

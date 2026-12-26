@@ -417,7 +417,7 @@ void main() {
       );
     });
 
-    test('invalidates a pending open when a resource change arrives', () async {
+    test('retries a pending open when a resource change arrives', () async {
       final updatedPath = p.join(tempDir.path, 'pending_updated.db');
       await _createBibleDatabase(
         updatedPath,
@@ -438,8 +438,7 @@ void main() {
       resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
       resourceService.pathGate!.complete();
 
-      await expectLater(pending, throwsA(isA<ResourceMissingException>()));
-      final lines = await repository.getChapter('test_bible', 1, 1);
+      final lines = await pending;
       expect(lines.first.text, 'Pending updated translation');
     });
 

@@ -17,7 +17,6 @@ class BibleService {
       _currentLanguage?.textDirection ?? ResourceLanguageTextDirection.ltr;
 
   final List<BibleResourceChangeListener> _resourceChangeListeners = [];
-  final _pendingAcquisitions = <String, Future<void>>{};
 
   BibleService() {
     _resourceService.addResourceChangeListener(
@@ -71,7 +70,11 @@ class BibleService {
       }
     }
 
-    await _acquire(bibleId);
+    await _resourceService.acquireResource(
+      ResourceType.bible,
+      bibleId,
+      respectDeclineCache: false,
+    );
 
     try {
       return await _readChapter(bookId, chapter, bibleId: bibleId);
@@ -99,25 +102,5 @@ class BibleService {
       _currentLanguage = language;
     }
     return lines;
-  }
-
-  Future<void> _acquire(String bibleId) {
-    final pending = _pendingAcquisitions[bibleId];
-    if (pending != null) return pending;
-
-    late final Future<void> future;
-    future = _resourceService
-        .acquireResource(
-          ResourceType.bible,
-          bibleId,
-          respectDeclineCache: false,
-        )
-        .whenComplete(() {
-          if (identical(_pendingAcquisitions[bibleId], future)) {
-            _pendingAcquisitions.remove(bibleId);
-          }
-        });
-    _pendingAcquisitions[bibleId] = future;
-    return future;
   }
 }

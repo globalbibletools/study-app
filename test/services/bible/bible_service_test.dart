@@ -20,6 +20,7 @@ class _FakeResourceService implements ResourceService {
   bool? lastRespectDeclineCache;
   Completer<void>? acquireGate;
   Object? acquireError;
+  Future<void>? _pendingAcquire;
 
   @override
   Future<bool> resourceExists(ResourceType type, String id) async => installed;
@@ -42,6 +43,25 @@ class _FakeResourceService implements ResourceService {
     ResourceType type,
     String id, {
     bool respectDeclineCache = true,
+  }) {
+    final pending = _pendingAcquire;
+    if (pending != null) return pending;
+
+    late final Future<void> future;
+    future = _performAcquire(type, id, respectDeclineCache: respectDeclineCache)
+        .whenComplete(() {
+          if (identical(_pendingAcquire, future)) {
+            _pendingAcquire = null;
+          }
+        });
+    _pendingAcquire = future;
+    return future;
+  }
+
+  Future<void> _performAcquire(
+    ResourceType type,
+    String id, {
+    required bool respectDeclineCache,
   }) async {
     acquireCalls++;
     lastRespectDeclineCache = respectDeclineCache;

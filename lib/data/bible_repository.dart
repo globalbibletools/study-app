@@ -21,16 +21,16 @@ class BibleRepository {
     );
   }
 
-  Future<_BibleLease> _checkout(String bibleId) async {
+  Future<({_BibleHandle handle, Future<_BibleHandle?> entry})> _checkout(
+    String bibleId,
+  ) async {
     while (true) {
       final entry = _entries[bibleId] ?? _startOpen(bibleId);
       final handle = await entry;
       if (handle == null) continue;
-      if (!identical(_entries[bibleId], entry)) {
-        throw ResourceMissingException(ResourceType.bible, bibleId);
-      }
+      if (!identical(_entries[bibleId], entry)) continue;
       handle.checkout();
-      return _BibleLease(handle, entry);
+      return (handle: handle, entry: entry);
     }
   }
 
@@ -90,12 +90,12 @@ class BibleRepository {
     String bibleId,
     Future<T> Function(Database database) query,
   ) async {
-    final lease = await _checkout(bibleId);
+    final (:handle, :entry) = await _checkout(bibleId);
     try {
-      return await query(lease.database);
+      return await query(handle.database);
     } catch (_) {
-      final path = lease.database.path;
-      if (identical(_entries[bibleId], lease.entry)) {
+      final path = handle.database.path;
+      if (identical(_entries[bibleId], entry)) {
         unawaited(_invalidate(bibleId));
       }
       if (!await File(path).exists()) {
@@ -103,7 +103,7 @@ class BibleRepository {
       }
       rethrow;
     } finally {
-      lease.release();
+      handle.release();
     }
   }
 
@@ -258,15 +258,4 @@ class _BibleHandle {
       await database.close();
     } catch (_) {}
   }
-}
-
-class _BibleLease {
-  _BibleLease(this.handle, this.entry);
-
-  final _BibleHandle handle;
-  final Future<_BibleHandle?> entry;
-
-  Database get database => handle.database;
-
-  void release() => handle.release();
 }
