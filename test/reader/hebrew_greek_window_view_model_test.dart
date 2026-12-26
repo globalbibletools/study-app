@@ -45,7 +45,7 @@ HebrewGreekWindowViewModel _createWindow(_FakeHebrewGreekDatabase db) {
 }
 
 List<int> _chapters(HebrewGreekWindowViewModel vm) => [
-  for (final key in vm.windowChapters) key.chapter,
+  for (final chapter in vm.chapters) chapter.key.chapter,
 ];
 
 ChapterWindowKey _key(int chapter) => ChapterWindowKey(
@@ -53,6 +53,17 @@ ChapterWindowKey _key(int chapter) => ChapterWindowKey(
   bookId: 1,
   chapter: chapter,
 );
+
+LoadedChapter<List<HebrewGreekWord>>? _chapter(
+  HebrewGreekWindowViewModel vm,
+  int chapter,
+) {
+  final key = _key(chapter);
+  for (final loaded in vm.chapters) {
+    if (loaded.key == key) return loaded;
+  }
+  return null;
+}
 
 void main() {
   late _FakeHebrewGreekDatabase database;
@@ -71,11 +82,9 @@ void main() {
       vm.windowChapters.every((key) => key.sourceId == 'hebrew_greek'),
       isTrue,
     );
-    for (final entry in vm.chapters.values) {
-      expect(entry.loading, isFalse);
-      expect(entry.hasError, isFalse);
-      expect(entry.content, isNotEmpty);
-    }
+    expect(vm.chapters.every((chapter) => chapter.content.isNotEmpty), isTrue);
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
   });
 
   test(
@@ -86,11 +95,16 @@ void main() {
       await vm.idle;
 
       vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
+
+      expect(_chapters(vm), [4, 5, 6, 7]);
+      expect(vm.trailingState.isLoading, isTrue);
+      expect(vm.trailingState.targetKey, _key(8));
+
       await vm.idle;
 
       expect(_chapters(vm), [4, 5, 6, 7, 8]);
-      expect(vm.chapters.keys, isNot(contains(_key(3))));
-      expect(vm.chapters[_key(8)]!.content, isNotEmpty);
+      expect(_chapter(vm, 3), isNull);
+      expect(_chapter(vm, 8), isNotNull);
       expect(database.requested, contains((1, 8)));
     },
   );
@@ -110,8 +124,9 @@ void main() {
       gate.complete([_word(1, 5, 99)]);
       await vm.idle;
 
-      final words = vm.chapters[_key(5)]!.content!;
+      final words = _chapter(vm, 5)!.content;
       expect(words.single.reference.verse, 1);
+      expect(_chapters(vm), [3, 4, 5, 6, 7]);
     },
   );
 }

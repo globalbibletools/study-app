@@ -4,9 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart' as core;
 import 'package:gbt/common/book_name.dart';
-import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
-import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
@@ -26,7 +24,7 @@ class BibleWindowChapter extends StatefulWidget {
 
   final int bookId;
   final int chapter;
-  final ChapterWindowEntry<BibleChapterContent> state;
+  final LoadedChapter<BibleChapterContent> state;
   final double fontSize;
   final VerseLayout verseLayout;
 
@@ -67,34 +65,12 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
 
   @override
   Widget build(BuildContext context) {
-    final state = widget.state;
+    final content = widget.state.content;
     final textTheme = Theme.of(context).textTheme;
-
-    if (state.hasError) {
+    final verseLines = content.lines;
+    if (verseLines.isEmpty) {
       _publishGeometry(null);
-      final l10n = AppLocalizations.of(context);
-      return SizedBox(
-        height: 200,
-        child: Center(
-          child: Text(
-            l10n?.errorLoadingContent ?? 'Error loading content.',
-            style: textTheme.bodyMedium,
-          ),
-        ),
-      );
-    }
-
-    final content = state.content;
-    final verseLines = content?.lines;
-    if (state.loading ||
-        content == null ||
-        verseLines == null ||
-        verseLines.isEmpty) {
-      _publishGeometry(null);
-      return const SizedBox(
-        height: 200,
-        child: Center(child: Spinner(size: 36)),
-      );
+      return const SizedBox(height: 200);
     }
     _verseLines = verseLines;
 
@@ -389,8 +365,7 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
       onFootnoteTapped: (footnote) {
         _showFootnoteDialog(
           footnote,
-          widget.state.content?.textDirection.toTextDirection ??
-              TextDirection.ltr,
+          widget.state.content.textDirection.toTextDirection,
         );
       },
       onWordTapped: (id) => debug("Tapped word $id"),

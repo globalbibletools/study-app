@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/design/elements/Spinner.dart';
+import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
@@ -13,7 +15,7 @@ const _animatedSeekMinDelta = 1.0;
 const _scriptureEndPadding = 300.0;
 
 typedef ChapterWindowBuilder<C> =
-    Widget Function(BuildContext context, ChapterWindowEntry<C> chapter);
+    Widget Function(BuildContext context, LoadedChapter<C> chapter);
 
 class ChapterWindowScrollView<C> extends StatefulWidget {
   const ChapterWindowScrollView({
@@ -96,7 +98,9 @@ class ChapterWindowScrollViewState<C>
   }
 
   bool _syncWindowKeys({required bool captureAnchor}) {
-    final nextKeys = widget.window.windowChapters;
+    final nextKeys = [
+      for (final chapter in widget.window.chapters) chapter.key,
+    ];
     final structural =
         !listEquals(nextKeys, _displayedKeys) ||
         (_centerKey != null && !nextKeys.contains(_centerKey));
@@ -405,12 +409,56 @@ class ChapterWindowScrollViewState<C>
     super.dispose();
   }
 
+  Widget _buildEdgeState(BuildContext context, WindowEdgeState state) {
+    if (state.isLoading) {
+      return const SizedBox(
+        height: 200,
+        child: Center(child: Spinner(size: 36)),
+      );
+    }
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      height: 200,
+      child: Center(
+        child: Text(
+          l10n?.errorLoadingContent ?? 'Error loading content.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final chapters = widget.window.chapters;
+    final leadingState = widget.window.leadingState;
+    final trailingState = widget.window.trailingState;
+
+    if (chapters.isEmpty) {
+      if (leadingState.isLoading || trailingState.isLoading) {
+        return const Center(child: Spinner(size: 36));
+      }
+      if (leadingState.hasError || trailingState.hasError) {
+        final l10n = AppLocalizations.of(context);
+        return Center(
+          child: Text(
+            l10n?.errorLoadingContent ?? 'Error loading content.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+
     final slivers = <Widget>[];
-    for (final key in _displayedKeys) {
-      final chapter =
-          widget.window.chapters[key] ?? ChapterWindowEntry<C>.loading(key);
+    if (!leadingState.isIdle) {
+      slivers.add(
+        SliverToBoxAdapter(child: _buildEdgeState(context, leadingState)),
+      );
+    }
+
+    for (final chapter in chapters) {
+      final key = chapter.key;
       slivers.add(
         SliverToBoxAdapter(
           key: _chapterKeys[key],
@@ -418,6 +466,12 @@ class ChapterWindowScrollViewState<C>
             child: widget.chapterBuilder(context, chapter),
           ),
         ),
+      );
+    }
+
+    if (!trailingState.isIdle) {
+      slivers.add(
+        SliverToBoxAdapter(child: _buildEdgeState(context, trailingState)),
       );
     }
 

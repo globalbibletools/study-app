@@ -35,25 +35,34 @@ class ChapterWindowKey {
 }
 
 @immutable
-class ChapterWindowEntry<C> {
-  const ChapterWindowEntry({
-    required this.key,
-    this.content,
-    this.loading = false,
-    this.error,
-  });
-
-  const ChapterWindowEntry.loading(this.key)
-    : content = null,
-      loading = true,
-      error = null;
+class LoadedChapter<C> {
+  const LoadedChapter({required this.key, required this.content});
 
   final ChapterWindowKey key;
-  final C? content;
-  final bool loading;
+  final C content;
+}
+
+enum WindowEdgeStatus { idle, loading, error }
+
+@immutable
+class WindowEdgeState {
+  const WindowEdgeState._(this.status, {this.targetKey, this.error});
+
+  const WindowEdgeState.idle() : this._(WindowEdgeStatus.idle);
+
+  const WindowEdgeState.loading(ChapterWindowKey targetKey)
+    : this._(WindowEdgeStatus.loading, targetKey: targetKey);
+
+  const WindowEdgeState.error(ChapterWindowKey targetKey, Object error)
+    : this._(WindowEdgeStatus.error, targetKey: targetKey, error: error);
+
+  final WindowEdgeStatus status;
+  final ChapterWindowKey? targetKey;
   final Object? error;
 
-  bool get hasError => error != null;
+  bool get isIdle => status == WindowEdgeStatus.idle;
+  bool get isLoading => status == WindowEdgeStatus.loading;
+  bool get hasError => status == WindowEdgeStatus.error;
 }
 
 @immutable
@@ -81,6 +90,8 @@ class ChapterWindowScrollState {
   String toString() => 'ChapterWindowScrollState($reference @ $fraction)';
 }
 
+enum _EdgeSide { leading, trailing }
+
 class ChapterWindowViewModel<C> extends ChangeNotifier {
   ChapterWindowViewModel({
     required BibleNavigation bibleNavigation,
@@ -103,7 +114,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
          initialReference.chapter,
        ) {
     _sourceIdListenable?.addListener(_onSourceChanged);
-    _deriveWindow();
+    _deriveDesiredWindow();
   }
 
   final BibleNavigation _bibleNavigation;
@@ -112,25 +123,38 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
   final int windowRadius;
   final _queue = SerialQueue();
 
-  final Map<ChapterWindowKey, ChapterWindowEntry<C>> _chapters = {};
-  late final Map<ChapterWindowKey, ChapterWindowEntry<C>> _chaptersView =
-      UnmodifiableMapView(_chapters);
-  List<ChapterWindowKey> _windowChapters = const [];
+  final List<LoadedChapter<C>> _chapters = [];
+  late final List<LoadedChapter<C>> _chaptersView = UnmodifiableListView(
+    _chapters,
+  );
 
   String _sourceId;
   ChapterWindowScrollState _scrollState;
   ChapterIdentifier _centerChapter;
+  List<ChapterWindowKey> _desiredKeys = const [];
+  WindowEdgeState _leadingState = const WindowEdgeState.idle();
+  WindowEdgeState _trailingState = const WindowEdgeState.idle();
+  int _leadingToken = 0;
+  int _trailingToken = 0;
   int? _previousChapterOrdinal;
+  int _direction = 0;
   int _windowGeneration = 0;
+  bool _seedLoading = false;
   bool _disposed = false;
 
   String get sourceId => _sourceId;
 
   ChapterWindowScrollState get scrollState => _scrollState;
 
-  List<ChapterWindowKey> get windowChapters => _windowChapters;
+  List<LoadedChapter<C>> get chapters => _chaptersView;
 
-  Map<ChapterWindowKey, ChapterWindowEntry<C>> get chapters => _chaptersView;
+  List<ChapterWindowKey> get windowChapters => [
+    for (final chapter in _chapters) chapter.key,
+  ];
+
+  WindowEdgeState get leadingState => _leadingState;
+
+  WindowEdgeState get trailingState => _trailingState;
 
   Future<void> get idle => _queue.idle;
 
@@ -153,12 +177,12 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     _scrollState = next;
     if (sameChapter) return;
     _centerChapter = next.chapter;
-    _deriveWindow();
+    _deriveDesiredWindow();
   }
 
   void reload() {
     if (_disposed) return;
-    _deriveWindow(force: true);
+    _deriveDesiredWindow(force: true);
   }
 
   void _onSourceChanged() {
@@ -166,14 +190,14 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     final next = _sourceIdListenable!.value;
     if (next == _sourceId) return;
     _sourceId = next;
-    _deriveWindow(force: true);
+    _deriveDesiredWindow(force: true);
   }
 
-  void _deriveWindow({bool force = false}) {
+  void _deriveDesiredWindow({bool force = false}) {
     if (_disposed) return;
 
     final ids = _chaptersAround(_centerChapter, windowRadius);
-    final nextKeys = [
+    final nextDesired = [
       for (final id in ids)
         ChapterWindowKey(
           sourceId: _sourceId,
@@ -182,78 +206,96 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
         ),
     ];
 
-    if (!force && listEquals(nextKeys, _windowChapters)) return;
+    if (!force && listEquals(nextDesired, _desiredKeys)) return;
 
     final previousOrdinal = _previousChapterOrdinal;
     final currentOrdinal = _chapterOrdinal(
       _centerChapter.bookId,
       _centerChapter.chapter,
     );
-    final direction = previousOrdinal == null
+    _direction = previousOrdinal == null
         ? 0
         : currentOrdinal.compareTo(previousOrdinal);
     _previousChapterOrdinal = currentOrdinal;
 
     _windowGeneration++;
-    _windowChapters = List.unmodifiable(nextKeys);
-
-    final active = nextKeys.toSet();
+    _desiredKeys = List.unmodifiable(nextDesired);
     if (force) {
       _chapters.clear();
     } else {
-      _chapters.removeWhere((key, _) => !active.contains(key));
+      final desiredSet = nextDesired.toSet();
+      _chapters.removeWhere((chapter) => !desiredSet.contains(chapter.key));
     }
 
-    final toLoad = <ChapterWindowKey>[];
-    for (final key in nextKeys) {
-      final existing = _chapters[key];
-      if (existing != null && !existing.loading) continue;
-      _chapters.putIfAbsent(key, () => ChapterWindowEntry.loading(key));
-      toLoad.add(key);
-    }
-
-    final centerKey = ChapterWindowKey(
-      sourceId: _sourceId,
-      bookId: _centerChapter.bookId,
-      chapter: _centerChapter.chapter,
-    );
-    final orderedToLoad = [...toLoad]
-      ..sort(
-        (a, b) => _loadPriority(
-          a,
-          b,
-          nextKeys: nextKeys,
-          centerKey: centerKey,
-          forward: direction >= 0,
-        ),
-      );
-
-    for (final key in orderedToLoad) {
-      _scheduleLoad(key, _windowGeneration);
-    }
-
+    _leadingState = const WindowEdgeState.idle();
+    _trailingState = const WindowEdgeState.idle();
+    _leadingToken++;
+    _trailingToken++;
+    _seedLoading = false;
+    _scheduleNextLoads();
     notifyListeners();
   }
 
-  int _loadPriority(
-    ChapterWindowKey a,
-    ChapterWindowKey b, {
-    required List<ChapterWindowKey> nextKeys,
-    required ChapterWindowKey centerKey,
-    required bool forward,
-  }) {
-    int priority(ChapterWindowKey key) {
-      final index = nextKeys.indexOf(key);
-      final centerIndex = nextKeys.indexOf(centerKey);
-      final delta = index - centerIndex;
-      if (delta == 0) return 0;
-      if (forward) {
-        return delta > 0 ? delta : 1000 - delta;
-      }
-      return delta < 0 ? -delta : 1000 + delta;
+  void _scheduleNextLoads() {
+    if (_disposed) return;
+
+    if (_chapters.isEmpty) {
+      if (_desiredKeys.isEmpty || _seedLoading) return;
+      final centerKey = ChapterWindowKey(
+        sourceId: _sourceId,
+        bookId: _centerChapter.bookId,
+        chapter: _centerChapter.chapter,
+      );
+      final seedKey = _desiredKeys.contains(centerKey)
+          ? centerKey
+          : _desiredKeys[_desiredKeys.length ~/ 2];
+      _seedLoading = true;
+      _leadingState = WindowEdgeState.loading(seedKey);
+      _trailingState = WindowEdgeState.loading(seedKey);
+      _scheduleSeedLoad(seedKey, _windowGeneration);
+      return;
     }
 
-    return priority(a).compareTo(priority(b));
+    final firstIndex = _desiredKeys.indexOf(_chapters.first.key);
+    final lastIndex = _desiredKeys.indexOf(_chapters.last.key);
+    if (firstIndex < 0 || lastIndex < 0) return;
+
+    final leadingTarget = firstIndex > 0 ? _desiredKeys[firstIndex - 1] : null;
+    final trailingTarget = lastIndex + 1 < _desiredKeys.length
+        ? _desiredKeys[lastIndex + 1]
+        : null;
+
+    void scheduleLeading() {
+      if (leadingTarget == null || !_leadingState.isIdle) return;
+      _leadingState = WindowEdgeState.loading(leadingTarget);
+      final token = ++_leadingToken;
+      _scheduleEdgeLoad(
+        leadingTarget,
+        side: _EdgeSide.leading,
+        token: token,
+        generation: _windowGeneration,
+      );
+    }
+
+    void scheduleTrailing() {
+      if (trailingTarget == null || !_trailingState.isIdle) return;
+      _trailingState = WindowEdgeState.loading(trailingTarget);
+      final token = ++_trailingToken;
+      _scheduleEdgeLoad(
+        trailingTarget,
+        side: _EdgeSide.trailing,
+        token: token,
+        generation: _windowGeneration,
+      );
+    }
+
+    if (_direction >= 0) {
+      scheduleTrailing();
+      scheduleLeading();
+    } else {
+      scheduleLeading();
+      scheduleTrailing();
+    }
   }
 
   List<ChapterIdentifier> _chaptersAround(
@@ -283,24 +325,97 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
   int _chapterOrdinal(int bookId, int chapter) => bookId * 1000 + chapter;
 
-  void _scheduleLoad(ChapterWindowKey key, int generation) {
+  bool _edgeTokenCurrent(_EdgeSide side, int token) => side == _EdgeSide.leading
+      ? token == _leadingToken
+      : token == _trailingToken;
+
+  bool _edgeLoadingTarget(_EdgeSide side, ChapterWindowKey key) {
+    final state = side == _EdgeSide.leading ? _leadingState : _trailingState;
+    return state.isLoading && state.targetKey == key;
+  }
+
+  void _setEdgeState(_EdgeSide side, WindowEdgeState state) {
+    if (side == _EdgeSide.leading) {
+      _leadingState = state;
+    } else {
+      _trailingState = state;
+    }
+  }
+
+  void _scheduleSeedLoad(ChapterWindowKey key, int generation) {
     final future = _queue.run<void>(() async {
       if (_disposed || generation != _windowGeneration) return;
-      if (!_chapters.containsKey(key)) return;
 
-      ChapterWindowEntry<C> next;
+      LoadedChapter<C>? loaded;
+      Object? error;
       try {
         final content = await _load(key);
         if (_disposed || generation != _windowGeneration) return;
-        if (!_chapters.containsKey(key)) return;
-        next = ChapterWindowEntry(key: key, content: content);
-      } catch (error) {
+        loaded = LoadedChapter(key: key, content: content);
+      } catch (caught) {
         if (_disposed || generation != _windowGeneration) return;
-        if (!_chapters.containsKey(key)) return;
-        next = ChapterWindowEntry(key: key, error: error);
+        error = caught;
       }
 
-      _chapters[key] = next;
+      if (_disposed || generation != _windowGeneration) return;
+
+      _seedLoading = false;
+      if (error != null) {
+        _leadingState = WindowEdgeState.error(key, error);
+        _trailingState = const WindowEdgeState.idle();
+        notifyListeners();
+        return;
+      }
+
+      _chapters.add(loaded!);
+      _leadingState = const WindowEdgeState.idle();
+      _trailingState = const WindowEdgeState.idle();
+      _scheduleNextLoads();
+      notifyListeners();
+    });
+    unawaited(future.then((_) {}, onError: (_) {}));
+  }
+
+  void _scheduleEdgeLoad(
+    ChapterWindowKey key, {
+    required _EdgeSide side,
+    required int token,
+    required int generation,
+  }) {
+    final future = _queue.run<void>(() async {
+      if (_disposed || generation != _windowGeneration) return;
+      if (!_edgeTokenCurrent(side, token)) return;
+      if (!_edgeLoadingTarget(side, key)) return;
+
+      LoadedChapter<C>? loaded;
+      Object? error;
+      try {
+        final content = await _load(key);
+        if (_disposed || generation != _windowGeneration) return;
+        if (!_edgeTokenCurrent(side, token)) return;
+        loaded = LoadedChapter(key: key, content: content);
+      } catch (caught) {
+        if (_disposed || generation != _windowGeneration) return;
+        if (!_edgeTokenCurrent(side, token)) return;
+        error = caught;
+      }
+
+      if (_disposed || generation != _windowGeneration) return;
+      if (!_edgeTokenCurrent(side, token)) return;
+
+      if (error != null) {
+        _setEdgeState(side, WindowEdgeState.error(key, error));
+        notifyListeners();
+        return;
+      }
+
+      if (side == _EdgeSide.leading) {
+        _chapters.insert(0, loaded!);
+      } else {
+        _chapters.add(loaded!);
+      }
+      _setEdgeState(side, const WindowEdgeState.idle());
+      _scheduleNextLoads();
       notifyListeners();
     });
     unawaited(future.then((_) {}, onError: (_) {}));
@@ -312,6 +427,11 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     _disposed = true;
     _sourceIdListenable?.removeListener(_onSourceChanged);
     _chapters.clear();
+    _desiredKeys = const [];
+    _leadingToken++;
+    _trailingToken++;
+    _leadingState = const WindowEdgeState.idle();
+    _trailingState = const WindowEdgeState.idle();
     unawaited(() async {
       await _queue.close();
       super.dispose();

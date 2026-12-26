@@ -8,7 +8,7 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
-import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -46,6 +46,7 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
 
 class _FakeBibleService extends Fake implements BibleService {
   final requested = <int>[];
+  bool fail = false;
 
   @override
   ResourceLanguageTextDirection get currentTextDirection =>
@@ -59,6 +60,9 @@ class _FakeBibleService extends Fake implements BibleService {
     bool acquire = true,
   }) async {
     requested.add(chapter);
+    if (fail) {
+      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
+    }
     return [
       UsfmLine(
         bookChapterVerse: 1001001,
@@ -149,5 +153,19 @@ void main() {
     expect(hebrewGreekDb.requested, contains((1, 4)));
     expect(bibleService.requested, contains(4));
     expect(find.text('Genesis 4'), findsNWidgets(2));
+  });
+
+  testWidgets('an empty failed window shows a single edge error', (
+    tester,
+  ) async {
+    bibleService.fail = true;
+    await tester.pumpWidget(
+      _wrap(ReaderBody(reader: reader, settings: settings)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(reader.bibleWindow.chapters, isEmpty);
+    expect(reader.bibleWindow.leadingState.hasError, isTrue);
+    expect(find.text('Error loading content.'), findsOneWidget);
   });
 }

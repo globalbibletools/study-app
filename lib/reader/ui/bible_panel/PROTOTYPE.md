@@ -35,10 +35,12 @@ Both reader panels now share one chapter-window system:
   means the parallel Bible window does not load while its panel is hidden.
 - `lib/reader/ui/scroll/chapter_window_scroll_view.dart`
   (`ChapterWindowScrollView<C>`) is the shared scroll view for both panels. It
-  renders exactly the chapters present in a window, reports user scrolling back
-  to the window view model and `ReaderViewModel`, follows external
-  `ReaderViewModel.position` changes, and re-anchors on window slides using
-  `SyncLayout` / chapter geometry.
+  renders the contiguous loaded chapters plus loading/error slivers at the
+  leading and trailing ends, collapsing an empty window to one loading or error
+  UI. Scrolling stops at the loaded edge and cannot pass it. The view reports
+  user scrolling back to the window view model and `ReaderViewModel`, follows
+  external `ReaderViewModel.position` changes, and re-anchors on window slides
+  using `SyncLayout` / chapter geometry.
 - `lib/reader/ui/bible_panel/bible_window_panel.dart` and
   `lib/reader/ui/hebrew_greek_panel/panel.dart` both render from the shared
   windowed scroll view. `BibleWindowChapter` and the window-entry path of
@@ -70,8 +72,9 @@ Both reader panels now share one chapter-window system:
 - Error state is read-only (no retry tap); evicting and re-entering a chapter
   reloads it. Resource-update reloads reuse `reload()` from
   `ReaderViewModel.reloadChaptersForBible` for the Bible window.
-- Loading and error placeholders use a fixed 200px height so window geometry
-  remains measurable.
+- Loading and error edge placeholders use a fixed 200px height so scroll
+  extents stay measurable, and an empty window shows a single centered loading
+  or error state.
 - The prefetch scope is exactly the `+/-K` window (loads start at the center
   and continue toward the leading side); there is no separate lookahead beyond
   the window.

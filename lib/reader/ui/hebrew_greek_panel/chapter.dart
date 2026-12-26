@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
@@ -60,7 +59,7 @@ class HebrewGreekChapter extends StatefulWidget {
   final VerseLayout verseLayout;
   final ReaderViewModel reader;
   final ReaderChapterViewModel? readerChapterViewModel;
-  final ChapterWindowEntry<List<HebrewGreekWord>>? windowEntry;
+  final LoadedChapter<List<HebrewGreekWord>>? windowEntry;
   final ReadingSessionChapterViewModel? chapterViewModel;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
   final VoidCallback? onReadingCheckboxGuideCompleted;
@@ -125,8 +124,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
       viewModel.loadHebrewGreek(widget.bookId, widget.chapter);
     }
     if (widget.windowEntry?.key != oldWidget.windowEntry?.key ||
-        widget.windowEntry?.loading != oldWidget.windowEntry?.loading ||
-        widget.windowEntry?.error != oldWidget.windowEntry?.error ||
         !identical(
           widget.windowEntry?.content,
           oldWidget.windowEntry?.content,
@@ -192,25 +189,7 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   ) {
     final windowEntry = widget.windowEntry;
     if (windowEntry != null) {
-      if (windowEntry.hasError) {
-        final l10n = AppLocalizations.of(context);
-        return SizedBox(
-          height: 200,
-          child: Center(
-            child: Text(
-              l10n?.errorLoadingContent ?? 'Error loading content.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-        );
-      }
       final words = windowEntry.content;
-      if (windowEntry.loading || words == null) {
-        return const SizedBox(
-          height: 200,
-          child: Center(child: Spinner(size: 36)),
-        );
-      }
       if (words.isEmpty) return const SizedBox(height: 200);
       return _buildWordsChapter(context, words, chapterViewModel);
     }

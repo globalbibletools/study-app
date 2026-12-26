@@ -15,6 +15,7 @@ class _FakeBibleService implements BibleService {
   final requested = <String>[];
   final gates = <(String, int, int), List<Completer<List<UsfmLine>>>>{};
   final missingBibles = <String>{};
+  final failingChapters = <(String, int, int)>{};
 
   @override
   ResourceLanguageTextDirection get currentTextDirection =>
@@ -45,7 +46,7 @@ class _FakeBibleService implements BibleService {
     if (pending != null && pending.isNotEmpty) {
       return pending.removeAt(0).future;
     }
-    if (missingBibles.contains(bibleId)) {
+    if (missingBibles.contains(bibleId) || failingChapters.contains(key)) {
       throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
     }
     return [_line('$bibleId $bookId:$chapter')];
@@ -79,11 +80,23 @@ BibleWindowViewModel _createWindow(
 }
 
 List<int> _chapters(BibleWindowViewModel vm) => [
-  for (final key in vm.windowChapters) key.chapter,
+  for (final chapter in vm.chapters) chapter.key.chapter,
 ];
 
 ChapterWindowKey _key(int chapter, {String bibleId = 'first'}) =>
     ChapterWindowKey(sourceId: bibleId, bookId: 1, chapter: chapter);
+
+LoadedChapter<BibleChapterContent>? _chapter(
+  BibleWindowViewModel vm,
+  int chapter, {
+  String bibleId = 'first',
+}) {
+  final key = _key(chapter, bibleId: bibleId);
+  for (final loaded in vm.chapters) {
+    if (loaded.key == key) return loaded;
+  }
+  return null;
+}
 
 void main() {
   late _FakeBibleService service;
@@ -98,23 +111,43 @@ void main() {
     currentBible.dispose();
   });
 
+  test('loads a contiguous initial window', () async {
+    final vm = _createWindow(service, currentBible);
+    addTearDown(vm.dispose);
+
+    expect(vm.chapters, isEmpty);
+    expect(vm.leadingState.isLoading, isTrue);
+    expect(vm.trailingState.isLoading, isTrue);
+
+    await vm.idle;
+
+    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
+  });
+
   test('window slides as the scroll state advances', () async {
     final vm = _createWindow(service, currentBible);
     addTearDown(vm.dispose);
     await vm.idle;
-
-    expect(_chapters(vm), [3, 4, 5, 6, 7]);
 
     vm.updateScrollState(
       const Reference(bookId: 1, chapter: 6, verse: 4),
       fraction: 0.4,
     );
 
-    expect(_chapters(vm), [4, 5, 6, 7, 8]);
+    expect(_chapters(vm), [4, 5, 6, 7]);
+    expect(vm.trailingState.isLoading, isTrue);
+    expect(vm.trailingState.targetKey, _key(8));
+    expect(vm.leadingState.isIdle, isTrue);
     expect(vm.scrollState.reference.chapter, 6);
     expect(vm.scrollState.reference.verse, 4);
     expect(vm.scrollState.fraction, closeTo(0.4, 0.0001));
+
     await vm.idle;
+
+    expect(_chapters(vm), [4, 5, 6, 7, 8]);
+    expect(vm.trailingState.isIdle, isTrue);
   });
 
   test('evicts chapters outside the window', () async {
@@ -122,16 +155,13 @@ void main() {
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(vm.chapters.keys, contains(_key(3)));
+    expect(_chapter(vm, 3), isNotNull);
 
     vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
-
-    expect(vm.chapters.keys, isNot(contains(_key(3))));
-    expect(
-      vm.chapters.keys,
-      containsAll([_key(4), _key(5), _key(6), _key(7), _key(8)]),
-    );
     await vm.idle;
+
+    expect(_chapter(vm, 3), isNull);
+    expect(_chapters(vm), [4, 5, 6, 7, 8]);
   });
 
   test('prefetches ahead of the scroll direction', () async {
@@ -139,19 +169,19 @@ void main() {
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(vm.chapters[_key(7)]!.content?.lines, isNotNull);
+    expect(_chapter(vm, 7), isNotNull);
 
     vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
     await vm.idle;
 
     expect(service.requested, contains('first:1:8'));
-    expect(vm.chapters[_key(8)]!.content?.lines, isNotNull);
+    expect(_chapter(vm, 8), isNotNull);
 
     vm.updateScrollState(const Reference(bookId: 1, chapter: 4, verse: 1));
     await vm.idle;
 
     expect(service.requested, contains('first:1:2'));
-    expect(vm.chapters[_key(2)]!.content?.lines, isNotNull);
+    expect(_chapter(vm, 2), isNotNull);
   });
 
   test('bible switch reloads the window for the new bible', () async {
@@ -159,26 +189,25 @@ void main() {
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(vm.chapters[_key(5)]!.content!.lines.first.text, 'first 1:5');
+    expect(_chapter(vm, 5)!.content.lines.first.text, 'first 1:5');
 
     currentBible.value = 'second';
 
     expect(vm.sourceId, 'second');
-    expect(vm.windowChapters.every((key) => key.sourceId == 'second'), isTrue);
-    expect(vm.chapters.keys.where((key) => key.sourceId == 'first'), isEmpty);
-    expect(vm.chapters.values.every((state) => state.loading), isTrue);
+    expect(vm.chapters, isEmpty);
+    expect(vm.leadingState.isLoading, isTrue);
+    expect(vm.trailingState.isLoading, isTrue);
+    expect(vm.leadingState.targetKey, _key(5, bibleId: 'second'));
 
     await vm.idle;
 
     expect(_chapters(vm), [3, 4, 5, 6, 7]);
     expect(
-      vm.chapters.values.every(
-        (state) => !state.loading && !state.hasError && state.content != null,
-      ),
+      vm.chapters.every((chapter) => chapter.key.sourceId == 'second'),
       isTrue,
     );
     expect(
-      vm.chapters[_key(5, bibleId: 'second')]!.content!.lines.first.text,
+      _chapter(vm, 5, bibleId: 'second')!.content.lines.first.text,
       'second 1:5',
     );
     expect(
@@ -202,14 +231,11 @@ void main() {
       gate.complete([_line('stale')]);
       await vm.idle;
 
-      final entry = vm.chapters[_key(5)]!;
-      expect(entry.loading, isFalse);
-      expect(entry.hasError, isFalse);
-      expect(entry.content, isNotNull);
-      expect(entry.content!.lines.first.text, 'first 1:5');
+      final loaded = _chapter(vm, 5)!;
+      expect(loaded.content.lines.first.text, 'first 1:5');
       expect(
-        vm.chapters.values
-            .expand((entry) => entry.content?.lines ?? const [])
+        vm.chapters
+            .expand((chapter) => chapter.content.lines)
             .map((line) => line.text),
         isNot(contains('stale')),
       );
@@ -217,18 +243,35 @@ void main() {
     },
   );
 
-  test('acquisition failure surfaces as an error state', () async {
-    service.missingBibles.add('missing');
-    final vm = _createWindow(service, currentBible, initialBible: 'missing');
+  test(
+    'acquisition failure with an empty window surfaces at the edge',
+    () async {
+      service.missingBibles.add('missing');
+      final vm = _createWindow(service, currentBible, initialBible: 'missing');
+      addTearDown(vm.dispose);
+      await vm.idle;
+
+      expect(vm.chapters, isEmpty);
+      expect(vm.leadingState.hasError, isTrue);
+      expect(vm.leadingState.targetKey, _key(5, bibleId: 'missing'));
+      expect(vm.leadingState.error, isA<ResourceAcquisitionFailedException>());
+      expect(vm.trailingState.isIdle, isTrue);
+    },
+  );
+
+  test('failure loading the next chapter stays at the trailing edge', () async {
+    final vm = _createWindow(service, currentBible);
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(_chapters(vm), [3, 4, 5, 6, 7]);
-    for (final entry in vm.chapters.values) {
-      expect(entry.loading, isFalse);
-      expect(entry.content, isNull);
-      expect(entry.hasError, isTrue);
-      expect(entry.error, isA<ResourceAcquisitionFailedException>());
-    }
+    service.failingChapters.add(('first', 1, 8));
+    vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
+    await vm.idle;
+
+    expect(_chapters(vm), [4, 5, 6, 7]);
+    expect(vm.trailingState.hasError, isTrue);
+    expect(vm.trailingState.targetKey, _key(8));
+    expect(vm.trailingState.error, isA<ResourceAcquisitionFailedException>());
+    expect(vm.leadingState.isIdle, isTrue);
   });
 }
