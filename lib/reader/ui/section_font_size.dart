@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum FontSurface { hebrew, greek, bible, lexicon }
 
@@ -12,27 +14,15 @@ String formatFontScale(double scale) => '${scale.toStringAsFixed(1)}x';
 
 typedef FontScaleChanged = Future<void> Function(double scale);
 
-class FontSizeSection extends StatelessWidget {
-  const FontSizeSection({
-    super.key,
-    required this.hebrewScale,
-    required this.greekScale,
-    required this.bibleScale,
-    required this.lexiconScale,
-    required this.onHebrewScaleChanged,
-    required this.onGreekScaleChanged,
-    required this.onBibleScaleChanged,
-    required this.onLexiconScaleChanged,
-  });
+class FontSizeSection extends StatefulWidget {
+  const FontSizeSection({super.key});
 
-  final double hebrewScale;
-  final double greekScale;
-  final double bibleScale;
-  final double lexiconScale;
-  final FontScaleChanged onHebrewScaleChanged;
-  final FontScaleChanged onGreekScaleChanged;
-  final FontScaleChanged onBibleScaleChanged;
-  final FontScaleChanged onLexiconScaleChanged;
+  @override
+  State<FontSizeSection> createState() => _FontSizeSectionState();
+}
+
+class _FontSizeSectionState extends State<FontSizeSection> {
+  final _settings = getIt<SettingsRepository>();
 
   String _previewWord(AppLocalizations l10n, FontSurface surface) {
     return switch (surface) {
@@ -140,23 +130,28 @@ class FontSizeSection extends StatelessWidget {
   Widget _scaleTile(
     BuildContext context, {
     required String title,
-    required double scale,
+    required ValueListenable<double> scaleListenable,
     required FontSurface surface,
     required FontScaleChanged onSave,
   }) {
-    return ListTile(
-      title: Text(title),
-      trailing: Text(formatFontScale(scale)),
-      contentPadding: const EdgeInsets.only(
-        left: Spacing.xl,
-        right: Spacing.md,
-      ),
-      onTap: () {
-        _editFontScale(
-          context,
-          currentValue: scale,
-          surface: surface,
-          onSave: onSave,
+    return ValueListenableBuilder<double>(
+      valueListenable: scaleListenable,
+      builder: (context, scale, _) {
+        return ListTile(
+          title: Text(title),
+          trailing: Text(formatFontScale(scale)),
+          contentPadding: const EdgeInsets.only(
+            left: Spacing.xl,
+            right: Spacing.md,
+          ),
+          onTap: () {
+            _editFontScale(
+              context,
+              currentValue: scale,
+              surface: surface,
+              onSave: onSave,
+            );
+          },
         );
       },
     );
@@ -172,30 +167,30 @@ class FontSizeSection extends StatelessWidget {
         _scaleTile(
           context,
           title: l10n.hebrewTextSize,
-          scale: hebrewScale,
+          scaleListenable: _settings.hebrewFontScale,
           surface: FontSurface.hebrew,
-          onSave: onHebrewScaleChanged,
+          onSave: _settings.hebrewFontScale.set,
         ),
         _scaleTile(
           context,
           title: l10n.greekTextSize,
-          scale: greekScale,
+          scaleListenable: _settings.greekFontScale,
           surface: FontSurface.greek,
-          onSave: onGreekScaleChanged,
+          onSave: _settings.greekFontScale.set,
         ),
         _scaleTile(
           context,
           title: l10n.secondPanelTextSize,
-          scale: bibleScale,
+          scaleListenable: _settings.bibleFontScale,
           surface: FontSurface.bible,
-          onSave: onBibleScaleChanged,
+          onSave: _settings.bibleFontScale.set,
         ),
         _scaleTile(
           context,
           title: l10n.lexiconTextSize,
-          scale: lexiconScale,
+          scaleListenable: _settings.wordDetailsFontScale,
           surface: FontSurface.lexicon,
-          onSave: onLexiconScaleChanged,
+          onSave: _settings.wordDetailsFontScale.set,
         ),
       ],
     );

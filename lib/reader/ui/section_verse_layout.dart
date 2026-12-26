@@ -1,18 +1,24 @@
-import 'package:gbt/l10n/app_localizations.dart';
+import 'dart:async';
+
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:material_ui/material_ui.dart';
 
-class VerseLayoutSection extends StatelessWidget {
-  const VerseLayoutSection({
-    super.key,
-    required this.verseLayout,
-    required this.onChanged,
-  });
+class VerseLayoutSection extends StatefulWidget {
+  const VerseLayoutSection({super.key});
 
-  final VerseLayout verseLayout;
-  final ValueChanged<VerseLayout> onChanged;
+  @override
+  State<VerseLayoutSection> createState() => _VerseLayoutSectionState();
+}
 
-  Future<void> _chooseVerseLayout(BuildContext context) async {
+class _VerseLayoutSectionState extends State<VerseLayoutSection> {
+  final _settings = getIt<SettingsRepository>();
+
+  Future<void> _chooseVerseLayout(
+    BuildContext context,
+    VerseLayout verseLayout,
+  ) async {
     final l10n = AppLocalizations.of(context)!;
 
     await showDialog<void>(
@@ -32,7 +38,7 @@ class VerseLayoutSection extends StatelessWidget {
           ],
           selected: {verseLayout},
           onSelectionChanged: (Set<VerseLayout> selection) {
-            onChanged(selection.first);
+            unawaited(_settings.verseLayout.set(selection.first));
             Navigator.of(context).pop();
           },
         ),
@@ -44,15 +50,20 @@ class VerseLayoutSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return ListTile(
-      title: Text(l10n.verseLayout),
-      subtitle: Text(
-        verseLayout == VerseLayout.versePerLine
-            ? l10n.versePerLine
-            : l10n.paragraph,
-      ),
-      onTap: () {
-        _chooseVerseLayout(context);
+    return ValueListenableBuilder<VerseLayout>(
+      valueListenable: _settings.verseLayout,
+      builder: (context, verseLayout, _) {
+        return ListTile(
+          title: Text(l10n.verseLayout),
+          subtitle: Text(
+            verseLayout == VerseLayout.versePerLine
+                ? l10n.versePerLine
+                : l10n.paragraph,
+          ),
+          onTap: () {
+            _chooseVerseLayout(context, verseLayout);
+          },
+        );
       },
     );
   }

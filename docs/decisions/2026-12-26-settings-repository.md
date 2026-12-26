@@ -65,8 +65,11 @@ identical to the old `UserSettings`.
 
 **Only the existing change consumers become reactive.** `ReaderViewModel`
 subscribes to `currentBible`, including the ephemeral fallback to the global
-repository. `ReaderSettingsViewModel` listens to the settings it exposes
-instead of the old changes stream. Other consumers keep their getter/setter
+repository. `ReaderSettingsViewModel` forwards the repository's per-field
+`Setting` listenables instead of snapshotting values or listening for changes.
+Widgets that only render a setting read the repository directly; the view
+model keeps the supporting resource lists, zoom routing, parallel-Bible
+toggle, and acquisition commands. Other consumers keep their getter/setter
 calls through `.value` and `.set()`. `AppState` keeps its shape but uses the
 narrowed theme mode directly, and the `Locale('en')` fallback moves to its
 consumers.

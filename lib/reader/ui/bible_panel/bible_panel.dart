@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
-import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'bible_chapter.dart';
 
@@ -31,19 +31,23 @@ class BiblePanelState extends State<BiblePanel> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.settings,
+      listenable: Listenable.merge([
+        widget.settings.verseLayout,
+        widget.settings.bibleFontScale,
+      ]),
       builder: (context, _) {
-        final verseLayout = widget.settings.verseLayout;
-        final currentScale = widget.settings.bibleFontScale;
+        final verseLayout = widget.settings.verseLayout.value;
+        final currentScale = widget.settings.bibleFontScale.value;
         return ZoomWrapper(
           initialScale: currentScale,
           minScale: SettingsRepository.minFontScale,
           maxScale: SettingsRepository.maxFontScale,
-          onScaleChanged: (newScale) => widget.settings.saveFontScale(newScale),
+          onScaleChanged: (newScale) =>
+              widget.settings.bibleFontScale.set(newScale),
           builder: (context, textTheme) {
             final fontSize =
                 textTheme.headlineSmall?.fontSize ??
-                widget.settings.baseFontSize;
+                SettingsRepository.baseFontSize;
             return Container(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: InfiniteScrollView(

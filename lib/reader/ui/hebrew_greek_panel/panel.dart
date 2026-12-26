@@ -78,11 +78,15 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
 
   Widget _buildPanel(BuildContext context, ReadingSessionViewModel? session) {
     return ListenableBuilder(
-      listenable: widget.settings,
+      listenable: Listenable.merge([
+        widget.settings.verseLayout,
+        widget.settings.hebrewFontScale,
+        widget.settings.greekFontScale,
+      ]),
       builder: (context, _) {
-        final verseLayout = widget.settings.verseLayout;
-        final hebrewScale = widget.settings.hebrewFontScale;
-        final greekScale = widget.settings.greekFontScale;
+        final verseLayout = widget.settings.verseLayout.value;
+        final hebrewScale = widget.settings.hebrewFontScale.value;
+        final greekScale = widget.settings.greekFontScale.value;
         return ZoomWrapper(
           initialScale: ReaderSettingsViewModel.isHebrew(_activeBookId)
               ? hebrewScale

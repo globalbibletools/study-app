@@ -46,31 +46,26 @@ class ReaderSettingsBottomSheet extends StatelessWidget {
                     enabled: settings.parallelBibleEnabled,
                     onChanged: settings.setParallelBibleEnabled,
                   ),
-                  GlossLanguageSection(
-                    currentLanguageName:
-                        settings.currentGlossLanguageName ?? l10n.notSet,
-                    glossResources: settings.glossResources,
-                    onSelected: settings.selectGlossLang,
+                  ValueListenableBuilder<String>(
+                    valueListenable: settings.glossLang,
+                    builder: (context, _, _) => GlossLanguageSection(
+                      currentLanguageName:
+                          settings.currentGlossLanguageName ?? l10n.notSet,
+                      glossResources: settings.glossResources,
+                      onSelected: settings.selectGlossLang,
+                    ),
                   ),
-                  BibleSection(
-                    currentBibleName: settings.currentBibleName ?? l10n.notSet,
-                    bibleResources: settings.bibleResources,
-                    onSelected: settings.selectBible,
+                  ValueListenableBuilder<String>(
+                    valueListenable: settings.currentBible,
+                    builder: (context, _, _) => BibleSection(
+                      currentBibleName:
+                          settings.currentBibleName ?? l10n.notSet,
+                      bibleResources: settings.bibleResources,
+                      onSelected: settings.selectBible,
+                    ),
                   ),
-                  VerseLayoutSection(
-                    verseLayout: settings.verseLayout,
-                    onChanged: settings.setVerseLayout,
-                  ),
-                  FontSizeSection(
-                    hebrewScale: settings.hebrewFontScale,
-                    greekScale: settings.greekFontScale,
-                    bibleScale: settings.bibleFontScale,
-                    lexiconScale: settings.lexiconFontScale,
-                    onHebrewScaleChanged: settings.setHebrewFontScale,
-                    onGreekScaleChanged: settings.setGreekFontScale,
-                    onBibleScaleChanged: settings.setBibleFontScale,
-                    onLexiconScaleChanged: settings.setLexiconFontScale,
-                  ),
+                  const VerseLayoutSection(),
+                  const FontSizeSection(),
                 ],
               ),
             ),

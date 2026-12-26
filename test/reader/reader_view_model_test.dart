@@ -796,7 +796,7 @@ void main() {
 
     var notifications = 0;
     reader.addListener(() => notifications++);
-    await shared.setHebrewFontScale(1.2);
+    await settings.hebrewFontScale.set(1.2);
     expect(notifications, 0);
     expect(
       reader.anchor.value,
