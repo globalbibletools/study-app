@@ -58,8 +58,8 @@ full decision is [Data Repositories](decisions/2026-12-25-data-repositories.md).
   mutable stores add streams or listenables when they need them.
 - Never acquires downloads or prompts. A resource-backed repository asks the
   resource subsystem where available data lives and throws a typed missing
-  error when it is absent. Services own acquisition and retry policy, per
-  [Centralized Resource
+  error when it is absent. Callers that need a missing resource acquire
+  through `ResourceService` and retry, per [Centralized Resource
   Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
 
 Services get atomic access through a **unit of work**. A repository's
@@ -90,14 +90,16 @@ happen when it does not.
 - Exists only when there is mutation or coordination logic to encapsulate.
   Without such rules, callers use the repository directly.
 
-Services define mutation and orchestration on top of repositories. They also
-own resource acquisition for the data they expose: a service catches the
-repository's typed missing error, acquires through the resource subsystem,
-and retries once, per [Centralized Resource
-Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md). They
-may cache data when it improves performance, but repositories remain the
-owner of shared data state. Services talk to view models only through return
-values and streams; a service never receives a view model.
+Services define mutation and orchestration on top of repositories. When a
+service exposes resource-backed data, it may catch the repository's typed
+missing error, acquire through the resource subsystem, and retry once, per
+[Centralized Resource
+Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
+Without such business rules, view models query the repository directly and
+acquire missing resources themselves. Services may cache data when it improves
+performance, but repositories remain the owner of shared data state. Services
+talk to view models only through return values and streams; a service never
+receives a view model.
 
 ### ViewModel
 

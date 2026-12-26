@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/resources/resource_acquisition.dart';
-import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/common/word_popup.dart';
@@ -18,7 +18,8 @@ class ReaderChapterViewModel {
 
   late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   late final _glossService = getIt<GlossService>();
-  late final _bibleService = getIt<BibleService>();
+  late final _bibleRepository = getIt<BibleRepository>();
+  late final _resourceService = getIt<ResourceService>();
 
   final _hebrewGreekWordsNotifier = ValueNotifier<List<HebrewGreekWord>>([]);
   ValueListenable<List<HebrewGreekWord>> get hebrewGreekWords =>
@@ -80,20 +81,62 @@ class ReaderChapterViewModel {
     _translationBibleId = bibleId;
     final token = ++_translationLoadToken;
     try {
-      final lines = await _bibleService.getChapter(
-        bookId,
-        chapter,
-        bibleId: bibleId,
-      );
+      final lines = await _loadChapter(bookId, chapter, bibleId);
+      final direction = await _loadTextDirection(bibleId);
       if (_disposed || token != _translationLoadToken) return;
       _translationNotifier.value = lines;
-      _textDirection = _bibleService.currentTextDirection;
+      _textDirection = direction;
       _translationLoaded = true;
     } on ResourceAcquisitionException {
       if (_disposed || token != _translationLoadToken) return;
       _translationNotifier.value = const [];
       _translationLoaded = false;
       _onTranslationUnavailable?.call();
+    }
+  }
+
+  Future<List<UsfmLine>> _loadChapter(
+    int bookId,
+    int chapter,
+    String bibleId,
+  ) async {
+    try {
+      return await _bibleRepository.getChapter(bibleId, bookId, chapter);
+    } on ResourceMissingException {
+      await _resourceService.acquireResource(
+        ResourceType.bible,
+        bibleId,
+        respectDeclineCache: false,
+      );
+    }
+
+    try {
+      return await _bibleRepository.getChapter(bibleId, bookId, chapter);
+    } on ResourceMissingException catch (e) {
+      throw ResourceAcquisitionFailedException(
+        ResourceType.bible,
+        bibleId,
+        cause: e,
+      );
+    }
+  }
+
+  Future<ResourceLanguageTextDirection> _loadTextDirection(
+    String bibleId,
+  ) async {
+    try {
+      final language = await _resourceService.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+    } catch (e, stackTrace) {
+      log.error(
+        'Failed to load language for bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return ResourceLanguageTextDirection.ltr;
     }
   }
 

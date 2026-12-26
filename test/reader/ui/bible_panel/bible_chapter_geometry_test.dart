@@ -9,7 +9,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -20,42 +20,8 @@ import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
-
-class _FakeBibleService implements BibleService {
-  _FakeBibleService(this.lines);
-
-  final List<UsfmLine> lines;
-  int chapterLoads = 0;
-
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
-
-  @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
-
-  @override
-  Future<bool> bibleExists(String bibleId) async => true;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async {
-    chapterLoads++;
-    return lines;
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../../fixtures/fake_bible_repository.dart';
+import '../../../fixtures/fake_resource_service.dart';
 
 List<UsfmLine> _lines() => [
   UsfmLine(
@@ -89,7 +55,10 @@ void main() {
     await settings.init();
     await settings.currentBible.set('test_bible');
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<BibleService>(_FakeBibleService(_lines()));
+    getIt.registerSingleton<BibleRepository>(
+      FakeBibleRepository(linesByChapter: {(1, 1): _lines()}),
+    );
+    getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),
     );
@@ -184,7 +153,7 @@ void main() {
   testWidgets('remounting the same chapter reuses cached translation', (
     tester,
   ) async {
-    final bibleService = getIt<BibleService>() as _FakeBibleService;
+    final repository = getIt<BibleRepository>() as FakeBibleRepository;
     final reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
@@ -210,14 +179,14 @@ void main() {
 
     await tester.pumpWidget(chapterWidget());
     await tester.pumpAndSettle();
-    expect(bibleService.chapterLoads, 1);
+    expect(repository.loadCounts[(1, 1)], 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
 
     await tester.pumpWidget(chapterWidget());
     await tester.pumpAndSettle();
-    expect(bibleService.chapterLoads, 1);
+    expect(repository.loadCounts[(1, 1)], 1);
     expect(find.byType(Spinner), findsNothing);
   });
 }
