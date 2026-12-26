@@ -218,10 +218,6 @@ class FakeResourceService implements ResourceService {
       localPaths[id] ?? '/mock/$id.db';
 
   @override
-  Future<String> resolveResourceLocalPath(ResourceType type, String id) async =>
-      localPaths[id] ?? '/mock/$id.db';
-
-  @override
   Future<List<Resource>> getResourcesByType(
     ResourceType resourceType, {
     bool includeRemoved = true,

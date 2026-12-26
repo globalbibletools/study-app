@@ -49,7 +49,7 @@ class BibleRepository {
       await pendingClose;
     }
 
-    final path = await _resourceService.resolveResourceLocalPath(
+    final path = await _resourceService.getResourceLocalPath(
       ResourceType.bible,
       bibleId,
     );

@@ -193,20 +193,13 @@ class ResourceService {
       throw ResourceMissingException(resourceType, id);
     }
 
-    final filePath = await resolveResourceLocalPath(resourceType, id);
+    final filePath = await _resolveLocalFilePath(resourceType, id);
     final pathType = await FileSystemEntity.type(filePath);
     if (pathType == FileSystemEntityType.notFound) {
       throw ResourceMissingException(resourceType, id);
     }
 
     return filePath;
-  }
-
-  Future<String> resolveResourceLocalPath(
-    ResourceType resourceType,
-    String id,
-  ) {
-    return _resolveLocalFilePath(resourceType, id);
   }
 
   Future<String> getResourceStreamingUrl(

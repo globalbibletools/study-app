@@ -33,15 +33,16 @@ invalidation closes its handle instead of storing it, and a query failure
 drops the cached handle before surfacing or translating the error.
 
 **The repository depends on `ResourceService` directly.** It asks the
-resource subsystem where a bible lives and observes resource changes. It
-never acquires and never prompts.
+resource subsystem where an available bible lives and observes resource
+changes. It never acquires and never prompts.
 
-**Availability is decided by the database attempt, not a pre-check.** The
-repository resolves the configured local path without checking install state
-or file existence first. Open and query failures caused by a missing local
-file (including a file deleted between path resolution and access) are
-translated into `ResourceMissingException`; other database failures
-propagate so they are not mistaken for a downloadable missing bible.
+**Availability is checked once by `ResourceService`.** The resource subsystem
+checks install state and file presence when resolving the local path, and the
+repository assumes the path it receives is usable. The repository does not
+repeat that check; it translates open and query failures caused by a file
+that vanished after path resolution into `ResourceMissingException`, while
+other database failures propagate so they are not mistaken for a downloadable
+missing bible.
 
 **Acquisition remains a service concern.** `BibleService` sits on top of the
 repository, catches the missing error from the query, acquires through
@@ -75,10 +76,10 @@ Streams are reserved for mutable databases.
 - **Evict idle handles.** Useful only under memory pressure that read-only
   verse queries do not demonstrate; eviction adds policy without a present
   need. Pending-open dedupe already prevents duplicate opens for one id.
-- **Check that the file exists before opening.** Removes one round trip on the
-  failure path but converts a race into an extra failure mode and requires
-  checking availability in more than one place; the database attempt is the
-  authoritative answer.
+- **Check that the file exists in the repository before opening.** It repeats
+  the resource subsystem's check and still leaves the race while the open is
+  in flight; translating a vanished-file failure from open/query closes that
+  gap.
 
 # References
 

@@ -12,9 +12,6 @@ import 'package:scripture/scripture_core.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _FakeResourceService implements ResourceService {
-  _FakeResourceService(this.directory);
-
-  final String directory;
   final Map<String, String> paths = {};
   final Map<ResourceType, List<void Function(ResourceType, String)>>
   _listeners = {};
@@ -23,16 +20,11 @@ class _FakeResourceService implements ResourceService {
 
   @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async {
+    pathCalls++;
+    if (pathGate != null) await pathGate!.future;
     final path = paths[id];
     if (path == null) throw ResourceMissingException(type, id);
     return path;
-  }
-
-  @override
-  Future<String> resolveResourceLocalPath(ResourceType type, String id) async {
-    pathCalls++;
-    if (pathGate != null) await pathGate!.future;
-    return paths[id] ?? p.join(directory, '$id.db');
   }
 
   @override
@@ -97,7 +89,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
     await getIt.reset();
     tempDir = await Directory.systemTemp.createTemp('bible_repository_test_');
-    resourceService = _FakeResourceService(tempDir.path);
+    resourceService = _FakeResourceService();
     getIt.registerSingleton<ResourceService>(resourceService);
     repository = BibleRepository();
   });

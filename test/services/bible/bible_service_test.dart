@@ -26,14 +26,8 @@ class _FakeResourceService implements ResourceService {
 
   @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async {
-    if (!installed) throw ResourceMissingException(type, id);
-    return dbPath;
-  }
-
-  @override
-  Future<String> resolveResourceLocalPath(ResourceType type, String id) async {
     pathCalls++;
-    if (!installed) return p.join(p.dirname(dbPath), 'missing.db');
+    if (!installed) throw ResourceMissingException(type, id);
     return dbPath;
   }
 

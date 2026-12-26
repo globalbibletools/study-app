@@ -38,11 +38,6 @@ class _FakeResourceService implements ResourceService {
   }
 
   @override
-  Future<String> resolveResourceLocalPath(ResourceType type, String id) async {
-    return '/mock/$id.db';
-  }
-
-  @override
   Future<void> acquireResource(
     ResourceType type,
     String id, {
