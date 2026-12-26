@@ -16,25 +16,63 @@ import 'package:sqflite/src/sqflite_import.dart'
 
 class _FakeResourceService implements ResourceService {
   final Map<String, String> paths = {};
+  final List<({ResourceType type, String id, ResourceFileHolder holder})>
+  fileHolders = [];
   final Map<ResourceType, List<void Function(ResourceType, String)>>
   _listeners = {};
   int pathCalls = 0;
+  int listenerCalls = 0;
   Completer<void>? pathGate;
 
   @override
-  Future<String> getResourceLocalPath(ResourceType type, String id) async {
+  Future<String> getResourceLocalPath(
+    ResourceType type,
+    String id, {
+    ResourceFileHolder? holder,
+  }) async {
     pathCalls++;
-    if (pathGate != null) await pathGate!.future;
     final path = paths[id];
     if (path == null) throw ResourceMissingException(type, id);
+    if (holder != null) {
+      fileHolders.add((type: type, id: id, holder: holder));
+    }
+    if (pathGate != null) await pathGate!.future;
     return path;
   }
+
+  @override
+  void unregisterResourceFileHolder(
+    ResourceType type,
+    String id,
+    ResourceFileHolder holder,
+  ) {
+    fileHolders.removeWhere(
+      (registered) =>
+          registered.type == type &&
+          registered.id == id &&
+          identical(registered.holder, holder),
+    );
+  }
+
+  Future<void> releaseFileHolders(ResourceType type, String id) async {
+    final snapshot = fileHolders
+        .where((registered) => registered.type == type && registered.id == id)
+        .toList();
+    for (final registered in snapshot) {
+      await registered.holder.release();
+    }
+  }
+
+  int activeFileHolders(ResourceType type, String id) => fileHolders
+      .where((registered) => registered.type == type && registered.id == id)
+      .length;
 
   @override
   void addResourceChangeListener(
     ResourceType type,
     void Function(ResourceType type, String id) listener,
   ) {
+    listenerCalls++;
     (_listeners[type] ??= []).add(listener);
   }
 
@@ -483,8 +521,12 @@ void main() {
       await pumpEventQueue();
 
       resourceService.paths['test_bible'] = updatedPath;
-      resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
+      final released = resourceService.releaseFileHolders(
+        ResourceType.bible,
+        'test_bible',
+      );
       resourceService.pathGate!.complete();
+      await released;
 
       final lines = await pending;
       expect(lines.first.text, 'Pending updated translation');
@@ -517,7 +559,10 @@ void main() {
       await queryStarted.future;
 
       resourceService.paths['test_bible'] = updatedPath;
-      resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
+      final released = resourceService.releaseFileHolders(
+        ResourceType.bible,
+        'test_bible',
+      );
       await pumpEventQueue();
       final firstHandle = factory.databases.single;
       expect(firstHandle.closed, isFalse);
@@ -527,6 +572,7 @@ void main() {
       expect(factory.databases, hasLength(1));
 
       gate.complete();
+      await released;
       expect((await first).first.text, 'In the beginning');
       expect((await second).first.text, 'Updated translation');
       expect(firstHandle.closed, isTrue);
@@ -552,11 +598,55 @@ void main() {
       );
       resourceService.paths['test_bible'] = updatedPath;
 
-      resourceService.emitResourceChange(ResourceType.bible, 'test_bible');
+      await resourceService.releaseFileHolders(
+        ResourceType.bible,
+        'test_bible',
+      );
 
       final lines = await repository.getChapter('test_bible', 1, 1);
       expect(lines.first.text, 'Updated translation');
       expect(resourceService.pathCalls, 2);
+    });
+
+    test('registers a file holder while a handle is open', () async {
+      expect(
+        resourceService.activeFileHolders(ResourceType.bible, 'test_bible'),
+        0,
+      );
+
+      await repository.getChapter('test_bible', 1, 1);
+      expect(
+        resourceService.activeFileHolders(ResourceType.bible, 'test_bible'),
+        1,
+      );
+      expect(resourceService.listenerCalls, 0);
+
+      await resourceService.releaseFileHolders(
+        ResourceType.bible,
+        'test_bible',
+      );
+      expect(
+        resourceService.activeFileHolders(ResourceType.bible, 'test_bible'),
+        0,
+      );
+    });
+
+    test('unregisters the holder when opening fails', () async {
+      final vanishedPath = p.join(tempDir.path, 'vanished_open.db');
+      await _createBibleDatabase(vanishedPath, rows: const []);
+      resourceService.paths['vanished_open'] = vanishedPath;
+      resourceService.pathGate = Completer<void>();
+
+      final pending = repository.getChapter('vanished_open', 1, 1);
+      await pumpEventQueue();
+      await File(vanishedPath).delete();
+      resourceService.pathGate!.complete();
+
+      await expectLater(pending, throwsA(isA<ResourceMissingException>()));
+      expect(
+        resourceService.activeFileHolders(ResourceType.bible, 'vanished_open'),
+        0,
+      );
     });
   });
 }

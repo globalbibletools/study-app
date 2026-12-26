@@ -14,13 +14,6 @@ class BibleRepository {
 
   final Map<String, Future<_BibleHandle?>> _entries = {};
 
-  BibleRepository() {
-    _resourceService.addResourceChangeListener(
-      ResourceType.bible,
-      _onBibleResourceChanged,
-    );
-  }
-
   Future<({_BibleHandle handle, Future<_BibleHandle?> entry})> _checkout(
     String bibleId,
   ) async {
@@ -50,14 +43,37 @@ class BibleRepository {
   }
 
   Future<_BibleHandle> _openHandle(String bibleId) async {
-    final path = await _resourceService.getResourceLocalPath(
-      ResourceType.bible,
-      bibleId,
-    );
+    final holder = ResourceFileHolder(() => _invalidate(bibleId));
+    final String path;
+    try {
+      path = await _resourceService.getResourceLocalPath(
+        ResourceType.bible,
+        bibleId,
+        holder: holder,
+      );
+    } catch (_) {
+      _resourceService.unregisterResourceFileHolder(
+        ResourceType.bible,
+        bibleId,
+        holder,
+      );
+      rethrow;
+    }
 
     try {
-      return _BibleHandle(await openDatabase(path, readOnly: true));
+      return _BibleHandle(await openDatabase(path, readOnly: true), () {
+        _resourceService.unregisterResourceFileHolder(
+          ResourceType.bible,
+          bibleId,
+          holder,
+        );
+      });
     } catch (_) {
+      _resourceService.unregisterResourceFileHolder(
+        ResourceType.bible,
+        bibleId,
+        holder,
+      );
       if (!await File(path).exists()) {
         throw ResourceMissingException(ResourceType.bible, bibleId);
       }
@@ -105,10 +121,6 @@ class BibleRepository {
     } finally {
       handle.release();
     }
-  }
-
-  void _onBibleResourceChanged(ResourceType type, String id) {
-    unawaited(_invalidate(id));
   }
 
   Future<Map<String, Map<Reference, String>>> getVerses(
@@ -231,9 +243,10 @@ class BibleRepository {
 }
 
 class _BibleHandle {
-  _BibleHandle(this.database);
+  _BibleHandle(this.database, this._onClose);
 
   final Database database;
+  final void Function() _onClose;
   int _leases = 0;
   bool _retired = false;
   Completer<void>? _drained;
@@ -269,6 +282,9 @@ class _BibleHandle {
     }
     try {
       await database.close();
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _onClose();
+    }
   }
 }

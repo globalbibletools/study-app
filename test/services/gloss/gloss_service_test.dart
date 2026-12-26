@@ -17,13 +17,19 @@ class _FakeResourceService implements ResourceService {
   bool installed = false;
   int acquireCalls = 0;
   Object? acquireError;
+  final List<ResourceFileHolder> holders = [];
 
   @override
   Future<bool> resourceExists(ResourceType type, String id) async => installed;
 
   @override
-  Future<String> getResourceLocalPath(ResourceType type, String id) async {
+  Future<String> getResourceLocalPath(
+    ResourceType type,
+    String id, {
+    ResourceFileHolder? holder,
+  }) async {
     if (!installed) throw ResourceMissingException(type, id);
+    if (holder != null) holders.add(holder);
     return dbPath;
   }
 
@@ -42,6 +48,15 @@ class _FakeResourceService implements ResourceService {
     acquireCalls++;
     if (acquireError != null) throw acquireError!;
     installed = true;
+  }
+
+  @override
+  void unregisterResourceFileHolder(
+    ResourceType type,
+    String id,
+    ResourceFileHolder holder,
+  ) {
+    holders.removeWhere((registered) => identical(registered, holder));
   }
 
   @override
@@ -136,5 +151,19 @@ void main() {
 
     expect(resourceService.acquireCalls, 1);
     expect(gloss, isNull);
+  });
+
+  test('registers its open database and closes on release', () async {
+    resourceService.installed = true;
+    final gloss = await glossService.glossForId(wordId: 'w1');
+    expect(gloss?.gloss, 'created');
+    expect(resourceService.holders, hasLength(1));
+
+    await resourceService.holders.single.release();
+
+    expect(resourceService.holders, isEmpty);
+    final reopened = await glossService.glossForId(wordId: 'w1');
+    expect(reopened?.gloss, 'created');
+    expect(resourceService.holders, hasLength(1));
   });
 }
