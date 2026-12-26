@@ -13,7 +13,7 @@ import 'package:gbt/reader/ui/section_parallel_bible.dart';
 import 'package:gbt/reader/ui/section_verse_layout.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,14 +75,14 @@ Future<void> _pumpAndOpen(WidgetTester tester) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late _FakeResourceService resourceService;
   late ReaderSettingsViewModel settingsViewModel;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     resourceService = _FakeResourceService(
       resources: [
@@ -96,7 +96,7 @@ void main() {
         Resource(id: 'spa', type: ResourceType.gloss, resourceName: 'Spanish'),
       ],
     );
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
     settingsViewModel = ReaderSettingsViewModel();
     getIt.registerSingleton<ReaderSettingsViewModel>(settingsViewModel);
@@ -180,7 +180,7 @@ void main() {
     await tester.tap(find.widgetWithText(SimpleDialogOption, 'Spanish'));
     await tester.pumpAndSettle();
 
-    expect(settings.currentBible, 'spa_blm');
+    expect(settings.currentBible.value, 'spa_blm');
     expect(find.text('Spanish'), findsOneWidget);
     expect(resourceService.acquisitions, ['bible:spa_blm']);
   });
@@ -194,7 +194,7 @@ void main() {
     await tester.tap(find.widgetWithText(SimpleDialogOption, 'Spanish'));
     await tester.pumpAndSettle();
 
-    expect(settings.glossLang, 'spa');
+    expect(settings.glossLang.value, 'spa');
     expect(find.text('Spanish'), findsOneWidget);
     expect(resourceService.acquisitions, ['gloss:spa']);
   });
@@ -209,7 +209,7 @@ void main() {
     await tester.tap(find.text('Verse per line').last);
     await tester.pumpAndSettle();
 
-    expect(settings.verseLayout, VerseLayout.versePerLine);
+    expect(settings.verseLayout.value, VerseLayout.versePerLine);
     expect(find.text('Verse per line'), findsOneWidget);
   });
 
@@ -230,7 +230,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(settings.greekFontScale, 1.3);
+    expect(settings.greekFontScale.value, 1.3);
     expect(find.text('1.3x'), findsOneWidget);
   });
 }

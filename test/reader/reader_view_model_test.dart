@@ -8,7 +8,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -100,7 +100,7 @@ void main() {
     getIt.registerSingleton<BibleService>(bibleService);
     settings = FakeUserSettings();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -174,13 +174,13 @@ void main() {
       var notifications = 0;
       reader.addListener(() => notifications++);
 
-      await seeded.setCurrentBible('next_bible');
+      await seeded.currentBible.set('next_bible');
       await pumpEventQueue();
 
       expect(reader.currentBible, 'next_bible');
       expect(notifications, 1);
 
-      await seeded.setCurrentBible('next_bible');
+      await seeded.currentBible.set('next_bible');
       await pumpEventQueue();
 
       expect(reader.currentBible, 'next_bible');
@@ -194,7 +194,7 @@ void main() {
         final unrequested = viewModel.chapterViewModel(1, 2);
         await requested.loadTranslation(1, 1, bibleId: 'eng_bsb');
 
-        await settings.setCurrentBible('spa_blm');
+        await settings.currentBible.set('spa_blm');
         await pumpEventQueue();
 
         expect(viewModel.currentBible, 'spa_blm');
@@ -240,13 +240,13 @@ void main() {
 
     test('resource changes reload matching current Bible chapters', () async {
       final chapter = viewModel.chapterViewModel(1, 1);
-      await chapter.loadTranslation(1, 1, bibleId: settings.currentBible);
+      await chapter.loadTranslation(1, 1, bibleId: settings.currentBible.value);
 
       bibleService.emitBibleResourceChanged('other_bible');
       await pumpEventQueue();
       expect(chapter.translationNeedsReload, isFalse);
 
-      bibleService.emitBibleResourceChanged(settings.currentBible);
+      bibleService.emitBibleResourceChanged(settings.currentBible.value);
       await pumpEventQueue();
       expect(chapter.translationNeedsReload, isTrue);
     });
@@ -263,7 +263,10 @@ void main() {
       bibleService.emitBibleResourceChanged('missing_bible');
       await pumpEventQueue();
 
-      expect(localSettings.currentBible, UserSettings.defaultCurrentBible);
+      expect(
+        localSettings.currentBible.value,
+        SettingsRepository.defaultCurrentBible,
+      );
     });
   });
 
@@ -352,7 +355,7 @@ void main() {
         viewModel.anchor.value,
         const Reference(bookId: 1, chapter: 2, verse: 1),
       );
-      expect(settings.currentReference, _verse);
+      expect(settings.currentReference.value, _verse);
       expect(settings.saveCalls, 1);
     });
 
@@ -384,7 +387,7 @@ void main() {
 
       viewModel.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 9));
       expect(
-        settings.currentReference,
+        settings.currentReference.value,
         const Reference(bookId: 1, chapter: 2, verse: 9),
       );
       expect(settings.saveCalls, 2);
@@ -433,7 +436,7 @@ void main() {
 
     test('persists the target reference including the verse', () {
       viewModel.seekTo(_verse);
-      expect(settings.currentReference, _verse);
+      expect(settings.currentReference.value, _verse);
       expect(settings.saveCalls, 1);
     });
 
@@ -442,7 +445,7 @@ void main() {
 
       audio.value = _verse;
 
-      expect(settings.currentReference, _verse);
+      expect(settings.currentReference.value, _verse);
       expect(settings.saveCalls, 1);
     });
 
@@ -510,7 +513,7 @@ void main() {
         expect(settings.saveCalls, 0);
 
         await tester.pump(const Duration(milliseconds: 100));
-        expect(settings.currentReference, _verse);
+        expect(settings.currentReference.value, _verse);
         expect(settings.saveCalls, 1);
       },
     );
@@ -533,7 +536,7 @@ void main() {
       expect(settings.saveCalls, 0);
 
       await tester.pump(const Duration(milliseconds: 100));
-      expect(settings.currentReference, nextVerse);
+      expect(settings.currentReference.value, nextVerse);
       expect(settings.saveCalls, 1);
     });
 
@@ -562,7 +565,7 @@ void main() {
         display: nextVerse,
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(settings.currentReference, nextVerse);
+      expect(settings.currentReference.value, nextVerse);
       expect(settings.saveCalls, 2);
     });
 
@@ -583,7 +586,7 @@ void main() {
           const Reference(bookId: 1, chapter: 2, verse: 1),
         );
         await tester.pump(const Duration(milliseconds: 400));
-        expect(settings.currentReference, _verse);
+        expect(settings.currentReference.value, _verse);
       },
     );
 
@@ -602,7 +605,7 @@ void main() {
       expect(localSettings.saveCalls, 0);
 
       local.dispose();
-      expect(localSettings.currentReference, _verse);
+      expect(localSettings.currentReference.value, _verse);
       expect(localSettings.saveCalls, 1);
 
       await tester.pump(const Duration(milliseconds: 500));
@@ -619,11 +622,11 @@ void main() {
 
       const target = Reference(bookId: 1, chapter: 3, verse: 1);
       viewModel.navigateTo(target);
-      expect(settings.currentReference, target);
+      expect(settings.currentReference.value, target);
       expect(settings.saveCalls, 1);
 
       await tester.pump(const Duration(milliseconds: 500));
-      expect(settings.currentReference, target);
+      expect(settings.currentReference.value, target);
       expect(settings.saveCalls, 1);
     });
 
@@ -635,11 +638,11 @@ void main() {
 
       const target = Reference(bookId: 1, chapter: 2, verse: 7);
       viewModel.seekTo(target);
-      expect(settings.currentReference, target);
+      expect(settings.currentReference.value, target);
       expect(settings.saveCalls, 1);
 
       await tester.pump(const Duration(milliseconds: 500));
-      expect(settings.currentReference, target);
+      expect(settings.currentReference.value, target);
       expect(settings.saveCalls, 1);
     });
 
@@ -652,7 +655,7 @@ void main() {
       expect(settings.saveCalls, 0);
 
       viewModel.seekTo(_verse);
-      expect(settings.currentReference, _verse);
+      expect(settings.currentReference.value, _verse);
       expect(settings.saveCalls, 1);
 
       await tester.pump(const Duration(milliseconds: 500));
@@ -670,11 +673,11 @@ void main() {
       viewModel.clearActiveSource();
       const target = Reference(bookId: 1, chapter: 2, verse: 8);
       viewModel.audioPlayerViewModel.reference.value = target;
-      expect(settings.currentReference, target);
+      expect(settings.currentReference.value, target);
       expect(settings.saveCalls, 1);
 
       await tester.pump(const Duration(milliseconds: 500));
-      expect(settings.currentReference, target);
+      expect(settings.currentReference.value, target);
       expect(settings.saveCalls, 1);
     });
 
@@ -687,7 +690,7 @@ void main() {
       expect(settings.saveCalls, 0);
 
       await viewModel.persistCurrentChapter();
-      expect(settings.currentReference, _verse);
+      expect(settings.currentReference.value, _verse);
       expect(settings.saveCalls, 1);
 
       await tester.pump(const Duration(milliseconds: 500));
@@ -808,7 +811,7 @@ void main() {
 
     await viewModel.persistCurrentChapter();
 
-    expect(settings.currentReference, _verse);
+    expect(settings.currentReference.value, _verse);
     expect(settings.saveCalls, 1);
   });
 

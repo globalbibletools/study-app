@@ -6,7 +6,7 @@ import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 typedef _SettingsSnapshot = ({
   double hebrewFontScale,
@@ -19,40 +19,49 @@ typedef _SettingsSnapshot = ({
 });
 
 class ReaderSettingsViewModel extends ChangeNotifier {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   late final _resources = getIt<ResourceService>();
   final _commands = SerialQueue();
 
   ReaderSettingsViewModel() {
     _snapshot = _readSnapshot();
-    _changesSubscription = _settings.changes.listen((_) {
-      refreshFromSettings();
-    });
+    _settingListenables = [
+      _settings.hebrewFontScale,
+      _settings.greekFontScale,
+      _settings.bibleFontScale,
+      _settings.wordDetailsFontScale,
+      _settings.verseLayout,
+      _settings.currentBible,
+      _settings.glossLang,
+    ];
+    for (final listenable in _settingListenables) {
+      listenable.addListener(_onSettingChanged);
+    }
   }
 
-  late final StreamSubscription<SettingsChange> _changesSubscription;
+  late final List<Listenable> _settingListenables;
   late _SettingsSnapshot _snapshot;
 
-  double get hebrewFontScale => _settings.hebrewFontScale;
+  double get hebrewFontScale => _settings.hebrewFontScale.value;
 
-  double get greekFontScale => _settings.greekFontScale;
+  double get greekFontScale => _settings.greekFontScale.value;
 
-  double get bibleFontScale => _settings.bibleFontScale;
+  double get bibleFontScale => _settings.bibleFontScale.value;
 
-  double get lexiconFontScale => _settings.wordDetailsFontScale;
+  double get lexiconFontScale => _settings.wordDetailsFontScale.value;
 
-  double get wordDetailsFontScale => _settings.wordDetailsFontScale;
+  double get wordDetailsFontScale => _settings.wordDetailsFontScale.value;
 
-  VerseLayout get verseLayout => _settings.verseLayout;
+  VerseLayout get verseLayout => _settings.verseLayout.value;
 
-  String get currentBible => _settings.currentBible;
+  String get currentBible => _settings.currentBible.value;
 
-  String get glossLang => _settings.glossLang;
+  String get glossLang => _settings.glossLang.value;
 
   bool _parallelBibleEnabled = false;
   bool get parallelBibleEnabled => _parallelBibleEnabled;
 
-  double get baseFontSize => _settings.baseFontSize;
+  double get baseFontSize => SettingsRepository.baseFontSize;
 
   List<Resource> _bibleResources = const [];
   List<Resource> get bibleResources => UnmodifiableListView(_bibleResources);
@@ -76,13 +85,13 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   static bool isHebrew(int bookId) => bookId <= 39;
 
   _SettingsSnapshot _readSnapshot() => (
-    hebrewFontScale: _settings.hebrewFontScale,
-    greekFontScale: _settings.greekFontScale,
-    bibleFontScale: _settings.bibleFontScale,
-    wordDetailsFontScale: _settings.wordDetailsFontScale,
-    verseLayout: _settings.verseLayout,
-    currentBible: _settings.currentBible,
-    glossLang: _settings.glossLang,
+    hebrewFontScale: _settings.hebrewFontScale.value,
+    greekFontScale: _settings.greekFontScale.value,
+    bibleFontScale: _settings.bibleFontScale.value,
+    wordDetailsFontScale: _settings.wordDetailsFontScale.value,
+    verseLayout: _settings.verseLayout.value,
+    currentBible: _settings.currentBible.value,
+    glossLang: _settings.glossLang.value,
   );
 
   Future<void> refreshResources() =>
@@ -128,8 +137,8 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     unawaited(
       _commands.run(
         () => isHebrew(bookId)
-            ? _settings.setHebrewFontScale(newScale)
-            : _settings.setGreekFontScale(newScale),
+            ? _settings.hebrewFontScale.set(newScale)
+            : _settings.greekFontScale.set(newScale),
       ),
     );
     refreshFromSettings();
@@ -139,25 +148,25 @@ class ReaderSettingsViewModel extends ChangeNotifier {
 
   Future<void> setHebrewFontScale(double scale) {
     return _commands.run(
-      () => _saveSetting(() => _settings.setHebrewFontScale(scale)),
+      () => _saveSetting(() => _settings.hebrewFontScale.set(scale)),
     );
   }
 
   Future<void> setGreekFontScale(double scale) {
     return _commands.run(
-      () => _saveSetting(() => _settings.setGreekFontScale(scale)),
+      () => _saveSetting(() => _settings.greekFontScale.set(scale)),
     );
   }
 
   Future<void> setBibleFontScale(double scale) {
     return _commands.run(
-      () => _saveSetting(() => _settings.setBibleFontScale(scale)),
+      () => _saveSetting(() => _settings.bibleFontScale.set(scale)),
     );
   }
 
   Future<void> setLexiconFontScale(double scale) {
     return _commands.run(
-      () => _saveSetting(() => _settings.setWordDetailsFontScale(scale)),
+      () => _saveSetting(() => _settings.wordDetailsFontScale.set(scale)),
     );
   }
 
@@ -166,7 +175,7 @@ class ReaderSettingsViewModel extends ChangeNotifier {
 
   Future<void> setVerseLayout(VerseLayout value) {
     return _commands.run(
-      () => _saveSetting(() => _settings.setVerseLayout(value)),
+      () => _saveSetting(() => _settings.verseLayout.set(value)),
     );
   }
 
@@ -192,8 +201,8 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     } on ResourceAcquisitionException {
       return false;
     }
-    if (_settings.currentBible != id) {
-      await _settings.setCurrentBible(id);
+    if (_settings.currentBible.value != id) {
+      await _settings.currentBible.set(id);
     }
     refreshFromSettings();
     return true;
@@ -203,13 +212,13 @@ class ReaderSettingsViewModel extends ChangeNotifier {
       _commands.run(() => _selectGlossLang(id));
 
   Future<bool> _selectGlossLang(String id) async {
-    if (id == _settings.glossLang) return false;
+    if (id == _settings.glossLang.value) return false;
     try {
       await _resources.acquireResource(ResourceType.gloss, id);
     } on ResourceAcquisitionException {
       return false;
     }
-    await _settings.setGlossLang(id);
+    await _settings.glossLang.set(id);
     refreshFromSettings();
     return true;
   }
@@ -218,6 +227,10 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     final pending = write();
     refreshFromSettings();
     await pending;
+    refreshFromSettings();
+  }
+
+  void _onSettingChanged() {
     refreshFromSettings();
   }
 
@@ -240,7 +253,9 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _changesSubscription.cancel();
+    for (final listenable in _settingListenables) {
+      listenable.removeListener(_onSettingChanged);
+    }
     unawaited(() async {
       await _commands.close();
       super.dispose();

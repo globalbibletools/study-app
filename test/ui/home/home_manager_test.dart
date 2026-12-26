@@ -4,7 +4,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/home/home_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,9 +43,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await getIt.reset();
 
-      final settings = UserSettings();
+      final settings = SettingsRepository();
       await settings.init();
-      getIt.registerSingleton<UserSettings>(settings);
+      getIt.registerSingleton<SettingsRepository>(settings);
       readingSession = FakeReadingSessionViewModel();
       getIt.registerSingleton<ReadingSessionViewModel>(readingSession);
       getIt.registerSingleton<AppGuideManager>(FakeAppGuideManager());

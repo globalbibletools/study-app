@@ -27,7 +27,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/common/sparkle_icon.dart';
 import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:gbt/word_study/ui/similar_verses_page.dart';
@@ -101,7 +101,7 @@ Widget _wrap(Widget home) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
   late FakeGlossService glossService;
   late FakeLexiconsDatabase lexiconsDatabase;
@@ -124,7 +124,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..word = hebrewWord
@@ -148,7 +148,7 @@ void main() {
       ];
     messenger = FakeMessengerViewModel();
 
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleRepository>(BibleRepository());
@@ -270,10 +270,10 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.5});
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.unregister<SettingsRepository>();
+    getIt.registerSingleton<SettingsRepository>(settings);
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
     await tester.tap(find.text('open sheet'));
@@ -620,10 +620,10 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'wordDetailsFontScale': 1.54});
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.unregister<UserSettings>();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.unregister<SettingsRepository>();
+    getIt.registerSingleton<SettingsRepository>(settings);
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
     await tester.tap(find.text('open sheet'));

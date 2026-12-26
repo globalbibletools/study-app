@@ -68,7 +68,7 @@ class _GbtStudyAppState extends State<GbtStudyApp> {
           title: 'Global Bible Tools',
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          locale: appState.locale,
+          locale: appState.locale ?? const Locale('en'),
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: appState.themeMode,

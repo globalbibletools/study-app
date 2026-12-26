@@ -3,7 +3,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/ui/section_font_size.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _Target { hebrew, greek, bible, lexicon }
@@ -120,9 +120,9 @@ void main() {
 
       await _openDialog(tester, entry.label);
       final slider = tester.widget<Slider>(find.byType(Slider));
-      expect(slider.min, UserSettings.minFontScale);
-      expect(slider.max, UserSettings.maxFontScale);
-      expect(slider.divisions, UserSettings.fontScaleDivisions);
+      expect(slider.min, SettingsRepository.minFontScale);
+      expect(slider.max, SettingsRepository.maxFontScale);
+      expect(slider.divisions, SettingsRepository.fontScaleDivisions);
       expect(slider.value, 1.0);
       expect(slider.label, '1.0x');
 

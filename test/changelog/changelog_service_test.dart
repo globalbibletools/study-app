@@ -8,7 +8,7 @@ import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log_statement.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/recording_log_writer.dart';
@@ -18,7 +18,7 @@ void main() {
 
   late Map<String, String> assets;
   late List<String> requestedPaths;
-  late UserSettings settings;
+  late SettingsRepository settings;
   late List<LogStatement> logs;
 
   Future<String> loadAsset(String path) async {
@@ -30,9 +30,9 @@ void main() {
 
   Future<void> createSettings([Map<String, Object> values = const {}]) async {
     SharedPreferences.setMockInitialValues(values);
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     logs.clear();
   }
 
@@ -87,7 +87,7 @@ void main() {
       final entries = await service.loadEntries(const Locale('en'));
 
       expect(entries, hasLength(3));
-      expect(settings.lastSeenChangelogVersion, isNull);
+      expect(settings.lastSeenChangelogVersion.value, isNull);
       expect(service.unseenEntries(entries), isEmpty);
       expect(service.hasUnseenMajor(entries), isFalse);
     });
@@ -108,7 +108,7 @@ void main() {
         '1.2.0',
       ]);
       expect(service.hasUnseenMajor(entries), isFalse);
-      expect(settings.lastSeenChangelogVersion, '1.0.0');
+      expect(settings.lastSeenChangelogVersion.value, '1.0.0');
     });
 
     test('an unseen major entry is reported', () async {
@@ -139,7 +139,7 @@ void main() {
         final entries = await service.loadEntries(const Locale('en'));
         await service.markLatestSeen();
 
-        expect(settings.lastSeenChangelogVersion, '1.2.0');
+        expect(settings.lastSeenChangelogVersion.value, '1.2.0');
         expect(service.unseenEntries(entries), isEmpty);
         expect(logs, hasLength(1));
         expect(logs.single.level, LogLevel.info);
@@ -159,7 +159,7 @@ void main() {
       await service.loadEntries(const Locale('en'));
       await service.markLatestSeen();
 
-      expect(settings.lastSeenChangelogVersion, '1.2.0');
+      expect(settings.lastSeenChangelogVersion.value, '1.2.0');
       expect(logs, isEmpty);
     });
 
@@ -189,7 +189,7 @@ void main() {
       final service = createService();
 
       expect(await service.latestUnseenMajor(const Locale('en')), isNull);
-      expect(settings.lastSeenChangelogVersion, '1.1.0');
+      expect(settings.lastSeenChangelogVersion.value, '1.1.0');
     });
 
     test('returns null when no unseen entry is major', () async {
@@ -203,7 +203,7 @@ void main() {
       final service = createService();
 
       expect(await service.latestUnseenMajor(const Locale('en')), isNull);
-      expect(settings.lastSeenChangelogVersion, '1.0.0');
+      expect(settings.lastSeenChangelogVersion.value, '1.0.0');
     });
 
     test('returns the newest unseen major entry', () async {
@@ -221,7 +221,7 @@ void main() {
 
       expect(latest?.version, '3.0.0');
       expect(latest?.summary, 'Summary for 3.0.0.');
-      expect(settings.lastSeenChangelogVersion, '1.0.0');
+      expect(settings.lastSeenChangelogVersion.value, '1.0.0');
     });
   });
 

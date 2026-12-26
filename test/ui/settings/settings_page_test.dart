@@ -3,7 +3,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/settings/section_language.dart';
 import 'package:gbt/ui/settings/section_theme.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
@@ -16,9 +16,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    final settings = UserSettings();
+    final settings = SettingsRepository();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<AppState>(AppState());
   });
 

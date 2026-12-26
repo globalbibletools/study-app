@@ -13,7 +13,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 
@@ -29,7 +29,7 @@ class _TranslationState {
 class SimilarVersesViewModel extends ChangeNotifier {
   final _db = getIt<HebrewGreekDatabase>();
   final _bibleRepository = getIt<BibleRepository>();
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
   final _commands = SerialQueue();
   final _pageCommands = SerialQueue();
@@ -220,7 +220,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
-    _selectedBibles = _settings.occurrenceParallelBibles.toSet();
+    _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
     await _pageCommands.run(() => _syncTranslations(_selectedBibles));
     await _refreshAvailableBibles();
 
@@ -275,7 +275,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
         selected.add(resource.id);
       }
 
-      await _settings.setOccurrenceParallelBibles(selected.toList());
+      await _settings.occurrenceParallelBibles.set(selected.toList());
       await _pageCommands.run(() => _syncTranslations(selected));
       await _refreshAvailableBibles();
 

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 void main() {
   group('TypeScale', () {
@@ -281,7 +281,7 @@ void main() {
 
   test('the user-adjustable scripture base matches the reading role', () {
     expect(
-      UserSettings().baseFontSize,
+      SettingsRepository.baseFontSize,
       TypeScale.textTheme.headlineSmall!.fontSize,
     );
   });

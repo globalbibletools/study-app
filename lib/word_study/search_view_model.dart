@@ -9,7 +9,7 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 sealed class SearchState {
@@ -46,7 +46,7 @@ class VerseSearchResults extends SearchState {
 
 class SearchViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _commands = SerialQueue();
   final _candidates = ValueNotifier<List<String>>(const []);
 
@@ -299,11 +299,11 @@ class SearchViewModel extends ChangeNotifier {
 
   Future<void> saveDirection(TextDirection textDirection) async {
     final isHebrew = textDirection == TextDirection.rtl;
-    await _settings.setIsHebrewSearch(isHebrew);
+    await _settings.isHebrewSearch.set(isHebrew);
   }
 
   TextDirection savedTextDirection() {
-    final isHebrew = _settings.isHebrewSearch;
+    final isHebrew = _settings.isHebrewSearch.value;
     return isHebrew ? TextDirection.rtl : TextDirection.ltr;
   }
 
@@ -323,11 +323,11 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   bool shouldUseSystemKeyboard() {
-    return _settings.shouldUseSystemKeyboard;
+    return _settings.shouldUseSystemKeyboard.value;
   }
 
   Future<void> setUseSystemKeyboard(bool value) async {
-    await _settings.setUseSystemKeyboard(value);
+    await _settings.shouldUseSystemKeyboard.set(value);
   }
 
   bool _disposed = false;

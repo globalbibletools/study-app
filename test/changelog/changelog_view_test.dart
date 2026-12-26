@@ -7,7 +7,7 @@ import 'package:gbt/changelog/changelog_view.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,11 +17,11 @@ import '../fixtures/fake_messenger_view_model.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late UserSettings settings;
+  late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
 
     final entries = [
@@ -40,7 +40,7 @@ void main() {
       },
     ];
 
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ChangelogService>(
       ChangelogService(
         assetLoader: (path) async {
@@ -70,7 +70,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final service = getIt<ChangelogService>();
     final entries = await service.loadEntries(const Locale('en'));
-    expect(settings.lastSeenChangelogVersion, isNull);
+    expect(settings.lastSeenChangelogVersion.value, isNull);
 
     await tester.pumpWidget(buildApp(ChangelogView(entries: entries)));
     await tester.pumpAndSettle();
@@ -81,7 +81,7 @@ void main() {
     expect(find.text('February 1, 2026'), findsOneWidget);
     expect(find.text('Second change.'), findsOneWidget);
     expect(find.text('Major summary.'), findsOneWidget);
-    expect(settings.lastSeenChangelogVersion, '1.1.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.1.0');
 
     final majorCard = find.byKey(const ValueKey('changelog-1.0.0'));
     final minorCard = find.byKey(const ValueKey('changelog-1.1.0'));
@@ -145,7 +145,7 @@ void main() {
     expect(find.byType(ChangelogView), findsOneWidget);
     expect(find.text('1.1.0'), findsOneWidget);
     expect(messenger.messages, isEmpty);
-    expect(settings.lastSeenChangelogVersion, '1.1.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.1.0');
   });
 
   testWidgets('navigateTo reports load errors without opening the page', (

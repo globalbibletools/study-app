@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 class AppGuideManager {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 
   final checkBoxSpotlightRect = ValueNotifier<Rect?>(null);
@@ -14,27 +14,27 @@ class AppGuideManager {
 
   bool get shouldShowReadingSessionGuide {
     return !_sessionViewModel.hasActiveSession &&
-        !_settings.hasSeenReadingSessionGuide &&
+        !_settings.hasSeenReadingSessionGuide.value &&
         !readingSessionGuideDismissedNotifier.value;
   }
 
   bool get shouldShowReadingCheckboxGuide {
     return _sessionViewModel.hasActiveSession &&
-        _settings.hasSeenReadingSessionGuide &&
-        !_settings.hasSeenReadingCheckboxGuide &&
+        _settings.hasSeenReadingSessionGuide.value &&
+        !_settings.hasSeenReadingCheckboxGuide.value &&
         !readingCheckboxGuideDismissedNotifier.value;
   }
 
   Future<void> dismissReadingCheckboxGuide() async {
     if (readingCheckboxGuideDismissedNotifier.value) return;
     readingCheckboxGuideDismissedNotifier.value = true;
-    await _settings.setHasSeenReadingCheckboxGuide(true);
+    await _settings.hasSeenReadingCheckboxGuide.set(true);
   }
 
   Future<void> dismissReadingSessionGuide() async {
     if (readingSessionGuideDismissedNotifier.value) return;
     readingSessionGuideDismissedNotifier.value = true;
-    await _settings.setHasSeenReadingSessionGuide(true);
+    await _settings.hasSeenReadingSessionGuide.set(true);
   }
 
   bool anyGuideShown() {

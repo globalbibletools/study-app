@@ -12,7 +12,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/ui/keyboard.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/word_study/ui/search.dart';
@@ -51,20 +51,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
-  late UserSettings settings;
+  late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'useSystemKeyboard': true});
     await getIt.reset();
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..searchReferences = const [
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
       ];
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(FakeGlossService());
   });
@@ -145,7 +145,7 @@ void main() {
   testWidgets('shows the in-app keyboard below the field when enabled', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 
@@ -158,7 +158,7 @@ void main() {
   testWidgets('typing on the in-app keyboard updates the field and search', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 
@@ -178,7 +178,7 @@ void main() {
   testWidgets('tapping a candidate replaces the word at the cursor', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
@@ -198,7 +198,7 @@ void main() {
   testWidgets('changing keyboard language clears the field and results', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 
@@ -233,6 +233,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HebrewGreekKeyboard), findsOneWidget);
-    expect(settings.shouldUseSystemKeyboard, isFalse);
+    expect(settings.shouldUseSystemKeyboard.value, isFalse);
   });
 }

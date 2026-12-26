@@ -4,7 +4,7 @@ import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/resources/ui/resource_section.dart';
 
 class DownloadManagerPage extends StatefulWidget {
@@ -16,12 +16,12 @@ class DownloadManagerPage extends StatefulWidget {
 
 class _DownloadManagerPageState extends State<DownloadManagerPage> {
   final _resourceService = getIt<ResourceService>();
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
 
   bool _refreshing = false;
   List<ResourceLanguage> _languages = [];
 
-  String? get _selectedLang => _settings.downloadLang;
+  String? get _selectedLang => _settings.downloadLang.value;
 
   @override
   void initState() {
@@ -39,7 +39,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
         selected != null &&
         !languages.any((l) => l.code == selected);
     if (missingSelected) {
-      await _settings.setDownloadLang(null);
+      await _settings.downloadLang.set(null);
     }
 
     if (!mounted) return;
@@ -57,7 +57,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
   }
 
   Future<void> _setSelectedLang(String? code) async {
-    await _settings.setDownloadLang(code);
+    await _settings.downloadLang.set(code);
     if (mounted) setState(() {});
   }
 

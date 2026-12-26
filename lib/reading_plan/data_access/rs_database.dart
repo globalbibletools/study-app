@@ -12,11 +12,11 @@ import 'package:gbt/reading_plan/data_access/unit_of_work.dart';
 import 'package:gbt/reading_plan/data_access/verse_state_repository.dart';
 import 'package:gbt/reading_plan/model.dart' show GoalType;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:sqflite/sqflite.dart';
 
 class ReadingSessionDatabase {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _bibleNavigation = getIt<BibleNavigation>();
 
   ReadingSessionDatabase() : _databasePath = null;
@@ -155,7 +155,7 @@ class ReadingSessionDatabase {
 
   // Legacy goals were user preferences that we have to now inject into the database.
   Future<void> _applyLegacyDailyGoal(DatabaseExecutor db) async {
-    final goal = _parseLegacyDailyGoal(_settings.legacyDailyGoal);
+    final goal = _parseLegacyDailyGoal(_settings.legacyDailyGoal.value);
     if (goal == null) return;
 
     await db.update('reading_plan', {
