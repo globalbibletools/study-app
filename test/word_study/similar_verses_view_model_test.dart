@@ -338,6 +338,92 @@ void main() {
     expect(parallel.single.textDirection, TextDirection.rtl);
   });
 
+  test(
+    'silently removes persisted unavailable bibles without acquiring',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'occurrenceParallelBibles': ['missing_bible', 'eng_ult'],
+      });
+      settings = SettingsRepository();
+      await settings.init();
+      getIt.unregister<SettingsRepository>();
+      getIt.registerSingleton<SettingsRepository>(settings);
+
+      final tempDir = await Directory.systemTemp.createTemp(
+        'similar_verses_vm_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+      final dbPath = await _createBibleDatabase(tempDir, 'eng_ult');
+      final bible = _bible(id: 'eng_ult');
+      resourceService = FakeResourceService(
+        bibles: [bible],
+        existingIds: {'eng_ult'},
+        language: ResourceLanguage(
+          code: 'eng',
+          name: 'English',
+          textDirection: ResourceLanguageTextDirection.ltr,
+        ),
+      );
+      resourceService.localPaths['eng_ult'] = dbPath;
+      getIt.unregister<ResourceService>();
+      getIt.registerSingleton<ResourceService>(resourceService);
+      getIt.unregister<BibleRepository>();
+      getIt.registerSingleton<BibleRepository>(BibleRepository());
+
+      final viewModel = await SimilarVersesViewModel.create(
+        testWord,
+        testStrongsCode,
+      );
+      addTearDown(viewModel.dispose);
+
+      final result = (await _firstPage(viewModel)).items.single;
+      expect(result.parallelVerses, hasLength(1));
+      expect(result.parallelVerses.single.bibleId, 'eng_ult');
+      expect(settings.occurrenceParallelBibles.value, ['eng_ult']);
+      expect(resourceService.acquiredIds, isEmpty);
+      expect(viewModel.isBibleSelected('eng_ult'), isTrue);
+      expect(viewModel.isBibleSelected('missing_bible'), isFalse);
+    },
+  );
+
+  test(
+    'silently removes a selected bible that vanishes before first query',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'occurrenceParallelBibles': ['eng_ult'],
+      });
+      settings = SettingsRepository();
+      await settings.init();
+      getIt.unregister<SettingsRepository>();
+      getIt.registerSingleton<SettingsRepository>(settings);
+
+      final bible = _bible(id: 'eng_ult');
+      resourceService = FakeResourceService(
+        bibles: [bible],
+        existingIds: {'eng_ult'},
+      );
+      getIt.unregister<ResourceService>();
+      getIt.registerSingleton<ResourceService>(resourceService);
+      getIt.unregister<BibleRepository>();
+      getIt.registerSingleton<BibleRepository>(BibleRepository());
+
+      final viewModel = await SimilarVersesViewModel.create(
+        testWord,
+        testStrongsCode,
+      );
+      addTearDown(viewModel.dispose);
+
+      final result = (await _firstPage(viewModel)).items.single;
+
+      expect(result.parallelVerses, isEmpty);
+      expect(settings.occurrenceParallelBibles.value, isEmpty);
+      expect(resourceService.acquiredIds, isEmpty);
+      expect(viewModel.isBibleSelected('eng_ult'), isFalse);
+    },
+  );
+
   test('toggleBible persists selection and refreshes resources', () async {
     final bible = _bible(
       id: 'eng_ult',
