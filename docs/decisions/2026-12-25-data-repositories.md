@@ -74,10 +74,15 @@ the error. Handle invalidation keeps using `ResourceService` resource-change
 listeners until pre-delete holder callbacks replace them for long-lived
 handles.
 
-**Acquisition remains a service concern.** `BibleService` sits on top of the
-repository, catches the missing error from the query, acquires through
-`ResourceService` (which already deduplicates in-flight acquisitions per
-resource), and retries once. This preserves
+**Acquisition stays out of repositories.** `ResourceService` owns acquisition
+state, prompts, decline caching, and in-flight deduplication. Repositories
+never acquire or prompt, so callers remain free to choose how acquisition is
+triggered. `BibleService` sits on top of the repository for read paths that
+should acquire on a missing file: it catches the typed missing error, acquires
+through `ResourceService`, and retries once. View models that only need
+explicit acquisition, such as enabling a parallel translation, may call
+`ResourceService` directly instead of routing through a service. This
+preserves
 [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md),
 which this decision references rather than supersedes.
 
@@ -85,7 +90,8 @@ which this decision references rather than supersedes.
 
 - `lib/data/bible_repository.dart` is the first file in the shared `lib/data/`
   foundation.
-- Queries take the bible id as a parameter: `getChapter` and `getVerses`.
+- Queries take bible ids as parameters: `getChapter` takes one id, while
+  `getVerses` takes a set of ids and returns per-bible verse maps.
 - Registry state is one future entry per bible id that chains opens and
   retirements; the handle slot tracks checked-out leases and closes once the
   last lease releases.
@@ -94,6 +100,16 @@ which this decision references rather than supersedes.
 - `BibleService.getChapter` queries the repository first and only acquires in
   response to the typed missing error. It relies on `ResourceService` for
   in-flight acquisition deduplication.
+- `SimilarVersesViewModel` uses `ResourceService` directly for listing bible
+  resources, language lookups, and acquiring an explicitly enabled bible with
+  `respectDeclineCache: false`. It keeps no per-bible handles or verse cache;
+  open handles live behind the repository.
+- A persisted parallel selection pointing at an unavailable bible is removed
+  from settings silently when a query reports it missing, never prompting.
+  Persisted selections are not eagerly re-checked at load. Explicitly enabling
+  a translation, including from the parallel translations sheet, still prompts
+  when acquisition is needed. The reader's main translation selection keeps
+  its existing behavior.
 - `docs/ARCHITECTURE.md` reflects the repository-first, optional-layer model
   this decision establishes.
 

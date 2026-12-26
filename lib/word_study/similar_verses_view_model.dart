@@ -9,22 +9,15 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 enum SearchType { root, exact }
-
-class _TranslationState {
-  const _TranslationState({required this.direction, required this.badge});
-
-  final TextDirection direction;
-  final String badge;
-}
 
 class SimilarVersesViewModel extends ChangeNotifier {
   final _db = getIt<HebrewGreekDatabase>();
@@ -73,8 +66,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
   bool isBibleSelected(String bibleId) => _selectedBibles.contains(bibleId);
   List<String> get selectedParallelBibles =>
       UnmodifiableListView(_selectedBibles.toList());
-
-  final Map<String, _TranslationState> _translations = {};
 
   bool get isRtl => _strongsCode.startsWith('H');
 
@@ -221,7 +212,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
-    await _pageCommands.run(() => _syncTranslations(_selectedBibles));
     await _refreshAvailableBibles();
 
     await _totalCount(SearchType.root);
@@ -249,14 +239,10 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   Future<void> toggleBible(Resource resource) {
     return _commands.run(() async {
-      final isInstalled =
-          resource.installableDetails?.installState == InstallState.installed ||
-          await _resourceService.resourceExists(
-            ResourceType.bible,
-            resource.id,
-          );
-
-      if (!isInstalled) {
+      final selected = {..._selectedBibles};
+      if (selected.contains(resource.id)) {
+        selected.remove(resource.id);
+      } else {
         try {
           await _resourceService.acquireResource(
             ResourceType.bible,
@@ -266,17 +252,10 @@ class SimilarVersesViewModel extends ChangeNotifier {
         } on ResourceAcquisitionException {
           return;
         }
-      }
-
-      final selected = {..._selectedBibles};
-      if (selected.contains(resource.id)) {
-        selected.remove(resource.id);
-      } else {
         selected.add(resource.id);
       }
 
       await _settings.occurrenceParallelBibles.set(selected.toList());
-      await _pageCommands.run(() => _syncTranslations(selected));
       await _refreshAvailableBibles();
 
       _setState(() {
@@ -288,10 +267,9 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   Future<void> _refreshAvailableBibles() async {
     try {
-      final bibles = await _resourceService.getResourcesByType(
+      _availableBibles = await _resourceService.getResourcesByType(
         ResourceType.bible,
       );
-      _availableBibles = bibles;
     } catch (e, stackTrace) {
       log.error(
         'Error loading available bible translations',
@@ -299,55 +277,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
         stackTrace: stackTrace,
       );
     }
-  }
-
-  Future<void> _syncTranslations(Set<String> selectedBibles) async {
-    final removedBibles = _translations.keys
-        .where((id) => !selectedBibles.contains(id))
-        .toList();
-    for (final id in removedBibles) {
-      _translations.remove(id);
-    }
-    for (final id in selectedBibles) {
-      if (!_translations.containsKey(id)) {
-        await _enableTranslation(id);
-      }
-    }
-  }
-
-  Future<void> _enableTranslation(String bibleId) async {
-    try {
-      if (!await _resourceService.resourceExists(ResourceType.bible, bibleId)) {
-        return;
-      }
-    } catch (e, stackTrace) {
-      log.error(
-        'Error opening parallel bible $bibleId',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return;
-    }
-
-    var direction = TextDirection.ltr;
-    try {
-      final language = await _resourceService.getLanguageForResource(
-        ResourceType.bible,
-        bibleId,
-      );
-      direction = language?.textDirection.toTextDirection ?? TextDirection.ltr;
-    } catch (e, stackTrace) {
-      log.error(
-        'Error loading language for parallel bible $bibleId',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
-
-    _translations[bibleId] = _TranslationState(
-      direction: direction,
-      badge: _getBadge(bibleId),
-    );
   }
 
   Future<Map<Reference, List<ParallelVerseData>>> _loadParallelVerses(
@@ -359,37 +288,89 @@ class SimilarVersesViewModel extends ChangeNotifier {
     };
     if (references.isEmpty || selectedBibles.isEmpty) return result;
 
-    for (final bibleId in selectedBibles) {
-      final translation = _translations[bibleId];
-      if (translation == null) continue;
-      try {
-        final verseTexts = await _bibleRepository.getVerses(
-          bibleId,
-          references,
-        );
-        for (final reference in references) {
-          final text = verseTexts[reference];
-          if (text != null && text.isNotEmpty) {
-            result[reference]!.add(
-              ParallelVerseData(
-                bibleId: bibleId,
-                badge: translation.badge,
-                text: text,
-                textDirection: translation.direction,
-              ),
-            );
-          }
+    final versesByBible = await _fetchVerses(
+      references,
+      Set<String>.of(selectedBibles),
+    );
+
+    for (final entry in versesByBible.entries) {
+      final bibleId = entry.key;
+      final verseTexts = entry.value;
+      final direction = await _loadTextDirection(bibleId);
+      final badge = _getBadge(bibleId);
+      for (final reference in references) {
+        final text = verseTexts[reference];
+        if (text != null && text.isNotEmpty) {
+          result[reference]!.add(
+            ParallelVerseData(
+              bibleId: bibleId,
+              badge: badge,
+              text: text,
+              textDirection: direction,
+            ),
+          );
         }
-      } catch (e, stackTrace) {
-        log.error(
-          'Error loading parallel verses for $bibleId',
-          error: e,
-          stackTrace: stackTrace,
-        );
       }
     }
 
     return result;
+  }
+
+  Future<Map<String, Map<Reference, String>>> _fetchVerses(
+    List<Reference> references,
+    Set<String> selectedBibles,
+  ) async {
+    final remaining = Set<String>.of(selectedBibles);
+    final results = <String, Map<Reference, String>>{};
+    while (remaining.isNotEmpty) {
+      try {
+        results.addAll(await _bibleRepository.getVerses(remaining, references));
+        return results;
+      } on ResourceMissingException catch (e) {
+        if (!remaining.remove(e.id)) {
+          log.error(
+            'Error loading parallel verses',
+            error: e,
+            stackTrace: StackTrace.current,
+          );
+          return results;
+        }
+        await _removeUnavailableBible(e.id);
+      } catch (e, stackTrace) {
+        log.error(
+          'Error loading parallel verses',
+          error: e,
+          stackTrace: stackTrace,
+        );
+        return results;
+      }
+    }
+    return results;
+  }
+
+  Future<TextDirection> _loadTextDirection(String bibleId) async {
+    try {
+      final language = await _resourceService.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      return language?.textDirection.toTextDirection ?? TextDirection.ltr;
+    } catch (e, stackTrace) {
+      log.error(
+        'Error loading language for parallel bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return TextDirection.ltr;
+    }
+  }
+
+  Future<void> _removeUnavailableBible(String bibleId) async {
+    if (!_selectedBibles.remove(bibleId)) return;
+    await _settings.occurrenceParallelBibles.set(_selectedBibles.toList());
+    _setState(() {
+      _loader = _buildLoader(_searchType);
+    });
   }
 
   String _getBadge(String bibleId) {
@@ -427,7 +408,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _disposal ??= () async {
       await _commands.close();
       await _pageCommands.close();
-      _translations.clear();
       super.dispose();
     }();
   }

@@ -245,17 +245,24 @@ void main() {
     });
 
     test('empty reference list returns empty map', () async {
-      final verses = await repository.getVerses('test_bible', []);
+      final verses = await repository.getVerses({'test_bible'}, []);
+      expect(verses, isEmpty);
+      expect(resourceService.pathCalls, 0);
+    });
+
+    test('empty bible set returns empty map', () async {
+      const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
+      final verses = await repository.getVerses({}, [ruth417]);
       expect(verses, isEmpty);
       expect(resourceService.pathCalls, 0);
     });
 
     test('queries single verse correctly', () async {
       const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
-      final verses = await repository.getVerses('test_bible', [ruth417]);
-      expect(verses.length, 1);
+      final verses = await repository.getVerses({'test_bible'}, [ruth417]);
+      expect(verses['test_bible']!.length, 1);
       expect(
-        verses[ruth417],
+        verses['test_bible']![ruth417],
         'And the women said: There is a son born to Naomi.',
       );
     });
@@ -264,9 +271,12 @@ void main() {
       'joins multi-row poetic lines with space and excludes section headers',
       () async {
         const psalm231 = Reference(bookId: 19, chapter: 23, verse: 1);
-        final verses = await repository.getVerses('test_bible', [psalm231]);
-        expect(verses.length, 1);
-        expect(verses[psalm231], 'The LORD is my shepherd; I shall not want.');
+        final verses = await repository.getVerses({'test_bible'}, [psalm231]);
+        expect(verses['test_bible']!.length, 1);
+        expect(
+          verses['test_bible']![psalm231],
+          'The LORD is my shepherd; I shall not want.',
+        );
       },
     );
 
@@ -277,13 +287,51 @@ void main() {
         const psalm231 = Reference(bookId: 19, chapter: 23, verse: 1);
         const missingRef = Reference(bookId: 1, chapter: 1, verse: 1);
 
-        final verses = await repository.getVerses('test_bible', [
-          ruth417,
-          psalm231,
-          missingRef,
-        ]);
-        expect(verses.length, 2);
-        expect(verses.containsKey(missingRef), isFalse);
+        final verses = await repository.getVerses(
+          {'test_bible'},
+          [ruth417, psalm231, missingRef],
+        );
+        expect(verses['test_bible']!.length, 2);
+        expect(verses['test_bible']!.containsKey(missingRef), isFalse);
+      },
+    );
+
+    test('queries a set of bibles and returns per-bible results', () async {
+      const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
+      final secondPath = p.join(tempDir.path, 'second_bible.db');
+      await _createBibleDatabase(
+        secondPath,
+        rows: [
+          {
+            BibleSchema.colReference: ruth417.toPackedInt,
+            BibleSchema.colText: 'Second translation verse',
+            BibleSchema.colFormat: 'p',
+          },
+        ],
+      );
+      resourceService.paths['second_bible'] = secondPath;
+
+      final verses = await repository.getVerses(
+        {'test_bible', 'second_bible'},
+        [ruth417],
+      );
+
+      expect(verses.keys, containsAll(['test_bible', 'second_bible']));
+      expect(
+        verses['test_bible']![ruth417],
+        'And the women said: There is a son born to Naomi.',
+      );
+      expect(verses['second_bible']![ruth417], 'Second translation verse');
+    });
+
+    test(
+      'throws the missing error when a queried bible is not local',
+      () async {
+        const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
+        await expectLater(
+          repository.getVerses({'test_bible', 'missing_bible'}, [ruth417]),
+          throwsA(isA<ResourceMissingException>()),
+        );
       },
     );
 
@@ -292,8 +340,8 @@ void main() {
       for (var i = 1; i <= 550; i++) {
         refs.add(Reference(bookId: 19, chapter: 1, verse: i));
       }
-      final verses = await repository.getVerses('test_bible', refs);
-      expect(verses, isA<Map<Reference, String>>());
+      final verses = await repository.getVerses({'test_bible'}, refs);
+      expect(verses['test_bible'], isA<Map<Reference, String>>());
     });
 
     test('stripParatext removes footnotes and character markers cleanly', () {

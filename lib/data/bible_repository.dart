@@ -111,12 +111,25 @@ class BibleRepository {
     unawaited(_invalidate(id));
   }
 
-  Future<Map<Reference, String>> getVerses(
-    String bibleId,
+  Future<Map<String, Map<Reference, String>>> getVerses(
+    Set<String> bibleIds,
     List<Reference> references,
   ) async {
-    if (references.isEmpty) return {};
+    if (bibleIds.isEmpty || references.isEmpty) return {};
 
+    final entries = await Future.wait(
+      bibleIds.map(
+        (bibleId) async =>
+            MapEntry(bibleId, await _getVerses(bibleId, references)),
+      ),
+    );
+    return Map.fromEntries(entries);
+  }
+
+  Future<Map<Reference, String>> _getVerses(
+    String bibleId,
+    List<Reference> references,
+  ) {
     return _runQuery(bibleId, (database) async {
       const excludedFormats = ['s', 's1', 's2', 'ms', 'mr', 'r', 'd', 'rem'];
       final formatPlaceholders = List.filled(
