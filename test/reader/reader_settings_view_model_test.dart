@@ -113,57 +113,51 @@ void main() {
     viewModel.handleZoomForBook(40, 2.0);
     await pumpEventQueue();
 
-    expect(viewModel.hebrewFontScale, 1.5);
-    expect(viewModel.greekFontScale, 1.5);
     expect(settings.hebrewFontScale.value, 1.5);
     expect(settings.greekFontScale.value, 1.5);
+    expect(viewModel.hebrewFontScale.value, 1.5);
+    expect(viewModel.greekFontScale.value, 1.5);
     expect(ReaderSettingsViewModel.isHebrew(39), isTrue);
     expect(ReaderSettingsViewModel.isHebrew(40), isFalse);
   });
 
-  test('zoom and saves clamp and snap to the 0.1 grid', () async {
+  test('zoom clamps and snaps to the 0.1 grid', () async {
     viewModel.handleZoomForBook(1, 1.44);
     viewModel.handleZoomForBook(40, 0.2);
-    await viewModel.saveFontScale(1.36);
-
-    expect(viewModel.hebrewFontScale, 1.4);
-    expect(viewModel.greekFontScale, 0.8);
-    expect(viewModel.bibleFontScale, 1.4);
-    expect(settings.hebrewFontScale.value, 1.4);
-    expect(settings.greekFontScale.value, 0.8);
-    expect(settings.bibleFontScale.value, 1.4);
-  });
-
-  test('saves and refreshes all persisted reader settings', () async {
-    await viewModel.saveFontScale(1.3);
-    expect(viewModel.bibleFontScale, 1.3);
-    expect(settings.bibleFontScale.value, 1.3);
-
-    await settings.hebrewFontScale.set(1.75);
-    await settings.greekFontScale.set(1.6);
-    await settings.bibleFontScale.set(1.4);
-    await settings.verseLayout.set(VerseLayout.versePerLine);
-
-    viewModel.refreshFromSettings();
-
-    expect(viewModel.hebrewFontScale, 1.5);
-    expect(viewModel.greekFontScale, 1.5);
-    expect(viewModel.bibleFontScale, 1.4);
-    expect(viewModel.verseLayout, VerseLayout.versePerLine);
-    expect(viewModel.baseFontSize, SettingsRepository.baseFontSize);
-  });
-
-  test('subscribes to settings changes made outside the reader', () async {
-    await settings.hebrewFontScale.set(0.8);
-    await settings.greekFontScale.set(1.1);
-    await settings.bibleFontScale.set(1.6);
-    await settings.verseLayout.set(VerseLayout.versePerLine);
     await pumpEventQueue();
 
-    expect(viewModel.hebrewFontScale, 0.8);
-    expect(viewModel.greekFontScale, 1.1);
-    expect(viewModel.bibleFontScale, 1.5);
-    expect(viewModel.verseLayout, VerseLayout.versePerLine);
+    expect(settings.hebrewFontScale.value, 1.4);
+    expect(settings.greekFontScale.value, 0.8);
+  });
+
+  test('forwards the repository listenables without snapshotting', () async {
+    expect(viewModel.hebrewFontScale, same(settings.hebrewFontScale));
+    expect(viewModel.greekFontScale, same(settings.greekFontScale));
+    expect(viewModel.bibleFontScale, same(settings.bibleFontScale));
+    expect(viewModel.wordDetailsFontScale, same(settings.wordDetailsFontScale));
+    expect(viewModel.verseLayout, same(settings.verseLayout));
+    expect(viewModel.currentBible, same(settings.currentBible));
+    expect(viewModel.glossLang, same(settings.glossLang));
+
+    await settings.hebrewFontScale.set(1.3);
+    expect(viewModel.hebrewFontScale.value, 1.3);
+  });
+
+  test('does not notify listeners for settings changes', () async {
+    var notifications = 0;
+    viewModel.addListener(() => notifications++);
+
+    await settings.hebrewFontScale.set(1.2);
+    await settings.greekFontScale.set(1.3);
+    await settings.bibleFontScale.set(1.4);
+    await settings.wordDetailsFontScale.set(1.5);
+    await settings.verseLayout.set(VerseLayout.versePerLine);
+    await settings.currentReference.set(
+      const Reference(bookId: 1, chapter: 2, verse: 3),
+    );
+    await pumpEventQueue();
+
+    expect(notifications, 0);
   });
 
   test('loads stale settings clamped and snapped', () async {
@@ -180,10 +174,10 @@ void main() {
     final stale = ReaderSettingsViewModel();
     addTearDown(stale.dispose);
 
-    expect(stale.hebrewFontScale, 1.1);
-    expect(stale.greekFontScale, 0.8);
-    expect(stale.bibleFontScale, 1.5);
-    expect(stale.lexiconFontScale, 1.3);
+    expect(stale.hebrewFontScale.value, 1.1);
+    expect(stale.greekFontScale.value, 0.8);
+    expect(stale.bibleFontScale.value, 1.5);
+    expect(stale.wordDetailsFontScale.value, 1.3);
   });
 
   test('toggles the parallel Bible panel state', () {
@@ -205,53 +199,17 @@ void main() {
   });
 
   test(
-    'keeps the parallel Bible panel state across settings refreshes',
+    'keeps the parallel Bible panel state across settings changes',
     () async {
       viewModel.setParallelBibleEnabled(true);
 
-      await viewModel.setHebrewFontScale(1.2);
+      await settings.hebrewFontScale.set(1.2);
       await settings.greekFontScale.set(1.3);
       await pumpEventQueue();
 
       expect(viewModel.parallelBibleEnabled, isTrue);
     },
   );
-
-  test('notifies once per real settings change', () async {
-    var notifications = 0;
-    viewModel.addListener(() => notifications++);
-
-    await viewModel.setHebrewFontScale(1.2);
-    expect(notifications, 1);
-
-    viewModel.refreshFromSettings();
-    expect(notifications, 1);
-
-    await settings.currentReference.set(
-      const Reference(bookId: 1, chapter: 2, verse: 3),
-    );
-    await pumpEventQueue();
-    expect(notifications, 1);
-  });
-
-  test('updates every moved setting through the shared view model', () async {
-    await viewModel.setHebrewFontScale(1.2);
-    await viewModel.setGreekFontScale(1.3);
-    await viewModel.setBibleFontScale(1.4);
-    await viewModel.setLexiconFontScale(1.5);
-    await viewModel.setVerseLayout(VerseLayout.versePerLine);
-
-    expect(viewModel.hebrewFontScale, 1.2);
-    expect(viewModel.greekFontScale, 1.3);
-    expect(viewModel.bibleFontScale, 1.4);
-    expect(viewModel.lexiconFontScale, 1.5);
-    expect(viewModel.verseLayout, VerseLayout.versePerLine);
-    expect(settings.hebrewFontScale.value, 1.2);
-    expect(settings.greekFontScale.value, 1.3);
-    expect(settings.bibleFontScale.value, 1.4);
-    expect(settings.wordDetailsFontScale.value, 1.5);
-    expect(settings.verseLayout.value, VerseLayout.versePerLine);
-  });
 
   group('resources and selections', () {
     late _RecordingSettings recordingSettings;
@@ -291,6 +249,16 @@ void main() {
       expect(resourceViewModel.glossResources, hasLength(2));
       expect(resourceViewModel.currentBibleName, 'BSB');
       expect(resourceViewModel.currentGlossLanguageName, 'English');
+    });
+
+    test('display names follow the current settings', () async {
+      await resourceViewModel.refreshResources();
+
+      await recordingSettings.currentBible.set('spa_blm');
+      await recordingSettings.glossLang.set('spa');
+
+      expect(resourceViewModel.currentBibleName, 'Spanish');
+      expect(resourceViewModel.currentGlossLanguageName, 'Spanish');
     });
 
     test(
