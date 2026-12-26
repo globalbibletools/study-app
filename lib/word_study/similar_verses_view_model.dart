@@ -7,8 +7,8 @@ import 'package:flutter/painting.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
-import 'package:gbt/services/bible/bible_database.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/resources/resource_service.dart';
@@ -20,19 +20,15 @@ import 'package:gbt/word_study/ui/verse_results_list.dart';
 enum SearchType { root, exact }
 
 class _TranslationState {
-  const _TranslationState({
-    required this.database,
-    required this.direction,
-    required this.badge,
-  });
+  const _TranslationState({required this.direction, required this.badge});
 
-  final BibleDatabase? database;
   final TextDirection direction;
   final String badge;
 }
 
 class SimilarVersesViewModel extends ChangeNotifier {
   final _db = getIt<HebrewGreekDatabase>();
+  final _bibleRepository = getIt<BibleRepository>();
   final _settings = getIt<UserSettings>();
   final _resourceService = getIt<ResourceService>();
   final _commands = SerialQueue();
@@ -310,8 +306,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
         .where((id) => !selectedBibles.contains(id))
         .toList();
     for (final id in removedBibles) {
-      final translation = _translations.remove(id);
-      await translation?.database?.close();
+      _translations.remove(id);
     }
     for (final id in selectedBibles) {
       if (!_translations.containsKey(id)) {
@@ -321,14 +316,9 @@ class SimilarVersesViewModel extends ChangeNotifier {
   }
 
   Future<void> _enableTranslation(String bibleId) async {
-    BibleDatabase? database;
     try {
-      if (await _resourceService.resourceExists(ResourceType.bible, bibleId)) {
-        final path = await _resourceService.getResourceLocalPath(
-          ResourceType.bible,
-          bibleId,
-        );
-        database = await BibleDatabase.open(path);
+      if (!await _resourceService.resourceExists(ResourceType.bible, bibleId)) {
+        return;
       }
     } catch (e, stackTrace) {
       log.error(
@@ -336,6 +326,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
         error: e,
         stackTrace: stackTrace,
       );
+      return;
     }
 
     var direction = TextDirection.ltr;
@@ -354,7 +345,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
     }
 
     _translations[bibleId] = _TranslationState(
-      database: database,
       direction: direction,
       badge: _getBadge(bibleId),
     );
@@ -371,19 +361,21 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
     for (final bibleId in selectedBibles) {
       final translation = _translations[bibleId];
-      final db = translation?.database;
-      if (db == null) continue;
+      if (translation == null) continue;
       try {
-        final verseTexts = await db.getVerses(references);
+        final verseTexts = await _bibleRepository.getVerses(
+          bibleId,
+          references,
+        );
         for (final reference in references) {
           final text = verseTexts[reference];
           if (text != null && text.isNotEmpty) {
             result[reference]!.add(
               ParallelVerseData(
                 bibleId: bibleId,
-                badge: translation?.badge ?? _getBadge(bibleId),
+                badge: translation.badge,
                 text: text,
-                textDirection: translation?.direction ?? TextDirection.ltr,
+                textDirection: translation.direction,
               ),
             );
           }
@@ -435,9 +427,6 @@ class SimilarVersesViewModel extends ChangeNotifier {
     _disposal ??= () async {
       await _commands.close();
       await _pageCommands.close();
-      for (final translation in _translations.values) {
-        await translation.database?.close();
-      }
       _translations.clear();
       super.dispose();
     }();

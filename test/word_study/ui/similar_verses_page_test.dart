@@ -8,6 +8,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -64,6 +65,7 @@ void main() {
     getIt.registerSingleton<UserSettings>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossService>(FakeGlossService());

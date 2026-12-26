@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -19,6 +20,7 @@ class _FakeResourceService implements ResourceService {
   bool? lastRespectDeclineCache;
   Completer<void>? acquireGate;
   Object? acquireError;
+  Future<void>? _pendingAcquire;
 
   @override
   Future<bool> resourceExists(ResourceType type, String id) async => installed;
@@ -41,6 +43,25 @@ class _FakeResourceService implements ResourceService {
     ResourceType type,
     String id, {
     bool respectDeclineCache = true,
+  }) {
+    final pending = _pendingAcquire;
+    if (pending != null) return pending;
+
+    late final Future<void> future;
+    future = _performAcquire(type, id, respectDeclineCache: respectDeclineCache)
+        .whenComplete(() {
+          if (identical(_pendingAcquire, future)) {
+            _pendingAcquire = null;
+          }
+        });
+    _pendingAcquire = future;
+    return future;
+  }
+
+  Future<void> _performAcquire(
+    ResourceType type,
+    String id, {
+    required bool respectDeclineCache,
   }) async {
     acquireCalls++;
     lastRespectDeclineCache = respectDeclineCache;
@@ -102,6 +123,7 @@ void main() {
     await getIt.reset();
     resourceService = _FakeResourceService(dbPath);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<BibleRepository>(BibleRepository());
     bibleService = BibleService();
   });
 
@@ -119,7 +141,9 @@ void main() {
 
       final first = bibleService.getChapter(1, 1, bibleId: 'test_bible');
       final second = bibleService.getChapter(1, 1, bibleId: 'test_bible');
-      await pumpEventQueue();
+      for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
+        await pumpEventQueue(times: 1);
+      }
 
       expect(resourceService.acquireCalls, 1);
       expect(resourceService.pathCalls, 1);
