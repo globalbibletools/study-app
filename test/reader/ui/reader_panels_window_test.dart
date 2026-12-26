@@ -1,0 +1,153 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/common/word.dart';
+import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/l10n/localizations.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/reader_body.dart';
+import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/design/theme.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:scripture/scripture.dart';
+import 'package:scripture/scripture_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../fixtures/bible_navigation_fixture.dart';
+import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_messenger_view_model.dart';
+
+class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
+  final requested = <(int, int)>[];
+
+  @override
+  Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async {
+    requested.add((bookId, chapter));
+    return [
+      for (var verse = 1; verse <= 3; verse++)
+        HebrewGreekWord(
+          id: '$bookId-$chapter-$verse',
+          reference: Reference(bookId: bookId, chapter: chapter, verse: verse),
+          text: 'word-$chapter-$verse',
+        ),
+    ];
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBibleService extends Fake implements BibleService {
+  final requested = <int>[];
+
+  @override
+  ResourceLanguageTextDirection get currentTextDirection =>
+      ResourceLanguageTextDirection.ltr;
+
+  @override
+  Future<List<UsfmLine>> getChapter(
+    int bookId,
+    int chapter, {
+    required String bibleId,
+    bool acquire = true,
+  }) async {
+    requested.add(chapter);
+    return [
+      UsfmLine(
+        bookChapterVerse: 1001001,
+        text: 'translation-$chapter-1',
+        format: ParagraphFormat.p,
+      ),
+    ];
+  }
+}
+
+Widget _wrap(Widget child) => MaterialApp(
+  theme: lightTheme,
+  locale: const Locale('en'),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(body: child),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late _FakeHebrewGreekDatabase hebrewGreekDb;
+  late _FakeBibleService bibleService;
+  late ReaderSettingsViewModel settings;
+  late ReaderViewModel reader;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await getIt.reset();
+
+    final userSettings = SettingsRepository();
+    await userSettings.init();
+    hebrewGreekDb = _FakeHebrewGreekDatabase();
+    bibleService = _FakeBibleService();
+
+    getIt.registerSingleton<SettingsRepository>(userSettings);
+    getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
+    getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
+    getIt.registerSingleton<BibleService>(bibleService);
+    getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
+    settings = ReaderSettingsViewModel();
+    getIt.registerSingleton<ReaderSettingsViewModel>(settings);
+    settings.setParallelBibleEnabled(true);
+    reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+  });
+
+  tearDown(() async {
+    reader.dispose();
+    await getIt.reset();
+  });
+
+  testWidgets('both panels render from their chapter windows', (tester) async {
+    await tester.pumpWidget(
+      _wrap(ReaderBody(reader: reader, settings: settings)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(reader.hebrewGreekWindow.windowChapters.map((k) => k.chapter), [
+      1,
+      2,
+      3,
+    ]);
+    expect(reader.bibleWindow.windowChapters.map((k) => k.chapter), [1, 2, 3]);
+    expect(hebrewGreekDb.requested, containsAll([(1, 1), (1, 2), (1, 3)]));
+    expect(bibleService.requested, containsAll([1, 2, 3]));
+
+    expect(find.text('Genesis 1'), findsNWidgets(2));
+    expect(find.text('Genesis 2'), findsNWidgets(2));
+
+    reader.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 1));
+    await tester.pumpAndSettle();
+
+    expect(reader.hebrewGreekWindow.windowChapters.map((k) => k.chapter), [
+      1,
+      2,
+      3,
+      4,
+    ]);
+    expect(reader.bibleWindow.windowChapters.map((k) => k.chapter), [
+      1,
+      2,
+      3,
+      4,
+    ]);
+    expect(hebrewGreekDb.requested, contains((1, 4)));
+    expect(bibleService.requested, contains(4));
+    expect(find.text('Genesis 4'), findsNWidgets(2));
+  });
+}

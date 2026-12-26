@@ -94,7 +94,7 @@ class _ReaderBodyState extends State<ReaderBody> with RouteAware {
               children: [
                 Expanded(
                   child: HebrewGreekPanel(
-                    key: ValueKey('hg-${anchor.bookId}-${anchor.chapter}'),
+                    key: const ValueKey('hebrew-greek-panel'),
                     bookId: anchor.bookId,
                     chapter: anchor.chapter,
                     reader: reader,

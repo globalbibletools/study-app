@@ -6,10 +6,12 @@ import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/hebrew_greek_window_view_model.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 
@@ -187,19 +189,35 @@ class ReaderViewModel extends ChangeNotifier {
 
   BibleWindowViewModel? _bibleWindow;
 
+  Reference _windowInitialReference() =>
+      _chapterOf(_position) ?? _displayReference ?? anchor.value;
+
   BibleWindowViewModel get bibleWindow {
     final existing = _bibleWindow;
     if (existing != null) return existing;
-    final reference =
-        _chapterOf(_position) ?? _displayReference ?? anchor.value;
     final window = BibleWindowViewModel(
       bibleService: _bibleService ?? getIt<BibleService>(),
       bibleNavigation: getIt<BibleNavigation>(),
       currentBible: _currentBibleListenable,
-      initialReference: reference,
+      initialReference: _windowInitialReference(),
       initialFraction: _position?.t ?? 0,
     );
     _bibleWindow = window;
+    return window;
+  }
+
+  HebrewGreekWindowViewModel? _hebrewGreekWindow;
+
+  HebrewGreekWindowViewModel get hebrewGreekWindow {
+    final existing = _hebrewGreekWindow;
+    if (existing != null) return existing;
+    final window = HebrewGreekWindowViewModel(
+      database: getIt<HebrewGreekDatabase>(),
+      bibleNavigation: getIt<BibleNavigation>(),
+      initialReference: _windowInitialReference(),
+      initialFraction: _position?.t ?? 0,
+    );
+    _hebrewGreekWindow = window;
     return window;
   }
 
@@ -422,6 +440,10 @@ class ReaderViewModel extends ChangeNotifier {
     final scrollReference = _chapterOf(position) ?? displayReference;
     if (scrollReference != null) {
       _bibleWindow?.updateScrollState(scrollReference, fraction: position.t);
+      _hebrewGreekWindow?.updateScrollState(
+        scrollReference,
+        fraction: position.t,
+      );
     }
 
     notifyListeners();
@@ -503,6 +525,8 @@ class ReaderViewModel extends ChangeNotifier {
     anchor.removeListener(_onAnchorChanged);
     _bibleWindow?.dispose();
     _bibleWindow = null;
+    _hebrewGreekWindow?.dispose();
+    _hebrewGreekWindow = null;
     for (final viewModel in _chapterViewModels.values) {
       viewModel.dispose();
     }

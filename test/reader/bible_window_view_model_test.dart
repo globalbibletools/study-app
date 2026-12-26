@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:scripture/scripture.dart';
@@ -81,8 +82,8 @@ List<int> _chapters(BibleWindowViewModel vm) => [
   for (final key in vm.windowChapters) key.chapter,
 ];
 
-BibleChapterKey _key(int chapter, {String bibleId = 'first'}) =>
-    BibleChapterKey(bibleId: bibleId, bookId: 1, chapter: chapter);
+ChapterWindowKey _key(int chapter, {String bibleId = 'first'}) =>
+    ChapterWindowKey(sourceId: bibleId, bookId: 1, chapter: chapter);
 
 void main() {
   late _FakeBibleService service;
@@ -138,19 +139,19 @@ void main() {
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(vm.chapters[_key(7)]!.lines, isNotNull);
+    expect(vm.chapters[_key(7)]!.content?.lines, isNotNull);
 
     vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
     await vm.idle;
 
     expect(service.requested, contains('first:1:8'));
-    expect(vm.chapters[_key(8)]!.lines, isNotNull);
+    expect(vm.chapters[_key(8)]!.content?.lines, isNotNull);
 
     vm.updateScrollState(const Reference(bookId: 1, chapter: 4, verse: 1));
     await vm.idle;
 
     expect(service.requested, contains('first:1:2'));
-    expect(vm.chapters[_key(2)]!.lines, isNotNull);
+    expect(vm.chapters[_key(2)]!.content?.lines, isNotNull);
   });
 
   test('bible switch reloads the window for the new bible', () async {
@@ -158,13 +159,13 @@ void main() {
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(vm.chapters[_key(5)]!.lines!.first.text, 'first 1:5');
+    expect(vm.chapters[_key(5)]!.content!.lines.first.text, 'first 1:5');
 
     currentBible.value = 'second';
 
-    expect(vm.bibleId, 'second');
-    expect(vm.windowChapters.every((key) => key.bibleId == 'second'), isTrue);
-    expect(vm.chapters.keys.where((key) => key.bibleId == 'first'), isEmpty);
+    expect(vm.sourceId, 'second');
+    expect(vm.windowChapters.every((key) => key.sourceId == 'second'), isTrue);
+    expect(vm.chapters.keys.where((key) => key.sourceId == 'first'), isEmpty);
     expect(vm.chapters.values.every((state) => state.loading), isTrue);
 
     await vm.idle;
@@ -172,12 +173,12 @@ void main() {
     expect(_chapters(vm), [3, 4, 5, 6, 7]);
     expect(
       vm.chapters.values.every(
-        (state) => !state.loading && !state.hasError && state.lines != null,
+        (state) => !state.loading && !state.hasError && state.content != null,
       ),
       isTrue,
     );
     expect(
-      vm.chapters[_key(5, bibleId: 'second')]!.lines!.first.text,
+      vm.chapters[_key(5, bibleId: 'second')]!.content!.lines.first.text,
       'second 1:5',
     );
     expect(
@@ -204,11 +205,11 @@ void main() {
       final entry = vm.chapters[_key(5)]!;
       expect(entry.loading, isFalse);
       expect(entry.hasError, isFalse);
-      expect(entry.lines, isNotNull);
-      expect(entry.lines!.first.text, 'first 1:5');
+      expect(entry.content, isNotNull);
+      expect(entry.content!.lines.first.text, 'first 1:5');
       expect(
         vm.chapters.values
-            .expand((entry) => entry.lines ?? const [])
+            .expand((entry) => entry.content?.lines ?? const [])
             .map((line) => line.text),
         isNot(contains('stale')),
       );
@@ -225,7 +226,7 @@ void main() {
     expect(_chapters(vm), [3, 4, 5, 6, 7]);
     for (final entry in vm.chapters.values) {
       expect(entry.loading, isFalse);
-      expect(entry.lines, isNull);
+      expect(entry.content, isNull);
       expect(entry.hasError, isTrue);
       expect(entry.error, isA<ResourceAcquisitionFailedException>());
     }

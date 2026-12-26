@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 
@@ -12,38 +12,43 @@ const _topScrollOffset = 16.0;
 const _animatedSeekMinDelta = 1.0;
 const _scriptureEndPadding = 300.0;
 
-typedef WindowChapterBuilder =
-    Widget Function(BuildContext context, BibleChapterState chapter);
+typedef ChapterWindowBuilder<C> =
+    Widget Function(BuildContext context, ChapterWindowEntry<C> chapter);
 
-class WindowedScrollView extends StatefulWidget {
-  const WindowedScrollView({
+class ChapterWindowScrollView<C> extends StatefulWidget {
+  const ChapterWindowScrollView({
     super.key,
     required this.window,
     required this.reader,
     required this.chapterBuilder,
     this.physics,
     this.scrollingEnabled = true,
+    this.onVisibleBookChanged,
   });
 
-  final BibleWindowViewModel window;
+  final ChapterWindowViewModel<C> window;
   final ReaderViewModel reader;
-  final WindowChapterBuilder chapterBuilder;
+  final ChapterWindowBuilder<C> chapterBuilder;
   final ScrollPhysics? physics;
   final bool scrollingEnabled;
+  final ValueChanged<int>? onVisibleBookChanged;
 
   @override
-  State<WindowedScrollView> createState() => _WindowedScrollViewState();
+  State<ChapterWindowScrollView<C>> createState() =>
+      ChapterWindowScrollViewState<C>();
 }
 
-class _WindowedScrollViewState extends State<WindowedScrollView> {
+class ChapterWindowScrollViewState<C>
+    extends State<ChapterWindowScrollView<C>> {
   late final ScrollController _scrollController;
   final String _panelId = UniqueKey().toString();
-  final Map<BibleChapterKey, GlobalKey> _chapterKeys = {};
-  final Map<BibleChapterKey, ChapterGeometry?> _chapterGeometries = {};
-  List<BibleChapterKey> _displayedKeys = const [];
-  BibleChapterKey? _centerKey;
+  final Map<ChapterWindowKey, GlobalKey> _chapterKeys = {};
+  final Map<ChapterWindowKey, ChapterGeometry?> _chapterGeometries = {};
+  List<ChapterWindowKey> _displayedKeys = const [];
+  ChapterWindowKey? _centerKey;
   SyncPosition? _pendingAnchor;
   bool _aligningExternally = false;
+  int? _lastVisibleBookId;
 
   @override
   void initState() {
@@ -59,7 +64,7 @@ class _WindowedScrollViewState extends State<WindowedScrollView> {
   }
 
   @override
-  void didUpdateWidget(covariant WindowedScrollView oldWidget) {
+  void didUpdateWidget(covariant ChapterWindowScrollView<C> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.window != oldWidget.window) {
       oldWidget.window.removeListener(_onWindowChanged);
@@ -119,13 +124,13 @@ class _WindowedScrollViewState extends State<WindowedScrollView> {
     return true;
   }
 
-  BibleChapterKey _keyForReference(Reference reference) => BibleChapterKey(
-    bibleId: widget.window.bibleId,
+  ChapterWindowKey _keyForReference(Reference reference) => ChapterWindowKey(
+    sourceId: widget.window.sourceId,
     bookId: reference.bookId,
     chapter: reference.chapter,
   );
 
-  ({double top, double height})? _chapterSlice(BibleChapterKey key) {
+  ({double top, double height})? _chapterSlice(ChapterWindowKey key) {
     final sliverContext = _chapterKeys[key]?.currentContext;
     if (sliverContext == null) return null;
 
@@ -175,6 +180,23 @@ class _WindowedScrollViewState extends State<WindowedScrollView> {
     return widget.window.isLastChapter(last.bookId, last.chapter);
   }
 
+  ChapterWindowKey? _chapterAtOffset(double absoluteOffset) {
+    for (final key in _displayedKeys) {
+      final slice = _chapterSlice(key);
+      if (slice == null) continue;
+      if (absoluteOffset >= slice.top &&
+          absoluteOffset < slice.top + slice.height) {
+        return key;
+      }
+    }
+    return null;
+  }
+
+  int? getBookIdAtViewportOffset(double viewportY) {
+    if (!_scrollController.hasClients) return null;
+    return _chapterAtOffset(_scrollController.offset + viewportY)?.bookId;
+  }
+
   SyncLeaderInfo? _currentLeader() {
     if (!_scrollController.hasClients || _displayedKeys.isEmpty) return null;
     final layout = _buildSyncLayout();
@@ -195,8 +217,19 @@ class _WindowedScrollViewState extends State<WindowedScrollView> {
     return from ?? to;
   }
 
+  void _updateVisibleBook() {
+    final callback = widget.onVisibleBookChanged;
+    if (callback == null || !_scrollController.hasClients) return;
+    final bookId = _chapterAtOffset(_scrollController.offset)?.bookId;
+    if (bookId == null || bookId == _lastVisibleBookId) return;
+    _lastVisibleBookId = bookId;
+    callback(bookId);
+  }
+
   void _onScroll() {
-    if (!mounted || _aligningExternally || _pendingAnchor != null) return;
+    if (!mounted) return;
+    _updateVisibleBook();
+    if (_aligningExternally || _pendingAnchor != null) return;
     final leader = _currentLeader();
     if (leader == null) return;
 
@@ -317,8 +350,8 @@ class _WindowedScrollViewState extends State<WindowedScrollView> {
 
   bool _onScrollNotification(Notification notification) {
     if (notification is ChapterGeometryChangedNotification) {
-      final key = BibleChapterKey(
-        bibleId: widget.window.bibleId,
+      final key = ChapterWindowKey(
+        sourceId: widget.window.sourceId,
         bookId: notification.bookId,
         chapter: notification.chapter,
       );
@@ -376,13 +409,13 @@ class _WindowedScrollViewState extends State<WindowedScrollView> {
   Widget build(BuildContext context) {
     final slivers = <Widget>[];
     for (final key in _displayedKeys) {
-      final state =
-          widget.window.chapters[key] ?? BibleChapterState.loading(key);
+      final chapter =
+          widget.window.chapters[key] ?? ChapterWindowEntry<C>.loading(key);
       slivers.add(
         SliverToBoxAdapter(
           key: _chapterKeys[key],
           child: SizeChangedLayoutNotifier(
-            child: widget.chapterBuilder(context, state),
+            child: widget.chapterBuilder(context, chapter),
           ),
         ),
       );

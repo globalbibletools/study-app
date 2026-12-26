@@ -9,6 +9,7 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
@@ -25,7 +26,7 @@ class BibleWindowChapter extends StatefulWidget {
 
   final int bookId;
   final int chapter;
-  final BibleChapterState state;
+  final ChapterWindowEntry<BibleChapterContent> state;
   final double fontSize;
   final VerseLayout verseLayout;
 
@@ -47,7 +48,7 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
         widget.chapter != oldWidget.chapter ||
         widget.verseLayout != oldWidget.verseLayout ||
         widget.state.key != oldWidget.state.key ||
-        !identical(widget.state.lines, oldWidget.state.lines)) {
+        !identical(widget.state.content, oldWidget.state.content)) {
       _publishGeometry(null);
     }
   }
@@ -83,8 +84,12 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
       );
     }
 
-    final verseLines = state.lines;
-    if (state.loading || verseLines == null || verseLines.isEmpty) {
+    final content = state.content;
+    final verseLines = content?.lines;
+    if (state.loading ||
+        content == null ||
+        verseLines == null ||
+        verseLines.isEmpty) {
       _publishGeometry(null);
       return const SizedBox(
         height: 200,
@@ -144,7 +149,7 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
               ),
               const SizedBox(height: 10),
               Directionality(
-                textDirection: state.textDirection.toTextDirection,
+                textDirection: content.textDirection.toTextDirection,
                 child: verses,
               ),
             ],
@@ -384,7 +389,8 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
       onFootnoteTapped: (footnote) {
         _showFootnoteDialog(
           footnote,
-          widget.state.textDirection.toTextDirection,
+          widget.state.content?.textDirection.toTextDirection ??
+              TextDirection.ltr,
         );
       },
       onWordTapped: (id) => debug("Tapped word $id"),

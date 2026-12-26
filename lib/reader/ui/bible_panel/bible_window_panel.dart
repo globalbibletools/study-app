@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/scroll/chapter_window_scroll_view.dart';
 
 import 'bible_window_chapter.dart';
-import 'windowed_scroll_view.dart';
 
 class BibleWindowPanel extends StatefulWidget {
   const BibleWindowPanel({
@@ -42,14 +43,14 @@ class _BibleWindowPanelState extends State<BibleWindowPanel> {
                 widget.settings.baseFontSize;
             return Container(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: WindowedScrollView(
+              child: ChapterWindowScrollView<BibleChapterContent>(
                 window: widget.reader.bibleWindow,
                 reader: widget.reader,
                 scrollingEnabled: widget.scrollingEnabled,
                 chapterBuilder: (context, chapter) {
                   return BibleWindowChapter(
                     key: ValueKey(
-                      'bible-window-${chapter.key.bibleId}-'
+                      'bible-window-${chapter.key.sourceId}-'
                       '${chapter.key.bookId}-${chapter.key.chapter}',
                     ),
                     bookId: chapter.key.bookId,

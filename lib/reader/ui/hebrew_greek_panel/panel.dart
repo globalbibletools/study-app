@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/common/word.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
+import 'package:gbt/reader/ui/scroll/chapter_window_scroll_view.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
@@ -45,7 +46,8 @@ class HebrewGreekPanel extends StatefulWidget {
 class HebrewGreekPanelState extends State<HebrewGreekPanel> {
   late int _activeBookId;
   int _lockedZoomBookId = 1;
-  final GlobalKey<InfiniteScrollViewState> _scrollKey = GlobalKey();
+  final GlobalKey<ChapterWindowScrollViewState<List<HebrewGreekWord>>>
+  _scrollKey = GlobalKey<ChapterWindowScrollViewState<List<HebrewGreekWord>>>();
 
   @override
   void initState() {
@@ -105,16 +107,16 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
           onScaleChanged: (newScale) =>
               widget.settings.handleZoomForBook(_lockedZoomBookId, newScale),
           builder: (context, textTheme) {
-            return InfiniteScrollView(
+            return ChapterWindowScrollView<List<HebrewGreekWord>>(
               key: _scrollKey,
-              bookId: widget.bookId,
-              chapter: widget.chapter,
+              window: widget.reader.hebrewGreekWindow,
               reader: widget.reader,
               scrollingEnabled: widget.scrollingEnabled,
               onVisibleBookChanged: _onVisibleBookChanged,
-              chapterBuilder: (context, bookId, chapter) {
+              chapterBuilder: (context, chapter) {
+                final key = chapter.key;
                 final chapterIsHebrew = ReaderSettingsViewModel.isHebrew(
-                  bookId,
+                  key.bookId,
                 );
                 final chapterScale = chapterIsHebrew ? hebrewScale : greekScale;
                 final chapterTextTheme = TypeScale.scaledTextTheme(
@@ -124,29 +126,31 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
                 final fontSize = chapterTextTheme.headlineSmall!.fontSize!;
 
                 return HebrewGreekChapter(
-                  key: ValueKey('page-$bookId-$chapter'),
-                  bookId: bookId,
-                  chapter: chapter,
+                  key: ValueKey(
+                    'page-${key.sourceId}-${key.bookId}-${key.chapter}',
+                  ),
+                  bookId: key.bookId,
+                  chapter: key.chapter,
                   audioHighlightNotifier: widget.audioHighlightNotifier,
                   flashHighlightNotifier: widget.flashHighlightNotifier,
                   flashedWordId: widget.flashedWordId,
                   fontSize: fontSize,
                   verseLayout: verseLayout,
                   reader: widget.reader,
-                  readerChapterViewModel: widget.reader.chapterViewModel(
-                    bookId,
-                    chapter,
+                  windowEntry: chapter,
+                  chapterViewModel: session?.chapterViewModel(
+                    key.bookId,
+                    key.chapter,
                   ),
-                  chapterViewModel: session?.chapterViewModel(bookId, chapter),
                   onReadingCheckboxGuideRectChanged:
-                      bookId == widget.bookId &&
-                          chapter == widget.chapter &&
+                      key.bookId == widget.bookId &&
+                          key.chapter == widget.chapter &&
                           widget.showReadingCheckboxGuide
                       ? widget.onReadingCheckboxGuideRectChanged
                       : null,
                   onReadingCheckboxGuideCompleted:
-                      bookId == widget.bookId &&
-                          chapter == widget.chapter &&
+                      key.bookId == widget.bookId &&
+                          key.chapter == widget.chapter &&
                           widget.showReadingCheckboxGuide
                       ? widget.onReadingCheckboxGuideCompleted
                       : null,
