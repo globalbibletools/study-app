@@ -49,7 +49,7 @@ domain models — and exposes queries keyed by data ids or parameters.
 - Does not know: business rules, services, view models, widgets, navigation,
   or *why* anyone wants the data.
 - Is a process singleton registered in the service locator. Repositories are
-  shared, not slice-owned, and are the coupling point for data changes.
+  shared, not feature-owned, and are the coupling point for data changes.
 - Defines how data is observed; services define how data is mutated.
   Repositories are the home for state several views depend on. Immutable
   data (such as bible text) may stay query-only with no reactive surface;
@@ -98,8 +98,8 @@ widgets can subscribe to cheaply and precisely.
   *foundation* reactivity types (`ChangeNotifier`, `ValueNotifier`, `Stream`).
 - Does not know: the widget tree. No `BuildContext`, no `GlobalKey`, no
   widgets. It exposes state; it does not decide where or how it is drawn.
-- Owns local view state. State that other views or slices depend on belongs
-  in a repository, not a view model.
+- Owns local view state. State that other views or features depend on
+  belongs in a repository, not a view model.
 
 A view model is where async gets tamed. Mutating work becomes serialized
 commands, and read results become guarded updates: completion is checked
@@ -137,77 +137,129 @@ view model. They subscribe with `ListenableBuilder` /
 `ValueListenableBuilder`, scoped as narrowly as possible, and never use
 `setState` to propagate data changes upward or sideways.
 
-## Vertical slices
+## Domains and features
 
-A vertical slice is everything needed to deliver one capability: its widgets,
-local view models, and the services and repository operations it uses. Layers
-answer "what kind of code is this?"; slices answer "what does this code
-belong to?" Shared data and shared infrastructure live outside slices.
+Layers answer "what kind of code is this?"; the tree answers "where does
+ownership live?" Ownership splits in two, and each kind gets a top-level
+group:
 
-### Directories make slices visible
+- A **domain** owns a subject area of the app's data: its repository,
+  service, and models together in `lib/domains/<domain>/`. Domains are
+  shared, hold all persisted state and business rules, and never know
+  about features.
+- A **feature** owns a capability's presentation: views, components,
+  templates, and view models in `lib/features/<feature>/`. A feature owns
+  interaction state — selection, scroll, pending work, panel state — and
+  nothing else.
 
-Each feature slice owns a directory under `lib/<slice>/`, with tests under
-`test/<slice>/`. A file belongs where its capability belongs, not in a
-global `ui/` tree. Shared foundations live outside slices: `lib/data/` for
-repositories, `lib/resources/` for downloadable resources, `lib/design/` for
-presentation, and shared services for cross-cutting business logic. The
-directory is the visible expression of the boundary, not the boundary itself:
-moving files together without the ownership rules below is only cosmetic.
+Data needed by two features is domain data by definition. When a second
+feature starts reading a feature's state, the state moves down into a
+domain rather than being shared feature-to-feature. Settings are the
+canonical promotion: the lexicon setting is written by the reader's
+settings sheet and read by word details, and neither feature knows the
+other.
 
-Imports use `package:gbt/<slice>/...` so files do not depend on their
-physical depth. A slice directory is not a new layer. Keep repository,
-service, view model, and widget files distinguishable by name and
-responsibility: widget files are named after their primary class without a
-`_widget` suffix; non-widget roles keep their `_repository`, `_service`,
-`_view_model`, and `_database` suffixes.
+Ownership over what data *means* resides in the domain, not in whichever
+feature happens to trigger a change. Starting a reading session is
+invoked from several places; what happens when a session begins belongs
+to `ReadingSessionService`. Features are consumers.
+
+### Directory layout
+
+```
+lib/
+  main.dart            entry point
+  app/                 composition root: app state, app-level
+                      coordination (messaging, app guide),
+                      setupServiceLocator
+  domains/             data + rules; shared; no feature knowledge
+    settings/  text/  gloss/  bible/  resources/  lexicon/
+    reading_plans/  audio/
+  features/            presentation; interaction state only
+    reader/  word_study/  reading_plans/  audio/  home/  settings/
+    about/  downloads/  changelog/
+  design/              shared presentation foundation
+  common/              Reference, cross-cutting models, getIt
+  logging/  asyncutils/  rxutils/  l10n/
+```
+
+A domain directory holds its repository (or database, until it is
+repository-ized), its service, and its models. A feature directory holds
+its presentation. Imports use `package:gbt/...` so files do not depend on
+their physical depth. Widget files are named after their primary class
+without a `_widget` suffix; non-widget roles keep their `_repository`,
+`_service`, and `_view_model` suffixes.
+
+The service locator splits: the `getIt` instance is shared infrastructure
+in `common/`, while `setupServiceLocator` — which imports everything to
+register it — is composition in `app/`. Only `main.dart` and tests import
+from `app/`.
+
+Shared foundations stay outside both groups: `lib/design/` for
+presentation, `lib/common/` for cross-cutting models and utilities,
+`lib/logging/`, `lib/asyncutils/`, `lib/rxutils/`, and `lib/l10n/`.
+
+### Import boundaries
+
+The lower boundary is checkable from the import path alone:
+
+- Nothing in `domains/`, `design/`, `common/`, or the foundations imports
+  from `features/` or `app/`.
+- Nothing in `domains/` imports from `design/` — domains have no
+  presentation.
+- `domains/` may import other domains sparingly (`gloss` and `bible`
+  depend on `resources`); import cycles among shared references remain
+  prohibited.
+
+Within `features/`, cross-feature imports are composition only: rendering
+another feature's widgets and using globally registered view models. A
+feature may not touch another feature's local view models outside their
+paired widgets, nor reach into another feature for data — shared data
+goes through a domain.
 
 ### State ownership
 
-State that changes together and serves one capability lives inside that
-slice. Most state stays local. A local view model is paired with the widget
-that constructs, owns, disposes, and uses it; no other slice reaches into
+Most state stays local. A local view model is paired with the widget that
+constructs, owns, disposes, and uses it; no other feature reaches into
 it.
 
-When state must be shared across views or slices, put it in a repository in
-`lib/data/` rather than duplicating it or giving it to a view model. View
-models must not own state other views depend on. Global view models are
-reserved for app-level UI coordination and events, such as
-`MessengerViewModel`; their changes still go through their methods, per
-[Who writes](#who-writes).
+Shared state lives in a domain repository, never in a view model. View
+models must not own state other views depend on. Globally registered
+view models are reserved for app-level UI coordination and events —
+`MessengerViewModel`, `ReadingSessionViewModel`, the audio player — and
+the domain data they mirror stays owned by the domain. Their changes go
+through their methods, per [Who writes](#who-writes).
 
-### Cross-slice references
+### Reads, writes, and read models
 
-Coupling is governed by ownership, not by forbidding references. A slice may:
+Repositories are the read surface: any view model may query any
+repository, and widgets may read repositories directly for simple
+presentation. Writes go through the owning domain's service — or, when the
+data carries no rules beyond storage, through the data object itself
+(`Setting.set`).
 
-- render another slice's widgets, which is necessary to compose UIs. The
-  widget remains paired with its own local view model; callers do not pass
-  that view model around or call into it.
-- use globally registered view models, such as `MessengerViewModel`.
-- call into another slice's services.
-- use shared repositories in `lib/data/` and shared foundations.
+Repositories answer questions about their own data in canonical shapes;
+`VerseReadState` is the reading-plans domain's answer to "is this verse
+read" and stays in the domain. Consumer-shaped projections — joins across
+domains, shapes that exist to feed one feature's views — live in the
+consuming feature. This is the rule for former slice-local `data_access/`
+directories: canonical queries and models move into the domain;
+consumer-shaped read models move into the feature.
 
-A slice may not:
+### Foundations
 
-- reference another slice's private database classes. Shared data goes
-  through a repository in `lib/data/`.
-- talk to another slice's local view models outside their paired widgets.
-
-Infrastructure used by several slices (logging, downloads, resources) remains
-shared rather than being copied into each slice.
-
-Slices integrate a feature across every layer; shared foundations integrate
-a consistent pattern across a layer for all slices. Data has one such
-foundation: `lib/data/` holds repositories that own shared data models and
-storage. Presentation has one such foundation: `lib/design/` holds tokens at
-its root (theme
+Domains integrate a subject area's data and rules; foundations integrate
+a consistent pattern across all of them. Presentation has one:
+`lib/design/` holds tokens at its root (theme
 construction, constant classes, extensions) plus three widget groups:
 `elements/` for atoms, `components/` for molecules and organisms, and
 `templates/` for shared layouts (page scaffolds, dialog chrome). Chrome and
 navigation helpers that compose into a view are `components/`.
-Generic components may be pre-extracted there before a second slice needs
-them, so the foundation is discoverable; domain-specific widgets stay in
-the slice that owns the domain even when other slices render them.
-Slices organize their presentation the same way: `components/` (domain
+Generic components may be pre-extracted there before a second feature
+needs them, so the foundation is discoverable; domain-specific widgets
+stay in the feature that owns the domain even when other features render
+them.
+Features organize their presentation the same way: `components/` (domain
 components), `templates/` (domain layouts reused by several views), and
 `views/` (concrete pages, dialogs, bottom sheets). Foundation components
 are purely presentational: data and callbacks in, no `getIt`, services, or
@@ -216,22 +268,43 @@ view models. The full rules are in
 
 ### Surface area
 
-Keep the surface area of a slice small. This is a design goal, not an
-enforcement rule yet. The first phase is organization and ownership;
-narrowing each slice's public interface so coupling can be controlled comes
-later. When in doubt, expose intent through a slice's service methods, a
-shared repository in `lib/data/`, or a global UI view model rather than
-widening what may cross the boundary.
+Keep the surface area of a domain and a feature small. This is a design
+goal, not an enforcement rule yet. The first phase is organization and
+ownership; narrowing public interfaces so coupling can be controlled
+comes later. When in doubt, expose intent through a domain's service
+methods, a repository, or a global view model rather than widening what
+may cross a boundary.
 
 ### Migration
 
-Slices move when they are being worked on; there is no big-bang
-reorganization. Shared data moves into `lib/data/` repositories as its slice
-is touched; existing slice-local `data_access/` directories may remain until
-migrated. Tests mirror the slice path under `test/<slice>/`, the same
-convention as `lib/services` → `test/services` without a `lib/` segment;
-repository tests live under `test/data/`.
+Directories move when they are worked on; there is no big-bang
+reorganization. The initial mapping:
 
+- `lib/data/` and `lib/services/bible/`, `gloss/`, `hebrew_greek/`, and
+  `settings/` become the `bible`, `gloss`, `text`, and `settings`
+  domains.
+- `lib/resources/` splits: data and services become
+  `lib/domains/resources/`; `ui/` becomes `lib/features/downloads/`.
+- `lib/reading_plan/` splits: `data_access/`, models, and services become
+  `lib/domains/reading_plans/`; `ui/` and view models become
+  `lib/features/reading_plans/`.
+- `lib/word_study/data_access/` becomes `lib/domains/lexicon/`.
+- `lib/audio/` splits: the timing database and playback service become
+  `lib/domains/audio/`; the player UI and view model become
+  `lib/features/audio/`.
+- `lib/ui/` becomes the `home`, `settings`, and `about` features; its
+  strays land by ownership — `word_popup` in word study, text-direction
+  helpers in `domains/resources/`, generic widgets in
+  `design/components/`.
+- `lib/services/logging/` becomes `lib/logging/`; the database factory
+  moves under `common/`; `service_locator.dart` splits as described
+  above.
+- `lib/common/bible_navigation.dart`, `book_name.dart`, and `word.dart`
+  are text-domain logic and move to `lib/domains/text/`; `Reference`
+  stays in `common/` as the cross-domain reference type.
+
+Tests mirror the path: `test/domains/<domain>/` and
+`test/features/<feature>/`; `test/data/` moves with its repositories.
 ## Dependency injection
 
 - Dependency injection exists for **shared references**: repositories,
@@ -246,8 +319,8 @@ repository tests live under `test/data/`.
 - Import cycles among shared references are prohibited.
 - Declare shared references at the top of the class or static function,
   for example `final _planService = getIt<ReadingPlanService>();`.
-- Tests can seed fake versions of shared references to isolate a vertical slice.
-  `getIt.reset()` is necessary after each test.
+- Tests can seed fake versions of shared references to isolate a feature
+  or domain. `getIt.reset()` is necessary after each test.
 
 ## Reactivity
 

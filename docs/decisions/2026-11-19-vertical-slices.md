@@ -1,9 +1,9 @@
 # Vertical Slices
 
 - Date: 2026-11-19
-- Status: In Review
+- Status: Superseded
 - Supersedes: None
-- Superseded By: None
+- Superseded By: 2026-12-26-domains-and-features.md
 
 # Context
 
