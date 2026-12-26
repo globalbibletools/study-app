@@ -297,12 +297,10 @@ void main() {
   test('notifies registered handles before deleting a resource file', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
     var fileExistedDuringRelease = false;
-    var actionSeen = ResourceHandleAction.delete;
     final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      onChange: (changedHandle, action) async {
-        actionSeen = action;
+      onChange: (changedHandle) async {
         fileExistedDuringRelease = await File(changedHandle.path).exists();
         changedHandle.close();
       },
@@ -310,7 +308,6 @@ void main() {
 
     await service.deleteResource(ResourceType.gloss, 'spa');
 
-    expect(actionSeen, ResourceHandleAction.delete);
     expect(fileExistedDuringRelease, isTrue);
     expect(await File(handle.path).exists(), isFalse);
     expect(await service.resourceExists(ResourceType.gloss, 'spa'), isFalse);
@@ -322,7 +319,7 @@ void main() {
     final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      onChange: (_, _) async {
+      onChange: (_) async {
         notified = true;
       },
     );
@@ -336,12 +333,10 @@ void main() {
   test('notifies handles before replacing a resource file', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
     String? contentDuringRelease;
-    var actionSeen = ResourceHandleAction.delete;
     final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      onChange: (changedHandle, action) async {
-        actionSeen = action;
+      onChange: (changedHandle) async {
         contentDuringRelease = await File(changedHandle.path).readAsString();
         changedHandle.close();
       },
@@ -354,7 +349,6 @@ void main() {
       cancelToken: CancelToken(),
     );
 
-    expect(actionSeen, ResourceHandleAction.replace);
     expect(contentDuringRelease, 'fake resource');
     expect(await File(handle.path).readAsString(), 'updated resource');
   });
@@ -364,7 +358,7 @@ void main() {
     final handle = await service.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      onChange: (_, _) async {
+      onChange: (_) async {
         throw StateError('release failed');
       },
     );
@@ -385,7 +379,7 @@ void main() {
     final handle = await shortService.getResourceHandle(
       ResourceType.gloss,
       'spa',
-      onChange: (_, _) => never.future,
+      onChange: (_) => never.future,
     );
 
     await expectLater(

@@ -46,7 +46,7 @@ class BibleRepository {
     final resourceHandle = await _resourceService.getResourceHandle(
       ResourceType.bible,
       bibleId,
-      onChange: (_, _) => _invalidate(bibleId),
+      onChange: (_) => _invalidate(bibleId),
     );
 
     try {

@@ -10,7 +10,13 @@ class GlossService {
   GlossDatabase? _db;
   String? _currentLangCode;
   ResourceLanguage? _currentLanguage;
-  ResourceHandle? _handle;
+
+  GlossService() {
+    _resourceService.addResourceChangeListener(
+      ResourceType.gloss,
+      _onGlossResourceChanged,
+    );
+  }
 
   Future<bool> glossesExists(String langCode) async {
     return _resourceService.resourceExists(ResourceType.gloss, langCode);
@@ -46,65 +52,34 @@ class GlossService {
   }
 
   Future<void> _openForLang(String langCode) async {
-    var released = false;
-    final handle = await _resourceService.getResourceHandle(
+    final path = await _resourceService.getResourceLocalPath(
       ResourceType.gloss,
       langCode,
-      onChange: (resourceHandle, _) async {
-        released = true;
-        resourceHandle.close();
-        await _close();
-      },
+    );
+    final language = await _resourceService.getLanguageForResource(
+      ResourceType.gloss,
+      langCode,
     );
 
-    GlossDatabase? opened;
-    try {
-      final language = await _resourceService.getLanguageForResource(
-        ResourceType.gloss,
-        langCode,
-      );
+    await _close();
 
-      if (released) {
-        throw ResourceMissingException(ResourceType.gloss, langCode);
-      }
-      await _close();
-      if (released) {
-        throw ResourceMissingException(ResourceType.gloss, langCode);
-      }
-      opened = await GlossDatabase.open(handle.path);
-      if (released) {
-        throw ResourceMissingException(ResourceType.gloss, langCode);
-      }
-
-      _db = opened;
-      _handle = handle;
-      _currentLangCode = langCode;
-      _currentLanguage = language;
-      opened = null;
-    } catch (_) {
-      handle.close();
-      if (opened != null) {
-        try {
-          await opened.close();
-        } catch (_) {}
-      }
-      rethrow;
-    }
+    _db = await GlossDatabase.open(path);
+    _currentLangCode = langCode;
+    _currentLanguage = language;
   }
 
   Future<void> _close() async {
-    final handle = _handle;
-    _handle = null;
-    final db = _db;
-    _db = null;
-    _currentLangCode = null;
-    _currentLanguage = null;
-    try {
-      if (db != null) {
-        await db.close();
-      }
-    } finally {
-      handle?.close();
+    if (_db != null) {
+      await _db!.close();
+      _db = null;
+      _currentLangCode = null;
+      _currentLanguage = null;
+    }
+  }
+
+  void _onGlossResourceChanged(ResourceType type, String id) {
+    if (_currentLangCode == null || id == _currentLangCode) {
+      _close();
     }
   }
 }

@@ -25,10 +25,7 @@ typedef ResourceChangeListener = void Function(ResourceType type);
 typedef ResourceTypeChangeListener =
     void Function(ResourceType type, String id);
 
-enum ResourceHandleAction { delete, replace }
-
-typedef ResourceHandleCallback =
-    Future<void> Function(ResourceHandle handle, ResourceHandleAction action);
+typedef ResourceHandleCallback = Future<void> Function(ResourceHandle handle);
 
 class ResourceHandle {
   const ResourceHandle({required this.path, required this.close});
@@ -276,11 +273,7 @@ class ResourceService {
     }
   }
 
-  Future<void> _notifyHandles(
-    ResourceType resourceType,
-    String id,
-    ResourceHandleAction action,
-  ) async {
+  Future<void> _notifyHandles(ResourceType resourceType, String id) async {
     final handles = List<_RegisteredResourceHandle>.of(
       _handles[(resourceType, id)] ?? const [],
     );
@@ -288,7 +281,7 @@ class ResourceService {
 
     Future<void> notify(_RegisteredResourceHandle registered) async {
       try {
-        await registered.onChange(registered.handle, action);
+        await registered.onChange(registered.handle);
       } catch (e, stackTrace) {
         error(
           'Resource handle callback threw',
@@ -347,7 +340,7 @@ class ResourceService {
 
   Future<void> deleteResource(ResourceType resourceType, String id) async {
     await _serializeFileOperation(resourceType, id, () async {
-      await _notifyHandles(resourceType, id, ResourceHandleAction.delete);
+      await _notifyHandles(resourceType, id);
       await _resourceDatabase.setInstallState(id, InstallState.notInstalled);
 
       final filePath = await _resolveLocalFilePath(resourceType, id);
@@ -482,11 +475,7 @@ class ResourceService {
         cancelToken: cancelToken,
         replaceFile: (replace) =>
             _serializeFileOperation(resourceType, id, () async {
-              await _notifyHandles(
-                resourceType,
-                id,
-                ResourceHandleAction.replace,
-              );
+              await _notifyHandles(resourceType, id);
               if (cancelToken.isCancelled) throw DownloadCanceledException();
               await replace();
             }),

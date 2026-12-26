@@ -33,7 +33,7 @@ class _FakeResourceService implements ResourceService {
 
   @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async {
-    final handle = await getResourceHandle(type, id, onChange: (_, _) async {});
+    final handle = await getResourceHandle(type, id, onChange: (_) async {});
     handle.close();
     return handle.path;
   }
@@ -67,16 +67,12 @@ class _FakeResourceService implements ResourceService {
     return handle;
   }
 
-  Future<void> releaseHandles(
-    ResourceType type,
-    String id, {
-    ResourceHandleAction action = ResourceHandleAction.replace,
-  }) async {
+  Future<void> releaseHandles(ResourceType type, String id) async {
     final snapshot = resourceHandles
         .where((registered) => registered.type == type && registered.id == id)
         .toList();
     for (final registered in snapshot) {
-      await registered.onChange(registered.handle, action);
+      await registered.onChange(registered.handle);
     }
   }
 
