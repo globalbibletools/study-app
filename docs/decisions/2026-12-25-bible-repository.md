@@ -1,0 +1,78 @@
+# Shared Bible Repository
+
+- Date: 2026-12-25
+- Status: In Review
+- Supersedes: None
+- Superseded By: None
+
+# Context
+
+Bible translations are separate SQLite files, one per downloaded bible. The
+old service opened a single handle for the current bible and parallel
+translation queries opened and closed their own handles in a view model. That
+made multi-bible access an implementation detail leaking into every consumer,
+duplicated query code, and tied handle lifetime to whichever component
+happened to open the file.
+
+All bible files share one schema. Consumers need a single shared way to query
+any installed bible by id without owning database handles.
+
+# Decisions
+
+**One shared repository owns bible data access.** `BibleRepository` in
+`lib/data/` is a singleton registered in the service locator. It abstracts
+bible access behind queries that take a bible id, and one set of queries
+serves every bible database because all bibles share the same schema.
+
+**The registry opens handles on demand and keeps them open.** The repository
+maps bible id to an open read-only handle. Concurrent opens for the same id
+share one pending future; different ids open independently. Handles stay open
+for the process lifetime rather than being evicted, and close when a resource
+change or delete event for that id arrives. A pending open that races with an
+invalidation closes its handle instead of storing it.
+
+**The repository depends on `ResourceService` directly.** It asks the
+resource subsystem where an installed bible lives and observes resource
+changes. It never acquires and never prompts.
+
+**Missing bibles use the shared missing-resource error.** A bible with no
+local file throws `ResourceMissingException`, and an open that fails because
+the file vanished (or cannot be opened) is translated into the same error so
+no sqflite exceptions leak. Callers handle one not-available type.
+
+**Acquisition remains a service concern.** `BibleService` sits on top of the
+repository, catches the missing error, acquires through `ResourceService`,
+and retries once, coalescing concurrent acquire-and-open work per bible id.
+This preserves [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md),
+which this decision references rather than supersedes.
+
+**No reactive surface.** Bible data is immutable; plain queries suffice.
+Streams are reserved for mutable databases.
+
+# Implementation Notes
+
+- `lib/data/bible_repository.dart` is the first file in the shared `lib/data/`
+  foundation.
+- Queries take the bible id as a parameter: `getChapter` and `getVerses`.
+- The old `lib/services/bible/bible_database.dart` is removed; its query code
+  and tests move to the repository and `test/data/`.
+- Handle invalidation keeps using `ResourceService` resource-change listeners
+  until pre-delete holder callbacks replace them for long-lived handles.
+
+# Alternatives
+
+- **Reuse the old per-bible database wrapper from consumers.** Leaves open and
+  close lifecycle in view models and keeps multiple query entry points.
+- **Introduce a separate `BibleNotAvailableException` wrapping
+  `ResourceMissingException`.** Adds a parallel error hierarchy and forces
+  services to translate between two types for the same missing-file condition.
+- **Evict idle handles.** Useful only under memory pressure that read-only
+  verse queries do not demonstrate; eviction adds policy without a present
+  need. Pending-open dedupe already prevents duplicate opens for one id.
+
+# References
+
+- [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md)
+- [Four-Layer Architecture](2026-11-18-four-layer-architecture.md)
+- [Single-Constructor Dependency Resolution](2026-11-27-single-constructor-resolution.md)
+- `lib/data/bible_repository.dart`

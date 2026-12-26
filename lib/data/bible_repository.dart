@@ -1,29 +1,113 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:database_builder/database_builder.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:gbt/common/reference.dart';
 
-class BibleDatabase {
-  final Database _database;
+class BibleRepository {
+  final _resourceService = getIt<ResourceService>();
 
-  BibleDatabase._(this._database);
+  final Map<String, Database> _handles = {};
+  final Map<String, Future<Database>> _pendingOpens = {};
+  final Map<String, Future<void>> _pendingCloses = {};
+  final Map<String, int> _generations = {};
 
-  static Future<BibleDatabase> open(String path) async {
-    final db = await openDatabase(path, readOnly: true);
-    return BibleDatabase._(db);
+  BibleRepository() {
+    _resourceService.addResourceChangeListener(
+      ResourceType.bible,
+      _onBibleResourceChanged,
+    );
   }
 
-  Future<void> close() async => await _database.close();
+  Future<void> ensureOpen(String bibleId) async {
+    await _handleFor(bibleId);
+  }
 
-  /// Retrieves multiple verses in batch queries.
-  ///
-  /// References are chunked into batches of $\le 500$ parameters to avoid
-  /// exceeding SQLite variable limits. Section headers are excluded, and
-  /// multi-line poetic lines for a single verse are concatenated with a space.
-  Future<Map<Reference, String>> getVerses(List<Reference> references) async {
+  Future<Database> _handleFor(String bibleId) {
+    final existing = _handles[bibleId];
+    if (existing != null) return Future.value(existing);
+
+    final pending = _pendingOpens[bibleId];
+    if (pending != null) return pending;
+
+    final generation = _generations[bibleId] ?? 0;
+    late final Future<Database> future;
+    future = _openHandle(bibleId, generation).whenComplete(() {
+      if (identical(_pendingOpens[bibleId], future)) {
+        _pendingOpens.remove(bibleId);
+      }
+    });
+    _pendingOpens[bibleId] = future;
+    return future;
+  }
+
+  Future<Database> _openHandle(String bibleId, int generation) async {
+    final pendingClose = _pendingCloses[bibleId];
+    if (pendingClose != null) {
+      await pendingClose;
+    }
+
+    final path = await _resourceService.getResourceLocalPath(
+      ResourceType.bible,
+      bibleId,
+    );
+    if (!await File(path).exists()) {
+      throw ResourceMissingException(ResourceType.bible, bibleId);
+    }
+
+    Database? database;
+    try {
+      database = await openDatabase(path, readOnly: true);
+      await database.rawQuery('SELECT 1');
+    } catch (_) {
+      await database?.close();
+      throw ResourceMissingException(ResourceType.bible, bibleId);
+    }
+
+    if ((_generations[bibleId] ?? 0) != generation) {
+      await database.close();
+      throw ResourceMissingException(ResourceType.bible, bibleId);
+    }
+
+    _handles[bibleId] = database;
+    return database;
+  }
+
+  void _onBibleResourceChanged(ResourceType type, String id) {
+    _generations[id] = (_generations[id] ?? 0) + 1;
+    _pendingOpens.remove(id);
+    final handle = _handles.remove(id);
+    if (handle != null) {
+      final previous = _pendingCloses[id] ?? Future<void>.value();
+      late final Future<void> close;
+      close = previous
+          .then<void>((_) async {
+            try {
+              await handle.close();
+            } catch (_) {}
+          })
+          .whenComplete(() {
+            if (identical(_pendingCloses[id], close)) {
+              _pendingCloses.remove(id);
+            }
+          });
+      _pendingCloses[id] = close;
+      unawaited(close);
+    }
+  }
+
+  Future<Map<Reference, String>> getVerses(
+    String bibleId,
+    List<Reference> references,
+  ) async {
     if (references.isEmpty) return {};
 
+    final database = await _handleFor(bibleId);
     const excludedFormats = ['s', 's1', 's2', 'ms', 'mr', 'r', 'd', 'rem'];
     final formatPlaceholders = List.filled(
       excludedFormats.length,
@@ -36,7 +120,7 @@ class BibleDatabase {
       final placeholders = List.filled(chunk.length, '?').join(',');
       final packedInts = chunk.map((r) => r.toPackedInt).toList();
 
-      final rows = await _database.rawQuery(
+      final rows = await database.rawQuery(
         'SELECT ${BibleSchema.colReference}, ${BibleSchema.colText}, ${BibleSchema.colFormat} '
         'FROM ${BibleSchema.bibleTextTable} '
         'WHERE ${BibleSchema.colReference} IN ($placeholders) '
@@ -83,10 +167,15 @@ class BibleDatabase {
     return chunks;
   }
 
-  Future<List<UsfmLine>> getChapter(int bookId, int chapter) async {
+  Future<List<UsfmLine>> getChapter(
+    String bibleId,
+    int bookId,
+    int chapter,
+  ) async {
+    final database = await _handleFor(bibleId);
     final (lowerBound, upperBound) = _chapterBounds(bookId, chapter);
 
-    final verses = await _database.query(
+    final verses = await database.query(
       BibleSchema.bibleTextTable,
       columns: [
         BibleSchema.colReference,
