@@ -34,7 +34,7 @@ class ChangelogService {
 
   Future<ChangelogEntry?> latestUnseenMajor(Locale locale) async {
     final entries = await loadEntries(locale);
-    if (_settings.lastSeenChangelogVersion == null) {
+    if (_settings.lastSeenChangelogVersion.value == null) {
       await markLatestSeen();
       return null;
     }
@@ -49,7 +49,7 @@ class ChangelogService {
   }
 
   List<ChangelogEntry> unseenEntries(List<ChangelogEntry> entries) {
-    final lastSeen = _settings.lastSeenChangelogVersion;
+    final lastSeen = _settings.lastSeenChangelogVersion.value;
     if (lastSeen == null) return const [];
 
     final lastSeenIndex = entries.indexWhere(
@@ -71,9 +71,9 @@ class ChangelogService {
     if (entries == null || entries.isEmpty) return;
 
     final latestVersion = entries.last.version;
-    if (_settings.lastSeenChangelogVersion == latestVersion) return;
+    if (_settings.lastSeenChangelogVersion.value == latestVersion) return;
 
-    await _settings.setLastSeenChangelogVersion(latestVersion);
+    await _settings.lastSeenChangelogVersion.set(latestVersion);
     info('Set latest changelog version to $latestVersion');
   }
 

@@ -26,7 +26,7 @@ class GlossService {
     required String wordId,
     bool acquire = true,
   }) async {
-    final langCode = _settings.glossLang;
+    final langCode = _settings.glossLang.value;
 
     if (_currentLangCode != langCode) {
       try {

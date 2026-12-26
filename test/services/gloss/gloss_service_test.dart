@@ -95,7 +95,7 @@ void main() {
     await getIt.reset();
     final settings = SettingsRepository();
     await settings.init();
-    await settings.setGlossLang('eng');
+    await settings.glossLang.set('eng');
     resourceService = _FakeResourceService(dbPath);
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);

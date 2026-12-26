@@ -271,7 +271,7 @@ Offset _findWordCenter(WidgetTester tester, String wordId) {
 
 Future<ReaderViewModel> _rootReader(Reference reference) async {
   final settings = getIt<SettingsRepository>();
-  await settings.setCurrentReference(reference);
+  await settings.currentReference.set(reference);
   return ReaderViewModel.root(
     settings: settings,
     session: getIt<ReadingSessionViewModel>(),

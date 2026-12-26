@@ -1,6 +1,22 @@
-import 'package:flutter/foundation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/data/setting.dart';
 import 'package:gbt/data/settings_repository.dart';
+
+class _RecordingReferenceSetting extends Setting<Reference> {
+  _RecordingReferenceSetting({
+    required Reference initial,
+    required super.defaultValue,
+    required this.onSet,
+  }) : super(initial, persist: (_) async {});
+
+  final void Function() onSet;
+
+  @override
+  Future<void> set(Reference value) {
+    onSet();
+    return super.set(value);
+  }
+}
 
 /// Minimal [SettingsRepository] double for view-model tests: only the reading
 /// position and current Bible persistence API is needed, and it records
@@ -11,49 +27,28 @@ class FakeUserSettings extends SettingsRepository {
     int chapter = 1,
     int verse = 1,
     String currentBible = SettingsRepository.defaultCurrentBible,
-  }) : _reference = Reference(bookId: bookId, chapter: chapter, verse: verse),
-       _currentBible = currentBible {
-    _referenceListenable = ValueNotifier(_reference);
-    _currentBibleListenable = ValueNotifier(_currentBible);
+  }) {
+    _currentReference = _RecordingReferenceSetting(
+      initial: Reference(bookId: bookId, chapter: chapter, verse: verse),
+      defaultValue: const Reference(bookId: 1, chapter: 1, verse: 1),
+      onSet: () => saveCalls++,
+    );
+    _currentBible = Setting(
+      currentBible,
+      defaultValue: SettingsRepository.defaultCurrentBible,
+      persist: (_) async {},
+    );
   }
 
-  Reference _reference;
-  late final ValueNotifier<Reference> _referenceListenable;
+  late final Setting<Reference> _currentReference;
+
+  @override
+  Setting<Reference> get currentReference => _currentReference;
+
+  late final Setting<String> _currentBible;
+
+  @override
+  Setting<String> get currentBible => _currentBible;
 
   int saveCalls = 0;
-
-  @override
-  Reference get currentReference => _reference;
-
-  @override
-  ValueListenable<Reference> get currentReferenceListenable =>
-      _referenceListenable;
-
-  @override
-  Future<void> setCurrentReference(Reference ref) async {
-    _reference = ref;
-    _referenceListenable.value = ref;
-    saveCalls++;
-  }
-
-  String _currentBible;
-  late final ValueNotifier<String> _currentBibleListenable;
-
-  @override
-  String get currentBible => _currentBible;
-
-  @override
-  ValueListenable<String> get currentBibleListenable => _currentBibleListenable;
-
-  @override
-  Future<void> setCurrentBible(String bibleId) async {
-    if (_currentBible == bibleId) return;
-    _currentBible = bibleId;
-    _currentBibleListenable.value = bibleId;
-  }
-
-  @override
-  Future<void> clearCurrentBible() async {
-    await setCurrentBible(SettingsRepository.defaultCurrentBible);
-  }
 }

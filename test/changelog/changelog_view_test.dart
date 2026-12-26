@@ -70,7 +70,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final service = getIt<ChangelogService>();
     final entries = await service.loadEntries(const Locale('en'));
-    expect(settings.lastSeenChangelogVersion, isNull);
+    expect(settings.lastSeenChangelogVersion.value, isNull);
 
     await tester.pumpWidget(buildApp(ChangelogView(entries: entries)));
     await tester.pumpAndSettle();
@@ -81,7 +81,7 @@ void main() {
     expect(find.text('February 1, 2026'), findsOneWidget);
     expect(find.text('Second change.'), findsOneWidget);
     expect(find.text('Major summary.'), findsOneWidget);
-    expect(settings.lastSeenChangelogVersion, '1.1.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.1.0');
 
     final majorCard = find.byKey(const ValueKey('changelog-1.0.0'));
     final minorCard = find.byKey(const ValueKey('changelog-1.1.0'));
@@ -145,7 +145,7 @@ void main() {
     expect(find.byType(ChangelogView), findsOneWidget);
     expect(find.text('1.1.0'), findsOneWidget);
     expect(messenger.messages, isEmpty);
-    expect(settings.lastSeenChangelogVersion, '1.1.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.1.0');
   });
 
   testWidgets('navigateTo reports load errors without opening the page', (

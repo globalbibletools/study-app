@@ -155,7 +155,7 @@ class ReadingSessionDatabase {
 
   // Legacy goals were user preferences that we have to now inject into the database.
   Future<void> _applyLegacyDailyGoal(DatabaseExecutor db) async {
-    final goal = _parseLegacyDailyGoal(_settings.legacyDailyGoal);
+    final goal = _parseLegacyDailyGoal(_settings.legacyDailyGoal.value);
     if (goal == null) return;
 
     await db.update('reading_plan', {

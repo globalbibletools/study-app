@@ -124,7 +124,7 @@ void main() {
     expect(bibleService.requestedBibleIds, ['first_bible']);
     expect(chapter.translation.value!.first.text, 'First translation');
 
-    await settings.setCurrentBible('second_bible');
+    await settings.currentBible.set('second_bible');
     await tester.pumpAndSettle();
 
     expect(bibleService.requestedBibleIds, ['first_bible', 'second_bible']);

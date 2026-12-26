@@ -87,7 +87,7 @@ void main() {
 
     final settings = SettingsRepository();
     await settings.init();
-    await settings.setCurrentBible('test_bible');
+    await settings.currentBible.set('test_bible');
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<BibleService>(_FakeBibleService(_lines()));
     getIt.registerSingleton<BibleNavigation>(

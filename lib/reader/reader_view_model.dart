@@ -80,7 +80,7 @@ class ReaderViewModel extends ChangeNotifier {
   }) : this._(
          settings: settings,
          session: session,
-         initialReference: settings.currentReference,
+         initialReference: settings.currentReference.value,
          kind: ReaderKind.root,
        );
 
@@ -101,15 +101,15 @@ class ReaderViewModel extends ChangeNotifier {
        _session = session,
        _bibleService = settings == null ? null : getIt<BibleService>(),
        _currentBible =
-           settings?.currentBible ?? getIt<SettingsRepository>().currentBible,
+           settings?.currentBible.value ??
+           getIt<SettingsRepository>().currentBible.value,
        audioPlayerViewModel = AudioPlayerViewModel(),
        anchor = ValueNotifier(initialReference) {
     final ref = anchor.value;
     if (settings != null) _lastSavedReference = ref;
 
     _currentBibleListenable =
-        settings?.currentBibleListenable ??
-        getIt<SettingsRepository>().currentBibleListenable;
+        settings?.currentBible ?? getIt<SettingsRepository>().currentBible;
     _currentBibleListenable.addListener(_onCurrentBibleChanged);
     _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
     _parallelBibleEnabled = _readerSettings.parallelBibleEnabled;
@@ -174,9 +174,9 @@ class ReaderViewModel extends ChangeNotifier {
     if (settings == null || bibleService == null) return;
 
     if (!await bibleService.bibleExists(bibleId)) {
-      final previous = settings.currentBible;
-      await settings.clearCurrentBible();
-      if (settings.currentBible != previous) return;
+      final previous = settings.currentBible.value;
+      await settings.currentBible.clear();
+      if (settings.currentBible.value != previous) return;
     }
 
     reloadChaptersForBible(bibleId);
@@ -436,7 +436,7 @@ class ReaderViewModel extends ChangeNotifier {
       return;
     }
     _lastSavedReference = ref;
-    await settings.setCurrentReference(ref);
+    await settings.currentReference.set(ref);
   }
 
   Reference? _chapterOf(SyncPosition? position) {

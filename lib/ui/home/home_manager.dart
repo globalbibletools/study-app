@@ -11,14 +11,14 @@ class HomeManager {
   final _appState = getIt<AppState>();
 
   Future<void> checkOnboarding(BuildContext context) async {
-    if (_settings.locale != null) return;
+    if (_settings.locale.value != null) return;
 
     final systemLocale = View.of(context).platformDispatcher.locale;
     final isSupported = AppLanguages.supported.any(
       (l) => l.code == systemLocale.languageCode,
     );
 
-    await _settings.setLocale(isSupported ? systemLocale : const Locale('en'));
+    await _settings.locale.set(isSupported ? systemLocale : const Locale('en'));
 
     _appState.init();
   }

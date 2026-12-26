@@ -129,7 +129,7 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    await settings.setCurrentBible('test_bible');
+    await settings.currentBible.set('test_bible');
 
     hebrewGreekDb = _FakeHebrewGreekDatabase({(1, 2): _words(2, verse: 1)});
     bibleService = _FakeBibleService(linesByChapter: {(1, 2): _lines()});

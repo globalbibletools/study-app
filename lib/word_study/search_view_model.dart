@@ -299,11 +299,11 @@ class SearchViewModel extends ChangeNotifier {
 
   Future<void> saveDirection(TextDirection textDirection) async {
     final isHebrew = textDirection == TextDirection.rtl;
-    await _settings.setIsHebrewSearch(isHebrew);
+    await _settings.isHebrewSearch.set(isHebrew);
   }
 
   TextDirection savedTextDirection() {
-    final isHebrew = _settings.isHebrewSearch;
+    final isHebrew = _settings.isHebrewSearch.value;
     return isHebrew ? TextDirection.rtl : TextDirection.ltr;
   }
 
@@ -323,11 +323,11 @@ class SearchViewModel extends ChangeNotifier {
   }
 
   bool shouldUseSystemKeyboard() {
-    return _settings.shouldUseSystemKeyboard;
+    return _settings.shouldUseSystemKeyboard.value;
   }
 
   Future<void> setUseSystemKeyboard(bool value) async {
-    await _settings.setUseSystemKeyboard(value);
+    await _settings.shouldUseSystemKeyboard.set(value);
   }
 
   bool _disposed = false;

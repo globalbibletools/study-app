@@ -16,7 +16,7 @@ class _LanguageSectionState extends State<LanguageSection> {
   final _settings = getIt<SettingsRepository>();
   final _appState = getIt<AppState>();
 
-  Locale get currentLocale => _settings.locale ?? const Locale('en');
+  Locale get currentLocale => _settings.locale.value ?? const Locale('en');
 
   String get currentLanguageName {
     final config = AppLanguages.getConfig(currentLocale.languageCode);
@@ -24,7 +24,7 @@ class _LanguageSectionState extends State<LanguageSection> {
   }
 
   Future<void> setLocale(Locale locale) async {
-    await _settings.setLocale(locale);
+    await _settings.locale.set(locale);
     _appState.init();
     setState(() {});
   }

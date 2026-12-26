@@ -363,7 +363,7 @@ void main() {
 
     expect(resourceService.acquiredIds, ['eng_ult']);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
-    expect(settings.occurrenceParallelBibles, ['eng_ult']);
+    expect(settings.occurrenceParallelBibles.value, ['eng_ult']);
     expect(
       viewModel.availableBibles.single.installableDetails?.installState,
       InstallState.installed,
@@ -373,7 +373,7 @@ void main() {
     await viewModel.toggleBible(bible);
 
     expect(viewModel.isBibleSelected('eng_ult'), isFalse);
-    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(settings.occurrenceParallelBibles.value, isEmpty);
     expect(notifications, 2);
   });
 
@@ -406,7 +406,7 @@ void main() {
     await viewModel.toggleBible(bible);
 
     expect(viewModel.isBibleSelected('eng_ult'), isFalse);
-    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(settings.occurrenceParallelBibles.value, isEmpty);
     expect(notifications, 0);
   });
 

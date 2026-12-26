@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsNothing);
-    expect(settings.lastSeenChangelogVersion, '1.1.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.1.0');
   });
 
   testWidgets('unseen major entries show the dialog', (tester) async {
@@ -123,7 +123,7 @@ void main() {
     expect(find.text('Summary for 2.0.0.'), findsOneWidget);
     expect(find.text('Read changelog'), findsOneWidget);
     expect(find.text('Dismiss'), findsOneWidget);
-    expect(settings.lastSeenChangelogVersion, '1.0.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.0.0');
   });
 
   testWidgets('dismissing the dialog marks the latest version seen', (
@@ -143,7 +143,7 @@ void main() {
 
     expect(find.byType(ChangelogDialog), findsNothing);
     expect(find.byType(ChangelogView), findsNothing);
-    expect(settings.lastSeenChangelogVersion, '2.0.0');
+    expect(settings.lastSeenChangelogVersion.value, '2.0.0');
   });
 
   testWidgets('reading the changelog opens the page and marks seen', (
@@ -167,7 +167,7 @@ void main() {
     expect(find.byType(ChangelogView), findsOneWidget);
     expect(find.text('2.0.0'), findsOneWidget);
     expect(messenger.messages, isEmpty);
-    expect(settings.lastSeenChangelogVersion, '2.0.0');
+    expect(settings.lastSeenChangelogVersion.value, '2.0.0');
   });
 
   testWidgets('unseen minor entries alone do not show the dialog', (
@@ -183,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsNothing);
-    expect(settings.lastSeenChangelogVersion, '1.0.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.0.0');
   });
 
   testWidgets('a stored version missing from the file shows no dialog', (
@@ -199,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsNothing);
-    expect(settings.lastSeenChangelogVersion, '99.0.0');
+    expect(settings.lastSeenChangelogVersion.value, '99.0.0');
   });
 
   testWidgets('a load failure is logged without crashing or showing a dialog', (
@@ -212,7 +212,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(ChangelogDialog), findsNothing);
-    expect(settings.lastSeenChangelogVersion, '1.0.0');
+    expect(settings.lastSeenChangelogVersion.value, '1.0.0');
     expect(
       logs.map((log) => log.message),
       contains('Failed to load changelog on startup'),

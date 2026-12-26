@@ -1,57 +1,47 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/data/setting.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _RecordingSettings extends SettingsRepository {
   _RecordingSettings({
     String glossLang = 'eng',
     String currentBible = SettingsRepository.defaultCurrentBible,
-  }) : _glossLang = glossLang,
-       _currentBible = currentBible {
-    _glossLangListenable = ValueNotifier(_glossLang);
-    _currentBibleListenable = ValueNotifier(_currentBible);
+  }) {
+    _glossLang = Setting(
+      glossLang,
+      defaultValue: 'eng',
+      persist: (code) async {
+        if (code != null) glossWrites.add(code);
+      },
+    );
+    _currentBible = Setting(
+      currentBible,
+      defaultValue: SettingsRepository.defaultCurrentBible,
+      persist: (bibleId) async {
+        if (bibleId != null) bibleWrites.add(bibleId);
+      },
+    );
   }
 
-  String _glossLang;
-  late final ValueNotifier<String> _glossLangListenable;
-  String _currentBible;
-  late final ValueNotifier<String> _currentBibleListenable;
+  late final Setting<String> _glossLang;
+
+  @override
+  Setting<String> get glossLang => _glossLang;
+
+  late final Setting<String> _currentBible;
+
+  @override
+  Setting<String> get currentBible => _currentBible;
 
   final List<String> glossWrites = [];
   final List<String> bibleWrites = [];
-
-  @override
-  String get glossLang => _glossLang;
-
-  @override
-  ValueListenable<String> get glossLangListenable => _glossLangListenable;
-
-  @override
-  Future<void> setGlossLang(String code) async {
-    glossWrites.add(code);
-    _glossLang = code;
-    _glossLangListenable.value = code;
-  }
-
-  @override
-  String get currentBible => _currentBible;
-
-  @override
-  ValueListenable<String> get currentBibleListenable => _currentBibleListenable;
-
-  @override
-  Future<void> setCurrentBible(String bibleId) async {
-    bibleWrites.add(bibleId);
-    _currentBible = bibleId;
-    _currentBibleListenable.value = bibleId;
-  }
 }
 
 class _FakeResourceService implements ResourceService {
@@ -125,8 +115,8 @@ void main() {
 
     expect(viewModel.hebrewFontScale, 1.5);
     expect(viewModel.greekFontScale, 1.5);
-    expect(settings.hebrewFontScale, 1.5);
-    expect(settings.greekFontScale, 1.5);
+    expect(settings.hebrewFontScale.value, 1.5);
+    expect(settings.greekFontScale.value, 1.5);
     expect(ReaderSettingsViewModel.isHebrew(39), isTrue);
     expect(ReaderSettingsViewModel.isHebrew(40), isFalse);
   });
@@ -139,20 +129,20 @@ void main() {
     expect(viewModel.hebrewFontScale, 1.4);
     expect(viewModel.greekFontScale, 0.8);
     expect(viewModel.bibleFontScale, 1.4);
-    expect(settings.hebrewFontScale, 1.4);
-    expect(settings.greekFontScale, 0.8);
-    expect(settings.bibleFontScale, 1.4);
+    expect(settings.hebrewFontScale.value, 1.4);
+    expect(settings.greekFontScale.value, 0.8);
+    expect(settings.bibleFontScale.value, 1.4);
   });
 
   test('saves and refreshes all persisted reader settings', () async {
     await viewModel.saveFontScale(1.3);
     expect(viewModel.bibleFontScale, 1.3);
-    expect(settings.bibleFontScale, 1.3);
+    expect(settings.bibleFontScale.value, 1.3);
 
-    await settings.setHebrewFontScale(1.75);
-    await settings.setGreekFontScale(1.6);
-    await settings.setBibleFontScale(1.4);
-    await settings.setVerseLayout(VerseLayout.versePerLine);
+    await settings.hebrewFontScale.set(1.75);
+    await settings.greekFontScale.set(1.6);
+    await settings.bibleFontScale.set(1.4);
+    await settings.verseLayout.set(VerseLayout.versePerLine);
 
     viewModel.refreshFromSettings();
 
@@ -164,10 +154,10 @@ void main() {
   });
 
   test('subscribes to settings changes made outside the reader', () async {
-    await settings.setHebrewFontScale(0.8);
-    await settings.setGreekFontScale(1.1);
-    await settings.setBibleFontScale(1.6);
-    await settings.setVerseLayout(VerseLayout.versePerLine);
+    await settings.hebrewFontScale.set(0.8);
+    await settings.greekFontScale.set(1.1);
+    await settings.bibleFontScale.set(1.6);
+    await settings.verseLayout.set(VerseLayout.versePerLine);
     await pumpEventQueue();
 
     expect(viewModel.hebrewFontScale, 0.8);
@@ -220,7 +210,7 @@ void main() {
       viewModel.setParallelBibleEnabled(true);
 
       await viewModel.setHebrewFontScale(1.2);
-      await settings.setGreekFontScale(1.3);
+      await settings.greekFontScale.set(1.3);
       await pumpEventQueue();
 
       expect(viewModel.parallelBibleEnabled, isTrue);
@@ -237,7 +227,7 @@ void main() {
     viewModel.refreshFromSettings();
     expect(notifications, 1);
 
-    await settings.setCurrentReference(
+    await settings.currentReference.set(
       const Reference(bookId: 1, chapter: 2, verse: 3),
     );
     await pumpEventQueue();
@@ -256,11 +246,11 @@ void main() {
     expect(viewModel.bibleFontScale, 1.4);
     expect(viewModel.lexiconFontScale, 1.5);
     expect(viewModel.verseLayout, VerseLayout.versePerLine);
-    expect(settings.hebrewFontScale, 1.2);
-    expect(settings.greekFontScale, 1.3);
-    expect(settings.bibleFontScale, 1.4);
-    expect(settings.wordDetailsFontScale, 1.5);
-    expect(settings.verseLayout, VerseLayout.versePerLine);
+    expect(settings.hebrewFontScale.value, 1.2);
+    expect(settings.greekFontScale.value, 1.3);
+    expect(settings.bibleFontScale.value, 1.4);
+    expect(settings.wordDetailsFontScale.value, 1.5);
+    expect(settings.verseLayout.value, VerseLayout.versePerLine);
   });
 
   group('resources and selections', () {
@@ -312,7 +302,7 @@ void main() {
 
         expect(selected, isTrue);
         expect(recordingSettings.bibleWrites, ['spa_blm']);
-        expect(recordingSettings.currentBible, 'spa_blm');
+        expect(recordingSettings.currentBible.value, 'spa_blm');
         expect(resourceService.respectDeclineCacheCalls, [false]);
       },
     );
@@ -328,7 +318,7 @@ void main() {
       expect(selected, isFalse);
       expect(recordingSettings.bibleWrites, isEmpty);
       expect(
-        recordingSettings.currentBible,
+        recordingSettings.currentBible.value,
         SettingsRepository.defaultCurrentBible,
       );
     });
@@ -392,7 +382,7 @@ void main() {
 
         expect(selected, isTrue);
         expect(recordingSettings.glossWrites, ['spa']);
-        expect(recordingSettings.glossLang, 'spa');
+        expect(recordingSettings.glossLang.value, 'spa');
         expect(resourceService.respectDeclineCacheCalls, [true]);
       },
     );
@@ -407,7 +397,7 @@ void main() {
 
       expect(selected, isFalse);
       expect(recordingSettings.glossWrites, isEmpty);
-      expect(recordingSettings.glossLang, 'eng');
+      expect(recordingSettings.glossLang.value, 'eng');
     });
 
     test('gloss download failure leaves the previous language', () async {
@@ -420,7 +410,7 @@ void main() {
 
       expect(selected, isFalse);
       expect(recordingSettings.glossWrites, isEmpty);
-      expect(recordingSettings.glossLang, 'eng');
+      expect(recordingSettings.glossLang.value, 'eng');
     });
 
     test('does not write gloss while its download is in progress', () async {
@@ -436,7 +426,7 @@ void main() {
       expect(await pending, isTrue);
 
       expect(recordingSettings.glossWrites, ['spa']);
-      expect(recordingSettings.glossLang, 'spa');
+      expect(recordingSettings.glossLang.value, 'spa');
     });
 
     test('reselecting the same gloss language does nothing', () async {
@@ -445,7 +435,7 @@ void main() {
       expect(selected, isFalse);
       expect(resourceService.acquisitions, isEmpty);
       expect(recordingSettings.glossWrites, isEmpty);
-      expect(recordingSettings.glossLang, 'eng');
+      expect(recordingSettings.glossLang.value, 'eng');
     });
   });
 }

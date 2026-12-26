@@ -145,7 +145,7 @@ void main() {
   testWidgets('shows the in-app keyboard below the field when enabled', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 
@@ -158,7 +158,7 @@ void main() {
   testWidgets('typing on the in-app keyboard updates the field and search', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 
@@ -178,7 +178,7 @@ void main() {
   testWidgets('tapping a candidate replaces the word at the cursor', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
@@ -198,7 +198,7 @@ void main() {
   testWidgets('changing keyboard language clears the field and results', (
     tester,
   ) async {
-    await settings.setUseSystemKeyboard(false);
+    await settings.shouldUseSystemKeyboard.set(false);
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 
@@ -233,6 +233,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HebrewGreekKeyboard), findsOneWidget);
-    expect(settings.shouldUseSystemKeyboard, isFalse);
+    expect(settings.shouldUseSystemKeyboard.value, isFalse);
   });
 }

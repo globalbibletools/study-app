@@ -111,26 +111,26 @@ void main() {
     expect(find.text('Unlocked Literal Translation'), findsOneWidget);
     expect(find.text('Berean Standard Bible'), findsOneWidget);
 
-    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(settings.occurrenceParallelBibles.value, isEmpty);
 
     await tester.tap(find.text('Unlocked Literal Translation'));
     await tester.pumpAndSettle();
 
-    expect(settings.occurrenceParallelBibles, ['eng_ult']);
+    expect(settings.occurrenceParallelBibles.value, ['eng_ult']);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
 
     await tester.tap(find.text('Berean Standard Bible'));
     await tester.pumpAndSettle();
 
     expect(
-      settings.occurrenceParallelBibles,
+      settings.occurrenceParallelBibles.value,
       containsAll(['eng_ult', 'eng_bsb']),
     );
 
     await tester.tap(find.text('Unlocked Literal Translation'));
     await tester.pumpAndSettle();
 
-    expect(settings.occurrenceParallelBibles, ['eng_bsb']);
+    expect(settings.occurrenceParallelBibles.value, ['eng_bsb']);
   });
 
   testWidgets('acquisition decline leaves selection unchanged', (tester) async {
@@ -172,7 +172,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.download));
     await tester.pumpAndSettle();
 
-    expect(settings.occurrenceParallelBibles, isEmpty);
+    expect(settings.occurrenceParallelBibles.value, isEmpty);
     expect(viewModel.isBibleSelected('eng_ult'), isFalse);
     expect(find.byIcon(Icons.download), findsOneWidget);
   });
@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(resourceService.acquiredIds, ['eng_ult']);
-    expect(settings.occurrenceParallelBibles, ['eng_ult']);
+    expect(settings.occurrenceParallelBibles.value, ['eng_ult']);
     expect(viewModel.isBibleSelected('eng_ult'), isTrue);
     expect(resourceService.getResourcesCalls, greaterThan(callsBefore));
     expect(

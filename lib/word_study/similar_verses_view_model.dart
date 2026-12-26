@@ -220,7 +220,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
-    _selectedBibles = _settings.occurrenceParallelBibles.toSet();
+    _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
     await _pageCommands.run(() => _syncTranslations(_selectedBibles));
     await _refreshAvailableBibles();
 
@@ -275,7 +275,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
         selected.add(resource.id);
       }
 
-      await _settings.setOccurrenceParallelBibles(selected.toList());
+      await _settings.occurrenceParallelBibles.set(selected.toList());
       await _pageCommands.run(() => _syncTranslations(selected));
       await _refreshAvailableBibles();
 

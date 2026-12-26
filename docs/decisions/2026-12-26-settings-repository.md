@@ -22,26 +22,34 @@ Settings also mixed raw stored representations into the application:
 # Decisions
 
 **One repository owns every setting in `lib/data/`.** `SettingsRepository`
-loads `SharedPreferences`, runs migrations, and exposes each setting as a
-typed value, a setter, and a read-only listenable. There is no grouping yet;
-per-field granularity makes future grouping an ownership choice rather than a
-notification change.
+loads `SharedPreferences`, runs migrations, and mounts each setting as a
+public `Setting<T>` property. There is no grouping yet; per-field granularity
+makes future grouping an ownership choice rather than a notification change.
 
-**Each field is a private `Setting<T>`.** A `Setting<T>` is a
-`ValueListenable<T>` with a synchronous optimistic `set()`. The value and its
-listeners update before persistence begins. Persistence runs through one
-shared `SerialQueue` with latest-wins semantics: a queued write persists the
-value that is current when the task runs and skips when it already matches the
-last persisted value. Rapid sets collapse into one write and multi-key writes
-stay ordered. Notifications fire only when the normalized value actually
-changes. The repository is a never-disposed process singleton, so its queue is
-never closed.
+**Each setting is a `Setting<T>` mounted directly on the repository.** A
+`Setting<T>` is a `ValueListenable<T>` with a synchronous optimistic value and
+`set()`/`clear()` methods. Consumers read `.value`, write `.set(value)`, clear
+`.clear()`, and subscribe to the `Setting` itself; there are no wrapper
+getters, setters, or listenable aliases. The setting owns its current value,
+last persisted value, normalization, equality, optional default, and pending
+persistence operation. Notifications fire only when the normalized value
+actually changes.
 
-**Public API is getter/setter plus `ValueListenable`.** Setting instances stay
-private; consumers receive only the read side. This keeps consumers on their
-existing getter and setter names while preventing writes outside the
-repository. Test doubles can subclass the repository because the public
-surface is getters and methods.
+**Persistence is optimistic and coalesced through one shared `SerialQueue`.**
+`set()` and `clear()` update the value before persistence begins and inline
+their queued persistence closure. A queued operation checks the latest pending
+state when it runs, so rapid sets collapse into one write, rapid clears remove
+once, and mixed set/clear sequences settle on the latest operation. Multi-key
+writes stay ordered. The repository is a never-disposed process singleton, so
+its queue is never closed.
+
+**Defaults make clear reset the value while removing storage.** A setting with
+a default is non-nullable and `clear()` resets it to that default; a nullable
+setting without a default clears to `null`. `clear()` persists removal by
+passing `null` to the setting's persist callback, so `Setting` has no separate
+remove option and each persistence callback removes its key or keys when given
+`null`. Setting the same value still skips persistence when it matches the
+last persisted value.
 
 **Narrow types at the repository boundary.** `themeMode` is a `ThemeMode`
 (stored as `'light'`/`'dark'`, absent meaning system, and setting system
@@ -51,26 +59,27 @@ replaces `hasSetLocale`). `VerseLayout` moves into the repository file.
 and verse keys and normalizes away `endVerse` on write.
 `occurrenceParallelBibles` compares with `listEquals` and stores an
 unmodifiable value. Font-scale constants and `normalizeFontScale` remain the
-single normalization source as statics on the repository. Stored keys,
-defaults, and shapes stay identical to the old `UserSettings`.
+single normalization source as statics on the repository, with an identity
+normalizer when none is supplied. Stored keys, defaults, and shapes stay
+identical to the old `UserSettings`.
 
 **Only the existing change consumers become reactive.** `ReaderViewModel`
-subscribes to `currentBibleListenable`, including the ephemeral fallback to
-the global repository. `ReaderSettingsViewModel` listens to the per-field
-listeners of the settings it exposes instead of the old changes stream.
-Other consumers keep their getter/setter calls. `AppState` keeps its shape but
-uses the narrowed theme mode directly, and the `Locale('en')` fallback moves to
-its consumers.
+subscribes to `currentBible`, including the ephemeral fallback to the global
+repository. `ReaderSettingsViewModel` listens to the settings it exposes
+instead of the old changes stream. Other consumers keep their getter/setter
+calls through `.value` and `.set()`. `AppState` keeps its shape but uses the
+narrowed theme mode directly, and the `Locale('en')` fallback moves to its
+consumers.
 
 # Implementation Notes
 
 - `lib/data/setting.dart` defines the reusable per-field notifier with
-  optional normalization and custom equality.
+  optional default, normalization, and custom equality.
 - `lib/data/settings_repository.dart` owns all fields, the shared queue, and
   the migrated `settings_migrations.dart`.
 - `lib/services/settings/` and its tests are removed.
-- `FakeUserSettings` in tests subclasses `SettingsRepository` and overrides the
-  reading-position and current-Bible surface.
+- `FakeUserSettings` in tests subclasses `SettingsRepository` and overrides
+  the `currentReference` and `currentBible` getters with test `Setting`s.
 - `ARCHITECTURE.md` is intentionally left alone; the data-oriented rewrite is
   owned by T64.
 
@@ -84,6 +93,11 @@ its consumers.
 - **Keep the key/value changes stream.** Consumers would still filter by
   string key, lose the current value on late subscription, and cannot narrow
   rebuilds to a specific field without the same per-field listenables.
+- **Private settings with repository getter/setter wrappers.** The first
+  version exposed each field as a private `Setting` plus a value getter,
+  listenable getter, and setter. Mounting the `Setting` directly carries the
+  same read-only notification behavior with one property per setting and
+  without repeating four members for every field.
 - **Write-then-notify persistence.** Awaiting disk before exposing a new value
   makes gestures and toggles lag behind input and forces callers to refresh
   after writes; optimistic updates keep readers synchronous while the shared

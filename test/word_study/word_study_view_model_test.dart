@@ -154,7 +154,7 @@ void main() {
     await viewModel.saveFontScale(1.5);
 
     expect(viewModel.initialFontScale, 1.5);
-    expect(settings.wordDetailsFontScale, 1.5);
+    expect(settings.wordDetailsFontScale.value, 1.5);
     expect(notifications, 1);
   });
 
@@ -166,7 +166,7 @@ void main() {
     viewModel.dispose();
     await viewModel.saveFontScale(1.5);
 
-    expect(settings.wordDetailsFontScale, 1.5);
+    expect(settings.wordDetailsFontScale.value, 1.5);
     expect(notifications, 0);
   });
 
@@ -230,17 +230,17 @@ void main() {
       viewModel.addListener(() => notifications++);
 
       await viewModel.saveFontScale(1.04);
-      expect(settings.wordDetailsFontScale, 1.0);
+      expect(settings.wordDetailsFontScale.value, 1.0);
       expect(notifications, 0);
 
       await viewModel.saveFontScale(0.1);
       expect(viewModel.initialFontScale, 0.8);
-      expect(settings.wordDetailsFontScale, 0.8);
+      expect(settings.wordDetailsFontScale.value, 0.8);
       expect(notifications, 1);
 
       await viewModel.saveFontScale(3.0);
       expect(viewModel.initialFontScale, 1.5);
-      expect(settings.wordDetailsFontScale, 1.5);
+      expect(settings.wordDetailsFontScale.value, 1.5);
       expect(notifications, 2);
     },
   );

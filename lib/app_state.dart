@@ -6,8 +6,8 @@ class AppState extends ChangeNotifier {
   final _settings = getIt<SettingsRepository>();
 
   void init() {
-    _locale = _settings.locale;
-    _themeMode = _settings.themeMode;
+    _locale = _settings.locale.value;
+    _themeMode = _settings.themeMode.value;
     notifyListeners();
   }
 
@@ -26,7 +26,7 @@ class AppState extends ChangeNotifier {
   void updateThemeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
     _themeMode = mode;
-    _settings.setThemeMode(mode);
+    _settings.themeMode.set(mode);
     notifyListeners();
   }
 }

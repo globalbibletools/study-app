@@ -29,7 +29,7 @@ void main() {
     await getIt.allReady();
 
     expect(
-      getIt<SettingsRepository>().currentReference,
+      getIt<SettingsRepository>().currentReference.value,
       const Reference(bookId: 19, chapter: 23, verse: 5),
     );
   });

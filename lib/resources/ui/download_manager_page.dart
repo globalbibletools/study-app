@@ -21,7 +21,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
   bool _refreshing = false;
   List<ResourceLanguage> _languages = [];
 
-  String? get _selectedLang => _settings.downloadLang;
+  String? get _selectedLang => _settings.downloadLang.value;
 
   @override
   void initState() {
@@ -39,7 +39,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
         selected != null &&
         !languages.any((l) => l.code == selected);
     if (missingSelected) {
-      await _settings.setDownloadLang(null);
+      await _settings.downloadLang.set(null);
     }
 
     if (!mounted) return;
@@ -57,7 +57,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
   }
 
   Future<void> _setSelectedLang(String? code) async {
-    await _settings.setDownloadLang(code);
+    await _settings.downloadLang.set(code);
     if (mounted) setState(() {});
   }
 

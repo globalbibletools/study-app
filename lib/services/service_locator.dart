@@ -52,7 +52,7 @@ void setupServiceLocator() {
     await getIt.getAsync<BibleNavigation>();
     final database = ReadingSessionDatabase();
     await database.init();
-    await settings.clearLegacyDailyGoal();
+    await settings.legacyDailyGoal.clear();
     return database;
   });
   getIt.registerLazySingleton<ReadingPlanQueries>(

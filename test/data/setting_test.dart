@@ -11,7 +11,8 @@ void main() {
     final persisted = <List<int>>[];
     final setting = Setting<List<int>>(
       const [1],
-      persist: (value) async => persisted.add(List.of(value)),
+      defaultValue: const [1],
+      persist: (value) async => persisted.add(List.of(value!)),
       normalize: List<int>.unmodifiable,
       equals: listEquals,
     );
@@ -50,9 +51,10 @@ void main() {
       final persisted = <int>[];
       final setting = Setting<int>(
         0,
+        defaultValue: 0,
         persist: (value) async {
           await gate.future;
-          persisted.add(value);
+          persisted.add(value!);
         },
       );
       var notifications = 0;
@@ -79,7 +81,8 @@ void main() {
     final persisted = <int>[];
     final setting = Setting<int>(
       0,
-      persist: (value) async => persisted.add(value),
+      defaultValue: 0,
+      persist: (value) async => persisted.add(value!),
       queue: queue,
     );
     var notifications = 0;
@@ -107,7 +110,8 @@ void main() {
       final persisted = <int>[];
       final setting = Setting<int>(
         0,
-        persist: (value) async => persisted.add(value),
+        defaultValue: 0,
+        persist: (value) async => persisted.add(value!),
         queue: queue,
       );
 
@@ -128,7 +132,8 @@ void main() {
       final persisted = <double>[];
       final setting = Setting<double>(
         1.08,
-        persist: (value) async => persisted.add(value),
+        defaultValue: 1.0,
+        persist: (value) async => persisted.add(value!),
         normalize: SettingsRepository.normalizeFontScale,
       );
       var notifications = 0;
@@ -152,4 +157,71 @@ void main() {
       expect(persisted, [1.3, 1.5]);
     },
   );
+
+  test('clear resets to the default and removes persistence once', () async {
+    final queue = SerialQueue();
+    final unblock = Completer<void>();
+    unawaited(queue.run(() => unblock.future));
+    final operations = <int?>[];
+    final setting = Setting<int>(
+      1,
+      defaultValue: 0,
+      persist: (value) async => operations.add(value),
+      queue: queue,
+    );
+    var notifications = 0;
+    setting.addListener(() => notifications++);
+
+    final first = setting.set(2);
+    final second = setting.clear();
+    final third = setting.clear();
+
+    expect(setting.value, 0);
+    expect(notifications, 2);
+
+    unblock.complete();
+    await Future.wait([first, second, third]);
+
+    expect(operations, [null]);
+    expect(setting.value, 0);
+  });
+
+  test('latest operation wins across clear and set', () async {
+    final queue = SerialQueue();
+    final unblock = Completer<void>();
+    unawaited(queue.run(() => unblock.future));
+    final operations = <int?>[];
+    final setting = Setting<int>(
+      0,
+      defaultValue: 0,
+      persist: (value) async => operations.add(value),
+      queue: queue,
+    );
+
+    final clear = setting.clear();
+    final set = setting.set(3);
+    expect(setting.value, 3);
+
+    unblock.complete();
+    await Future.wait([clear, set]);
+
+    expect(operations, [3]);
+    expect(setting.value, 3);
+  });
+
+  test('nullable settings without a default clear to null', () async {
+    final operations = <String?>[];
+    final setting = Setting<String?>(
+      'value',
+      persist: (value) async => operations.add(value),
+    );
+    var notifications = 0;
+    setting.addListener(() => notifications++);
+
+    await setting.clear();
+
+    expect(setting.value, isNull);
+    expect(notifications, 1);
+    expect(operations, [null]);
+  });
 }

@@ -388,16 +388,16 @@ void main() {
 
   test('persists direction and system keyboard settings', () async {
     await viewModel.saveDirection(TextDirection.rtl);
-    expect(settings.isHebrewSearch, isTrue);
+    expect(settings.isHebrewSearch.value, isTrue);
     expect(viewModel.savedTextDirection(), TextDirection.rtl);
 
     await viewModel.saveDirection(TextDirection.ltr);
-    expect(settings.isHebrewSearch, isFalse);
+    expect(settings.isHebrewSearch.value, isFalse);
     expect(viewModel.savedTextDirection(), TextDirection.ltr);
 
     expect(viewModel.shouldUseSystemKeyboard(), isFalse);
     await viewModel.setUseSystemKeyboard(true);
-    expect(settings.shouldUseSystemKeyboard, isTrue);
+    expect(settings.shouldUseSystemKeyboard.value, isTrue);
     expect(viewModel.shouldUseSystemKeyboard(), isTrue);
   });
 }
