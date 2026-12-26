@@ -7,7 +7,7 @@ import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
-import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';

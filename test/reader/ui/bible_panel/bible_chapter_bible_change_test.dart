@@ -10,7 +10,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/data/bible_repository.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';

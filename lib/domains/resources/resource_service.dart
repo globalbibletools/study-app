@@ -6,20 +6,21 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/resources/cancel_token.dart';
-import 'package:gbt/resources/download_service.dart';
-import 'package:gbt/resources/remote_asset_service.dart';
-import 'package:gbt/resources/resource.dart';
-import 'package:gbt/resources/resource_acquisition.dart';
-import 'package:gbt/resources/resource_database.dart';
-import 'package:gbt/resources/resource_language.dart';
+import 'package:gbt/domains/resources/cancel_token.dart';
+import 'package:gbt/domains/resources/download_service.dart';
+import 'package:gbt/domains/resources/remote_asset_service.dart';
+import 'package:gbt/domains/resources/resource.dart';
+import 'package:gbt/domains/resources/resource_acquisition.dart';
+import 'package:gbt/domains/resources/resource_database.dart';
+import 'package:gbt/domains/resources/resource_language.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
-export 'package:gbt/resources/resource.dart';
-export 'package:gbt/resources/resource_acquisition.dart';
-export 'package:gbt/resources/resource_language.dart';
-export 'package:gbt/resources/resource_database.dart' show PathMatcher;
+export 'package:gbt/domains/resources/resource.dart';
+export 'package:gbt/domains/resources/resource_acquisition.dart';
+export 'package:gbt/domains/resources/resource_language.dart';
+export 'package:gbt/domains/resources/resource_database.dart' show PathMatcher;
 
 typedef ResourceChangeListener = void Function(ResourceType type);
 typedef ResourceTypeChangeListener =
@@ -104,7 +105,7 @@ class ResourceService {
   final _assetService = getIt<RemoteAssetService>();
   final ResourceAcquisitionUi _acquisitionUi;
 
-  final ResourceDatabase _resourceDatabase = ResourceDatabase();
+  final _resourceRepository = getIt<ResourceRepository>();
 
   final _declinedAt = <String, DateTime>{};
   final _inFlightAcquisitions = <String, Future<void>>{};
@@ -149,12 +150,8 @@ class ResourceService {
   }
 
   Future<void> _recomputeOutdatedCounts() async {
-    final byType = await _resourceDatabase.countOutdatedResourcesByType();
-    final total = byType.values.fold(0, (sum, n) => sum + n);
-    outdatedResourceCounts.value = OutdatedResourceCounts(
-      total: total,
-      byType: byType,
-    );
+    outdatedResourceCounts.value = await _resourceRepository
+        .getOutdatedResourceCounts();
   }
 
   void _notifyTypeResourceChange(ResourceType type) {
@@ -179,7 +176,7 @@ class ResourceService {
     bool includeRemoved = true,
     String? langCode,
   }) async {
-    return _resourceDatabase.getAllForType(
+    return _resourceRepository.getResourcesByType(
       resourceType,
       includeRemoved: includeRemoved,
       langCode: langCode,
@@ -187,21 +184,21 @@ class ResourceService {
   }
 
   Future<List<ResourceLanguage>> getLanguages() async {
-    return _resourceDatabase.getAllLanguages();
+    return _resourceRepository.getLanguages();
   }
 
   Future<List<Resource>> getResourcesByPath(
     ResourceType resourceType,
     List<PathMatcher> path,
   ) async {
-    return _resourceDatabase.queryByPath(resourceType, path);
+    return _resourceRepository.getResourcesByPath(resourceType, path);
   }
 
   Future<ResourceLanguage?> getLanguageForResource(
     ResourceType resourceType,
     String id,
   ) async {
-    return _resourceDatabase.getLanguageForResource(resourceType, id);
+    return _resourceRepository.getLanguageForResource(resourceType, id);
   }
 
   Future<bool> resourceExists(ResourceType resourceType, String id) async {
@@ -245,7 +242,7 @@ class ResourceService {
     ResourceType resourceType,
     String id,
   ) async {
-    final installed = await _resourceDatabase.isInstalled(resourceType, id);
+    final installed = await _resourceRepository.isInstalled(resourceType, id);
     if (!installed) {
       throw ResourceMissingException(resourceType, id);
     }
@@ -341,7 +338,11 @@ class ResourceService {
   Future<void> deleteResource(ResourceType resourceType, String id) async {
     await _serializeFileOperation(resourceType, id, () async {
       await _notifyHandles(resourceType, id);
-      await _resourceDatabase.setInstallState(id, InstallState.notInstalled);
+      await _resourceRepository.setInstallState(
+        resourceType,
+        id,
+        InstallState.notInstalled,
+      );
 
       final filePath = await _resolveLocalFilePath(resourceType, id);
       switch (await FileSystemEntity.type(filePath)) {
@@ -391,7 +392,7 @@ class ResourceService {
       throw ResourceAcquisitionDeclinedException(type, id);
     }
 
-    final resource = await _resourceDatabase.getResource(type, id);
+    final resource = await _resourceRepository.getResource(type, id);
     if (resource == null) {
       throw ResourceAcquisitionFailedException(
         type,
@@ -453,7 +454,7 @@ class ResourceService {
     final filePath = await _resolveLocalFilePath(resourceType, id);
 
     final remoteUrl = await _resolveUrl(resourceType, id);
-    final version = await _resourceDatabase.getResourceVersion(
+    final version = await _resourceRepository.getResourceVersion(
       resourceType,
       id,
     );
@@ -483,7 +484,11 @@ class ResourceService {
 
       if (cancelToken.isCancelled) throw DownloadCanceledException();
 
-      await _resourceDatabase.setInstallState(id, InstallState.installed);
+      await _resourceRepository.setInstallState(
+        resourceType,
+        id,
+        InstallState.installed,
+      );
 
       info('Gloss download successful.');
       _notifyTypeResourceChange(resourceType);
@@ -534,7 +539,7 @@ class ResourceService {
 
         debugPrint('${type.name} manifest contained ${entries.length} entries');
 
-        await _resourceDatabase.updateResourcesFromManifest(type, entries);
+        await _resourceRepository.replaceResourcesFromManifest(type, entries);
         _notifyTypeResourceChange(type);
       } catch (error) {
         debugPrint('${type.name} manifest update error: $error');
@@ -556,7 +561,7 @@ class ResourceService {
 
       debugPrint('Language manifest contained ${languages.length} entries');
 
-      await _resourceDatabase.updateLanguagesFromManifest(languages);
+      await _resourceRepository.replaceLanguagesFromManifest(languages);
     } catch (error) {
       debugPrint('Language manifest update error: $error');
     }

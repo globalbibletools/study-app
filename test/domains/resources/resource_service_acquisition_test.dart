@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/resources/cancel_token.dart';
-import 'package:gbt/resources/download_service.dart';
-import 'package:gbt/resources/remote_asset_service.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/cancel_token.dart';
+import 'package:gbt/domains/resources/download_service.dart';
+import 'package:gbt/domains/resources/remote_asset_service.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _FakeDownloadService implements DownloadService {
   final List<Resource> resources = [];
@@ -128,6 +129,7 @@ void main() {
   }
 
   setUp(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.flutter.io/path_provider'),
@@ -138,13 +140,12 @@ void main() {
             return null;
           },
         );
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
     tempDir = await Directory.systemTemp.createTemp('resource_acq_test_');
     await getIt.reset();
     downloadService = _FakeDownloadService();
     getIt.registerSingleton<DownloadService>(downloadService);
     getIt.registerSingleton<RemoteAssetService>(RemoteAssetService());
+    getIt.registerSingleton<ResourceRepository>(ResourceRepository.inMemory());
     now = DateTime(2026, 12, 23, 12);
     uiOutcome = ResourceAcquisitionOutcome.acquired;
     uiGate = null;

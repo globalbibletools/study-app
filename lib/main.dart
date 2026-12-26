@@ -7,7 +7,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/database/database_factory.dart';
 import 'package:gbt/services/logging/log.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/resources/ui/resource_acquisition_ui.dart';
 import 'package:gbt/ui/home/home.dart';
