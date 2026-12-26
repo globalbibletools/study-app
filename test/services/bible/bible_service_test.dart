@@ -26,8 +26,14 @@ class _FakeResourceService implements ResourceService {
 
   @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async {
-    pathCalls++;
     if (!installed) throw ResourceMissingException(type, id);
+    return dbPath;
+  }
+
+  @override
+  Future<String> resolveResourceLocalPath(ResourceType type, String id) async {
+    pathCalls++;
+    if (!installed) return p.join(p.dirname(dbPath), 'missing.db');
     return dbPath;
   }
 
@@ -121,7 +127,9 @@ void main() {
 
       final first = bibleService.getChapter(1, 1, bibleId: 'test_bible');
       final second = bibleService.getChapter(1, 1, bibleId: 'test_bible');
-      await pumpEventQueue();
+      for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
+        await pumpEventQueue(times: 1);
+      }
 
       expect(resourceService.acquireCalls, 1);
       expect(resourceService.pathCalls, 1);

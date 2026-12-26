@@ -13,6 +13,7 @@ class BibleRepository {
   final _resourceService = getIt<ResourceService>();
 
   final Map<String, Database> _handles = {};
+  final Map<String, String> _paths = {};
   final Map<String, Future<Database>> _pendingOpens = {};
   final Map<String, Future<void>> _pendingCloses = {};
   final Map<String, int> _generations = {};
@@ -22,10 +23,6 @@ class BibleRepository {
       ResourceType.bible,
       _onBibleResourceChanged,
     );
-  }
-
-  Future<void> ensureOpen(String bibleId) async {
-    await _handleFor(bibleId);
   }
 
   Future<Database> _handleFor(String bibleId) {
@@ -52,21 +49,19 @@ class BibleRepository {
       await pendingClose;
     }
 
-    final path = await _resourceService.getResourceLocalPath(
+    final path = await _resourceService.resolveResourceLocalPath(
       ResourceType.bible,
       bibleId,
     );
-    if (!await File(path).exists()) {
-      throw ResourceMissingException(ResourceType.bible, bibleId);
-    }
 
-    Database? database;
+    final Database database;
     try {
       database = await openDatabase(path, readOnly: true);
-      await database.rawQuery('SELECT 1');
     } catch (_) {
-      await database?.close();
-      throw ResourceMissingException(ResourceType.bible, bibleId);
+      if (!await File(path).exists()) {
+        throw ResourceMissingException(ResourceType.bible, bibleId);
+      }
+      rethrow;
     }
 
     if ((_generations[bibleId] ?? 0) != generation) {
@@ -75,30 +70,55 @@ class BibleRepository {
     }
 
     _handles[bibleId] = database;
+    _paths[bibleId] = path;
     return database;
+  }
+
+  Future<T> _runQuery<T>(
+    String bibleId,
+    Future<T> Function(Database database) query,
+  ) async {
+    try {
+      final database = await _handleFor(bibleId);
+      return await query(database);
+    } catch (_) {
+      final path = _paths[bibleId];
+      _generations[bibleId] = (_generations[bibleId] ?? 0) + 1;
+      _pendingOpens.remove(bibleId);
+      _dropHandle(bibleId);
+      if (path != null && !await File(path).exists()) {
+        throw ResourceMissingException(ResourceType.bible, bibleId);
+      }
+      rethrow;
+    }
+  }
+
+  void _dropHandle(String bibleId) {
+    final handle = _handles.remove(bibleId);
+    _paths.remove(bibleId);
+    if (handle == null) return;
+
+    final previous = _pendingCloses[bibleId] ?? Future<void>.value();
+    late final Future<void> close;
+    close = previous
+        .then<void>((_) async {
+          try {
+            await handle.close();
+          } catch (_) {}
+        })
+        .whenComplete(() {
+          if (identical(_pendingCloses[bibleId], close)) {
+            _pendingCloses.remove(bibleId);
+          }
+        });
+    _pendingCloses[bibleId] = close;
+    unawaited(close);
   }
 
   void _onBibleResourceChanged(ResourceType type, String id) {
     _generations[id] = (_generations[id] ?? 0) + 1;
     _pendingOpens.remove(id);
-    final handle = _handles.remove(id);
-    if (handle != null) {
-      final previous = _pendingCloses[id] ?? Future<void>.value();
-      late final Future<void> close;
-      close = previous
-          .then<void>((_) async {
-            try {
-              await handle.close();
-            } catch (_) {}
-          })
-          .whenComplete(() {
-            if (identical(_pendingCloses[id], close)) {
-              _pendingCloses.remove(id);
-            }
-          });
-      _pendingCloses[id] = close;
-      unawaited(close);
-    }
+    _dropHandle(id);
   }
 
   Future<Map<Reference, String>> getVerses(
@@ -107,43 +127,44 @@ class BibleRepository {
   ) async {
     if (references.isEmpty) return {};
 
-    final database = await _handleFor(bibleId);
-    const excludedFormats = ['s', 's1', 's2', 'ms', 'mr', 'r', 'd', 'rem'];
-    final formatPlaceholders = List.filled(
-      excludedFormats.length,
-      '?',
-    ).join(',');
-    final chunks = _chunkList(references, 500);
-    final results = <Reference, String>{};
+    return _runQuery(bibleId, (database) async {
+      const excludedFormats = ['s', 's1', 's2', 'ms', 'mr', 'r', 'd', 'rem'];
+      final formatPlaceholders = List.filled(
+        excludedFormats.length,
+        '?',
+      ).join(',');
+      final chunks = _chunkList(references, 500);
+      final results = <Reference, String>{};
 
-    for (final chunk in chunks) {
-      final placeholders = List.filled(chunk.length, '?').join(',');
-      final packedInts = chunk.map((r) => r.toPackedInt).toList();
+      for (final chunk in chunks) {
+        final placeholders = List.filled(chunk.length, '?').join(',');
+        final packedInts = chunk.map((r) => r.toPackedInt).toList();
 
-      final rows = await database.rawQuery(
-        'SELECT ${BibleSchema.colReference}, ${BibleSchema.colText}, ${BibleSchema.colFormat} '
-        'FROM ${BibleSchema.bibleTextTable} '
-        'WHERE ${BibleSchema.colReference} IN ($placeholders) '
-        'AND ${BibleSchema.colFormat} NOT IN ($formatPlaceholders) '
-        'ORDER BY ${BibleSchema.colId} ASC',
-        [...packedInts, ...excludedFormats],
-      );
+        final rows = await database.rawQuery(
+          'SELECT ${BibleSchema.colReference}, ${BibleSchema.colText}, ${BibleSchema.colFormat} '
+          'FROM ${BibleSchema.bibleTextTable} '
+          'WHERE ${BibleSchema.colReference} IN ($placeholders) '
+          'AND ${BibleSchema.colFormat} NOT IN ($formatPlaceholders) '
+          'ORDER BY ${BibleSchema.colId} ASC',
+          [...packedInts, ...excludedFormats],
+        );
 
-      for (final row in rows) {
-        final packed = row[BibleSchema.colReference] as int;
-        final ref = Reference.fromPackedInt(packed);
-        final rawText = row[BibleSchema.colText] as String;
-        final cleanText = stripParatext(rawText);
-        if (cleanText.isEmpty) continue;
-        if (results.containsKey(ref)) {
-          results[ref] = '${results[ref]} $cleanText';
-        } else {
-          results[ref] = cleanText;
+        for (final row in rows) {
+          final packed = row[BibleSchema.colReference] as int;
+          final ref = Reference.fromPackedInt(packed);
+          final rawText = row[BibleSchema.colText] as String;
+          final cleanText = stripParatext(rawText);
+          if (cleanText.isEmpty) continue;
+          if (results.containsKey(ref)) {
+            results[ref] = '${results[ref]} $cleanText';
+          } else {
+            results[ref] = cleanText;
+          }
         }
       }
-    }
 
-    return results;
+      return results;
+    });
   }
 
   static final _footnoteRegex = RegExp(r'\\(f|fe|x)\b[\s\S]*?\\(f|fe|x)\*');
@@ -167,35 +188,32 @@ class BibleRepository {
     return chunks;
   }
 
-  Future<List<UsfmLine>> getChapter(
-    String bibleId,
-    int bookId,
-    int chapter,
-  ) async {
-    final database = await _handleFor(bibleId);
-    final (lowerBound, upperBound) = _chapterBounds(bookId, chapter);
+  Future<List<UsfmLine>> getChapter(String bibleId, int bookId, int chapter) {
+    return _runQuery(bibleId, (database) async {
+      final (lowerBound, upperBound) = _chapterBounds(bookId, chapter);
 
-    final verses = await database.query(
-      BibleSchema.bibleTextTable,
-      columns: [
-        BibleSchema.colReference,
-        BibleSchema.colText,
-        BibleSchema.colFormat,
-      ],
-      where:
-          '${BibleSchema.colReference} >= ? AND ${BibleSchema.colReference} < ?',
-      whereArgs: [lowerBound, upperBound],
-      orderBy: '${BibleSchema.colId} ASC',
-    );
-
-    return verses.map((verse) {
-      final format = verse[BibleSchema.colFormat] as String;
-      return UsfmLine(
-        bookChapterVerse: verse[BibleSchema.colReference] as int,
-        text: verse[BibleSchema.colText] as String,
-        format: ParagraphFormat.fromJson(format),
+      final verses = await database.query(
+        BibleSchema.bibleTextTable,
+        columns: [
+          BibleSchema.colReference,
+          BibleSchema.colText,
+          BibleSchema.colFormat,
+        ],
+        where:
+            '${BibleSchema.colReference} >= ? AND ${BibleSchema.colReference} < ?',
+        whereArgs: [lowerBound, upperBound],
+        orderBy: '${BibleSchema.colId} ASC',
       );
-    }).toList();
+
+      return verses.map((verse) {
+        final format = verse[BibleSchema.colFormat] as String;
+        return UsfmLine(
+          bookChapterVerse: verse[BibleSchema.colReference] as int,
+          text: verse[BibleSchema.colText] as String,
+          format: ParagraphFormat.fromJson(format),
+        );
+      }).toList();
+    });
   }
 
   (int, int) _chapterBounds(int bookId, int chapter) {

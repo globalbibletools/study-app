@@ -38,6 +38,11 @@ class _FakeResourceService implements ResourceService {
   }
 
   @override
+  Future<String> resolveResourceLocalPath(ResourceType type, String id) async {
+    return '/mock/$id.db';
+  }
+
+  @override
   Future<void> acquireResource(
     ResourceType type,
     String id, {
@@ -127,6 +132,11 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
     await tester.pump();
 
     expect(resourceService.acquireCalls, 1);

@@ -29,21 +29,25 @@ maps bible id to an open read-only handle. Concurrent opens for the same id
 share one pending future; different ids open independently. Handles stay open
 for the process lifetime rather than being evicted, and close when a resource
 change or delete event for that id arrives. A pending open that races with an
-invalidation closes its handle instead of storing it.
+invalidation closes its handle instead of storing it, and a query failure
+drops the cached handle before surfacing or translating the error.
 
 **The repository depends on `ResourceService` directly.** It asks the
-resource subsystem where an installed bible lives and observes resource
-changes. It never acquires and never prompts.
+resource subsystem where a bible lives and observes resource changes. It
+never acquires and never prompts.
 
-**Missing bibles use the shared missing-resource error.** A bible with no
-local file throws `ResourceMissingException`, and an open that fails because
-the file vanished (or cannot be opened) is translated into the same error so
-no sqflite exceptions leak. Callers handle one not-available type.
+**Availability is decided by the database attempt, not a pre-check.** The
+repository resolves the configured local path without checking install state
+or file existence first. Open and query failures caused by a missing local
+file (including a file deleted between path resolution and access) are
+translated into `ResourceMissingException`; other database failures
+propagate so they are not mistaken for a downloadable missing bible.
 
 **Acquisition remains a service concern.** `BibleService` sits on top of the
-repository, catches the missing error, acquires through `ResourceService`,
-and retries once, coalescing concurrent acquire-and-open work per bible id.
-This preserves [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md),
+repository, catches the missing error from the query, acquires through
+`ResourceService`, and retries once, coalescing concurrent acquisitions per
+bible id. This preserves
+[Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md),
 which this decision references rather than supersedes.
 
 **No reactive surface.** Bible data is immutable; plain queries suffice.
@@ -56,6 +60,8 @@ Streams are reserved for mutable databases.
 - Queries take the bible id as a parameter: `getChapter` and `getVerses`.
 - The old `lib/services/bible/bible_database.dart` is removed; its query code
   and tests move to the repository and `test/data/`.
+- `BibleService.getChapter` queries the repository first and only acquires in
+  response to the typed missing error.
 - Handle invalidation keeps using `ResourceService` resource-change listeners
   until pre-delete holder callbacks replace them for long-lived handles.
 
@@ -69,6 +75,10 @@ Streams are reserved for mutable databases.
 - **Evict idle handles.** Useful only under memory pressure that read-only
   verse queries do not demonstrate; eviction adds policy without a present
   need. Pending-open dedupe already prevents duplicate opens for one id.
+- **Check that the file exists before opening.** Removes one round trip on the
+  failure path but converts a race into an extra failure mode and requires
+  checking availability in more than one place; the database attempt is the
+  authoritative answer.
 
 # References
 

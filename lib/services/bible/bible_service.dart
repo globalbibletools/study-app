@@ -17,7 +17,7 @@ class BibleService {
       _currentLanguage?.textDirection ?? ResourceLanguageTextDirection.ltr;
 
   final List<BibleResourceChangeListener> _resourceChangeListeners = [];
-  final _pendingOpens = <String, Future<void>>{};
+  final _pendingAcquisitions = <String, Future<void>>{};
 
   BibleService() {
     _resourceService.addResourceChangeListener(
@@ -59,8 +59,36 @@ class BibleService {
     required String bibleId,
     bool acquire = true,
   }) async {
-    await _ensureAvailable(bibleId, acquire: acquire);
+    try {
+      return await _readChapter(bookId, chapter, bibleId: bibleId);
+    } on ResourceMissingException catch (e) {
+      if (!acquire) {
+        throw ResourceAcquisitionFailedException(
+          ResourceType.bible,
+          bibleId,
+          cause: e,
+        );
+      }
+    }
 
+    await _acquire(bibleId);
+
+    try {
+      return await _readChapter(bookId, chapter, bibleId: bibleId);
+    } on ResourceMissingException catch (e) {
+      throw ResourceAcquisitionFailedException(
+        ResourceType.bible,
+        bibleId,
+        cause: e,
+      );
+    }
+  }
+
+  Future<List<UsfmLine>> _readChapter(
+    int bookId,
+    int chapter, {
+    required String bibleId,
+  }) async {
     final lines = await _repository.getChapter(bibleId, bookId, chapter);
     if (_currentBibleId != bibleId) {
       final language = await _resourceService.getLanguageForResource(
@@ -73,53 +101,23 @@ class BibleService {
     return lines;
   }
 
-  Future<void> _ensureAvailable(String bibleId, {required bool acquire}) {
-    final pending = _pendingOpens[bibleId];
+  Future<void> _acquire(String bibleId) {
+    final pending = _pendingAcquisitions[bibleId];
     if (pending != null) return pending;
 
     late final Future<void> future;
-    future = _ensureAvailableOrAcquire(bibleId, acquire: acquire).whenComplete(
-      () {
-        if (identical(_pendingOpens[bibleId], future)) {
-          _pendingOpens.remove(bibleId);
-        }
-      },
-    );
-    _pendingOpens[bibleId] = future;
-    return future;
-  }
-
-  Future<void> _ensureAvailableOrAcquire(
-    String bibleId, {
-    required bool acquire,
-  }) async {
-    try {
-      await _repository.ensureOpen(bibleId);
-      return;
-    } on ResourceMissingException catch (e) {
-      if (!acquire) {
-        throw ResourceAcquisitionFailedException(
+    future = _resourceService
+        .acquireResource(
           ResourceType.bible,
           bibleId,
-          cause: e,
-        );
-      }
-    }
-
-    await _resourceService.acquireResource(
-      ResourceType.bible,
-      bibleId,
-      respectDeclineCache: false,
-    );
-
-    try {
-      await _repository.ensureOpen(bibleId);
-    } on ResourceMissingException catch (e) {
-      throw ResourceAcquisitionFailedException(
-        ResourceType.bible,
-        bibleId,
-        cause: e,
-      );
-    }
+          respectDeclineCache: false,
+        )
+        .whenComplete(() {
+          if (identical(_pendingAcquisitions[bibleId], future)) {
+            _pendingAcquisitions.remove(bibleId);
+          }
+        });
+    _pendingAcquisitions[bibleId] = future;
+    return future;
   }
 }
