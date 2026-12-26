@@ -3,7 +3,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/l10n/app_languages.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 class LanguageSection extends StatefulWidget {
   const LanguageSection({super.key});
@@ -13,10 +13,10 @@ class LanguageSection extends StatefulWidget {
 }
 
 class _LanguageSectionState extends State<LanguageSection> {
-  final _settings = getIt<UserSettings>();
+  final _settings = getIt<SettingsRepository>();
   final _appState = getIt<AppState>();
 
-  Locale get currentLocale => _settings.locale;
+  Locale get currentLocale => _settings.locale ?? const Locale('en');
 
   String get currentLanguageName {
     final config = AppLanguages.getConfig(currentLocale.languageCode);
@@ -24,7 +24,7 @@ class _LanguageSectionState extends State<LanguageSection> {
   }
 
   Future<void> setLocale(Locale locale) async {
-    await _settings.setLocale(locale.languageCode);
+    await _settings.setLocale(locale);
     _appState.init();
     setState(() {});
   }

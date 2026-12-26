@@ -9,7 +9,7 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/user_settings_fixture.dart';
+import '../../fixtures/settings_repository_fixture.dart';
 
 class ReadingPlanTestStack {
   ReadingPlanTestStack._({
@@ -26,7 +26,7 @@ class ReadingPlanTestStack {
 
     final bibleNavigation = createTestBibleNavigation();
     getIt.registerSingleton<BibleNavigation>(bibleNavigation);
-    getIt.registerSingleton(await createTestUserSettings());
+    getIt.registerSingleton(await createTestSettingsRepository());
 
     final database = ReadingSessionDatabase.inMemory();
     await database.init();

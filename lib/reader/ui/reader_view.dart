@@ -6,7 +6,7 @@ import 'package:gbt/reader/ui/reader_app_bar.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 class ReaderView extends StatefulWidget {
   const ReaderView.root({
@@ -45,7 +45,7 @@ class ReaderView extends StatefulWidget {
 
 class _ReaderViewState extends State<ReaderView> {
   final _settings = getIt<ReaderSettingsViewModel>();
-  final _userSettings = getIt<UserSettings>();
+  final _userSettings = getIt<SettingsRepository>();
   final _readingSession = getIt<ReadingSessionViewModel>();
   late final ReaderViewModel _reader;
 

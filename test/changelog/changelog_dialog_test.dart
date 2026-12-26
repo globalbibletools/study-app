@@ -9,7 +9,7 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log_statement.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,14 +20,14 @@ import '../fixtures/recording_log_writer.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late UserSettings settings;
+  late SettingsRepository settings;
   late List<LogStatement> logs;
 
   Future<void> createSettings([Map<String, Object> values = const {}]) async {
     SharedPreferences.setMockInitialValues(values);
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     logs.clear();
   }
 

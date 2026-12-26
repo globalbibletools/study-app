@@ -4,7 +4,7 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/spacing.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 
 enum FontSurface { hebrew, greek, bible, lexicon }
 
@@ -107,9 +107,9 @@ class FontSizeSection extends StatelessWidget {
                     const Spacer(),
                     Slider(
                       value: value,
-                      min: UserSettings.minFontScale,
-                      max: UserSettings.maxFontScale,
-                      divisions: UserSettings.fontScaleDivisions,
+                      min: SettingsRepository.minFontScale,
+                      max: SettingsRepository.maxFontScale,
+                      divisions: SettingsRepository.fontScaleDivisions,
                       label: formatFontScale(value),
                       onChanged: (newValue) {
                         setDialogState(() {

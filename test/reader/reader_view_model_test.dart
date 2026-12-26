@@ -8,7 +8,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -100,7 +100,7 @@ void main() {
     getIt.registerSingleton<BibleService>(bibleService);
     settings = FakeUserSettings();
     await settings.init();
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -263,7 +263,10 @@ void main() {
       bibleService.emitBibleResourceChanged('missing_bible');
       await pumpEventQueue();
 
-      expect(localSettings.currentBible, UserSettings.defaultCurrentBible);
+      expect(
+        localSettings.currentBible,
+        SettingsRepository.defaultCurrentBible,
+      );
     });
   });
 

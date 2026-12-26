@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-26 [Per-Field Reactive Settings Repository](2026-12-26-settings-repository.md) [In Review]
 * 2026-12-25 [Data Repositories](2026-12-25-data-repositories.md) [In Review]
 * 2026-12-23 [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md) [In Review]
 * 2026-12-23 [Word Study Bottom Sheet](2026-12-23-word-study-bottom-sheet.md) [In Review]

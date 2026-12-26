@@ -13,7 +13,7 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -118,7 +118,7 @@ void main() {
 
   late _FakeHebrewGreekDatabase hebrewGreekDb;
   late _FakeBibleService bibleService;
-  late UserSettings settings;
+  late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -127,14 +127,14 @@ void main() {
       () => ReaderSettingsViewModel(),
     );
 
-    settings = UserSettings();
+    settings = SettingsRepository();
     await settings.init();
     await settings.setCurrentBible('test_bible');
 
     hebrewGreekDb = _FakeHebrewGreekDatabase({(1, 2): _words(2, verse: 1)});
     bibleService = _FakeBibleService(linesByChapter: {(1, 2): _lines()});
 
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
     getIt.registerSingleton<GlossService>(_FakeGlossService());
     getIt.registerSingleton<BibleService>(bibleService);

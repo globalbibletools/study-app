@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -20,8 +20,8 @@ void main() {
       'currentVerse': 5,
     });
 
-    getIt.registerSingletonAsync<UserSettings>(() async {
-      final settings = UserSettings();
+    getIt.registerSingletonAsync<SettingsRepository>(() async {
+      final settings = SettingsRepository();
       await settings.init();
       return settings;
     });
@@ -29,7 +29,7 @@ void main() {
     await getIt.allReady();
 
     expect(
-      getIt<UserSettings>().currentReference,
+      getIt<SettingsRepository>().currentReference,
       const Reference(bookId: 19, chapter: 23, verse: 5),
     );
   });

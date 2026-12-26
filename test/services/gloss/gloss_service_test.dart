@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -93,11 +93,11 @@ void main() {
     await rawDb.close();
 
     await getIt.reset();
-    final settings = UserSettings();
+    final settings = SettingsRepository();
     await settings.init();
     await settings.setGlossLang('eng');
     resourceService = _FakeResourceService(dbPath);
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
     glossService = GlossService();
   });

@@ -12,7 +12,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/services/bible/bible_service.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/services/settings/user_settings.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:scripture/scripture.dart';
@@ -85,10 +85,10 @@ void main() {
       () => ReaderSettingsViewModel(),
     );
 
-    final settings = UserSettings();
+    final settings = SettingsRepository();
     await settings.init();
     await settings.setCurrentBible('test_bible');
-    getIt.registerSingleton<UserSettings>(settings);
+    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<BibleService>(_FakeBibleService(_lines()));
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),
