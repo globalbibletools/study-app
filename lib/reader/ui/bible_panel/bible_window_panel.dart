@@ -1,0 +1,69 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+
+import 'bible_window_chapter.dart';
+import 'windowed_scroll_view.dart';
+
+class BibleWindowPanel extends StatefulWidget {
+  const BibleWindowPanel({
+    super.key,
+    required this.reader,
+    required this.settings,
+    this.scrollingEnabled = true,
+  });
+
+  final ReaderViewModel reader;
+  final ReaderSettingsViewModel settings;
+  final bool scrollingEnabled;
+
+  @override
+  State<BibleWindowPanel> createState() => _BibleWindowPanelState();
+}
+
+class _BibleWindowPanelState extends State<BibleWindowPanel> {
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.settings,
+      builder: (context, _) {
+        final verseLayout = widget.settings.verseLayout;
+        final currentScale = widget.settings.bibleFontScale;
+        return ZoomWrapper(
+          initialScale: currentScale,
+          minScale: SettingsRepository.minFontScale,
+          maxScale: SettingsRepository.maxFontScale,
+          onScaleChanged: (newScale) => widget.settings.saveFontScale(newScale),
+          builder: (context, textTheme) {
+            final fontSize =
+                textTheme.headlineSmall?.fontSize ??
+                widget.settings.baseFontSize;
+            return Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: WindowedScrollView(
+                window: widget.reader.bibleWindow,
+                reader: widget.reader,
+                scrollingEnabled: widget.scrollingEnabled,
+                chapterBuilder: (context, chapter) {
+                  return BibleWindowChapter(
+                    key: ValueKey(
+                      'bible-window-${chapter.key.bibleId}-'
+                      '${chapter.key.bookId}-${chapter.key.chapter}',
+                    ),
+                    bookId: chapter.key.bookId,
+                    chapter: chapter.key.chapter,
+                    state: chapter,
+                    fontSize: fontSize,
+                    verseLayout: verseLayout,
+                  );
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}

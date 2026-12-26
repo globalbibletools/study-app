@@ -1,0 +1,409 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
+
+const _topScrollOffset = 16.0;
+const _animatedSeekMinDelta = 1.0;
+const _scriptureEndPadding = 300.0;
+
+typedef WindowChapterBuilder =
+    Widget Function(BuildContext context, BibleChapterState chapter);
+
+class WindowedScrollView extends StatefulWidget {
+  const WindowedScrollView({
+    super.key,
+    required this.window,
+    required this.reader,
+    required this.chapterBuilder,
+    this.physics,
+    this.scrollingEnabled = true,
+  });
+
+  final BibleWindowViewModel window;
+  final ReaderViewModel reader;
+  final WindowChapterBuilder chapterBuilder;
+  final ScrollPhysics? physics;
+  final bool scrollingEnabled;
+
+  @override
+  State<WindowedScrollView> createState() => _WindowedScrollViewState();
+}
+
+class _WindowedScrollViewState extends State<WindowedScrollView> {
+  late final ScrollController _scrollController;
+  final String _panelId = UniqueKey().toString();
+  final Map<BibleChapterKey, GlobalKey> _chapterKeys = {};
+  final Map<BibleChapterKey, ChapterGeometry?> _chapterGeometries = {};
+  List<BibleChapterKey> _displayedKeys = const [];
+  BibleChapterKey? _centerKey;
+  SyncPosition? _pendingAnchor;
+  bool _aligningExternally = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController()..addListener(_onScroll);
+    widget.window.addListener(_onWindowChanged);
+    widget.reader.addListener(_onReaderChanged);
+    _syncWindowKeys(captureAnchor: false);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onReaderChanged();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant WindowedScrollView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.window != oldWidget.window) {
+      oldWidget.window.removeListener(_onWindowChanged);
+      widget.window.addListener(_onWindowChanged);
+      _syncWindowKeys(captureAnchor: false);
+    }
+    if (widget.reader != oldWidget.reader) {
+      oldWidget.reader.removeListener(_onReaderChanged);
+      widget.reader.addListener(_onReaderChanged);
+    }
+    if (!widget.scrollingEnabled &&
+        oldWidget.scrollingEnabled &&
+        widget.reader.isSourceActive(_panelId)) {
+      widget.reader.clearActiveSource();
+    }
+  }
+
+  void _onWindowChanged() {
+    if (!mounted) return;
+    final structural = _syncWindowKeys(captureAnchor: true);
+    setState(() {});
+    if (structural) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _restorePendingAnchor();
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+  }
+
+  bool _syncWindowKeys({required bool captureAnchor}) {
+    final nextKeys = widget.window.windowChapters;
+    final structural =
+        !listEquals(nextKeys, _displayedKeys) ||
+        (_centerKey != null && !nextKeys.contains(_centerKey));
+    if (!structural) return false;
+
+    if (captureAnchor && _displayedKeys.isNotEmpty) {
+      final top = _currentLeader();
+      if (top != null) _pendingAnchor = top.position;
+    }
+
+    final nextSet = nextKeys.toSet();
+    _chapterKeys.removeWhere((key, _) => !nextSet.contains(key));
+    _chapterGeometries.removeWhere((key, _) => !nextSet.contains(key));
+    for (final key in nextKeys) {
+      _chapterKeys.putIfAbsent(key, GlobalKey.new);
+    }
+    _displayedKeys = List.unmodifiable(nextKeys);
+
+    if (_centerKey == null || !nextSet.contains(_centerKey)) {
+      final desired = _keyForReference(widget.window.scrollState.reference);
+      _centerKey = nextSet.contains(desired)
+          ? desired
+          : (nextKeys.isEmpty ? null : nextKeys[nextKeys.length ~/ 2]);
+    }
+    return true;
+  }
+
+  BibleChapterKey _keyForReference(Reference reference) => BibleChapterKey(
+    bibleId: widget.window.bibleId,
+    bookId: reference.bookId,
+    chapter: reference.chapter,
+  );
+
+  ({double top, double height})? _chapterSlice(BibleChapterKey key) {
+    final sliverContext = _chapterKeys[key]?.currentContext;
+    if (sliverContext == null) return null;
+
+    final renderSliver = sliverContext.findRenderObject() as RenderSliver?;
+    if (renderSliver == null ||
+        !renderSliver.attached ||
+        renderSliver.geometry == null) {
+      return null;
+    }
+
+    final viewport = RenderAbstractViewport.of(renderSliver);
+    final top = viewport.getOffsetToReveal(renderSliver, 0.0).offset;
+    return (top: top, height: renderSliver.geometry!.scrollExtent);
+  }
+
+  SyncLayout? _buildSyncLayout() {
+    if (!_scrollController.hasClients || _displayedKeys.isEmpty) return null;
+
+    final snapshots = <ChapterLayoutSnapshot>[];
+    for (final key in _displayedKeys) {
+      final slice = _chapterSlice(key);
+      if (slice == null) continue;
+
+      snapshots.add(
+        ChapterLayoutSnapshot(
+          reference: Reference(
+            bookId: key.bookId,
+            chapter: key.chapter,
+            verse: 1,
+          ),
+          top: slice.top,
+          height: slice.height,
+          geometry: _chapterGeometries[key],
+        ),
+      );
+    }
+
+    if (snapshots.isEmpty) return null;
+
+    final trailingExtent = _isAtEndOfScripture ? _scriptureEndPadding : 0.0;
+    return SyncLayout(snapshots, trailingExtent: trailingExtent);
+  }
+
+  bool get _isAtEndOfScripture {
+    if (_displayedKeys.isEmpty) return false;
+    final last = _displayedKeys.last;
+    return widget.window.isLastChapter(last.bookId, last.chapter);
+  }
+
+  SyncLeaderInfo? _currentLeader() {
+    if (!_scrollController.hasClients || _displayedKeys.isEmpty) return null;
+    final layout = _buildSyncLayout();
+    if (layout == null) return null;
+    return layout.leaderAt(
+      _scrollController.offset,
+      _scrollController.position.viewportDimension,
+    );
+  }
+
+  Reference? _referenceForPosition(SyncPosition position) {
+    final from = position.from.ref;
+    final to = position.to.ref;
+    if (from != null && to != null) {
+      if (from.bookId == to.bookId && from.chapter == to.chapter) return from;
+      return position.t < 0.5 ? from : to;
+    }
+    return from ?? to;
+  }
+
+  void _onScroll() {
+    if (!mounted || _aligningExternally || _pendingAnchor != null) return;
+    final leader = _currentLeader();
+    if (leader == null) return;
+
+    final reference = _referenceForPosition(leader.position);
+    if (reference != null) {
+      widget.window.updateScrollState(reference, fraction: leader.position.t);
+    }
+
+    if (widget.reader.isSourceActive(_panelId)) {
+      widget.reader.reportPosition(
+        _panelId,
+        leader.position,
+        display: leader.displayReference,
+      );
+    }
+  }
+
+  void _onReaderChanged() {
+    if (!mounted) return;
+    if (widget.reader.isSourceActive(_panelId)) return;
+
+    final position = widget.reader.position;
+    if (position == null) return;
+
+    final targetRef = _referenceForPosition(position);
+    if (targetRef != null) {
+      final targetKey = _keyForReference(targetRef);
+      if (!_displayedKeys.contains(targetKey)) {
+        widget.window.updateScrollState(targetRef, fraction: position.t);
+        return;
+      }
+    }
+
+    if (!_scrollController.hasClients) return;
+    _pendingAnchor = null;
+
+    final layout = _buildSyncLayout();
+    if (layout == null) return;
+    var targetPixels = layout.resolvePosition(position);
+    if (targetPixels == null) return;
+
+    if (widget.reader.lastUpdateIsSeek) {
+      final targetVerse = position.from.ref?.verse ?? 1;
+      if (targetVerse > 1) targetPixels -= _topScrollOffset;
+    }
+
+    final scrollPosition = _scrollController.position;
+    final clamped = targetPixels.clamp(
+      scrollPosition.minScrollExtent,
+      scrollPosition.maxScrollExtent,
+    );
+    final delta = (_scrollController.offset - clamped).abs();
+    if (delta <= 0.5) return;
+
+    if (widget.reader.lastUpdateAnimated && delta > _animatedSeekMinDelta) {
+      _aligningExternally = true;
+      unawaited(
+        _scrollController
+            .animateTo(
+              clamped,
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOut,
+            )
+            .whenComplete(() => _aligningExternally = false),
+      );
+    } else {
+      _aligningExternally = true;
+      try {
+        _scrollController.jumpTo(clamped);
+      } finally {
+        _aligningExternally = false;
+      }
+    }
+  }
+
+  void _restorePendingAnchor() {
+    final anchor = _pendingAnchor;
+    if (anchor == null || !mounted || !_scrollController.hasClients) return;
+    final anchorRef = _referenceForPosition(anchor);
+    if (anchorRef != null) {
+      final anchorKey = _keyForReference(anchorRef);
+      if (!_displayedKeys.contains(anchorKey)) {
+        _pendingAnchor = null;
+        return;
+      }
+    }
+
+    final layout = _buildSyncLayout();
+    if (layout == null) return;
+    final target = layout.resolvePosition(anchor);
+    if (target == null) return;
+
+    _pendingAnchor = null;
+    final scrollPosition = _scrollController.position;
+    final clamped = target.clamp(
+      scrollPosition.minScrollExtent,
+      scrollPosition.maxScrollExtent,
+    );
+    if ((_scrollController.offset - clamped).abs() <= 0.5) return;
+
+    _aligningExternally = true;
+    try {
+      _scrollController.jumpTo(clamped);
+    } finally {
+      _aligningExternally = false;
+    }
+  }
+
+  void _reportSyncPosition() {
+    final leader = _currentLeader();
+    if (leader == null) return;
+    widget.reader.reportPosition(
+      _panelId,
+      leader.position,
+      display: leader.displayReference,
+    );
+  }
+
+  bool _onScrollNotification(Notification notification) {
+    if (notification is ChapterGeometryChangedNotification) {
+      final key = BibleChapterKey(
+        bibleId: widget.window.bibleId,
+        bookId: notification.bookId,
+        chapter: notification.chapter,
+      );
+      if (_chapterKeys.containsKey(key)) {
+        _chapterGeometries[key] = notification.geometry;
+      }
+    }
+
+    if (!widget.scrollingEnabled &&
+        notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      return false;
+    }
+
+    if (notification is ScrollStartNotification) {
+      if (notification.dragDetails != null) {
+        widget.reader.setActiveSource(_panelId);
+      }
+    }
+
+    if (notification is ScrollEndNotification) {
+      if (widget.reader.isSourceActive(_panelId)) {
+        widget.reader.clearActiveSource();
+      }
+    }
+
+    if (notification is SizeChangedLayoutNotification ||
+        notification is ChapterGeometryChangedNotification) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        if (widget.reader.isSourceActive(_panelId)) {
+          _restorePendingAnchor();
+          _reportSyncPosition();
+        } else {
+          _onReaderChanged();
+          _restorePendingAnchor();
+        }
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+
+    return false;
+  }
+
+  @override
+  void dispose() {
+    widget.window.removeListener(_onWindowChanged);
+    widget.reader.removeListener(_onReaderChanged);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slivers = <Widget>[];
+    for (final key in _displayedKeys) {
+      final state =
+          widget.window.chapters[key] ?? BibleChapterState.loading(key);
+      slivers.add(
+        SliverToBoxAdapter(
+          key: _chapterKeys[key],
+          child: SizeChangedLayoutNotifier(
+            child: widget.chapterBuilder(context, state),
+          ),
+        ),
+      );
+    }
+
+    if (_isAtEndOfScripture) {
+      slivers.add(
+        const SliverToBoxAdapter(child: SizedBox(height: _scriptureEndPadding)),
+      );
+    }
+
+    return NotificationListener<Notification>(
+      onNotification: _onScrollNotification,
+      child: CustomScrollView(
+        controller: _scrollController,
+        physics: widget.scrollingEnabled
+            ? widget.physics
+            : const NeverScrollableScrollPhysics(),
+        center: _centerKey == null ? null : _chapterKeys[_centerKey],
+        slivers: slivers,
+      ),
+    );
+  }
+}

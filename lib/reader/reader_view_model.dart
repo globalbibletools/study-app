@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
+import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
@@ -157,6 +159,7 @@ class ReaderViewModel extends ChangeNotifier {
 
   void reloadChaptersForBible(String bibleId) {
     if (bibleId != _currentBible) return;
+    _bibleWindow?.reload();
     var invalidated = false;
     for (final viewModel in _chapterViewModels.values) {
       if (viewModel.invalidateTranslation(bibleId: bibleId)) {
@@ -180,6 +183,24 @@ class ReaderViewModel extends ChangeNotifier {
     }
 
     reloadChaptersForBible(bibleId);
+  }
+
+  BibleWindowViewModel? _bibleWindow;
+
+  BibleWindowViewModel get bibleWindow {
+    final existing = _bibleWindow;
+    if (existing != null) return existing;
+    final reference =
+        _chapterOf(_position) ?? _displayReference ?? anchor.value;
+    final window = BibleWindowViewModel(
+      bibleService: _bibleService ?? getIt<BibleService>(),
+      bibleNavigation: getIt<BibleNavigation>(),
+      currentBible: _currentBibleListenable,
+      initialReference: reference,
+      initialFraction: _position?.t ?? 0,
+    );
+    _bibleWindow = window;
+    return window;
   }
 
   final Map<(int, int), ReaderChapterViewModel> _chapterViewModels = {};
@@ -398,6 +419,11 @@ class ReaderViewModel extends ChangeNotifier {
     _position = position;
     _displayReference = displayReference;
 
+    final scrollReference = _chapterOf(position) ?? displayReference;
+    if (scrollReference != null) {
+      _bibleWindow?.updateScrollState(scrollReference, fraction: position.t);
+    }
+
     notifyListeners();
     return true;
   }
@@ -475,6 +501,8 @@ class ReaderViewModel extends ChangeNotifier {
     _wordFlashTimer?.cancel();
     _wordFlashTimer = null;
     anchor.removeListener(_onAnchorChanged);
+    _bibleWindow?.dispose();
+    _bibleWindow = null;
     for (final viewModel in _chapterViewModels.values) {
       viewModel.dispose();
     }

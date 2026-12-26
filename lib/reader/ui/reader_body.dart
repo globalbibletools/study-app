@@ -3,7 +3,7 @@ import 'package:gbt/audio/audio_player.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
+import 'package:gbt/reader/ui/bible_panel/bible_window_panel.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/panel.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
@@ -114,10 +114,8 @@ class _ReaderBodyState extends State<ReaderBody> with RouteAware {
                 if (!isSinglePanel) ...[
                   const Divider(height: 0, indent: 8, endIndent: 8),
                   Expanded(
-                    child: BiblePanel(
-                      key: ValueKey('bi-${anchor.bookId}-${anchor.chapter}'),
-                      bookId: anchor.bookId,
-                      chapter: anchor.chapter,
+                    child: BibleWindowPanel(
+                      key: const ValueKey('bible-window'),
                       reader: reader,
                       settings: widget.settings,
                       scrollingEnabled: widget.scrollingEnabled,
