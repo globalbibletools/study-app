@@ -154,6 +154,7 @@
     "yes": "نعم",
     "no": "لا",
     "errorLoadingContent": "تعذر تحميل المحتوى.",
+    "retry": "إعادة المحاولة",
     "errorLoadingVerse": "خطأ في تحميل الآية: {error}",
     "errorMessage": "خطأ: {error}",
     "downloadError": "خطأ في التنزيل: {error}",

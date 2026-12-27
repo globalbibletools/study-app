@@ -144,35 +144,74 @@ void main() {
       expect(notifications, 1);
     });
 
-    test(
-      'change invalidates only chapters that requested translation',
-      () async {
-        final requested = viewModel.chapterViewModel(1, 1);
-        final unrequested = viewModel.chapterViewModel(1, 2);
-        await requested.loadTranslation(1, 1, bibleId: 'eng_bsb');
+    test('bible window is recreated for a new current bible', () async {
+      final window = viewModel.bibleWindow;
+      await window.idle;
 
-        await settings.currentBible.set('spa_blm');
+      expect(window.sourceId, settings.currentBible.value);
+
+      await settings.currentBible.set('spa_blm');
+      await pumpEventQueue();
+
+      final next = viewModel.bibleWindow;
+      expect(next, isNot(same(window)));
+      expect(next.sourceId, 'spa_blm');
+      await next.idle;
+    });
+
+    test('bible text direction follows the current bible', () async {
+      final localSettings = FakeUserSettings(currentBible: 'hebrew_bible');
+      resourceService.language = ResourceLanguage(
+        code: 'he',
+        name: 'Hebrew',
+        textDirection: ResourceLanguageTextDirection.rtl,
+      );
+      final reader = ReaderViewModel.root(
+        settings: localSettings,
+        session: session,
+      );
+      addTearDown(reader.dispose);
+
+      await pumpEventQueue();
+
+      expect(reader.bibleTextDirection, ResourceLanguageTextDirection.rtl);
+      final callsAfterFirstFetch = resourceService.languageCalls;
+      expect(callsAfterFirstFetch, greaterThan(0));
+
+      resourceService.language = ResourceLanguage(
+        code: 'es',
+        name: 'Spanish',
+        textDirection: ResourceLanguageTextDirection.ltr,
+      );
+      await localSettings.currentBible.set('spa_blm');
+      await pumpEventQueue();
+
+      expect(reader.bibleTextDirection, ResourceLanguageTextDirection.ltr);
+      expect(resourceService.languageCalls, callsAfterFirstFetch + 1);
+    });
+
+    test(
+      'reloadChaptersForBible refreshes only the matching current Bible',
+      () async {
+        final window = viewModel.bibleWindow;
+        await window.idle;
+        final requestedBefore = repository.requestedBibleIds.length;
+        expect(requestedBefore, greaterThan(0));
+
+        viewModel.reloadChaptersForBible('other_bible');
         await pumpEventQueue();
+        expect(repository.requestedBibleIds.length, requestedBefore);
+        expect(viewModel.bibleWindow, same(window));
 
-        expect(viewModel.currentBible, 'spa_blm');
-        expect(requested.translationNeedsReload, isTrue);
-        expect(unrequested.translationNeedsReload, isFalse);
-        expect(repository.requestedBibleIds, ['eng_bsb']);
-      },
-    );
-
-    test(
-      'reloadChaptersForBible invalidates matching requested chapters',
-      () async {
-        final matching = viewModel.chapterViewModel(1, 1);
-        final other = viewModel.chapterViewModel(1, 2);
-        await matching.loadTranslation(1, 1, bibleId: 'eng_bsb');
-        await other.loadTranslation(1, 2, bibleId: 'spa_blm');
-
-        viewModel.reloadChaptersForBible('eng_bsb');
-
-        expect(matching.translationNeedsReload, isTrue);
-        expect(other.translationNeedsReload, isFalse);
+        viewModel.reloadChaptersForBible(settings.currentBible.value);
+        await pumpEventQueue();
+        final refreshed = viewModel.bibleWindow;
+        expect(refreshed, isNot(same(window)));
+        await refreshed.idle;
+        expect(
+          repository.requestedBibleIds.length,
+          greaterThan(requestedBefore),
+        );
       },
     );
 
@@ -202,20 +241,24 @@ void main() {
       expect(localSession.disposed, isFalse);
     });
 
-    test('resource changes reload matching current Bible chapters', () async {
-      final chapter = viewModel.chapterViewModel(1, 1);
-      await chapter.loadTranslation(1, 1, bibleId: settings.currentBible.value);
+    test('resource changes reload the current Bible window', () async {
+      final window = viewModel.bibleWindow;
+      await window.idle;
+      final requestedBefore = repository.requestedBibleIds.length;
 
       resourceService.emitResourceChanged(ResourceType.bible, 'other_bible');
       await pumpEventQueue();
-      expect(chapter.translationNeedsReload, isFalse);
+      expect(repository.requestedBibleIds.length, requestedBefore);
 
       resourceService.emitResourceChanged(
         ResourceType.bible,
         settings.currentBible.value,
       );
       await pumpEventQueue();
-      expect(chapter.translationNeedsReload, isTrue);
+      final refreshed = viewModel.bibleWindow;
+      expect(refreshed, isNot(same(window)));
+      await refreshed.idle;
+      expect(repository.requestedBibleIds.length, greaterThan(requestedBefore));
     });
 
     test('a missing current Bible clears the setting', () async {
@@ -892,46 +935,4 @@ void main() {
       expect(viewModel.displayReference, _verse);
     },
   );
-
-  group('chapter view models', () {
-    test('create-or-get returns the same view model for the same key', () {
-      final first = viewModel.chapterViewModel(1, 2);
-      final second = viewModel.chapterViewModel(1, 2);
-
-      expect(second, same(first));
-      expect(viewModel.chapterViewModel(1, 3), isNot(same(first)));
-    });
-
-    test('evicts and disposes chapters outside the anchor +/- 1', () {
-      final chapter1 = viewModel.chapterViewModel(1, 1);
-      final chapter2 = viewModel.chapterViewModel(1, 2);
-      final chapter3 = viewModel.chapterViewModel(1, 3);
-      final chapter4 = viewModel.chapterViewModel(1, 4);
-      final otherBook = viewModel.chapterViewModel(2, 1);
-
-      viewModel.navigateTo(const Reference(bookId: 1, chapter: 3, verse: 1));
-
-      expect(viewModel.chapterViewModel(1, 2), same(chapter2));
-      expect(viewModel.chapterViewModel(1, 3), same(chapter3));
-      expect(viewModel.chapterViewModel(1, 4), same(chapter4));
-      expect(viewModel.chapterViewModel(1, 1), isNot(same(chapter1)));
-      expect(viewModel.chapterViewModel(2, 1), isNot(same(otherBook)));
-      expect(
-        () => chapter1.hebrewGreekWords.addListener(() {}),
-        throwsFlutterError,
-      );
-    });
-
-    test('dispose disposes all cached chapter view models', () {
-      final reader = ReaderViewModel.ephemeral(initialReference: _verse);
-      final chapter = reader.chapterViewModel(1, 2);
-
-      reader.dispose();
-
-      expect(
-        () => chapter.hebrewGreekWords.addListener(() {}),
-        throwsFlutterError,
-      );
-    });
-  });
 }

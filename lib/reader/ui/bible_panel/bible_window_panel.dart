@@ -1,39 +1,37 @@
-import 'package:gbt/design/components/zoom_wrapper.dart';
-import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/reader/reader_settings_view_model.dart';
-import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/design/components/zoom_wrapper.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/reader/ui/scroll/chapter_window_scroll_view.dart';
 
-import 'bible_chapter.dart';
+import 'bible_window_chapter.dart';
 
-class BiblePanel extends StatefulWidget {
-  const BiblePanel({
+class BibleWindowPanel extends StatefulWidget {
+  const BibleWindowPanel({
     super.key,
-    required this.bookId,
-    required this.chapter,
     required this.reader,
     required this.settings,
     this.scrollingEnabled = true,
   });
 
-  final int bookId;
-  final int chapter;
   final ReaderViewModel reader;
   final ReaderSettingsViewModel settings;
   final bool scrollingEnabled;
 
   @override
-  State<BiblePanel> createState() => BiblePanelState();
+  State<BibleWindowPanel> createState() => _BibleWindowPanelState();
 }
 
-class BiblePanelState extends State<BiblePanel> {
+class _BibleWindowPanelState extends State<BibleWindowPanel> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
         widget.settings.verseLayout,
         widget.settings.bibleFontScale,
+        widget.reader,
       ]),
       builder: (context, _) {
         final verseLayout = widget.settings.verseLayout.value;
@@ -50,23 +48,22 @@ class BiblePanelState extends State<BiblePanel> {
                 SettingsRepository.baseFontSize;
             return Container(
               color: Theme.of(context).scaffoldBackgroundColor,
-              child: InfiniteScrollView(
-                bookId: widget.bookId,
-                chapter: widget.chapter,
+              child: ChapterWindowScrollView<BibleChapterContent>(
+                window: widget.reader.bibleWindow,
                 reader: widget.reader,
                 scrollingEnabled: widget.scrollingEnabled,
-                chapterBuilder: (context, bId, ch) {
-                  return BibleChapter(
-                    key: ValueKey('bible-$bId-$ch'),
-                    bookId: bId,
-                    chapter: ch,
+                chapterBuilder: (context, chapter) {
+                  return BibleWindowChapter(
+                    key: ValueKey(
+                      'bible-window-${chapter.key.sourceId}-'
+                      '${chapter.key.bookId}-${chapter.key.chapter}',
+                    ),
+                    bookId: chapter.key.bookId,
+                    chapter: chapter.key.chapter,
+                    state: chapter,
+                    textDirection: widget.reader.bibleTextDirection,
                     fontSize: fontSize,
                     verseLayout: verseLayout,
-                    reader: widget.reader,
-                    readerChapterViewModel: widget.reader.chapterViewModel(
-                      bId,
-                      ch,
-                    ),
                   );
                 },
               ),

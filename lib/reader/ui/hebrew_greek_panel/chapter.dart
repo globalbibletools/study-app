@@ -8,13 +8,16 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/reader/reader_chapter_view_model.dart';
+import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/reader/ui/scroll/chapter_geometry_measure.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
+import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_study/ui/word_study_bottom_sheet.dart';
 import 'package:gbt/reader/reader_view_model.dart';
@@ -40,7 +43,7 @@ class HebrewGreekChapter extends StatefulWidget {
     required this.fontSize,
     required this.verseLayout,
     required this.reader,
-    required this.readerChapterViewModel,
+    required this.windowEntry,
     required this.chapterViewModel,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
@@ -54,7 +57,7 @@ class HebrewGreekChapter extends StatefulWidget {
   final double fontSize;
   final VerseLayout verseLayout;
   final ReaderViewModel reader;
-  final ReaderChapterViewModel readerChapterViewModel;
+  final LoadedChapter<List<HebrewGreekWord>> windowEntry;
   final ReadingSessionChapterViewModel? chapterViewModel;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
   final VoidCallback? onReadingCheckboxGuideCompleted;
@@ -77,12 +80,11 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
 
   final _messenger = getIt<MessengerViewModel>();
 
-  ReaderChapterViewModel get _chapterViewModel => widget.readerChapterViewModel;
+  List<HebrewGreekWord> get _currentWords => widget.windowEntry.content;
 
   @override
   void initState() {
     super.initState();
-    _chapterViewModel.loadHebrewGreek(widget.bookId, widget.chapter);
 
     _textController.setSpotlightUpdatedCalllback(
       _reportReadingCheckboxGuideRect,
@@ -104,16 +106,14 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   @override
   void didUpdateWidget(covariant HebrewGreekChapter oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // If Flutter reuses this widget for a new chapter, fetch the new chapter's data.
-    if (widget.bookId != oldWidget.bookId ||
-        widget.chapter != oldWidget.chapter ||
-        widget.readerChapterViewModel != oldWidget.readerChapterViewModel) {
-      _chapterViewModel.loadHebrewGreek(widget.bookId, widget.chapter);
+    if (widget.windowEntry.key != oldWidget.windowEntry.key ||
+        !identical(widget.windowEntry.content, oldWidget.windowEntry.content)) {
+      _publishGeometry();
     }
   }
 
   ChapterGeometry? _computeGeometry() {
-    if (_chapterViewModel.hebrewGreekWords.value.isEmpty) return null;
+    if (_currentWords.isEmpty) return null;
 
     final textGeometry = _textController.geometry;
     if (textGeometry == null) return null;
@@ -131,151 +131,145 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
       Offset.zero,
       ancestor: chapterRenderBox,
     );
-    final dy = textTopLeftInChapter.dy;
+    final translated = textGeometry.translated(textTopLeftInChapter.dy);
 
-    final translated = textGeometry.translated(dy);
-
-    final headings = <HeadingRect>[];
-    final titleBox = _titleKey.currentContext?.findRenderObject() as RenderBox?;
-    if (titleBox != null && titleBox.attached && titleBox.hasSize) {
-      final top = titleBox
-          .localToGlobal(Offset.zero, ancestor: chapterRenderBox)
-          .dy;
-      headings.add(HeadingRect(top: top, bottom: top + titleBox.size.height));
-    }
-
-    return buildGeometry(
+    return measureChapterGeometry(
+      chapterContext: context,
+      titleKey: _titleKey,
       spans: translated.spans,
-      headings: headings,
-      height: chapterRenderBox.size.height,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final chapterViewModel = widget.chapterViewModel;
+    final Widget content;
     if (chapterViewModel == null) {
-      return _buildChapter(context, null);
+      content = _buildChapter(context, null);
+    } else {
+      content = ListenableBuilder(
+        listenable: chapterViewModel,
+        builder: (context, child) => _buildChapter(context, chapterViewModel),
+      );
     }
-    return ListenableBuilder(
-      listenable: chapterViewModel,
-      builder: (context, child) => _buildChapter(context, chapterViewModel),
-    );
+    return SizeChangedLayoutNotifier(child: content);
   }
 
   Widget _buildChapter(
     BuildContext context,
     ReadingSessionChapterViewModel? chapterViewModel,
   ) {
-    return ValueListenableBuilder<List<HebrewGreekWord>>(
-      valueListenable: _chapterViewModel.hebrewGreekWords,
-      builder: (context, words, child) {
-        if (words.isEmpty) return const SizedBox();
+    final words = widget.windowEntry.content;
+    if (words.isEmpty) return const SizedBox(height: 200);
+    return _buildWordsChapter(context, words, chapterViewModel);
+  }
 
-        return ListenableBuilder(
-          listenable: Listenable.merge([
-            widget.flashHighlightNotifier,
-            widget.audioHighlightNotifier,
-          ]),
-          builder: (context, _) {
-            final theme = Theme.of(context);
-            final textTheme = theme.textTheme;
-            final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
-            final flashedReference = widget.flashHighlightNotifier.value;
-            final audioReference = widget.audioHighlightNotifier.value;
-            int? verseToHighlight;
-            final flashMatchesHere =
-                flashedReference != null &&
-                flashedReference.bookId == widget.bookId &&
-                flashedReference.chapter == widget.chapter;
-            final audioMatchesHere =
-                audioReference != null &&
-                audioReference.bookId == widget.bookId &&
-                audioReference.chapter == widget.chapter;
+  Widget _buildWordsChapter(
+    BuildContext context,
+    List<HebrewGreekWord> words,
+    ReadingSessionChapterViewModel? chapterViewModel,
+  ) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.flashHighlightNotifier,
+        widget.audioHighlightNotifier,
+      ]),
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final textTheme = theme.textTheme;
+        final hebrewGreekTheme = context.scriptureTypography.hebrewGreek;
+        final flashedReference = widget.flashHighlightNotifier.value;
+        final audioReference = widget.audioHighlightNotifier.value;
+        int? verseToHighlight;
+        final flashMatchesHere =
+            flashedReference != null &&
+            flashedReference.bookId == widget.bookId &&
+            flashedReference.chapter == widget.chapter;
+        final audioMatchesHere =
+            audioReference != null &&
+            audioReference.bookId == widget.bookId &&
+            audioReference.chapter == widget.chapter;
 
-            // A flash in this chapter wins over the audio highlight.
-            if (flashMatchesHere) {
-              verseToHighlight = flashedReference.verse;
-            } else if (audioMatchesHere) {
-              verseToHighlight = audioReference.verse;
+        // A flash in this chapter wins over the audio highlight.
+        if (flashMatchesHere) {
+          verseToHighlight = flashedReference.verse;
+        } else if (audioMatchesHere) {
+          verseToHighlight = audioReference.verse;
+        }
+
+        //always show first verse only (basic logic)
+        final spotlightVerse = widget.onReadingCheckboxGuideRectChanged != null
+            ? 1
+            : null;
+
+        Widget textWidget(String? flashedWordId) => HebrewGreekText(
+          key: _hebrewGreekTextKey,
+          words: words,
+          verseLayout: widget.verseLayout,
+          readingModeEnabled: chapterViewModel != null,
+          checkedVerses: chapterViewModel?.states,
+          checkedVersesRevision: chapterViewModel?.revision ?? 0,
+          spotlightVerse: spotlightVerse,
+          controller: _textController,
+          textDirection: ReaderSettingsViewModel.isHebrew(widget.bookId)
+              ? TextDirection.rtl
+              : TextDirection.ltr,
+          textStyle: hebrewGreekTheme.headlineSmall!.copyWith(
+            fontSize: widget.fontSize,
+          ),
+          verseNumberStyle: textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.primary,
+            fontSize: widget.fontSize * 0.7,
+          ),
+          onVerseNumberTap: (verse) {
+            VerseNumberTapNotification(
+              bookId: widget.bookId,
+              chapter: widget.chapter,
+              verse: verse,
+            ).dispatch(context);
+          },
+          onVerseCheckboxTap: (verse) {
+            if (widget.onReadingCheckboxGuideCompleted != null) {
+              widget.onReadingCheckboxGuideCompleted!.call();
+              return;
             }
 
-            //always show first verse only (basic logic)
-            final spotlightVerse =
-                widget.onReadingCheckboxGuideRectChanged != null ? 1 : null;
-
-            Widget textWidget(String? flashedWordId) => HebrewGreekText(
-              key: _hebrewGreekTextKey,
-              words: words,
-              verseLayout: widget.verseLayout,
-              readingModeEnabled: chapterViewModel != null,
-              checkedVerses: chapterViewModel?.states,
-              checkedVersesRevision: chapterViewModel?.revision ?? 0,
-              spotlightVerse: spotlightVerse,
-              controller: _textController,
-              textDirection: ReaderSettingsViewModel.isHebrew(widget.bookId)
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
-              textStyle: hebrewGreekTheme.headlineSmall!.copyWith(
-                fontSize: widget.fontSize,
-              ),
-              verseNumberStyle: textTheme.bodyMedium!.copyWith(
-                color: theme.colorScheme.primary,
-                fontSize: widget.fontSize * 0.7,
-              ),
-              onVerseNumberTap: (verse) {
-                VerseNumberTapNotification(
-                  bookId: widget.bookId,
-                  chapter: widget.chapter,
-                  verse: verse,
-                ).dispatch(context);
-              },
-              onVerseCheckboxTap: (verse) {
-                if (widget.onReadingCheckboxGuideCompleted != null) {
-                  widget.onReadingCheckboxGuideCompleted!.call();
-                  return;
-                }
-
-                chapterViewModel?.toggleVerseRead(verse);
-              },
-              onVerseNumberLongPress: (verse) {
-                _copyVerseToClipboard(context, verse);
-              },
-              popupBackgroundColor: theme.colorScheme.inverseSurface,
-              popupTextStyle: textTheme.bodyMedium!.copyWith(
-                fontSize: widget.fontSize * 0.7,
-                color: theme.colorScheme.onInverseSurface,
-              ),
-              popupWordProvider: (wordId) {
-                return _chapterViewModel.getPopupTextForId(wordId);
-              },
-              onPopupShown: _ensurePopupIsVisible,
-              onWordLongPress: _showWordDetails,
-              flashedWordId: flashedWordId,
-              highlightedVerse: verseToHighlight,
-              highlightColor: theme.colorScheme.primary.withValues(alpha: 0.25),
-            );
-
-            return Padding(
-              padding: const EdgeInsets.only(left: 16.0, right: 16.0),
-              child: Column(
-                children: [
-                  const SizedBox(height: 10),
-                  Text(
-                    key: _titleKey,
-                    '${bookNameForId(context, widget.bookId)} ${widget.chapter}',
-                    style: textTheme.displayMedium,
-                  ),
-                  const SizedBox(height: 10),
-                  ValueListenableBuilder<String?>(
-                    valueListenable: widget.flashedWordId,
-                    builder: (context, flashedWordId, _) =>
-                        textWidget(flashedWordId),
-                  ),
-                ],
-              ),
-            );
+            chapterViewModel?.toggleVerseRead(verse);
           },
+          onVerseNumberLongPress: (verse) {
+            _copyVerseToClipboard(context, words, verse);
+          },
+          popupBackgroundColor: theme.colorScheme.inverseSurface,
+          popupTextStyle: textTheme.bodyMedium!.copyWith(
+            fontSize: widget.fontSize * 0.7,
+            color: theme.colorScheme.onInverseSurface,
+          ),
+          popupWordProvider: _popupTextForId,
+          onPopupShown: _ensurePopupIsVisible,
+          onWordLongPress: _showWordDetails,
+          flashedWordId: flashedWordId,
+          highlightedVerse: verseToHighlight,
+          highlightColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+        );
+
+        return Padding(
+          padding: const EdgeInsets.only(left: 16.0, right: 16.0),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Text(
+                key: _titleKey,
+                '${bookNameForId(context, widget.bookId)} ${widget.chapter}',
+                style: textTheme.displayMedium,
+              ),
+              const SizedBox(height: 10),
+              ValueListenableBuilder<String?>(
+                valueListenable: widget.flashedWordId,
+                builder: (context, flashedWordId, _) =>
+                    textWidget(flashedWordId),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -347,13 +341,47 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
     widget.reader.flashWord(wordId);
   }
 
-  void _copyVerseToClipboard(BuildContext context, int verse) {
-    final text = _chapterViewModel.getVerseText(verse);
+  Future<WordPopup?> _popupTextForId(String wordId) =>
+      _glossPopupTextForId(wordId);
+
+  Future<WordPopup?> _glossPopupTextForId(String wordId) async {
+    final gloss = await getIt<GlossService>().glossForId(wordId: wordId);
+    if (gloss == null || gloss.gloss.isEmpty) return null;
+    return WordPopup(
+      text: gloss.gloss,
+      isAiGenerated: gloss.isAiGenerated,
+      textDirection: gloss.textDirection.toTextDirection,
+    );
+  }
+
+  void _copyVerseToClipboard(
+    BuildContext context,
+    List<HebrewGreekWord> words,
+    int verse,
+  ) {
+    final text = _verseText(words, verse);
     if (text.isEmpty) return;
 
     Clipboard.setData(ClipboardData(text: text));
 
     final l10n = AppLocalizations.of(context)!;
     _messenger.showSuccess(l10n.verseCopied);
+  }
+
+  String _verseText(List<HebrewGreekWord> words, int verse) {
+    final verseWords = words.where((w) => w.reference.verse == verse).toList();
+    if (verseWords.isEmpty) return '';
+
+    final buffer = StringBuffer();
+    const maqaph = '־';
+
+    for (var i = 0; i < verseWords.length; i++) {
+      final text = verseWords[i].text;
+      buffer.write(text);
+      if (i < verseWords.length - 1 && !text.endsWith(maqaph)) {
+        buffer.write(' ');
+      }
+    }
+    return buffer.toString();
   }
 }

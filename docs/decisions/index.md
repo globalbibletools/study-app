@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-28 [Recreated Window View Models](2026-12-28-recreated-window-view-models.md) [In Review]
 * 2026-12-27 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md) [In Review]
 * 2026-12-26 [Domains and Features](2026-12-26-domains-and-features.md) [In Review]
 * 2026-12-26 [Per-Field Reactive Settings Repository](2026-12-26-settings-repository.md) [In Review]

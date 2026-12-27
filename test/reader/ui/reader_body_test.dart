@@ -8,7 +8,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
+import 'package:gbt/reader/ui/bible_panel/bible_window_panel.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
 import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
@@ -104,18 +104,18 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(BiblePanel), findsNothing);
+    expect(find.byType(BibleWindowPanel), findsNothing);
 
     settings.setParallelBibleEnabled(true);
     await tester.pump();
 
-    expect(find.byType(BiblePanel), findsOneWidget);
+    expect(find.byType(BibleWindowPanel), findsOneWidget);
     expect(sharedReader.isSinglePanel, isFalse);
 
     settings.setParallelBibleEnabled(false);
     await tester.pump();
 
-    expect(find.byType(BiblePanel), findsNothing);
+    expect(find.byType(BibleWindowPanel), findsNothing);
     expect(sharedReader.isSinglePanel, isTrue);
   });
 

@@ -1,0 +1,312 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+import 'package:gbt/asyncutils/cancellation.dart';
+import 'package:gbt/asyncutils/serial_queue.dart';
+import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/common/reference.dart';
+import 'package:gbt/services/service_locator.dart';
+
+@immutable
+class ChapterWindowKey {
+  const ChapterWindowKey({
+    required this.sourceId,
+    required this.bookId,
+    required this.chapter,
+  });
+
+  final String sourceId;
+  final int bookId;
+  final int chapter;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChapterWindowKey &&
+          runtimeType == other.runtimeType &&
+          sourceId == other.sourceId &&
+          bookId == other.bookId &&
+          chapter == other.chapter;
+
+  @override
+  int get hashCode => Object.hash(sourceId, bookId, chapter);
+
+  @override
+  String toString() => 'ChapterWindowKey($sourceId, $bookId, $chapter)';
+}
+
+@immutable
+class LoadedChapter<C> {
+  const LoadedChapter({required this.key, required this.content});
+
+  final ChapterWindowKey key;
+  final C content;
+}
+
+enum WindowEdgeStatus { idle, loading, error }
+
+@immutable
+class WindowEdgeState {
+  const WindowEdgeState._(this.status, {this.targetKey, this.error});
+
+  const WindowEdgeState.idle() : this._(WindowEdgeStatus.idle);
+
+  const WindowEdgeState.loading(ChapterWindowKey targetKey)
+    : this._(WindowEdgeStatus.loading, targetKey: targetKey);
+
+  const WindowEdgeState.error(ChapterWindowKey targetKey, Object error)
+    : this._(WindowEdgeStatus.error, targetKey: targetKey, error: error);
+
+  final WindowEdgeStatus status;
+  final ChapterWindowKey? targetKey;
+  final Object? error;
+
+  bool get isIdle => status == WindowEdgeStatus.idle;
+  bool get isLoading => status == WindowEdgeStatus.loading;
+  bool get hasError => status == WindowEdgeStatus.error;
+}
+
+enum _LoadSlot { seed, leading, trailing }
+
+abstract class ChapterWindowViewModel<C> extends ChangeNotifier {
+  final _bibleNavigation = getIt<BibleNavigation>();
+
+  ChapterWindowViewModel({
+    required this.sourceId,
+    required Reference initialReference,
+    this.windowRadius = 2,
+  }) : _scrollState = initialReference,
+       _centerChapter = ChapterIdentifier(
+         initialReference.bookId,
+         initialReference.chapter,
+       ) {
+    _deriveDesiredWindow();
+  }
+
+  Future<C> loadChapter(ChapterWindowKey key);
+
+  final _queue = SerialQueue();
+  Future<void> get idle => _queue.idle;
+
+  final String sourceId;
+  final int windowRadius;
+
+  Reference _scrollState;
+  Reference get scrollState => _scrollState;
+
+  ChapterIdentifier _centerChapter;
+  List<ChapterWindowKey> _desiredKeys = const [];
+
+  final List<LoadedChapter<C>> _chapters = [];
+  late final List<LoadedChapter<C>> _chaptersView = UnmodifiableListView(
+    _chapters,
+  );
+  List<LoadedChapter<C>> get chapters => _chaptersView;
+
+  final Map<_LoadSlot, WindowEdgeState> _slotStates = {
+    for (final slot in _LoadSlot.values) slot: const WindowEdgeState.idle(),
+  };
+  WindowEdgeState get seedState => _slotStates[_LoadSlot.seed]!;
+  WindowEdgeState get leadingState => _slotStates[_LoadSlot.leading]!;
+  WindowEdgeState get trailingState => _slotStates[_LoadSlot.trailing]!;
+
+  final Map<ChapterWindowKey, Object> _failures = {};
+  (int, int)? _previousCenter;
+  int _direction = 0;
+  CancellationToken _windowToken = CancellationToken();
+
+  bool isLastChapter(int bookId, int chapter) {
+    final next = _bibleNavigation.getNextChapter(
+      ChapterIdentifier(bookId, chapter),
+    );
+    return next == null;
+  }
+
+  void updateScrollState(Reference reference) {
+    if (_disposed) return;
+    if (!_isValidChapter(reference.bookId, reference.chapter)) return;
+    final sameChapter =
+        reference.bookId == _scrollState.bookId &&
+        reference.chapter == _scrollState.chapter;
+    _scrollState = reference;
+    if (sameChapter) return;
+    _centerChapter = ChapterIdentifier(reference.bookId, reference.chapter);
+    _deriveDesiredWindow();
+  }
+
+  void retry() {
+    if (_disposed) return;
+    if (_LoadSlot.values.every((slot) => _slotStates[slot]!.isIdle)) return;
+    _restartLoads();
+  }
+
+  void _restartLoads() {
+    _failures.clear();
+    _newWindowToken();
+    _resetLoadStates();
+    _scheduleNextLoads();
+    notifyListeners();
+  }
+
+  void _newWindowToken() {
+    _windowToken.cancel();
+    _windowToken = CancellationToken();
+  }
+
+  void _resetLoadStates() {
+    for (final slot in _LoadSlot.values) {
+      _slotStates[slot] = const WindowEdgeState.idle();
+    }
+  }
+
+  void _deriveDesiredWindow() {
+    if (_disposed) return;
+
+    final ids = _chaptersAround(_centerChapter, windowRadius);
+    final nextDesired = [
+      for (final id in ids)
+        ChapterWindowKey(
+          sourceId: sourceId,
+          bookId: id.bookId,
+          chapter: id.chapter,
+        ),
+    ];
+
+    if (listEquals(nextDesired, _desiredKeys)) return;
+
+    final previousCenter = _previousCenter;
+    final currentCenter = (_centerChapter.bookId, _centerChapter.chapter);
+    _direction = previousCenter == null
+        ? 0
+        : _compareChapters(currentCenter, previousCenter);
+    _previousCenter = currentCenter;
+
+    _newWindowToken();
+    _desiredKeys = List.unmodifiable(nextDesired);
+    final desiredSet = nextDesired.toSet();
+    _chapters.removeWhere((chapter) => !desiredSet.contains(chapter.key));
+    _failures.removeWhere((key, _) => !desiredSet.contains(key));
+
+    _resetLoadStates();
+    _scheduleNextLoads();
+    notifyListeners();
+  }
+
+  void _scheduleNextLoads() {
+    if (_disposed) return;
+
+    if (_chapters.isEmpty) {
+      final seedKey = ChapterWindowKey(
+        sourceId: sourceId,
+        bookId: _centerChapter.bookId,
+        chapter: _centerChapter.chapter,
+      );
+      _scheduleSlotLoad(_LoadSlot.seed, seedKey);
+      return;
+    }
+
+    final firstIndex = _desiredKeys.indexOf(_chapters.first.key);
+    final lastIndex = _desiredKeys.indexOf(_chapters.last.key);
+    if (firstIndex < 0 || lastIndex < 0) return;
+
+    final leadingKey = firstIndex > 0 ? _desiredKeys[firstIndex - 1] : null;
+    final trailingKey = lastIndex + 1 < _desiredKeys.length
+        ? _desiredKeys[lastIndex + 1]
+        : null;
+
+    if (_direction >= 0) {
+      _scheduleSlotLoad(_LoadSlot.trailing, trailingKey);
+      _scheduleSlotLoad(_LoadSlot.leading, leadingKey);
+    } else {
+      _scheduleSlotLoad(_LoadSlot.leading, leadingKey);
+      _scheduleSlotLoad(_LoadSlot.trailing, trailingKey);
+    }
+  }
+
+  void _scheduleSlotLoad(_LoadSlot slot, ChapterWindowKey? key) {
+    if (key == null || !_slotStates[slot]!.isIdle) return;
+    final failure = _failures[key];
+    if (failure != null) {
+      _slotStates[slot] = WindowEdgeState.error(key, failure);
+      return;
+    }
+    _slotStates[slot] = WindowEdgeState.loading(key);
+
+    final token = _windowToken;
+    _enqueue(() async {
+      final C content;
+      try {
+        content = await token.guard(loadChapter(key));
+      } on CancelledError {
+        return;
+      } catch (error) {
+        if (_disposed) return;
+        _failures[key] = error;
+        _slotStates[slot] = WindowEdgeState.error(key, error);
+        notifyListeners();
+        return;
+      }
+
+      if (slot == _LoadSlot.leading) {
+        _chapters.insert(0, LoadedChapter(key: key, content: content));
+      } else {
+        _chapters.add(LoadedChapter(key: key, content: content));
+      }
+      _slotStates[slot] = const WindowEdgeState.idle();
+      _scheduleNextLoads();
+      notifyListeners();
+    });
+  }
+
+  void _enqueue(Future<void> Function() action) {
+    unawaited(_queue.run<void>(action).catchError((_) {}));
+  }
+
+  List<ChapterIdentifier> _chaptersAround(
+    ChapterIdentifier center,
+    int radius,
+  ) {
+    List<ChapterIdentifier> walk(
+      ChapterIdentifier? Function(ChapterIdentifier) step,
+    ) {
+      final visited = <ChapterIdentifier>[];
+      var cursor = center;
+      for (var i = 0; i < radius; i++) {
+        final next = step(cursor);
+        if (next == null) break;
+        visited.add(next);
+        cursor = next;
+      }
+      return visited;
+    }
+
+    final before = walk(_bibleNavigation.getPreviousChapter);
+    final after = walk(_bibleNavigation.getNextChapter);
+    return [...before.reversed, center, ...after];
+  }
+
+  bool _isValidChapter(int bookId, int chapter) {
+    if (bookId < 1 || chapter < 1) return false;
+    final count = _bibleNavigation.getChapterCount(bookId);
+    return count > 0 && chapter <= count;
+  }
+
+  int _compareChapters((int, int) a, (int, int) b) =>
+      a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1);
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _windowToken.cancel();
+    // Keep the notifier undisposed until the serial queue drains so an
+    // in-flight load can finish against a closed queue without notifying.
+    unawaited(() async {
+      await _queue.close();
+      super.dispose();
+    }());
+  }
+}

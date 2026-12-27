@@ -12,6 +12,8 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:gbt/reader/chapter_window_view_model.dart';
+import 'package:gbt/reader/hebrew_greek_window_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
@@ -164,6 +166,12 @@ class FakeResourceService implements ResourceService {
   Future<bool> resourceExists(ResourceType type, String id) async => false;
 
   @override
+  Future<ResourceLanguage?> getLanguageForResource(
+    ResourceType type,
+    String id,
+  ) async => null;
+
+  @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async =>
       '/mock/$id.db';
 
@@ -269,6 +277,7 @@ Future<void> _pumpChapter(
   WidgetTester tester, {
   required ReaderViewModel reader,
 }) async {
+  final words = await getIt<HebrewGreekDatabase>().getChapter(8, 4);
   await tester.pumpWidget(
     _wrap(
       Scaffold(
@@ -278,7 +287,14 @@ Future<void> _pumpChapter(
           fontSize: 20,
           verseLayout: VerseLayout.paragraph,
           reader: reader,
-          readerChapterViewModel: reader.chapterViewModel(8, 4),
+          windowEntry: LoadedChapter(
+            key: const ChapterWindowKey(
+              sourceId: HebrewGreekWindowViewModel.hebrewGreekSourceId,
+              bookId: 8,
+              chapter: 4,
+            ),
+            content: words,
+          ),
           chapterViewModel: null,
           audioHighlightNotifier: reader.audioPlayerViewModel.reference,
           flashHighlightNotifier: reader.flashedReference,

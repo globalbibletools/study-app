@@ -4,76 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reader/reader_chapter_view_model.dart';
+import 'package:gbt/reader/bible_window_view_model.dart';
+import 'package:gbt/reader/hebrew_greek_window_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/scroll_sync_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 
+export 'package:gbt/reader/scroll_sync_model.dart';
+
 enum ReaderKind { root, preview }
-
-enum AnchorEnd { start, end }
-
-@immutable
-class Anchor {
-  const Anchor(this.ref, this.end);
-
-  const Anchor.top() : ref = null, end = AnchorEnd.start;
-  const Anchor.bottom() : ref = null, end = AnchorEnd.end;
-
-  final Reference? ref;
-  final AnchorEnd end;
-
-  bool get isTop => ref == null && end == AnchorEnd.start;
-  bool get isBottom => ref == null && end == AnchorEnd.end;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Anchor &&
-          runtimeType == other.runtimeType &&
-          ref == other.ref &&
-          end == other.end;
-
-  @override
-  int get hashCode => Object.hash(ref, end);
-
-  @override
-  String toString() {
-    if (ref == null) return isTop ? 'Anchor.top' : 'Anchor.bottom';
-    return 'Anchor(${ref!.bookId}:${ref!.chapter}:${ref!.verse}, $end)';
-  }
-}
-
-@immutable
-class SyncPosition {
-  SyncPosition(this.from, this.to, double t) : t = t.clamp(0.0, 1.0);
-
-  final Anchor from;
-  final Anchor to;
-  final double t;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SyncPosition &&
-          runtimeType == other.runtimeType &&
-          from == other.from &&
-          to == other.to &&
-          t == other.t;
-
-  @override
-  int get hashCode => Object.hash(from, to, t);
-
-  @override
-  String toString() => 'SyncPosition($from -> $to @ ${t.toStringAsFixed(4)})';
-}
 
 const double _syncTolerance = 0.005;
 const Duration _scrollPersistDebounce = Duration(milliseconds: 400);
 
-class ReaderViewModel extends ChangeNotifier {
+class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
   ReaderViewModel.root({
     required SettingsRepository settings,
     required ReadingSessionViewModel session,
@@ -128,8 +75,8 @@ class ReaderViewModel extends ChangeNotifier {
     );
 
     audioPlayerViewModel.reference.addListener(_onAudioReferenceChanged);
-    anchor.addListener(_onAnchorChanged);
     _session?.attachNavigationTarget(navigateTo);
+    _loadBibleTextDirection();
   }
 
   final ReaderKind kind;
@@ -148,25 +95,42 @@ class ReaderViewModel extends ChangeNotifier {
   String _currentBible;
   String get currentBible => _currentBible;
 
+  ResourceLanguageTextDirection _bibleTextDirection =
+      ResourceLanguageTextDirection.ltr;
+  ResourceLanguageTextDirection get bibleTextDirection => _bibleTextDirection;
+  int _bibleLanguageToken = 0;
+
+  void _loadBibleTextDirection() {
+    final resourceService = _resourceService ?? getIt<ResourceService>();
+    final token = ++_bibleLanguageToken;
+    unawaited(
+      resourceService
+          .getLanguageForResource(ResourceType.bible, _currentBible)
+          .then<void>((language) {
+            if (token != _bibleLanguageToken) return;
+            final direction =
+                language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+            if (direction == _bibleTextDirection) return;
+            _bibleTextDirection = direction;
+            notifyListeners();
+          })
+          .catchError((_) {}),
+    );
+  }
+
   void _onCurrentBibleChanged() {
     final bibleId = _currentBibleListenable.value;
     if (bibleId == _currentBible) return;
     _currentBible = bibleId;
-    for (final viewModel in _chapterViewModels.values) {
-      viewModel.invalidateTranslation();
-    }
+    _disposeBibleWindow();
+    _loadBibleTextDirection();
     notifyListeners();
   }
 
   void reloadChaptersForBible(String bibleId) {
     if (bibleId != _currentBible) return;
-    var invalidated = false;
-    for (final viewModel in _chapterViewModels.values) {
-      if (viewModel.invalidateTranslation(bibleId: bibleId)) {
-        invalidated = true;
-      }
-    }
-    if (invalidated) notifyListeners();
+    _disposeBibleWindow();
+    notifyListeners();
   }
 
   Future<void> _onBibleResourceChanged(
@@ -188,44 +152,56 @@ class ReaderViewModel extends ChangeNotifier {
     reloadChaptersForBible(bibleId);
   }
 
-  final Map<(int, int), ReaderChapterViewModel> _chapterViewModels = {};
+  BibleWindowViewModel? _bibleWindow;
 
-  ReaderChapterViewModel chapterViewModel(int bookId, int chapter) {
-    final key = (bookId, chapter);
-    final existing = _chapterViewModels[key];
-    if (existing != null) return existing;
-    final viewModel = ReaderChapterViewModel(
-      onTranslationUnavailable: () =>
-          _readerSettings.setParallelBibleEnabled(false),
-    );
-    _chapterViewModels[key] = viewModel;
-    return viewModel;
+  void _disposeBibleWindow() {
+    _bibleWindow?.dispose();
+    _bibleWindow = null;
   }
 
-  void _onAnchorChanged() {
-    final ref = anchor.value;
-    final stale = <ReaderChapterViewModel>[];
-    _chapterViewModels.removeWhere((key, viewModel) {
-      final keep = key.$1 == ref.bookId && (key.$2 - ref.chapter).abs() <= 1;
-      if (!keep) stale.add(viewModel);
-      return !keep;
-    });
-    for (final viewModel in stale) {
-      viewModel.dispose();
-    }
+  Reference _windowInitialReference() =>
+      _chapterOf(_position) ?? _displayReference ?? anchor.value;
+
+  BibleWindowViewModel get bibleWindow {
+    final existing = _bibleWindow;
+    if (existing != null) return existing;
+    final window = BibleWindowViewModel(
+      bibleId: _currentBible,
+      initialReference: _windowInitialReference(),
+      onAcquisitionUnavailable: () =>
+          _readerSettings.setParallelBibleEnabled(false),
+    );
+    _bibleWindow = window;
+    return window;
+  }
+
+  HebrewGreekWindowViewModel? _hebrewGreekWindow;
+
+  HebrewGreekWindowViewModel get hebrewGreekWindow {
+    final existing = _hebrewGreekWindow;
+    if (existing != null) return existing;
+    final window = HebrewGreekWindowViewModel(
+      initialReference: _windowInitialReference(),
+    );
+    _hebrewGreekWindow = window;
+    return window;
   }
 
   Object? _activeSource;
+  @override
   bool isSourceActive(Object source) => _activeSource == source;
+  @override
   void setActiveSource(Object source) {
     _activeSource = source;
   }
 
+  @override
   void clearActiveSource() {
     _activeSource = null;
   }
 
   SyncPosition? _position;
+  @override
   SyncPosition? get position => _position;
 
   Reference? _displayReference;
@@ -239,10 +215,12 @@ class ReaderViewModel extends ChangeNotifier {
 
   bool _lastUpdateAnimated = false;
 
+  @override
   bool get lastUpdateAnimated => _lastUpdateAnimated;
 
   bool _lastUpdateIsSeek = false;
 
+  @override
   bool get lastUpdateIsSeek => _lastUpdateIsSeek;
 
   bool _parallelBibleEnabled = false;
@@ -343,6 +321,7 @@ class ReaderViewModel extends ChangeNotifier {
     );
   }
 
+  @override
   void reportPosition(
     Object panelId,
     SyncPosition position, {
@@ -403,6 +382,12 @@ class ReaderViewModel extends ChangeNotifier {
 
     _position = position;
     _displayReference = displayReference;
+
+    final scrollReference = _chapterOf(position) ?? displayReference;
+    if (scrollReference != null) {
+      _bibleWindow?.updateScrollState(scrollReference);
+      _hebrewGreekWindow?.updateScrollState(scrollReference);
+    }
 
     notifyListeners();
     return true;
@@ -472,6 +457,7 @@ class ReaderViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
+    _bibleLanguageToken++;
     _readerSettings.removeListener(_onReaderSettingsChanged);
     _resourceService?.removeResourceChangeListener(
       ResourceType.bible,
@@ -483,11 +469,9 @@ class ReaderViewModel extends ChangeNotifier {
     _flashTimer = null;
     _wordFlashTimer?.cancel();
     _wordFlashTimer = null;
-    anchor.removeListener(_onAnchorChanged);
-    for (final viewModel in _chapterViewModels.values) {
-      viewModel.dispose();
-    }
-    _chapterViewModels.clear();
+    _disposeBibleWindow();
+    _hebrewGreekWindow?.dispose();
+    _hebrewGreekWindow = null;
     audioPlayerViewModel.reference.removeListener(_onAudioReferenceChanged);
     audioPlayerViewModel.dispose();
     _flashedReference.dispose();

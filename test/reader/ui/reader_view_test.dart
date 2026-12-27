@@ -8,7 +8,7 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_app_bar.dart';
-import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
+import 'package:gbt/reader/ui/bible_panel/bible_window_panel.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_settings_bottom_sheet.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
@@ -295,7 +295,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byType(BiblePanel), findsNothing);
+    expect(find.byType(BibleWindowPanel), findsNothing);
 
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pumpAndSettle();
@@ -309,7 +309,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(BiblePanel), findsOneWidget);
+    expect(find.byType(BibleWindowPanel), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pump();
@@ -322,7 +322,7 @@ void main() {
 
     expect(readerSettings.parallelBibleEnabled, isFalse);
     expect(reader.isSinglePanel, isTrue);
-    expect(find.byType(BiblePanel), findsNothing);
+    expect(find.byType(BibleWindowPanel), findsNothing);
   });
 
   testWidgets('root app bar settings button opens the reader settings sheet', (
