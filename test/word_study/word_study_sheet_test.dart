@@ -24,6 +24,7 @@ import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -39,6 +40,7 @@ import '../fixtures/bible_navigation_fixture.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_messenger_view_model.dart';
 import 'fakes.dart';
+import '../fixtures/fake_resource_repository.dart';
 
 class _SheetHost extends StatelessWidget {
   const _SheetHost({
@@ -122,6 +124,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
 
     settings = SettingsRepository();
     await settings.init();

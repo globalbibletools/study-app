@@ -1,0 +1,170 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/domains/resources/resource.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
+
+class FakeResourceRepository extends Fake implements ResourceRepository {
+  FakeResourceRepository({
+    List<Resource> resources = const [],
+    OutdatedResourceCounts outdatedCounts = const OutdatedResourceCounts(),
+  }) : _outdatedCounts = outdatedCounts {
+    for (final resource in resources) {
+      (_resources[resource.type] ??= []).add(resource);
+    }
+  }
+
+  final Map<ResourceType, List<Resource>> _resources = {};
+  OutdatedResourceCounts _outdatedCounts;
+  final Map<ResourceType, List<_ResourceWatch>> _resourceWatchers = {};
+  final List<_OutdatedWatch> _outdatedWatchers = [];
+  final List<({ResourceType type, bool includeRemoved, String? langCode})>
+  resourceWatchRequests = [];
+  int outdatedWatchRequests = 0;
+
+  void setResources(ResourceType type, List<Resource> resources) {
+    _resources[type] = List.of(resources);
+    for (final watch in List.of(_resourceWatchers[type] ?? const [])) {
+      watch.emit(
+        _filter(
+          type,
+          includeRemoved: watch.includeRemoved,
+          langCode: watch.langCode,
+        ),
+      );
+    }
+  }
+
+  void emitResourceError(ResourceType type, Object error) {
+    for (final watch in List.of(_resourceWatchers[type] ?? const [])) {
+      watch.controller.addError(error, StackTrace.current);
+    }
+  }
+
+  void setOutdatedCounts(OutdatedResourceCounts counts) {
+    _outdatedCounts = counts;
+    for (final watch in List.of(_outdatedWatchers)) {
+      if (!watch.controller.isClosed) watch.controller.add(counts);
+    }
+  }
+
+  int resourceWatcherCount(ResourceType type) =>
+      _resourceWatchers[type]?.length ?? 0;
+
+  int get outdatedWatcherCount => _outdatedWatchers.length;
+
+  List<Resource> _filter(
+    ResourceType type, {
+    required bool includeRemoved,
+    required String? langCode,
+  }) {
+    return (_resources[type] ?? const []).where((resource) {
+      if (!includeRemoved &&
+          resource.installableDetails?.serverState == ServerState.removed) {
+        return false;
+      }
+      if (langCode != null &&
+          resource.langCode != null &&
+          resource.langCode != langCode) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  @override
+  Future<List<Resource>> getResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) async {
+    return _filter(
+      resourceType,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
+    );
+  }
+
+  @override
+  Stream<List<Resource>> watchResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) {
+    resourceWatchRequests.add((
+      type: resourceType,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
+    ));
+    late final _ResourceWatch watch;
+    final controller = StreamController<List<Resource>>(
+      sync: true,
+      onCancel: () {
+        _resourceWatchers[resourceType]?.remove(watch);
+      },
+    );
+    watch = _ResourceWatch(
+      controller: controller,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
+    );
+    (_resourceWatchers[resourceType] ??= []).add(watch);
+    scheduleMicrotask(() {
+      if (!controller.isClosed) {
+        controller.add(
+          _filter(
+            resourceType,
+            includeRemoved: includeRemoved,
+            langCode: langCode,
+          ),
+        );
+      }
+    });
+    return controller.stream;
+  }
+
+  @override
+  Future<OutdatedResourceCounts> getOutdatedResourceCounts() async {
+    return _outdatedCounts;
+  }
+
+  @override
+  Stream<OutdatedResourceCounts> watchOutdatedResourceCounts() {
+    outdatedWatchRequests++;
+    late final _OutdatedWatch watch;
+    final controller = StreamController<OutdatedResourceCounts>(
+      sync: true,
+      onCancel: () {
+        _outdatedWatchers.remove(watch);
+      },
+    );
+    watch = _OutdatedWatch(controller);
+    _outdatedWatchers.add(watch);
+    scheduleMicrotask(() {
+      if (!controller.isClosed) controller.add(_outdatedCounts);
+    });
+    return controller.stream;
+  }
+}
+
+class _ResourceWatch {
+  const _ResourceWatch({
+    required this.controller,
+    required this.includeRemoved,
+    required this.langCode,
+  });
+
+  final StreamController<List<Resource>> controller;
+  final bool includeRemoved;
+  final String? langCode;
+
+  void emit(List<Resource> resources) {
+    if (!controller.isClosed) controller.add(resources);
+  }
+}
+
+class _OutdatedWatch {
+  const _OutdatedWatch(this.controller);
+
+  final StreamController<OutdatedResourceCounts> controller;
+}

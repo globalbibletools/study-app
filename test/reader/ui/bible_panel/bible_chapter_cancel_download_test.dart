@@ -10,6 +10,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -20,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
 import '../../../fixtures/fake_messenger_view_model.dart';
+import '../../../fixtures/fake_resource_repository.dart';
 
 class _FakeResourceService implements ResourceService {
   bool available = false;
@@ -85,6 +87,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );

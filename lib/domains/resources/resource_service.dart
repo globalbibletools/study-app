@@ -113,10 +113,6 @@ class ResourceService {
       {};
   final Map<(ResourceType, String), Future<void>> _fileOperations = {};
 
-  final outdatedResourceCounts = ValueNotifier<OutdatedResourceCounts>(
-    const OutdatedResourceCounts(),
-  );
-
   final Map<ResourceType, ResourceTypeListenerGroup> _listeners = {
     for (final type in ResourceType.values) type: ResourceTypeListenerGroup(),
   };
@@ -149,13 +145,7 @@ class ResourceService {
     _listeners[type]?.removeResourceListener(listener);
   }
 
-  Future<void> _recomputeOutdatedCounts() async {
-    outdatedResourceCounts.value = await _resourceRepository
-        .getOutdatedResourceCounts();
-  }
-
   void _notifyTypeResourceChange(ResourceType type) {
-    _recomputeOutdatedCounts();
     _listeners[type]?.notifyTypeListeners(type);
   }
 
@@ -167,9 +157,7 @@ class ResourceService {
     required ResourceAcquisitionUi acquisitionUi,
     Duration fileHolderReleaseTimeout = _defaultFileHolderReleaseTimeout,
   }) : _acquisitionUi = acquisitionUi,
-       _fileHolderReleaseTimeout = fileHolderReleaseTimeout {
-    _recomputeOutdatedCounts();
-  }
+       _fileHolderReleaseTimeout = fileHolderReleaseTimeout;
 
   Future<List<Resource>> getResourcesByType(
     ResourceType resourceType, {

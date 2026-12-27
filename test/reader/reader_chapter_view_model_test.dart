@@ -10,6 +10,7 @@ import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
@@ -21,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_bible_repository.dart';
 import '../fixtures/fake_resource_service.dart';
+import '../fixtures/fake_resource_repository.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   _FakeHebrewGreekDatabase(this.wordsByChapter);
@@ -81,6 +83,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );

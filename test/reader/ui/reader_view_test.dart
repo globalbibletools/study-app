@@ -20,6 +20,7 @@ import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -33,6 +34,7 @@ import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_bible_repository.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_resource_repository.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   @override
@@ -91,9 +93,13 @@ Widget _wrap(Widget child) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late FakeResourceRepository resourceRepository;
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    resourceRepository = FakeResourceRepository();
+    getIt.registerSingleton<ResourceRepository>(resourceRepository);
 
     final userSettings = SettingsRepository();
     await userSettings.init();
@@ -323,6 +329,36 @@ void main() {
     expect(readerSettings.parallelBibleEnabled, isFalse);
     expect(reader.isSinglePanel, isTrue);
     expect(find.byType(BiblePanel), findsNothing);
+  });
+
+  testWidgets('root app bar badge follows outdated resource counts', (
+    tester,
+  ) async {
+    final reader = ReaderViewModel.ephemeral(
+      initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
+    );
+    addTearDown(reader.dispose);
+
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          appBar: ReaderAppBar.root(reader: reader),
+          body: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final badgeFinder = find.byType(Badge);
+    expect(tester.widget<Badge>(badgeFinder).isLabelVisible, isFalse);
+
+    resourceRepository.setOutdatedCounts(
+      const OutdatedResourceCounts(total: 1, byType: {ResourceType.bible: 1}),
+    );
+    await tester.pump();
+
+    expect(tester.widget<Badge>(badgeFinder).isLabelVisible, isTrue);
+    expect(resourceRepository.outdatedWatchRequests, 1);
   });
 
   testWidgets('root app bar settings button opens the reader settings sheet', (
