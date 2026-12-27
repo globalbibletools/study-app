@@ -124,30 +124,23 @@ class ResourceRepository {
     ResourceType resourceType,
     String id,
   ) async {
-    final rows = await _database
-        .customSelect(
-          '''
-            select languages.code, languages.name, languages.text_direction
-            from resource
-            join languages on languages.code = resource.lang_code
-            where resource.resource_type = ? and resource.id = ?
-            limit 1;
-          ''',
-          variables: [
-            Variable<String>(resourceType.name),
-            Variable<String>(id),
-          ],
-          readsFrom: {_database.resourceTable, _database.languageTable},
-        )
-        .get();
-    if (rows.isEmpty) return null;
-
-    final row = rows.first;
-    return _languageFromFields(
-      code: row.read<String>('code'),
-      name: row.read<String>('name'),
-      textDirection: row.read<String>('text_direction'),
-    );
+    final resources = _database.resourceTable;
+    final languages = _database.languageTable;
+    final row =
+        await (_database.select(languages).join([
+                innerJoin(
+                  resources,
+                  resources.langCode.equalsExp(languages.code),
+                ),
+              ])
+              ..where(
+                resources.resourceType.equals(resourceType.name) &
+                    resources.id.equals(id),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (row == null) return null;
+    return _mapLanguage(row.readTable(languages));
   }
 
   Future<bool> isInstalled(ResourceType resourceType, String id) async {
@@ -179,28 +172,32 @@ class ResourceRepository {
   }
 
   Future<OutdatedResourceCounts> getOutdatedResourceCounts() async {
-    final byType = _mapOutdatedCounts(await _outdatedCountsQuery().get());
-    return _toOutdatedCounts(byType);
+    final query = _outdatedCountsQuery();
+    final rows = await query.query.get();
+    return _toOutdatedCounts(_mapOutdatedCounts(rows, query.count));
   }
 
   Stream<OutdatedResourceCounts> watchOutdatedResourceCounts() {
-    return _outdatedCountsQuery().watch().map(
-      (rows) => _toOutdatedCounts(_mapOutdatedCounts(rows)),
+    final query = _outdatedCountsQuery();
+    return query.query.watch().map(
+      (rows) => _toOutdatedCounts(_mapOutdatedCounts(rows, query.count)),
     );
   }
 
-  Selectable<QueryRow> _outdatedCountsQuery() {
-    return _database.customSelect(
-      '''
-        select resource_type, count(*) as cnt from resource
-        where server_state = 'available'
-          and install_state = 'installed'
-          and local_updated_at is not null
-          and local_updated_at != server_updated_at
-        group by resource_type;
-      ''',
-      readsFrom: {_database.resourceTable},
-    );
+  ({Selectable<TypedResult> query, Expression<int> count})
+  _outdatedCountsQuery() {
+    final resource = _database.resourceTable;
+    final count = countAll();
+    final query = _database.selectOnly(resource)
+      ..addColumns([resource.resourceType, count])
+      ..where(
+        resource.serverState.equals(ServerState.available.name) &
+            resource.installState.equals(InstallState.installed.name) &
+            resource.localUpdatedAt.isNotNull() &
+            resource.localUpdatedAt.equalsExp(resource.serverUpdatedAt).not(),
+      )
+      ..groupBy([resource.resourceType]);
+    return (query: query, count: count);
   }
 
   Future<void> replaceResourcesFromManifest(
@@ -318,13 +315,16 @@ class ResourceRepository {
     );
   }
 
-  Map<ResourceType, int> _mapOutdatedCounts(List<QueryRow> rows) {
+  Map<ResourceType, int> _mapOutdatedCounts(
+    List<TypedResult> rows,
+    Expression<int> count,
+  ) {
+    final resource = _database.resourceTable;
     final result = <ResourceType, int>{};
     for (final row in rows) {
-      final type = ResourceType.values.firstWhere(
-        (t) => t.name == row.read<String>('resource_type'),
-      );
-      result[type] = row.readNullable<int>('cnt') ?? 0;
+      final typeName = row.read(resource.resourceType) ?? '';
+      final type = ResourceType.values.firstWhere((t) => t.name == typeName);
+      result[type] = row.read(count) ?? 0;
     }
     return result;
   }
