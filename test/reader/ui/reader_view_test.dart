@@ -18,19 +18,20 @@ import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:scripture/scripture.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_bible_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
@@ -40,19 +41,6 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeResourceService extends Fake implements ResourceService {
-  @override
-  final ValueNotifier<OutdatedResourceCounts> outdatedResourceCounts =
-      ValueNotifier(const OutdatedResourceCounts());
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async => const [];
 }
 
 class _FakeReadingSessionViewModel extends ChangeNotifier
@@ -91,39 +79,6 @@ class _FakeReadingSessionViewModel extends ChangeNotifier
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeBibleService extends Fake implements BibleService {
-  final listeners = <BibleResourceChangeListener>[];
-  int addListenerCalls = 0;
-  int removeListenerCalls = 0;
-
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {
-    addListenerCalls++;
-    listeners.add(listener);
-  }
-
-  @override
-  void removeBibleResourceChangeListener(BibleResourceChangeListener listener) {
-    removeListenerCalls++;
-    listeners.remove(listener);
-  }
-
-  @override
-  Future<bool> bibleExists(String bibleId) async => true;
-
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async => const [];
-}
-
 Widget _wrap(Widget child) {
   return MaterialApp(
     locale: const Locale('en'),
@@ -147,11 +102,11 @@ void main() {
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
-    getIt.registerSingleton<ResourceService>(_FakeResourceService());
+    getIt.registerSingleton<ResourceService>(FakeResourceService());
+    getIt.registerSingleton<BibleRepository>(FakeBibleRepository());
     getIt.registerSingleton<ReadingSessionViewModel>(
       _FakeReadingSessionViewModel(),
     );
-    getIt.registerSingleton<BibleService>(_FakeBibleService());
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -264,13 +219,13 @@ void main() {
   ) async {
     final session =
         getIt<ReadingSessionViewModel>() as _FakeReadingSessionViewModel;
-    final bibleService = getIt<BibleService>() as _FakeBibleService;
+    final resourceService = getIt<ResourceService>() as FakeResourceService;
 
     await tester.pumpWidget(_wrap(const ReaderView.root()));
     await tester.pump();
 
-    expect(bibleService.addListenerCalls, 1);
-    expect(bibleService.listeners, hasLength(1));
+    expect(resourceService.addListenerCalls, 1);
+    expect(resourceService.listenerCount(ResourceType.bible), 1);
     expect(session.navigationTarget, isNotNull);
 
     final body = tester.widget<ReaderBody>(find.byType(ReaderBody));
@@ -283,8 +238,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
 
-    expect(bibleService.removeListenerCalls, 1);
-    expect(bibleService.listeners, isEmpty);
+    expect(resourceService.removeListenerCalls, 1);
+    expect(resourceService.listenerCount(ResourceType.bible), 0);
     expect(session.navigationTarget, isNull);
     expect(session.disposed, isFalse);
     expect(tester.takeException(), isNull);

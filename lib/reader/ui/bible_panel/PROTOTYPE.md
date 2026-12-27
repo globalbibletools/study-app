@@ -25,12 +25,10 @@ Both reader panels share one chapter-window system:
     across window slides instead of retrying on every chapter change, and an
     explicit `retry()` (wired to the error UI) clears failures and reschedules;
   - `reload()` refreshes currently loaded chapters in place, keeping the window
-    and scroll position stable instead of clearing to a full-window spinner;
-  - an optional source-id listenable: when it changes (for example the current
-    Bible), the window is re-derived for the new source with fresh loads and old
-    entries evicted.
+    and scroll position stable instead of clearing to a full-window spinner.
 - `lib/reader/bible_window_view_model.dart` specializes the generic loader for
-  `BibleService` USFM content:
+  `BibleRepository` USFM content (acquiring missing bibles through
+  `ResourceService`):
   `ChapterWindowViewModel<BibleChapterContent>`, with `sourceId` being the
   current `bibleId`. A declined Bible acquisition disables the parallel panel
   through `onAcquisitionUnavailable`.

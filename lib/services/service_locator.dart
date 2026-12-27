@@ -11,16 +11,16 @@ import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
 import 'package:gbt/reading_plan/data_access/rs_database.dart';
 import 'package:gbt/reading_plan/reading_session_service.dart';
-import 'package:gbt/resources/remote_asset_service.dart';
+import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/resources/download_service.dart';
-import 'package:gbt/resources/file_service.dart';
+import 'package:gbt/domains/resources/download_service.dart';
+import 'package:gbt/domains/resources/file_service.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/resources/ui/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -64,7 +64,7 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<AppState>(() => AppState());
   getIt.registerLazySingleton<DownloadService>(() => DownloadService());
   getIt.registerLazySingleton<BibleRepository>(() => BibleRepository());
-  getIt.registerLazySingleton<BibleService>(() => BibleService());
+  getIt.registerLazySingleton<ResourceRepository>(() => ResourceRepository());
   getIt.registerLazySingleton<ResourceService>(
     () => ResourceService(acquisitionUi: showResourceAcquisitionUi),
   );

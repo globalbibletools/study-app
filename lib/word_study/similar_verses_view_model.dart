@@ -10,7 +10,7 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';

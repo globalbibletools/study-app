@@ -3,57 +3,33 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
-import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 
-class _FakeBibleService implements BibleService {
-  final requested = <String>[];
-  final gates = <(String, int, int), List<Completer<List<UsfmLine>>>>{};
-  final missingBibles = <String>{};
+import '../fixtures/fake_bible_repository.dart';
+import '../fixtures/fake_resource_service.dart';
+
+class _ChapterFailingBibleRepository extends FakeBibleRepository {
+  _ChapterFailingBibleRepository({super.linesByBible});
+
   final failingChapters = <(String, int, int)>{};
 
   @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
-
-  @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
-
-  @override
-  Future<bool> bibleExists(String bibleId) async =>
-      !missingBibles.contains(bibleId);
-
-  @override
   Future<List<UsfmLine>> getChapter(
+    String bibleId,
     int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async {
-    final key = (bibleId, bookId, chapter);
-    requested.add('$bibleId:$bookId:$chapter');
-    final pending = gates[key];
-    if (pending != null && pending.isNotEmpty) {
-      return pending.removeAt(0).future;
+    int chapter,
+  ) async {
+    if (failingChapters.contains((bibleId, bookId, chapter))) {
+      throw ResourceMissingException(ResourceType.bible, bibleId);
     }
-    if (missingBibles.contains(bibleId) || failingChapters.contains(key)) {
-      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
-    }
-    return [_line('$bibleId $bookId:$chapter')];
+    return super.getChapter(bibleId, bookId, chapter);
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 UsfmLine _line(String text) =>
@@ -64,12 +40,14 @@ BibleNavigation _navigation() => BibleNavigation.withCounts({
 });
 
 BibleWindowViewModel _createWindow(
-  _FakeBibleService service, {
+  BibleRepository repository,
+  ResourceService resourceService, {
   int windowRadius = 2,
   String bibleId = 'first',
 }) {
   return BibleWindowViewModel(
-    bibleService: service,
+    bibleRepository: repository,
+    resourceService: resourceService,
     bibleId: bibleId,
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
     windowRadius: windowRadius,
@@ -96,10 +74,17 @@ LoadedChapter<BibleChapterContent>? _chapter(
 }
 
 void main() {
-  late _FakeBibleService service;
+  late _ChapterFailingBibleRepository repository;
+  late FakeResourceService resourceService;
 
   setUp(() {
-    service = _FakeBibleService();
+    repository = _ChapterFailingBibleRepository(
+      linesByBible: {
+        'first': [_line('first')],
+        'second': [_line('second')],
+      },
+    );
+    resourceService = FakeResourceService();
     getIt.registerSingleton<BibleNavigation>(_navigation());
   });
 
@@ -108,7 +93,7 @@ void main() {
   });
 
   test('loads a contiguous initial window', () async {
-    final vm = _createWindow(service);
+    final vm = _createWindow(repository, resourceService);
     addTearDown(vm.dispose);
 
     expect(vm.chapters, isEmpty);
@@ -122,10 +107,12 @@ void main() {
     expect(_chapters(vm), [3, 4, 5, 6, 7]);
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
+    expect(_chapter(vm, 5)!.content.lines.first.text, 'first');
+    expect(_chapter(vm, 5)!.content.textDirection, isNotNull);
   });
 
   test('window slides as the scroll state advances', () async {
-    final vm = _createWindow(service);
+    final vm = _createWindow(repository, resourceService);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -145,7 +132,7 @@ void main() {
   });
 
   test('evicts chapters outside the window', () async {
-    final vm = _createWindow(service);
+    final vm = _createWindow(repository, resourceService);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -159,7 +146,7 @@ void main() {
   });
 
   test('prefetches ahead of the scroll direction', () async {
-    final vm = _createWindow(service);
+    final vm = _createWindow(repository, resourceService);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -168,13 +155,13 @@ void main() {
     vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
     await vm.idle;
 
-    expect(service.requested, contains('first:1:8'));
+    expect(repository.loadCounts[(1, 8)], greaterThan(0));
     expect(_chapter(vm, 8), isNotNull);
 
     vm.updateScrollState(const Reference(bookId: 1, chapter: 4, verse: 1));
     await vm.idle;
 
-    expect(service.requested, contains('first:1:2'));
+    expect(repository.loadCounts[(1, 2)], greaterThan(0));
     expect(_chapter(vm, 2), isNotNull);
   });
 
@@ -182,8 +169,8 @@ void main() {
     'stale loads from an abandoned window do not overwrite fresh state',
     () async {
       final gate = Completer<List<UsfmLine>>();
-      service.gates[('first', 1, 5)] = [gate];
-      final vm = _createWindow(service);
+      repository.gates.add(gate);
+      final vm = _createWindow(repository, resourceService);
       addTearDown(vm.dispose);
       await pumpEventQueue();
 
@@ -194,7 +181,7 @@ void main() {
       await vm.idle;
 
       final loaded = _chapter(vm, 5)!;
-      expect(loaded.content.lines.first.text, 'first 1:5');
+      expect(loaded.content.lines.first.text, 'first');
       expect(
         vm.chapters
             .expand((chapter) => chapter.content.lines)
@@ -208,8 +195,8 @@ void main() {
   test(
     'acquisition failure with an empty window surfaces at the edge',
     () async {
-      service.missingBibles.add('missing');
-      final vm = _createWindow(service, bibleId: 'missing');
+      repository.isMissing = (bibleId) => bibleId == 'missing';
+      final vm = _createWindow(repository, resourceService, bibleId: 'missing');
       addTearDown(vm.dispose);
       await vm.idle;
 
@@ -223,11 +210,11 @@ void main() {
   );
 
   test('failure loading the next chapter stays at the trailing edge', () async {
-    final vm = _createWindow(service);
+    final vm = _createWindow(repository, resourceService);
     addTearDown(vm.dispose);
     await vm.idle;
 
-    service.failingChapters.add(('first', 1, 8));
+    repository.failingChapters.add(('first', 1, 8));
     vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
     await vm.idle;
 
@@ -241,26 +228,26 @@ void main() {
   test(
     'failed edge loads stay failed across window slides until retried',
     () async {
-      final vm = _createWindow(service);
+      final vm = _createWindow(repository, resourceService);
       addTearDown(vm.dispose);
       await vm.idle;
 
-      service.failingChapters.add(('first', 1, 8));
+      repository.failingChapters.add(('first', 1, 8));
       vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
       await vm.idle;
 
       expect(vm.trailingState.hasError, isTrue);
       expect(vm.trailingState.targetKey, _key(8));
-      final requestsAfterFailure = service.requested.length;
+      final requestsAfterFailure = repository.requestedBibleIds.length;
 
       vm.updateScrollState(const Reference(bookId: 1, chapter: 7, verse: 1));
       await vm.idle;
 
       expect(vm.trailingState.hasError, isTrue);
       expect(vm.trailingState.targetKey, _key(8));
-      expect(service.requested.length, requestsAfterFailure);
+      expect(repository.requestedBibleIds.length, requestsAfterFailure);
 
-      service.failingChapters.remove(('first', 1, 8));
+      repository.failingChapters.remove(('first', 1, 8));
       vm.retry();
       await vm.idle;
 
@@ -270,7 +257,7 @@ void main() {
   );
 
   test('ignores out-of-range scroll references', () async {
-    final vm = _createWindow(service);
+    final vm = _createWindow(repository, resourceService);
     addTearDown(vm.dispose);
     await vm.idle;
 

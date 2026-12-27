@@ -1,5 +1,5 @@
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/resources/resource.dart';
+import 'package:gbt/domains/resources/resource.dart';
 import 'package:material_ui/material_ui.dart';
 
 class BibleSection extends StatelessWidget {

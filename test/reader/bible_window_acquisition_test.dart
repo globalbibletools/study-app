@@ -8,74 +8,21 @@ import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_audio_service.dart';
+import '../fixtures/fake_bible_repository.dart';
 import '../fixtures/fake_messenger_view_model.dart';
-
-class _FakeResourceService implements ResourceService {
-  bool available = false;
-  int acquireCalls = 0;
-  Completer<void>? acquireGate;
-  Object? acquireError;
-
-  @override
-  Future<bool> resourceExists(ResourceType type, String id) async => available;
-
-  @override
-  Future<String> getResourceLocalPath(ResourceType type, String id) async {
-    if (!available) throw ResourceMissingException(type, id);
-    return '/mock/$id.db';
-  }
-
-  @override
-  Future<void> acquireResource(
-    ResourceType type,
-    String id, {
-    bool respectDeclineCache = true,
-  }) async {
-    acquireCalls++;
-    if (acquireGate != null) await acquireGate!.future;
-    if (acquireError != null) throw acquireError!;
-    available = true;
-  }
-
-  @override
-  Future<ResourceHandle> getResourceHandle(
-    ResourceType type,
-    String id, {
-    required ResourceHandleCallback onChange,
-  }) async {
-    return ResourceHandle(
-      path: await getResourceLocalPath(type, id),
-      close: () {},
-    );
-  }
-
-  @override
-  void addResourceChangeListener(
-    ResourceType type,
-    void Function(ResourceType type, String id) listener,
-  ) {}
-
-  @override
-  void removeResourceChangeListener(
-    ResourceType type,
-    void Function(ResourceType type, String id) listener,
-  ) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../fixtures/fake_resource_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late _FakeResourceService resourceService;
+  late FakeBibleRepository repository;
+  late FakeResourceService resourceService;
   late FakeMessengerViewModel messenger;
 
   setUp(() async {
@@ -87,13 +34,13 @@ void main() {
 
     final settings = SettingsRepository();
     await settings.init();
-    resourceService = _FakeResourceService();
+    repository = FakeBibleRepository();
+    resourceService = FakeResourceService();
     messenger = FakeMessengerViewModel();
 
     getIt.registerSingleton<SettingsRepository>(settings);
+    getIt.registerSingleton<BibleRepository>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
-    getIt.registerSingleton<BibleService>(BibleService());
     getIt.registerSingleton<MessengerViewModel>(messenger);
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),
@@ -106,6 +53,7 @@ void main() {
   });
 
   test('a declined acquisition closes the parallel Bible panel', () async {
+    repository.missing = true;
     resourceService.acquireGate = Completer<void>();
     resourceService.acquireError = const ResourceAcquisitionDeclinedException(
       ResourceType.bible,
@@ -125,6 +73,7 @@ void main() {
     }
 
     expect(resourceService.acquireCalls, 1);
+    expect(resourceService.lastRespectDeclineCache, isFalse);
     expect(reader.isSinglePanel, isFalse);
 
     resourceService.acquireGate!.complete();

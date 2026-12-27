@@ -77,11 +77,11 @@ database closes before deletion or replacement; see
 **Acquisition stays out of repositories.** `ResourceService` owns acquisition
 state, prompts, decline caching, and in-flight deduplication. Repositories
 never acquire or prompt, so callers remain free to choose how acquisition is
-triggered. `BibleService` sits on top of the repository for read paths that
-should acquire on a missing file: it catches the typed missing error, acquires
-through `ResourceService`, and retries once. View models that only need
-explicit acquisition, such as enabling a parallel translation, may call
-`ResourceService` directly instead of routing through a service. This
+triggered. View models catch the repository's typed missing error, acquire
+through `ResourceService`, and retry once; they also acquire explicitly before
+changing a setting that selects a resource, such as the current Bible or a
+parallel translation. There is no bible service: callers read the current
+bible id from `SettingsRepository` and pass it to the repository. This
 preserves
 [Centralized Resource Acquisition](2026-12-23-centralized-resource-acquisition.md),
 which this decision references rather than supersedes.
@@ -100,9 +100,11 @@ which this decision references rather than supersedes.
   last lease releases.
 - The old `lib/services/bible/bible_database.dart` is removed; its query code
   moves to the repository and its tests move to `test/data/`.
-- `BibleService.getChapter` queries the repository first and only acquires in
-  response to the typed missing error. It relies on `ResourceService` for
-  in-flight acquisition deduplication.
+- `ReaderChapterViewModel` queries `BibleRepository` first and only acquires
+  in response to the typed missing error, then retries once. It relies on
+  `ResourceService` for in-flight acquisition deduplication. `ReaderViewModel`
+  follows the settings `currentBible` setting and listens to bible resource
+  changes directly to reload chapters or clear a removed bible setting.
 - `SimilarVersesViewModel` uses `ResourceService` directly for listing bible
   resources, language lookups, and acquiring an explicitly enabled bible with
   `respectDeclineCache: false`. It keeps no per-bible handles or verse cache;

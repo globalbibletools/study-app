@@ -8,8 +8,8 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
-import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -22,7 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_bible_repository.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_resource_service.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   final requested = <(int, int)>[];
@@ -44,32 +46,19 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeBibleService extends Fake implements BibleService {
-  final requested = <int>[];
+class _FailingBibleRepository extends FakeBibleRepository {
+  _FailingBibleRepository({super.linesByChapter});
+
   bool fail = false;
 
   @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-
-  @override
   Future<List<UsfmLine>> getChapter(
+    String bibleId,
     int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async {
-    requested.add(chapter);
-    if (fail) {
-      throw ResourceAcquisitionFailedException(ResourceType.bible, bibleId);
-    }
-    return [
-      UsfmLine(
-        bookChapterVerse: 1001001,
-        text: 'translation-$chapter-1',
-        format: ParagraphFormat.p,
-      ),
-    ];
+    int chapter,
+  ) async {
+    if (fail) throw StateError('chapter load failed');
+    return super.getChapter(bibleId, bookId, chapter);
   }
 }
 
@@ -85,7 +74,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _FakeHebrewGreekDatabase hebrewGreekDb;
-  late _FakeBibleService bibleService;
+  late _FailingBibleRepository bibleRepository;
+  late FakeResourceService resourceService;
   late ReaderSettingsViewModel settings;
   late ReaderViewModel reader;
 
@@ -96,13 +86,26 @@ void main() {
     final userSettings = SettingsRepository();
     await userSettings.init();
     hebrewGreekDb = _FakeHebrewGreekDatabase();
-    bibleService = _FakeBibleService();
+    bibleRepository = _FailingBibleRepository(
+      linesByChapter: {
+        for (var chapter = 1; chapter <= 5; chapter++)
+          (1, chapter): [
+            UsfmLine(
+              bookChapterVerse: 1001001,
+              text: 'translation-$chapter-1',
+              format: ParagraphFormat.p,
+            ),
+          ],
+      },
+    );
+    resourceService = FakeResourceService();
 
     getIt.registerSingleton<SettingsRepository>(userSettings);
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
-    getIt.registerSingleton<BibleService>(bibleService);
+    getIt.registerSingleton<BibleRepository>(bibleRepository);
+    getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
     settings = ReaderSettingsViewModel();
     getIt.registerSingleton<ReaderSettingsViewModel>(settings);
@@ -130,7 +133,10 @@ void main() {
     ]);
     expect(reader.bibleWindow.chapters.map((c) => c.key.chapter), [1, 2, 3]);
     expect(hebrewGreekDb.requested, containsAll([(1, 1), (1, 2), (1, 3)]));
-    expect(bibleService.requested, containsAll([1, 2, 3]));
+    expect(
+      bibleRepository.loadCounts.keys,
+      containsAll([(1, 1), (1, 2), (1, 3)]),
+    );
 
     expect(find.text('Genesis 1'), findsNWidgets(2));
     expect(find.text('Genesis 2'), findsNWidgets(2));
@@ -146,12 +152,12 @@ void main() {
     ]);
     expect(reader.bibleWindow.chapters.map((c) => c.key.chapter), [1, 2, 3, 4]);
     expect(hebrewGreekDb.requested, contains((1, 4)));
-    expect(bibleService.requested, contains(4));
+    expect(bibleRepository.loadCounts[(1, 4)], greaterThan(0));
     expect(find.text('Genesis 4'), findsNWidgets(2));
   });
 
   testWidgets('an empty failed window shows a retryable error', (tester) async {
-    bibleService.fail = true;
+    bibleRepository.fail = true;
     await tester.pumpWidget(
       _wrap(ReaderBody(reader: reader, settings: settings)),
     );
@@ -161,7 +167,7 @@ void main() {
     expect(reader.bibleWindow.seedState.hasError, isTrue);
     expect(find.text('Error loading content.'), findsOneWidget);
 
-    bibleService.fail = false;
+    bibleRepository.fail = false;
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
 

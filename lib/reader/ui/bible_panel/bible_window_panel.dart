@@ -28,19 +28,23 @@ class _BibleWindowPanelState extends State<BibleWindowPanel> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.settings,
+      listenable: Listenable.merge([
+        widget.settings.verseLayout,
+        widget.settings.bibleFontScale,
+      ]),
       builder: (context, _) {
-        final verseLayout = widget.settings.verseLayout;
-        final currentScale = widget.settings.bibleFontScale;
+        final verseLayout = widget.settings.verseLayout.value;
+        final currentScale = widget.settings.bibleFontScale.value;
         return ZoomWrapper(
           initialScale: currentScale,
           minScale: SettingsRepository.minFontScale,
           maxScale: SettingsRepository.maxFontScale,
-          onScaleChanged: (newScale) => widget.settings.saveFontScale(newScale),
+          onScaleChanged: (newScale) =>
+              widget.settings.bibleFontScale.set(newScale),
           builder: (context, textTheme) {
             final fontSize =
                 textTheme.headlineSmall?.fontSize ??
-                widget.settings.baseFontSize;
+                SettingsRepository.baseFontSize;
             return Container(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: ChapterWindowScrollView<BibleChapterContent>(

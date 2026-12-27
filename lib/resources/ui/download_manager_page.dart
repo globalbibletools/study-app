@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/resources/ui/resource_section.dart';

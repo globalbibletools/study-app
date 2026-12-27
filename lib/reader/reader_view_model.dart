@@ -9,10 +9,11 @@ import 'package:gbt/reader/hebrew_greek_window_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/scroll_sync_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/data/bible_repository.dart';
 
 export 'package:gbt/reader/scroll_sync_model.dart';
 
@@ -47,7 +48,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     required this.kind,
   }) : _settings = settings,
        _session = session,
-       _bibleService = settings == null ? null : getIt<BibleService>(),
+       _resourceService = settings == null ? null : getIt<ResourceService>(),
        _currentBible =
            settings?.currentBible.value ??
            getIt<SettingsRepository>().currentBible.value,
@@ -59,7 +60,10 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     _currentBibleListenable =
         settings?.currentBible ?? getIt<SettingsRepository>().currentBible;
     _currentBibleListenable.addListener(_onCurrentBibleChanged);
-    _bibleService?.addBibleResourceChangeListener(_onBibleResourceChanged);
+    _resourceService?.addResourceChangeListener(
+      ResourceType.bible,
+      _onBibleResourceChanged,
+    );
     _parallelBibleEnabled = _readerSettings.parallelBibleEnabled;
     _readerSettings.addListener(_onReaderSettingsChanged);
 
@@ -80,7 +84,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
   final SettingsRepository? _settings;
   final _readerSettings = getIt<ReaderSettingsViewModel>();
   final ReadingSessionViewModel? _session;
-  final BibleService? _bibleService;
+  final ResourceService? _resourceService;
   late final ValueListenable<String> _currentBibleListenable;
   final AudioPlayerViewModel audioPlayerViewModel;
   AudioPlayerViewModel get audio => audioPlayerViewModel;
@@ -106,14 +110,17 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     notifyListeners();
   }
 
-  Future<void> _onBibleResourceChanged(String bibleId) async {
+  Future<void> _onBibleResourceChanged(
+    ResourceType type,
+    String bibleId,
+  ) async {
     if (bibleId != _currentBible) return;
 
     final settings = _settings;
-    final bibleService = _bibleService;
-    if (settings == null || bibleService == null) return;
+    final resourceService = _resourceService;
+    if (settings == null || resourceService == null) return;
 
-    if (!await bibleService.bibleExists(bibleId)) {
+    if (!await resourceService.resourceExists(ResourceType.bible, bibleId)) {
       final previous = settings.currentBible.value;
       await settings.currentBible.clear();
       if (settings.currentBible.value != previous) return;
@@ -136,7 +143,8 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     final existing = _bibleWindow;
     if (existing != null) return existing;
     final window = BibleWindowViewModel(
-      bibleService: _bibleService ?? getIt<BibleService>(),
+      bibleRepository: getIt<BibleRepository>(),
+      resourceService: _resourceService ?? getIt<ResourceService>(),
       bibleId: _currentBible,
       initialReference: _windowInitialReference(),
       onAcquisitionUnavailable: () =>
@@ -430,7 +438,10 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
   void dispose() {
     _flushCurrentReferencePersist();
     _readerSettings.removeListener(_onReaderSettingsChanged);
-    _bibleService?.removeBibleResourceChangeListener(_onBibleResourceChanged);
+    _resourceService?.removeResourceChangeListener(
+      ResourceType.bible,
+      _onBibleResourceChanged,
+    );
     _currentBibleListenable.removeListener(_onCurrentBibleChanged);
     _session?.attachNavigationTarget(null);
     _flashTimer?.cancel();

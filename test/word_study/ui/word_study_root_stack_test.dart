@@ -21,22 +21,20 @@ import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
-import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/resources/download_service.dart';
+import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/word_study/ui/similar_verses_page.dart';
 import 'package:gbt/word_study/ui/word_study_bottom_sheet.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:scripture/scripture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
@@ -211,29 +209,6 @@ class FakeDownloadService implements DownloadService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeBibleService implements BibleService {
-  @override
-  ResourceLanguageTextDirection get currentTextDirection =>
-      ResourceLanguageTextDirection.ltr;
-  @override
-  void addBibleResourceChangeListener(BibleResourceChangeListener listener) {}
-  @override
-  void removeBibleResourceChangeListener(
-    BibleResourceChangeListener listener,
-  ) {}
-  @override
-  Future<bool> bibleExists(String bibleId) async => true;
-  @override
-  Future<List<UsfmLine>> getChapter(
-    int bookId,
-    int chapter, {
-    required String bibleId,
-    bool acquire = true,
-  }) async => [];
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class FakeReadingSessionViewModel implements ReadingSessionViewModel {
   void Function(Reference)? navigationTarget;
   @override
@@ -342,7 +317,6 @@ void main() {
     getIt.registerSingleton<HebrewGreekDatabase>(FakeHebrewGreekDatabase());
     getIt.registerSingleton<GlossService>(FakeGlossService());
     getIt.registerSingleton<LexiconsDatabase>(FakeLexiconsDatabase());
-    getIt.registerSingleton<BibleService>(FakeBibleService());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );
