@@ -338,10 +338,9 @@ class ResourceService {
   Future<void> deleteResource(ResourceType resourceType, String id) async {
     await _serializeFileOperation(resourceType, id, () async {
       await _notifyHandles(resourceType, id);
-      await _resourceRepository.setInstallState(
-        resourceType,
-        id,
-        InstallState.notInstalled,
+      await _resourceRepository.unitOfWork(
+        (uow) =>
+            uow.setInstallState(resourceType, id, InstallState.notInstalled),
       );
 
       final filePath = await _resolveLocalFilePath(resourceType, id);
@@ -484,10 +483,8 @@ class ResourceService {
 
       if (cancelToken.isCancelled) throw DownloadCanceledException();
 
-      await _resourceRepository.setInstallState(
-        resourceType,
-        id,
-        InstallState.installed,
+      await _resourceRepository.unitOfWork(
+        (uow) => uow.setInstallState(resourceType, id, InstallState.installed),
       );
 
       info('Gloss download successful.');
@@ -539,7 +536,9 @@ class ResourceService {
 
         debugPrint('${type.name} manifest contained ${entries.length} entries');
 
-        await _resourceRepository.replaceResourcesFromManifest(type, entries);
+        await _resourceRepository.unitOfWork(
+          (uow) => uow.replaceResourcesFromManifest(type, entries),
+        );
         _notifyTypeResourceChange(type);
       } catch (error) {
         debugPrint('${type.name} manifest update error: $error');
@@ -561,7 +560,9 @@ class ResourceService {
 
       debugPrint('Language manifest contained ${languages.length} entries');
 
-      await _resourceRepository.replaceLanguagesFromManifest(languages);
+      await _resourceRepository.unitOfWork(
+        (uow) => uow.replaceLanguagesFromManifest(languages),
+      );
     } catch (error) {
       debugPrint('Language manifest update error: $error');
     }
