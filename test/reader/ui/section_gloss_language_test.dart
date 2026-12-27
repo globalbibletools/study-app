@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/ui/section_gloss_language.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

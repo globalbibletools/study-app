@@ -7,7 +7,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 

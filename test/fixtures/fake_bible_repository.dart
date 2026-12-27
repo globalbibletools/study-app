@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:gbt/data/bible_repository.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:scripture/scripture.dart';
 
 class FakeBibleRepository implements BibleRepository {

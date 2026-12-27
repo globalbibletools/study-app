@@ -21,13 +21,16 @@ Docker is needed for [ministack](#ministack-asset-server) work.
 - Test (all): `flutter test`
 - Test (one file): `flutter test test/path/to_test.dart`
 - Test (filter): `flutter test --name "some pattern"`
+- Drift code generation: `flutter pub run build_runner build` (generated
+  `*.g.dart` files are checked in)
 
 Lints and the 80-column format width are configured in
 `analysis_options.yaml`.
 
-Tests run on the host, not on a device: database tests use `sqflite_common_ffi`.
-The only code generation in the repo is localizations (`flutter gen-l10n`,
-run automatically during builds).
+Tests run on the host, not on a device: database tests use `sqflite_common_ffi`
+or Drift's in-memory `NativeDatabase`. Localizations are generated with
+`flutter gen-l10n` automatically during builds; Drift database code is
+regenerated with the command above when the schema changes.
 
 ## Verification before considering work done
 

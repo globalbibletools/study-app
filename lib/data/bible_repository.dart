@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
