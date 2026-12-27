@@ -71,8 +71,9 @@ never open transactions of their own. Units of work never nest, because
 sqflite has no nested transactions. Keep long-running external I/O — manifest
 fetches, downloads, file operations, handle callbacks — outside the
 transaction, and notify listeners only after it commits. A repository may
-keep its write methods private and expose them only through the unit of work,
-so root callers cannot write outside a transaction.
+expose only reads and `unitOfWork` at the root, with public writes on the
+transaction-bound repository handed to the callback, so root callers cannot
+write outside a transaction.
 
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending

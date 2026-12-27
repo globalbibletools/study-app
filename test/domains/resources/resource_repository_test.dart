@@ -575,12 +575,9 @@ void main() {
           _resource(id: 'spa'),
         ]);
 
-        final resource = await uow.resources.getResource(
-          ResourceType.gloss,
-          'spa',
-        );
+        final resource = await uow.getResource(ResourceType.gloss, 'spa');
         expect(resource, isNotNull);
-        expect(await uow.resources.getResourcesByType(ResourceType.gloss), [
+        expect(await uow.getResourcesByType(ResourceType.gloss), [
           isA<Resource>().having((r) => r.id, 'id', 'spa'),
         ]);
       });
@@ -615,7 +612,7 @@ void main() {
         _resource(id: 'spa'),
       ]);
 
-      late ResourceUnitOfWork unitOfWork;
+      late ResourceUnitOfWorkRepository unitOfWork;
       await repository.unitOfWork((uow) async {
         unitOfWork = uow;
       });

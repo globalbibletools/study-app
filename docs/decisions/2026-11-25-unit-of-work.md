@@ -60,12 +60,12 @@ SQLite transaction open across network or file I/O blocks other database work
 and does not add atomicity to side effects outside the database.
 
 **Repositories may hide their write surface behind the unit of work.** A
-root repository can expose reads and `unitOfWork` while its write methods are
-library-private and public only on the unit-of-work view. This makes
+root repository can expose reads and `unitOfWork`, while the transaction-bound
+repository handed to the callback exposes reads and public writes. This makes
 transaction ownership explicit to callers and prevents writes outside a unit
-of work. A unit of work rejects writes after its closure returns, since Drift
-binds transactions by Zone and a retained reference would otherwise fall back
-to the root connection.
+of work. The transaction-bound repository rejects writes after its closure
+returns, since Drift binds transactions by Zone and a retained reference would
+otherwise fall back to the root connection.
 
 **Apply the pattern going forward.** New database operations use a unit of work,
 and existing databases adopt it as they are worked on.
