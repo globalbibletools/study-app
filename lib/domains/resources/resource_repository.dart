@@ -72,23 +72,21 @@ class ResourceRepository {
       throw Exception('Cannot query resources with an empty path');
     }
     final rows = await _resourcesByPathQuery(resourceType, path).get();
-    return rows.map(_mapResourceQueryRow).toList();
+    return rows.map(_mapResource).toList();
   }
 
-  Selectable<QueryRow> _resourcesByPathQuery(
+  Selectable<ResourceRow> _resourcesByPathQuery(
     ResourceType resourceType,
     List<PathMatcher> path,
   ) {
-    return _database.customSelect(
-      'select * from resource '
-      'where resource_type = ? and id GLOB ? and depth = ?',
-      variables: [
-        Variable<String>(resourceType.name),
-        Variable<String>(path.join('/')),
-        Variable<int>(path.length - 1),
-      ],
-      readsFrom: {_database.resourceTable},
+    final query = _database.select(_database.resourceTable);
+    query.where(
+      (r) =>
+          r.resourceType.equals(resourceType.name) &
+          _GlobExpression(r.id, Variable<String>(path.join('/'))) &
+          r.depth.equals(path.length - 1),
     );
+    return query;
   }
 
   Future<Resource?> getResource(ResourceType resourceType, String id) async {
@@ -351,23 +349,6 @@ class ResourceRepository {
     );
   }
 
-  Resource _mapResourceQueryRow(QueryRow row) {
-    return _resourceFromFields(
-      id: row.read<String>('id'),
-      resourceType: row.read<String>('resource_type'),
-      serverState: row.readNullable<String>('server_state'),
-      installState: row.readNullable<String>('install_state'),
-      serverUpdatedAt: row.readNullable<String>('server_updated_at'),
-      localUpdatedAt: row.readNullable<String>('local_updated_at'),
-      sha256: row.readNullable<String>('sha_256'),
-      size: row.readNullable<int>('size'),
-      url: row.readNullable<String>('url'),
-      resourceName: row.read<String>('resource_name'),
-      creatorName: row.readNullable<String>('creator_name'),
-      langCode: row.readNullable<String>('lang_code'),
-    );
-  }
-
   Resource _resourceFromFields({
     required String id,
     required String resourceType,
@@ -439,5 +420,34 @@ class ResourceRepository {
         orElse: () => ResourceLanguageTextDirection.ltr,
       ),
     );
+  }
+}
+
+class _GlobExpression extends Expression<bool> {
+  const _GlobExpression(this.target, this.pattern);
+
+  final Expression<String> target;
+  final Expression<String> pattern;
+
+  @override
+  Precedence get precedence => Precedence.comparisonEq;
+
+  @override
+  void writeInto(GenerationContext context) {
+    writeInner(context, target);
+    context.writeWhitespace();
+    context.buffer.write('GLOB');
+    context.writeWhitespace();
+    writeInner(context, pattern);
+  }
+
+  @override
+  int get hashCode => Object.hash(target, pattern);
+
+  @override
+  bool operator ==(Object other) {
+    return other is _GlobExpression &&
+        other.target == target &&
+        other.pattern == pattern;
   }
 }
