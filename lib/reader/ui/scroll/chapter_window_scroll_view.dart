@@ -151,7 +151,7 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     _displayedKeys = List.unmodifiable(nextKeys);
 
     if (_centerKey == null || !nextSet.contains(_centerKey)) {
-      final desired = _keyForReference(widget.window.scrollState.reference);
+      final desired = _keyForReference(widget.window.scrollState);
       _centerKey = nextSet.contains(desired)
           ? desired
           : (nextKeys.isEmpty ? null : nextKeys[nextKeys.length ~/ 2]);

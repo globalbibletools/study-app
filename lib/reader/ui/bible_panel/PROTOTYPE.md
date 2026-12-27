@@ -6,7 +6,7 @@ Both reader panels share one chapter-window system:
 
 - `lib/reader/chapter_window_view_model.dart` (`ChapterWindowViewModel<C>`)
   owns the generic window state for a content type `C`:
-  - a `ChapterWindowScrollState` (`Reference`) updated by the panel as it
+  - a scroll `Reference` updated by the panel as it
     scrolls and by `ReaderViewModel` as navigation or cross-panel sync moves
     the reader; out-of-range references are ignored;
   - a configurable window of chapters (`windowRadius`, default 2 around the
@@ -73,8 +73,9 @@ Both reader panels share one chapter-window system:
   chapter test to the window entry path.
 - Redundant per-edge load tokens were removed; the window-generation and
   disposed guards already drop stale results.
-- `ChapterWindowScrollState.fraction` and all `initialFraction` plumbing were
-  removed because the scroll view re-anchors from `SyncPosition`/`SyncLayout`.
+- The `ChapterWindowScrollState` wrapper and its `fraction` field were removed;
+  the view model stores the scroll `Reference` directly, and the scroll view
+  re-anchors from `SyncPosition`/`SyncLayout`.
 - Each chapter renderer owns one `SizeChangedLayoutNotifier`; the scroll view no
   longer wraps chapters in a second notifier.
 - Error state is retryable from the scroll view; retrying reschedules failed

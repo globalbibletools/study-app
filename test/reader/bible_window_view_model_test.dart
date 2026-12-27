@@ -139,8 +139,8 @@ void main() {
     expect(vm.trailingState.isLoading, isTrue);
     expect(vm.trailingState.targetKey, _key(8));
     expect(vm.leadingState.isIdle, isTrue);
-    expect(vm.scrollState.reference.chapter, 6);
-    expect(vm.scrollState.reference.verse, 4);
+    expect(vm.scrollState.chapter, 6);
+    expect(vm.scrollState.verse, 4);
 
     await vm.idle;
 
@@ -334,6 +334,6 @@ void main() {
     vm.updateScrollState(const Reference(bookId: 1, chapter: 99, verse: 1));
 
     expect(_chapters(vm), [3, 4, 5, 6, 7]);
-    expect(vm.scrollState.reference.chapter, 5);
+    expect(vm.scrollState.chapter, 5);
   });
 }
