@@ -22,7 +22,12 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     _bibleSubscription = _resourceRepository
         .watchResourcesByType(ResourceType.bible)
         .listen(
-          _onBibleResources,
+          (resources) {
+            if (listEquals(_bibleResources, resources)) return;
+            _setState(() {
+              _bibleResources = resources;
+            });
+          },
           onError: (Object error, StackTrace stackTrace) {
             log.error(
               'Failed to load bible resources',
@@ -34,7 +39,12 @@ class ReaderSettingsViewModel extends ChangeNotifier {
     _glossSubscription = _resourceRepository
         .watchResourcesByType(ResourceType.gloss)
         .listen(
-          _onGlossResources,
+          (resources) {
+            if (listEquals(_glossResources, resources)) return;
+            _setState(() {
+              _glossResources = resources;
+            });
+          },
           onError: (Object error, StackTrace stackTrace) {
             log.error(
               'Failed to load gloss resources',
@@ -82,20 +92,6 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   }
 
   static bool isHebrew(int bookId) => bookId <= 39;
-
-  void _onBibleResources(List<Resource> resources) {
-    if (_disposed || listEquals(_bibleResources, resources)) return;
-    _setState(() {
-      _bibleResources = resources;
-    });
-  }
-
-  void _onGlossResources(List<Resource> resources) {
-    if (_disposed || listEquals(_glossResources, resources)) return;
-    _setState(() {
-      _glossResources = resources;
-    });
-  }
 
   void handleZoomForBook(int bookId, double newScale) {
     unawaited(
