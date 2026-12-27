@@ -7,6 +7,7 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/reader/hebrew_greek_window_view_model.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/services/service_locator.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   final requested = <(int, int)>[];
@@ -39,7 +40,6 @@ BibleNavigation _navigation() => BibleNavigation.withCounts({
 HebrewGreekWindowViewModel _createWindow(_FakeHebrewGreekDatabase db) {
   return HebrewGreekWindowViewModel(
     database: db,
-    bibleNavigation: _navigation(),
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
   );
 }
@@ -70,6 +70,11 @@ void main() {
 
   setUp(() {
     database = _FakeHebrewGreekDatabase();
+    getIt.registerSingleton<BibleNavigation>(_navigation());
+  });
+
+  tearDown(() async {
+    await getIt.reset();
   });
 
   test('loads a window of Hebrew/Greek chapters', () async {

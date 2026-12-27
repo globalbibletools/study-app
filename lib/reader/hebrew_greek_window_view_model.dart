@@ -6,7 +6,6 @@ class HebrewGreekWindowViewModel
     extends ChapterWindowViewModel<List<HebrewGreekWord>> {
   HebrewGreekWindowViewModel({
     required HebrewGreekDatabase database,
-    required super.bibleNavigation,
     required super.initialReference,
     super.windowRadius = 2,
   }) : super(

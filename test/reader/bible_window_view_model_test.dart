@@ -8,6 +8,7 @@ import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/resources/resource_service.dart';
 import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 
@@ -72,7 +73,6 @@ BibleWindowViewModel _createWindow(
   currentBible.value = initialBible;
   return BibleWindowViewModel(
     bibleService: service,
-    bibleNavigation: _navigation(),
     currentBible: currentBible,
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
     windowRadius: windowRadius,
@@ -105,10 +105,12 @@ void main() {
   setUp(() {
     service = _FakeBibleService();
     currentBible = ValueNotifier('first');
+    getIt.registerSingleton<BibleNavigation>(_navigation());
   });
 
-  tearDown(() {
+  tearDown(() async {
     currentBible.dispose();
+    await getIt.reset();
   });
 
   test('loads a contiguous initial window', () async {

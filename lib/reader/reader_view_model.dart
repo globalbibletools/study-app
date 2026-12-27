@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
-import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/audio/audio_player_view_model.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
@@ -131,7 +130,6 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     if (existing != null) return existing;
     final window = BibleWindowViewModel(
       bibleService: _bibleService ?? getIt<BibleService>(),
-      bibleNavigation: getIt<BibleNavigation>(),
       currentBible: _currentBibleListenable,
       initialReference: _windowInitialReference(),
       onAcquisitionUnavailable: () =>
@@ -148,7 +146,6 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     if (existing != null) return existing;
     final window = HebrewGreekWindowViewModel(
       database: getIt<HebrewGreekDatabase>(),
-      bibleNavigation: getIt<BibleNavigation>(),
       initialReference: _windowInitialReference(),
     );
     _hebrewGreekWindow = window;

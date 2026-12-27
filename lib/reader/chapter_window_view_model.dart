@@ -6,6 +6,7 @@ import 'package:gbt/asyncutils/cancellation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/services/service_locator.dart';
 
 @immutable
 class ChapterWindowKey {
@@ -69,15 +70,15 @@ class WindowEdgeState {
 enum _LoadSlot { seed, leading, trailing }
 
 class ChapterWindowViewModel<C> extends ChangeNotifier {
+  final _bibleNavigation = getIt<BibleNavigation>();
+
   ChapterWindowViewModel({
-    required BibleNavigation bibleNavigation,
     required Future<C> Function(ChapterWindowKey key) load,
     required String initialSourceId,
     required Reference initialReference,
     ValueListenable<String>? sourceIdListenable,
     this.windowRadius = 2,
-  }) : _bibleNavigation = bibleNavigation,
-       _load = load,
+  }) : _load = load,
        _sourceId = initialSourceId,
        _sourceIdListenable = sourceIdListenable,
        _scrollState = initialReference,
@@ -89,43 +90,39 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     _deriveDesiredWindow();
   }
 
-  final BibleNavigation _bibleNavigation;
   final Future<C> Function(ChapterWindowKey key) _load;
   final ValueListenable<String>? _sourceIdListenable;
   final int windowRadius;
+
   final _queue = SerialQueue();
+  Future<void> get idle => _queue.idle;
+
+  String _sourceId;
+  String get sourceId => _sourceId;
+
+  Reference _scrollState;
+  Reference get scrollState => _scrollState;
+
+  ChapterIdentifier _centerChapter;
+  List<ChapterWindowKey> _desiredKeys = const [];
 
   final List<LoadedChapter<C>> _chapters = [];
   late final List<LoadedChapter<C>> _chaptersView = UnmodifiableListView(
     _chapters,
   );
+  List<LoadedChapter<C>> get chapters => _chaptersView;
 
-  String _sourceId;
-  Reference _scrollState;
-  ChapterIdentifier _centerChapter;
-  List<ChapterWindowKey> _desiredKeys = const [];
   final Map<_LoadSlot, WindowEdgeState> _slotStates = {
     for (final slot in _LoadSlot.values) slot: const WindowEdgeState.idle(),
   };
+  WindowEdgeState get seedState => _slotStates[_LoadSlot.seed]!;
+  WindowEdgeState get leadingState => _slotStates[_LoadSlot.leading]!;
+  WindowEdgeState get trailingState => _slotStates[_LoadSlot.trailing]!;
+
   final Map<ChapterWindowKey, Object> _failures = {};
   (int, int)? _previousCenter;
   int _direction = 0;
   CancellationToken _windowToken = CancellationToken();
-  bool _disposed = false;
-
-  String get sourceId => _sourceId;
-
-  Reference get scrollState => _scrollState;
-
-  List<LoadedChapter<C>> get chapters => _chaptersView;
-
-  WindowEdgeState get seedState => _slotStates[_LoadSlot.seed]!;
-
-  WindowEdgeState get leadingState => _slotStates[_LoadSlot.leading]!;
-
-  WindowEdgeState get trailingState => _slotStates[_LoadSlot.trailing]!;
-
-  Future<void> get idle => _queue.idle;
 
   bool isLastChapter(int bookId, int chapter) {
     final next = _bibleNavigation.getNextChapter(
@@ -257,10 +254,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
       return;
     }
     _slotStates[slot] = WindowEdgeState.loading(key);
-    _scheduleLoad(key, slot);
-  }
 
-  void _scheduleLoad(ChapterWindowKey key, _LoadSlot slot) {
     final token = _windowToken;
     _enqueue(() async {
       final C content;
@@ -341,6 +335,8 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
   int _compareChapters((int, int) a, (int, int) b) =>
       a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1);
+
+  bool _disposed = false;
 
   @override
   void dispose() {

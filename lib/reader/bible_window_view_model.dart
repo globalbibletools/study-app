@@ -15,7 +15,6 @@ class BibleChapterContent {
 class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
   BibleWindowViewModel({
     required BibleService bibleService,
-    required super.bibleNavigation,
     required ValueListenable<String> currentBible,
     required super.initialReference,
     VoidCallback? onAcquisitionUnavailable,
