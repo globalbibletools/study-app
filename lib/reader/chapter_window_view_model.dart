@@ -74,31 +74,25 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
   ChapterWindowViewModel({
     required Future<C> Function(ChapterWindowKey key) load,
-    required String initialSourceId,
+    required this.sourceId,
     required Reference initialReference,
-    ValueListenable<String>? sourceIdListenable,
     this.windowRadius = 2,
   }) : _load = load,
-       _sourceId = initialSourceId,
-       _sourceIdListenable = sourceIdListenable,
        _scrollState = initialReference,
        _centerChapter = ChapterIdentifier(
          initialReference.bookId,
          initialReference.chapter,
        ) {
-    _sourceIdListenable?.addListener(_onSourceChanged);
     _deriveDesiredWindow();
   }
-
-  final Future<C> Function(ChapterWindowKey key) _load;
-  final ValueListenable<String>? _sourceIdListenable;
-  final int windowRadius;
 
   final _queue = SerialQueue();
   Future<void> get idle => _queue.idle;
 
-  String _sourceId;
-  String get sourceId => _sourceId;
+  final String sourceId;
+  final int windowRadius;
+
+  final Future<C> Function(ChapterWindowKey key) _load;
 
   Reference _scrollState;
   Reference get scrollState => _scrollState;
@@ -143,24 +137,10 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     _deriveDesiredWindow();
   }
 
-  void reload() {
-    if (_disposed) return;
-    _restartLoads();
-    _scheduleLoadedRefresh();
-  }
-
   void retry() {
     if (_disposed) return;
     if (_LoadSlot.values.every((slot) => _slotStates[slot]!.isIdle)) return;
     _restartLoads();
-  }
-
-  void _onSourceChanged() {
-    if (_disposed) return;
-    final next = _sourceIdListenable!.value;
-    if (next == _sourceId) return;
-    _sourceId = next;
-    _deriveDesiredWindow();
   }
 
   void _restartLoads() {
@@ -189,7 +169,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     final nextDesired = [
       for (final id in ids)
         ChapterWindowKey(
-          sourceId: _sourceId,
+          sourceId: sourceId,
           bookId: id.bookId,
           chapter: id.chapter,
         ),
@@ -220,7 +200,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
     if (_chapters.isEmpty) {
       final seedKey = ChapterWindowKey(
-        sourceId: _sourceId,
+        sourceId: sourceId,
         bookId: _centerChapter.bookId,
         chapter: _centerChapter.chapter,
       );
@@ -281,25 +261,6 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     });
   }
 
-  void _scheduleLoadedRefresh() {
-    final token = _windowToken;
-    final keys = [for (final chapter in _chapters) chapter.key];
-    for (final key in keys) {
-      _enqueue(() async {
-        final C content;
-        try {
-          content = await token.guard(_load(key));
-        } catch (_) {
-          return;
-        }
-        final index = _chapters.indexWhere((chapter) => chapter.key == key);
-        if (index < 0) return;
-        _chapters[index] = LoadedChapter(key: key, content: content);
-        notifyListeners();
-      });
-    }
-  }
-
   void _enqueue(Future<void> Function() action) {
     unawaited(_queue.run<void>(action).catchError((_) {}));
   }
@@ -342,7 +303,6 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _sourceIdListenable?.removeListener(_onSourceChanged);
     _windowToken.cancel();
     // Keep the notifier undisposed until the serial queue drains so an
     // in-flight load can finish against a closed queue without notifying.

@@ -10,7 +10,7 @@ class HebrewGreekWindowViewModel
     super.windowRadius = 2,
   }) : super(
          load: (key) => database.getChapter(key.bookId, key.chapter),
-         initialSourceId: hebrewGreekSourceId,
+         sourceId: hebrewGreekSourceId,
        );
 
   static const hebrewGreekSourceId = 'hebrew_greek';

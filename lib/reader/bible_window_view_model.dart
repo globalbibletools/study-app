@@ -15,7 +15,7 @@ class BibleChapterContent {
 class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
   BibleWindowViewModel({
     required BibleService bibleService,
-    required ValueListenable<String> currentBible,
+    required String bibleId,
     required super.initialReference,
     VoidCallback? onAcquisitionUnavailable,
     super.windowRadius = 2,
@@ -36,7 +36,6 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
              rethrow;
            }
          },
-         initialSourceId: currentBible.value,
-         sourceIdListenable: currentBible,
+         sourceId: bibleId,
        );
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
@@ -65,15 +64,13 @@ BibleNavigation _navigation() => BibleNavigation.withCounts({
 });
 
 BibleWindowViewModel _createWindow(
-  _FakeBibleService service,
-  ValueNotifier<String> currentBible, {
+  _FakeBibleService service, {
   int windowRadius = 2,
-  String initialBible = 'first',
+  String bibleId = 'first',
 }) {
-  currentBible.value = initialBible;
   return BibleWindowViewModel(
     bibleService: service,
-    currentBible: currentBible,
+    bibleId: bibleId,
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
     windowRadius: windowRadius,
   );
@@ -100,21 +97,18 @@ LoadedChapter<BibleChapterContent>? _chapter(
 
 void main() {
   late _FakeBibleService service;
-  late ValueNotifier<String> currentBible;
 
   setUp(() {
     service = _FakeBibleService();
-    currentBible = ValueNotifier('first');
     getIt.registerSingleton<BibleNavigation>(_navigation());
   });
 
   tearDown(() async {
-    currentBible.dispose();
     await getIt.reset();
   });
 
   test('loads a contiguous initial window', () async {
-    final vm = _createWindow(service, currentBible);
+    final vm = _createWindow(service);
     addTearDown(vm.dispose);
 
     expect(vm.chapters, isEmpty);
@@ -131,7 +125,7 @@ void main() {
   });
 
   test('window slides as the scroll state advances', () async {
-    final vm = _createWindow(service, currentBible);
+    final vm = _createWindow(service);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -151,7 +145,7 @@ void main() {
   });
 
   test('evicts chapters outside the window', () async {
-    final vm = _createWindow(service, currentBible);
+    final vm = _createWindow(service);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -165,7 +159,7 @@ void main() {
   });
 
   test('prefetches ahead of the scroll direction', () async {
-    final vm = _createWindow(service, currentBible);
+    final vm = _createWindow(service);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -184,45 +178,12 @@ void main() {
     expect(_chapter(vm, 2), isNotNull);
   });
 
-  test('bible switch reloads the window for the new bible', () async {
-    final vm = _createWindow(service, currentBible);
-    addTearDown(vm.dispose);
-    await vm.idle;
-
-    expect(_chapter(vm, 5)!.content.lines.first.text, 'first 1:5');
-
-    currentBible.value = 'second';
-
-    expect(vm.sourceId, 'second');
-    expect(vm.chapters, isEmpty);
-    expect(vm.seedState.isLoading, isTrue);
-    expect(vm.seedState.targetKey, _key(5, bibleId: 'second'));
-    expect(vm.leadingState.isIdle, isTrue);
-    expect(vm.trailingState.isIdle, isTrue);
-
-    await vm.idle;
-
-    expect(_chapters(vm), [3, 4, 5, 6, 7]);
-    expect(
-      vm.chapters.every((chapter) => chapter.key.sourceId == 'second'),
-      isTrue,
-    );
-    expect(
-      _chapter(vm, 5, bibleId: 'second')!.content.lines.first.text,
-      'second 1:5',
-    );
-    expect(
-      service.requested.where((entry) => entry.startsWith('second:')),
-      hasLength(5),
-    );
-  });
-
   test(
     'stale loads from an abandoned window do not overwrite fresh state',
     () async {
       final gate = Completer<List<UsfmLine>>();
       service.gates[('first', 1, 5)] = [gate];
-      final vm = _createWindow(service, currentBible);
+      final vm = _createWindow(service);
       addTearDown(vm.dispose);
       await pumpEventQueue();
 
@@ -248,7 +209,7 @@ void main() {
     'acquisition failure with an empty window surfaces at the edge',
     () async {
       service.missingBibles.add('missing');
-      final vm = _createWindow(service, currentBible, initialBible: 'missing');
+      final vm = _createWindow(service, bibleId: 'missing');
       addTearDown(vm.dispose);
       await vm.idle;
 
@@ -262,7 +223,7 @@ void main() {
   );
 
   test('failure loading the next chapter stays at the trailing edge', () async {
-    final vm = _createWindow(service, currentBible);
+    final vm = _createWindow(service);
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -280,7 +241,7 @@ void main() {
   test(
     'failed edge loads stay failed across window slides until retried',
     () async {
-      final vm = _createWindow(service, currentBible);
+      final vm = _createWindow(service);
       addTearDown(vm.dispose);
       await vm.idle;
 
@@ -308,28 +269,8 @@ void main() {
     },
   );
 
-  test('reload refreshes loaded chapters in place', () async {
-    final vm = _createWindow(service, currentBible);
-    addTearDown(vm.dispose);
-    await vm.idle;
-
-    final loaded = List.of(vm.chapters);
-    var notifications = 0;
-    vm.addListener(() => notifications++);
-
-    vm.reload();
-    expect(vm.chapters, isNotEmpty);
-    await vm.idle;
-
-    expect(vm.chapters.map((chapter) => chapter.key), [
-      for (final chapter in loaded) chapter.key,
-    ]);
-    expect(_chapter(vm, 5)!.content.lines.first.text, 'first 1:5');
-    expect(notifications, greaterThan(0));
-  });
-
   test('ignores out-of-range scroll references', () async {
-    final vm = _createWindow(service, currentBible);
+    final vm = _createWindow(service);
     addTearDown(vm.dispose);
     await vm.idle;
 

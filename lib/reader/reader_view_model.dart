@@ -96,12 +96,14 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     final bibleId = _currentBibleListenable.value;
     if (bibleId == _currentBible) return;
     _currentBible = bibleId;
+    _disposeBibleWindow();
     notifyListeners();
   }
 
   void reloadChaptersForBible(String bibleId) {
     if (bibleId != _currentBible) return;
-    _bibleWindow?.reload();
+    _disposeBibleWindow();
+    notifyListeners();
   }
 
   Future<void> _onBibleResourceChanged(String bibleId) async {
@@ -122,6 +124,11 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
 
   BibleWindowViewModel? _bibleWindow;
 
+  void _disposeBibleWindow() {
+    _bibleWindow?.dispose();
+    _bibleWindow = null;
+  }
+
   Reference _windowInitialReference() =>
       _chapterOf(_position) ?? _displayReference ?? anchor.value;
 
@@ -130,7 +137,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     if (existing != null) return existing;
     final window = BibleWindowViewModel(
       bibleService: _bibleService ?? getIt<BibleService>(),
-      currentBible: _currentBibleListenable,
+      bibleId: _currentBible,
       initialReference: _windowInitialReference(),
       onAcquisitionUnavailable: () =>
           _readerSettings.setParallelBibleEnabled(false),
@@ -430,8 +437,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     _flashTimer = null;
     _wordFlashTimer?.cancel();
     _wordFlashTimer = null;
-    _bibleWindow?.dispose();
-    _bibleWindow = null;
+    _disposeBibleWindow();
     _hebrewGreekWindow?.dispose();
     _hebrewGreekWindow = null;
     audioPlayerViewModel.reference.removeListener(_onAudioReferenceChanged);

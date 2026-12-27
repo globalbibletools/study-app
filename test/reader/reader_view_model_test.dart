@@ -187,7 +187,7 @@ void main() {
       expect(notifications, 1);
     });
 
-    test('bible window follows the settings stream', () async {
+    test('bible window is recreated for a new current bible', () async {
       final window = viewModel.bibleWindow;
       await window.idle;
 
@@ -196,8 +196,10 @@ void main() {
       await settings.currentBible.set('spa_blm');
       await pumpEventQueue();
 
-      expect(window.sourceId, 'spa_blm');
-      await window.idle;
+      final next = viewModel.bibleWindow;
+      expect(next, isNot(same(window)));
+      expect(next.sourceId, 'spa_blm');
+      await next.idle;
     });
 
     test(
@@ -211,9 +213,13 @@ void main() {
         viewModel.reloadChaptersForBible('other_bible');
         await pumpEventQueue();
         expect(bibleService.requestedBibleIds.length, requestedBefore);
+        expect(viewModel.bibleWindow, same(window));
 
         viewModel.reloadChaptersForBible(settings.currentBible.value);
-        await window.idle;
+        await pumpEventQueue();
+        final refreshed = viewModel.bibleWindow;
+        expect(refreshed, isNot(same(window)));
+        await refreshed.idle;
         expect(
           bibleService.requestedBibleIds.length,
           greaterThan(requestedBefore),
@@ -251,7 +257,9 @@ void main() {
 
       bibleService.emitBibleResourceChanged(settings.currentBible.value);
       await pumpEventQueue();
-      await window.idle;
+      final refreshed = viewModel.bibleWindow;
+      expect(refreshed, isNot(same(window)));
+      await refreshed.idle;
       expect(
         bibleService.requestedBibleIds.length,
         greaterThan(requestedBefore),
