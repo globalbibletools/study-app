@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
+
+part 'resource_unit_of_work.dart';
+
+final Object _unitOfWorkZoneKey = Object();
 
 class ResourceRepository {
   ResourceRepository._(this._database);
@@ -198,97 +204,114 @@ class ResourceRepository {
     return (query: query, count: count);
   }
 
-  Future<void> replaceResourcesFromManifest(
+  Future<T> unitOfWork<T>(
+    Future<T> Function(ResourceUnitOfWork uow) action,
+  ) async {
+    if (identical(Zone.current[_unitOfWorkZoneKey], _database)) {
+      throw StateError('Resource units of work cannot be nested');
+    }
+
+    return _database.transaction(() async {
+      final unitOfWork = ResourceUnitOfWork._(
+        _UnitOfWorkResourceRepository(_database),
+      );
+      return runZoned<Future<T>>(() async {
+        try {
+          return await action(unitOfWork);
+        } finally {
+          unitOfWork._close();
+        }
+      }, zoneValues: {_unitOfWorkZoneKey: _database});
+    });
+  }
+
+  Future<void> _replaceResourcesFromManifest(
     ResourceType resourceType,
     List<Resource> resources,
   ) async {
-    await _database.transaction(() async {
-      final table = _database.resourceTable;
-      await _database.batch((batch) {
+    final table = _database.resourceTable;
+    await _database.batch((batch) {
+      batch.update(
+        table,
+        ResourceTableCompanion(serverState: Value(ServerState.removed.name)),
+        where: (r) => r.resourceType.equals(resourceType.name),
+      );
+
+      for (final resource in resources) {
+        final details = resource.installableDetails;
+        final depth = '/'.allMatches(resource.id).length;
+        batch.insert(
+          table,
+          ResourceTableCompanion(
+            id: Value(resource.id),
+            resourceType: Value(resourceType.name),
+            serverState: Value(details?.serverState.name),
+            installState: Value(details?.installState.name),
+            serverUpdatedAt: Value(details?.serverUpdatedAt),
+            localUpdatedAt: Value(details?.localUpdatedAt),
+            sha256: Value(details?.sha256),
+            size: Value(details?.size),
+            url: Value(details?.url),
+            resourceName: Value(resource.resourceName),
+            creatorName: Value(resource.creatorName),
+            depth: Value(depth),
+            langCode: Value(resource.langCode),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
         batch.update(
           table,
-          ResourceTableCompanion(serverState: Value(ServerState.removed.name)),
-          where: (r) => r.resourceType.equals(resourceType.name),
+          ResourceTableCompanion(
+            serverState: Value(details?.serverState.name),
+            serverUpdatedAt: Value(details?.serverUpdatedAt),
+            sha256: Value(details?.sha256),
+            size: Value(details?.size),
+            url: Value(details?.url),
+            resourceName: Value(resource.resourceName),
+            creatorName: Value(resource.creatorName),
+            depth: Value(depth),
+            langCode: Value(resource.langCode),
+          ),
+          where: (r) =>
+              r.id.equals(resource.id) &
+              r.resourceType.equals(resourceType.name),
         );
-
-        for (final resource in resources) {
-          final details = resource.installableDetails;
-          final depth = '/'.allMatches(resource.id).length;
-          batch.insert(
-            table,
-            ResourceTableCompanion(
-              id: Value(resource.id),
-              resourceType: Value(resourceType.name),
-              serverState: Value(details?.serverState.name),
-              installState: Value(details?.installState.name),
-              serverUpdatedAt: Value(details?.serverUpdatedAt),
-              localUpdatedAt: Value(details?.localUpdatedAt),
-              sha256: Value(details?.sha256),
-              size: Value(details?.size),
-              url: Value(details?.url),
-              resourceName: Value(resource.resourceName),
-              creatorName: Value(resource.creatorName),
-              depth: Value(depth),
-              langCode: Value(resource.langCode),
-            ),
-            mode: InsertMode.insertOrIgnore,
-          );
-          batch.update(
-            table,
-            ResourceTableCompanion(
-              serverState: Value(details?.serverState.name),
-              serverUpdatedAt: Value(details?.serverUpdatedAt),
-              sha256: Value(details?.sha256),
-              size: Value(details?.size),
-              url: Value(details?.url),
-              resourceName: Value(resource.resourceName),
-              creatorName: Value(resource.creatorName),
-              depth: Value(depth),
-              langCode: Value(resource.langCode),
-            ),
-            where: (r) =>
-                r.id.equals(resource.id) &
-                r.resourceType.equals(resourceType.name),
-          );
-        }
-      });
+      }
     });
   }
 
-  Future<void> replaceLanguagesFromManifest(
+  Future<void> _replaceLanguagesFromManifest(
     List<ResourceLanguage> languages,
   ) async {
-    await _database.transaction(() async {
-      final table = _database.languageTable;
-      await _database.batch((batch) {
-        if (languages.isEmpty) {
-          batch.deleteAll(table);
-        } else {
-          final codes = languages.map((language) => language.code).toList();
-          batch.deleteWhere(table, (l) => l.code.isNotIn(codes));
-        }
+    final table = _database.languageTable;
+    await _database.batch((batch) {
+      if (languages.isEmpty) {
+        batch.deleteAll(table);
+      } else {
+        final codes = languages.map((language) => language.code).toList();
+        batch.deleteWhere(table, (l) => l.code.isNotIn(codes));
+      }
 
-        for (final language in languages) {
-          final companion = LanguageTableCompanion(
-            code: Value(language.code),
+      for (final language in languages) {
+        final companion = LanguageTableCompanion(
+          code: Value(language.code),
+          name: Value(language.name),
+          textDirection: Value(language.textDirection.name),
+        );
+        batch.insert(table, companion, mode: InsertMode.insertOrIgnore);
+        batch.update(
+          table,
+          LanguageTableCompanion(
             name: Value(language.name),
             textDirection: Value(language.textDirection.name),
-          );
-          batch.insert(table, companion, mode: InsertMode.insertOrIgnore);
-          batch.update(
-            table,
-            LanguageTableCompanion(
-              name: Value(language.name),
-              textDirection: Value(language.textDirection.name),
-            ),
-            where: (l) => l.code.equals(language.code),
-          );
-        }
-      });
+          ),
+          where: (l) => l.code.equals(language.code),
+        );
+      }
     });
   }
 
-  Future<void> setInstallState(
+  Future<void> _setInstallState(
     ResourceType resourceType,
     String id,
     InstallState installState,
