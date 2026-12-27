@@ -5,6 +5,7 @@ import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
@@ -20,6 +21,7 @@ class ReaderChapterViewModel {
   late final _glossService = getIt<GlossService>();
   late final _bibleRepository = getIt<BibleRepository>();
   late final _resourceService = getIt<ResourceService>();
+  late final _resourceRepository = getIt<ResourceRepository>();
 
   final _hebrewGreekWordsNotifier = ValueNotifier<List<HebrewGreekWord>>([]);
   ValueListenable<List<HebrewGreekWord>> get hebrewGreekWords =>
@@ -125,7 +127,7 @@ class ReaderChapterViewModel {
     String bibleId,
   ) async {
     try {
-      final language = await _resourceService.getLanguageForResource(
+      final language = await _resourceRepository.getLanguageForResource(
         ResourceType.bible,
         bibleId,
       );

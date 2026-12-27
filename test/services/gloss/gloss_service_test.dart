@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../fixtures/fake_resource_repository.dart';
 
 class _FakeResourceService implements ResourceService {
   _FakeResourceService(this.dbPath);
@@ -26,12 +29,6 @@ class _FakeResourceService implements ResourceService {
     if (!installed) throw ResourceMissingException(type, id);
     return dbPath;
   }
-
-  @override
-  Future<ResourceLanguage?> getLanguageForResource(
-    ResourceType type,
-    String id,
-  ) async => null;
 
   @override
   Future<void> acquireResource(
@@ -65,6 +62,7 @@ void main() {
 
   late Directory tempDir;
   late _FakeResourceService resourceService;
+  late FakeResourceRepository resourceRepository;
   late GlossService glossService;
 
   setUp(() async {
@@ -97,8 +95,10 @@ void main() {
     await settings.init();
     await settings.glossLang.set('eng');
     resourceService = _FakeResourceService(dbPath);
+    resourceRepository = FakeResourceRepository();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<ResourceRepository>(resourceRepository);
     glossService = GlossService();
   });
 
@@ -136,5 +136,17 @@ void main() {
 
     expect(resourceService.acquireCalls, 1);
     expect(gloss, isNull);
+  });
+
+  test('reads gloss text direction from the resource repository', () async {
+    resourceRepository.language = ResourceLanguage(
+      code: 'eng',
+      name: 'English',
+      textDirection: ResourceLanguageTextDirection.rtl,
+    );
+
+    final gloss = await glossService.glossForId(wordId: 'w1');
+
+    expect(gloss?.textDirection, ResourceLanguageTextDirection.rtl);
   });
 }

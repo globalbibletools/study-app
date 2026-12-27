@@ -1,4 +1,5 @@
 import 'package:gbt/services/gloss/gloss_database.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -6,6 +7,7 @@ import 'package:gbt/data/settings_repository.dart';
 class GlossService {
   final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
+  final _resourceRepository = getIt<ResourceRepository>();
 
   GlossDatabase? _db;
   String? _currentLangCode;
@@ -56,7 +58,7 @@ class GlossService {
       ResourceType.gloss,
       langCode,
     );
-    final language = await _resourceService.getLanguageForResource(
+    final language = await _resourceRepository.getLanguageForResource(
       ResourceType.gloss,
       langCode,
     );

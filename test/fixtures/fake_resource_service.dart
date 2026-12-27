@@ -6,18 +6,19 @@ class FakeResourceService implements ResourceService {
   FakeResourceService({
     this.existingIds,
     this.resourceExistsResult = true,
-    this.language,
     this.acquireError,
-    List<Resource>? resources,
-  }) : resources = resources ?? const [];
+    Map<String, String>? localPaths,
+    this.onAcquired,
+  }) : localPaths = localPaths ?? {};
 
   Set<String>? existingIds;
   bool resourceExistsResult;
-  ResourceLanguage? language;
   Object? acquireError;
-  List<Resource> resources;
+  Map<String, String> localPaths;
+  void Function(ResourceType type, String id)? onAcquired;
   Completer<void>? acquireGate;
   int acquireCalls = 0;
+  int resourceExistsCalls = 0;
   bool? lastRespectDeclineCache;
   final List<String> acquiredIds = [];
   final Map<ResourceType, List<ResourceTypeChangeListener>> _listeners = {};
@@ -25,14 +26,26 @@ class FakeResourceService implements ResourceService {
   int removeListenerCalls = 0;
 
   @override
-  Future<bool> resourceExists(ResourceType resourceType, String id) async =>
-      existingIds?.contains(id) ?? resourceExistsResult;
+  Future<bool> resourceExists(ResourceType resourceType, String id) async {
+    resourceExistsCalls++;
+    return existingIds?.contains(id) ?? resourceExistsResult;
+  }
 
   @override
-  Future<ResourceLanguage?> getLanguageForResource(
-    ResourceType resourceType,
-    String id,
-  ) async => language;
+  Future<String> getResourceLocalPath(ResourceType type, String id) async =>
+      localPaths[id] ?? '/mock/$id.db';
+
+  @override
+  Future<ResourceHandle> getResourceHandle(
+    ResourceType type,
+    String id, {
+    required ResourceHandleCallback onChange,
+  }) async {
+    return ResourceHandle(
+      path: await getResourceLocalPath(type, id),
+      close: () {},
+    );
+  }
 
   @override
   Future<void> acquireResource(
@@ -46,14 +59,8 @@ class FakeResourceService implements ResourceService {
     final error = acquireError;
     if (error != null) throw error;
     acquiredIds.add(id);
+    onAcquired?.call(type, id);
   }
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async => resources;
 
   @override
   void addResourceChangeListener(

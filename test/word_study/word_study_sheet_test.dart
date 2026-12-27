@@ -39,6 +39,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures/bible_navigation_fixture.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_messenger_view_model.dart';
+import '../fixtures/fake_resource_service.dart';
 import 'fakes.dart';
 import '../fixtures/fake_resource_repository.dart';
 

@@ -7,7 +7,6 @@ import 'package:gbt/services/gloss/gloss_database.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
-import 'package:gbt/domains/resources/resource_service.dart';
 
 class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
   HebrewGreekWord? word;
@@ -179,107 +178,6 @@ class FakeLexiconsDatabase implements LexiconsDatabase {
     requestedStrongs = strongsCode;
     return meanings;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class FakeResourceService implements ResourceService {
-  FakeResourceService({
-    List<Resource>? bibles,
-    this.resourceExistsResult = false,
-    this.existingIds,
-    this.acquireFailure,
-    this.resourcesError,
-    this.language,
-  }) : bibles = bibles ?? [];
-
-  List<Resource> bibles;
-  bool resourceExistsResult;
-  Set<String>? existingIds;
-  Object? acquireFailure;
-  Object? resourcesError;
-  ResourceLanguage? language;
-  final Map<String, String> localPaths = {};
-  final List<String> acquiredIds = [];
-  int getResourcesCalls = 0;
-  int resourceExistsCalls = 0;
-
-  @override
-  Future<bool> resourceExists(ResourceType type, String id) async {
-    resourceExistsCalls++;
-    return existingIds?.contains(id) ?? resourceExistsResult;
-  }
-
-  @override
-  Future<String> getResourceLocalPath(ResourceType type, String id) async =>
-      localPaths[id] ?? '/mock/$id.db';
-
-  @override
-  Future<ResourceHandle> getResourceHandle(
-    ResourceType type,
-    String id, {
-    required ResourceHandleCallback onChange,
-  }) async {
-    return ResourceHandle(
-      path: await getResourceLocalPath(type, id),
-      close: () {},
-    );
-  }
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async {
-    getResourcesCalls++;
-    final error = resourcesError;
-    if (error != null) throw error;
-    return bibles;
-  }
-
-  @override
-  Future<ResourceLanguage?> getLanguageForResource(
-    ResourceType type,
-    String id,
-  ) async => language;
-
-  @override
-  Future<void> acquireResource(
-    ResourceType type,
-    String id, {
-    bool respectDeclineCache = true,
-  }) async {
-    final error = acquireFailure;
-    if (error != null) throw error;
-    acquiredIds.add(id);
-    for (final bible in bibles) {
-      if (bible.id != id) continue;
-      final details = bible.installableDetails;
-      if (details == null) continue;
-      bible.installableDetails = InstallableDetails(
-        serverState: details.serverState,
-        serverUpdatedAt: details.serverUpdatedAt,
-        sha256: details.sha256,
-        size: details.size,
-        url: details.url,
-        installState: InstallState.installed,
-      );
-    }
-  }
-
-  @override
-  void addResourceChangeListener(
-    ResourceType type,
-    void Function(ResourceType type, String id) listener,
-  ) {}
-
-  @override
-  void removeResourceChangeListener(
-    ResourceType type,
-    void Function(ResourceType type, String id) listener,
-  ) {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

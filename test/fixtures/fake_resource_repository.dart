@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/resources/resource.dart';
+import 'package:gbt/domains/resources/resource_database.dart';
+import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 
 class FakeResourceRepository extends Fake implements ResourceRepository {
   FakeResourceRepository({
     List<Resource> resources = const [],
     OutdatedResourceCounts outdatedCounts = const OutdatedResourceCounts(),
-  }) : _outdatedCounts = outdatedCounts {
+    this.language,
+    Map<ResourceType, Object> watchErrors = const {},
+  }) : _outdatedCounts = outdatedCounts,
+       watchErrors = Map.of(watchErrors) {
     for (final resource in resources) {
       (_resources[resource.type] ??= []).add(resource);
     }
@@ -16,6 +21,9 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
 
   final Map<ResourceType, List<Resource>> _resources = {};
   OutdatedResourceCounts _outdatedCounts;
+  ResourceLanguage? language;
+  final Map<ResourceType, Object> watchErrors;
+  Completer<void>? watchGate;
   final Map<ResourceType, List<_ResourceWatch>> _resourceWatchers = {};
   final List<_OutdatedWatch> _outdatedWatchers = [];
   final List<({ResourceType type, bool includeRemoved, String? langCode})>
@@ -86,6 +94,34 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
   }
 
   @override
+  Future<List<Resource>> getResourcesByPath(
+    ResourceType resourceType,
+    List<PathMatcher> path,
+  ) async {
+    if (path.isEmpty) {
+      throw Exception('Cannot query resources with an empty path');
+    }
+    return (_resources[resourceType] ?? const []).where((resource) {
+      final segments = resource.id.split('/');
+      if (segments.length != path.length) return false;
+      for (var i = 0; i < path.length; i++) {
+        final matcher = path[i].toString();
+        if (matcher == const PathMatcher.any().toString()) continue;
+        if (segments[i] != matcher) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  @override
+  Future<ResourceLanguage?> getLanguageForResource(
+    ResourceType resourceType,
+    String id,
+  ) async {
+    return language;
+  }
+
+  @override
   Stream<List<Resource>> watchResourcesByType(
     ResourceType resourceType, {
     bool includeRemoved = true,
@@ -109,16 +145,22 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
       langCode: langCode,
     );
     (_resourceWatchers[resourceType] ??= []).add(watch);
-    scheduleMicrotask(() {
-      if (!controller.isClosed) {
-        controller.add(
-          _filter(
-            resourceType,
-            includeRemoved: includeRemoved,
-            langCode: langCode,
-          ),
-        );
+    scheduleMicrotask(() async {
+      final pendingGate = watchGate;
+      if (pendingGate != null) await pendingGate.future;
+      if (controller.isClosed) return;
+      final error = watchErrors[resourceType];
+      if (error != null) {
+        controller.addError(error, StackTrace.current);
+        return;
       }
+      controller.add(
+        _filter(
+          resourceType,
+          includeRemoved: includeRemoved,
+          langCode: langCode,
+        ),
+      );
     });
     return controller.stream;
   }

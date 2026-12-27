@@ -182,13 +182,6 @@ class FakeResourceService implements ResourceService {
   }
 
   @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async => [];
-
-  @override
   void addResourceChangeListener(
     ResourceType type,
     void Function(ResourceType type, String id) listener,
