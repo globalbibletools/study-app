@@ -46,8 +46,7 @@ class HebrewGreekPanel extends StatefulWidget {
 class HebrewGreekPanelState extends State<HebrewGreekPanel> {
   late int _activeBookId;
   int _lockedZoomBookId = 1;
-  final GlobalKey<ChapterWindowScrollViewState<List<HebrewGreekWord>>>
-  _scrollKey = GlobalKey<ChapterWindowScrollViewState<List<HebrewGreekWord>>>();
+  final _scrollController = ChapterWindowScrollController();
 
   @override
   void initState() {
@@ -96,8 +95,9 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
           minScale: SettingsRepository.minFontScale,
           maxScale: SettingsRepository.maxFontScale,
           onZoomStart: (focalPoint) {
-            final touchedBookId = _scrollKey.currentState
-                ?.getBookIdAtViewportOffset(focalPoint.dy);
+            final touchedBookId = _scrollController.getBookIdAtViewportOffset(
+              focalPoint.dy,
+            );
             if (touchedBookId != null) {
               _lockedZoomBookId = touchedBookId;
             } else {
@@ -108,9 +108,9 @@ class HebrewGreekPanelState extends State<HebrewGreekPanel> {
               widget.settings.handleZoomForBook(_lockedZoomBookId, newScale),
           builder: (context, textTheme) {
             return ChapterWindowScrollView<List<HebrewGreekWord>>(
-              key: _scrollKey,
               window: widget.reader.hebrewGreekWindow,
               reader: widget.reader,
+              controller: _scrollController,
               scrollingEnabled: widget.scrollingEnabled,
               onVisibleBookChanged: _onVisibleBookChanged,
               chapterBuilder: (context, chapter) {

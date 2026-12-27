@@ -9,12 +9,12 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
-import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/reader/ui/scroll/chapter_geometry_measure.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
@@ -43,8 +43,7 @@ class HebrewGreekChapter extends StatefulWidget {
     required this.fontSize,
     required this.verseLayout,
     required this.reader,
-    this.readerChapterViewModel,
-    this.windowEntry,
+    required this.windowEntry,
     required this.chapterViewModel,
     required this.audioHighlightNotifier,
     required this.flashHighlightNotifier,
@@ -58,8 +57,7 @@ class HebrewGreekChapter extends StatefulWidget {
   final double fontSize;
   final VerseLayout verseLayout;
   final ReaderViewModel reader;
-  final ReaderChapterViewModel? readerChapterViewModel;
-  final LoadedChapter<List<HebrewGreekWord>>? windowEntry;
+  final LoadedChapter<List<HebrewGreekWord>> windowEntry;
   final ReadingSessionChapterViewModel? chapterViewModel;
   final ValueChanged<Rect?>? onReadingCheckboxGuideRectChanged;
   final VoidCallback? onReadingCheckboxGuideCompleted;
@@ -82,18 +80,11 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
 
   final _messenger = getIt<MessengerViewModel>();
 
-  List<HebrewGreekWord> get _currentWords =>
-      widget.windowEntry?.content ??
-      widget.readerChapterViewModel?.hebrewGreekWords.value ??
-      const [];
+  List<HebrewGreekWord> get _currentWords => widget.windowEntry.content;
 
   @override
   void initState() {
     super.initState();
-    widget.readerChapterViewModel?.loadHebrewGreek(
-      widget.bookId,
-      widget.chapter,
-    );
 
     _textController.setSpotlightUpdatedCalllback(
       _reportReadingCheckboxGuideRect,
@@ -115,19 +106,8 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
   @override
   void didUpdateWidget(covariant HebrewGreekChapter oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // If Flutter reuses this widget for a new chapter, fetch the new chapter's data.
-    final viewModel = widget.readerChapterViewModel;
-    if (viewModel != null &&
-        (widget.bookId != oldWidget.bookId ||
-            widget.chapter != oldWidget.chapter ||
-            viewModel != oldWidget.readerChapterViewModel)) {
-      viewModel.loadHebrewGreek(widget.bookId, widget.chapter);
-    }
-    if (widget.windowEntry?.key != oldWidget.windowEntry?.key ||
-        !identical(
-          widget.windowEntry?.content,
-          oldWidget.windowEntry?.content,
-        )) {
+    if (widget.windowEntry.key != oldWidget.windowEntry.key ||
+        !identical(widget.windowEntry.content, oldWidget.windowEntry.content)) {
       _publishGeometry();
     }
   }
@@ -151,57 +131,37 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
       Offset.zero,
       ancestor: chapterRenderBox,
     );
-    final dy = textTopLeftInChapter.dy;
+    final translated = textGeometry.translated(textTopLeftInChapter.dy);
 
-    final translated = textGeometry.translated(dy);
-
-    final headings = <HeadingRect>[];
-    final titleBox = _titleKey.currentContext?.findRenderObject() as RenderBox?;
-    if (titleBox != null && titleBox.attached && titleBox.hasSize) {
-      final top = titleBox
-          .localToGlobal(Offset.zero, ancestor: chapterRenderBox)
-          .dy;
-      headings.add(HeadingRect(top: top, bottom: top + titleBox.size.height));
-    }
-
-    return buildGeometry(
+    return measureChapterGeometry(
+      chapterContext: context,
+      titleKey: _titleKey,
       spans: translated.spans,
-      headings: headings,
-      height: chapterRenderBox.size.height,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final chapterViewModel = widget.chapterViewModel;
+    final Widget content;
     if (chapterViewModel == null) {
-      return _buildChapter(context, null);
+      content = _buildChapter(context, null);
+    } else {
+      content = ListenableBuilder(
+        listenable: chapterViewModel,
+        builder: (context, child) => _buildChapter(context, chapterViewModel),
+      );
     }
-    return ListenableBuilder(
-      listenable: chapterViewModel,
-      builder: (context, child) => _buildChapter(context, chapterViewModel),
-    );
+    return SizeChangedLayoutNotifier(child: content);
   }
 
   Widget _buildChapter(
     BuildContext context,
     ReadingSessionChapterViewModel? chapterViewModel,
   ) {
-    final windowEntry = widget.windowEntry;
-    if (windowEntry != null) {
-      final words = windowEntry.content;
-      if (words.isEmpty) return const SizedBox(height: 200);
-      return _buildWordsChapter(context, words, chapterViewModel);
-    }
-
-    final viewModel = widget.readerChapterViewModel!;
-    return ValueListenableBuilder<List<HebrewGreekWord>>(
-      valueListenable: viewModel.hebrewGreekWords,
-      builder: (context, words, child) {
-        if (words.isEmpty) return const SizedBox();
-        return _buildWordsChapter(context, words, chapterViewModel);
-      },
-    );
+    final words = widget.windowEntry.content;
+    if (words.isEmpty) return const SizedBox(height: 200);
+    return _buildWordsChapter(context, words, chapterViewModel);
   }
 
   Widget _buildWordsChapter(
@@ -381,11 +341,8 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
     widget.reader.flashWord(wordId);
   }
 
-  Future<WordPopup?> _popupTextForId(String wordId) {
-    final viewModel = widget.readerChapterViewModel;
-    if (viewModel != null) return viewModel.getPopupTextForId(wordId);
-    return _glossPopupTextForId(wordId);
-  }
+  Future<WordPopup?> _popupTextForId(String wordId) =>
+      _glossPopupTextForId(wordId);
 
   Future<WordPopup?> _glossPopupTextForId(String wordId) async {
     final gloss = await getIt<GlossService>().glossForId(wordId: wordId);

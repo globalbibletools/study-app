@@ -116,8 +116,10 @@ void main() {
     addTearDown(vm.dispose);
 
     expect(vm.chapters, isEmpty);
-    expect(vm.leadingState.isLoading, isTrue);
-    expect(vm.trailingState.isLoading, isTrue);
+    expect(vm.seedState.isLoading, isTrue);
+    expect(vm.seedState.targetKey, _key(5));
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
 
     await vm.idle;
 
@@ -131,10 +133,7 @@ void main() {
     addTearDown(vm.dispose);
     await vm.idle;
 
-    vm.updateScrollState(
-      const Reference(bookId: 1, chapter: 6, verse: 4),
-      fraction: 0.4,
-    );
+    vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 4));
 
     expect(_chapters(vm), [4, 5, 6, 7]);
     expect(vm.trailingState.isLoading, isTrue);
@@ -142,7 +141,6 @@ void main() {
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.scrollState.reference.chapter, 6);
     expect(vm.scrollState.reference.verse, 4);
-    expect(vm.scrollState.fraction, closeTo(0.4, 0.0001));
 
     await vm.idle;
 
@@ -195,9 +193,10 @@ void main() {
 
     expect(vm.sourceId, 'second');
     expect(vm.chapters, isEmpty);
-    expect(vm.leadingState.isLoading, isTrue);
-    expect(vm.trailingState.isLoading, isTrue);
-    expect(vm.leadingState.targetKey, _key(5, bibleId: 'second'));
+    expect(vm.seedState.isLoading, isTrue);
+    expect(vm.seedState.targetKey, _key(5, bibleId: 'second'));
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
 
     await vm.idle;
 
@@ -252,9 +251,10 @@ void main() {
       await vm.idle;
 
       expect(vm.chapters, isEmpty);
-      expect(vm.leadingState.hasError, isTrue);
-      expect(vm.leadingState.targetKey, _key(5, bibleId: 'missing'));
-      expect(vm.leadingState.error, isA<ResourceAcquisitionFailedException>());
+      expect(vm.seedState.hasError, isTrue);
+      expect(vm.seedState.targetKey, _key(5, bibleId: 'missing'));
+      expect(vm.seedState.error, isA<ResourceAcquisitionFailedException>());
+      expect(vm.leadingState.isIdle, isTrue);
       expect(vm.trailingState.isIdle, isTrue);
     },
   );
@@ -273,5 +273,67 @@ void main() {
     expect(vm.trailingState.targetKey, _key(8));
     expect(vm.trailingState.error, isA<ResourceAcquisitionFailedException>());
     expect(vm.leadingState.isIdle, isTrue);
+  });
+
+  test(
+    'failed edge loads stay failed across window slides until retried',
+    () async {
+      final vm = _createWindow(service, currentBible);
+      addTearDown(vm.dispose);
+      await vm.idle;
+
+      service.failingChapters.add(('first', 1, 8));
+      vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
+      await vm.idle;
+
+      expect(vm.trailingState.hasError, isTrue);
+      expect(vm.trailingState.targetKey, _key(8));
+      final requestsAfterFailure = service.requested.length;
+
+      vm.updateScrollState(const Reference(bookId: 1, chapter: 7, verse: 1));
+      await vm.idle;
+
+      expect(vm.trailingState.hasError, isTrue);
+      expect(vm.trailingState.targetKey, _key(8));
+      expect(service.requested.length, requestsAfterFailure);
+
+      service.failingChapters.remove(('first', 1, 8));
+      vm.retry();
+      await vm.idle;
+
+      expect(vm.trailingState.isIdle, isTrue);
+      expect(_chapter(vm, 8), isNotNull);
+    },
+  );
+
+  test('reload refreshes loaded chapters in place', () async {
+    final vm = _createWindow(service, currentBible);
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    final loaded = List.of(vm.chapters);
+    var notifications = 0;
+    vm.addListener(() => notifications++);
+
+    vm.reload();
+    expect(vm.chapters, isNotEmpty);
+    await vm.idle;
+
+    expect(vm.chapters.map((chapter) => chapter.key), [
+      for (final chapter in loaded) chapter.key,
+    ]);
+    expect(_chapter(vm, 5)!.content.lines.first.text, 'first 1:5');
+    expect(notifications, greaterThan(0));
+  });
+
+  test('ignores out-of-range scroll references', () async {
+    final vm = _createWindow(service, currentBible);
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    vm.updateScrollState(const Reference(bookId: 1, chapter: 99, verse: 1));
+
+    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+    expect(vm.scrollState.reference.chapter, 5);
   });
 }

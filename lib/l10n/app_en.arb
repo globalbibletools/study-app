@@ -685,6 +685,10 @@
     "description": "No button label"
   },
   "errorLoadingContent": "Error loading content.",
+  "retry": "Retry",
+  "@retry": {
+    "description": "Button label to retry a failed content load"
+  },
   "@errorLoadingContent": {
     "description": "Fallback error shown when localized markdown content cannot load"
   },

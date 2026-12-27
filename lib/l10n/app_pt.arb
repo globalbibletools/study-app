@@ -154,6 +154,7 @@
     "yes": "Sim",
     "no": "Não",
     "errorLoadingContent": "Erro ao carregar conteúdo.",
+    "retry": "Tentar novamente",
     "errorLoadingVerse": "Erro ao carregar versículo: {error}",
     "errorMessage": "Erro: {error}",
     "downloadError": "Erro de download: {error}",

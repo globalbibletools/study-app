@@ -79,7 +79,7 @@ void main() {
 
     expect(_chapters(vm), [3, 4, 5, 6, 7]);
     expect(
-      vm.windowChapters.every((key) => key.sourceId == 'hebrew_greek'),
+      vm.chapters.every((chapter) => chapter.key.sourceId == 'hebrew_greek'),
       isTrue,
     );
     expect(vm.chapters.every((chapter) => chapter.content.isNotEmpty), isTrue);

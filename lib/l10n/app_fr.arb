@@ -154,6 +154,7 @@
     "yes": "Oui",
     "no": "Non",
     "errorLoadingContent": "Erreur lors du chargement du contenu.",
+    "retry": "Réessayer",
     "errorLoadingVerse": "Erreur lors du chargement du verset : {error}",
     "errorMessage": "Erreur : {error}",
     "downloadError": "Erreur de téléchargement : {error}",

@@ -8,7 +8,6 @@ class HebrewGreekWindowViewModel
     required HebrewGreekDatabase database,
     required super.bibleNavigation,
     required super.initialReference,
-    super.initialFraction = 0,
     super.windowRadius = 2,
   }) : super(
          load: (key) => database.getChapter(key.bookId, key.chapter),

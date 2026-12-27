@@ -123,12 +123,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(reader.hebrewGreekWindow.windowChapters.map((k) => k.chapter), [
+    expect(reader.hebrewGreekWindow.chapters.map((c) => c.key.chapter), [
       1,
       2,
       3,
     ]);
-    expect(reader.bibleWindow.windowChapters.map((k) => k.chapter), [1, 2, 3]);
+    expect(reader.bibleWindow.chapters.map((c) => c.key.chapter), [1, 2, 3]);
     expect(hebrewGreekDb.requested, containsAll([(1, 1), (1, 2), (1, 3)]));
     expect(bibleService.requested, containsAll([1, 2, 3]));
 
@@ -138,26 +138,19 @@ void main() {
     reader.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 1));
     await tester.pumpAndSettle();
 
-    expect(reader.hebrewGreekWindow.windowChapters.map((k) => k.chapter), [
+    expect(reader.hebrewGreekWindow.chapters.map((c) => c.key.chapter), [
       1,
       2,
       3,
       4,
     ]);
-    expect(reader.bibleWindow.windowChapters.map((k) => k.chapter), [
-      1,
-      2,
-      3,
-      4,
-    ]);
+    expect(reader.bibleWindow.chapters.map((c) => c.key.chapter), [1, 2, 3, 4]);
     expect(hebrewGreekDb.requested, contains((1, 4)));
     expect(bibleService.requested, contains(4));
     expect(find.text('Genesis 4'), findsNWidgets(2));
   });
 
-  testWidgets('an empty failed window shows a single edge error', (
-    tester,
-  ) async {
+  testWidgets('an empty failed window shows a retryable error', (tester) async {
     bibleService.fail = true;
     await tester.pumpWidget(
       _wrap(ReaderBody(reader: reader, settings: settings)),
@@ -165,7 +158,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(reader.bibleWindow.chapters, isEmpty);
-    expect(reader.bibleWindow.leadingState.hasError, isTrue);
+    expect(reader.bibleWindow.seedState.hasError, isTrue);
     expect(find.text('Error loading content.'), findsOneWidget);
+
+    bibleService.fail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(reader.bibleWindow.seedState.isIdle, isTrue);
+    expect(reader.bibleWindow.chapters, isNotEmpty);
+    expect(find.text('Error loading content.'), findsNothing);
   });
 }

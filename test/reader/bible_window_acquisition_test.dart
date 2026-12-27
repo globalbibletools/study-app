@@ -5,22 +5,17 @@ import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/data/bible_repository.dart';
-import 'package:gbt/design/theme.dart';
-import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/reader/reader_settings_view_model.dart';
-import 'package:gbt/services/bible/bible_service.dart';
-import 'package:gbt/resources/resource_service.dart';
-import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
+import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/resources/resource_service.dart';
+import 'package:gbt/services/bible/bible_service.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../fixtures/fake_audio_service.dart';
-import '../../../fixtures/fake_messenger_view_model.dart';
+import '../fixtures/fake_audio_service.dart';
+import '../fixtures/fake_messenger_view_model.dart';
 
 class _FakeResourceService implements ResourceService {
   bool available = false;
@@ -110,7 +105,7 @@ void main() {
     await getIt.reset();
   });
 
-  testWidgets('a declined acquisition closes the bible panel', (tester) async {
+  test('a declined acquisition closes the parallel Bible panel', () async {
     resourceService.acquireGate = Completer<void>();
     resourceService.acquireError = const ResourceAcquisitionDeclinedException(
       ResourceType.bible,
@@ -121,38 +116,19 @@ void main() {
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
     addTearDown(reader.dispose);
-    getIt<ReaderSettingsViewModel>().setParallelBibleEnabled(true);
+    final settings = getIt<ReaderSettingsViewModel>();
+    settings.setParallelBibleEnabled(true);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: lightTheme,
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: BibleChapter(
-            bookId: 1,
-            chapter: 1,
-            verseLayout: VerseLayout.paragraph,
-            reader: reader,
-            readerChapterViewModel: reader.chapterViewModel(1, 1),
-          ),
-        ),
-      ),
-    );
-    await tester.runAsync(() async {
-      for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-    });
-    await tester.pump();
+    final window = reader.bibleWindow;
+    for (var i = 0; i < 100 && resourceService.acquireCalls == 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
 
     expect(resourceService.acquireCalls, 1);
     expect(reader.isSinglePanel, isFalse);
 
     resourceService.acquireGate!.complete();
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
+    await window.idle;
 
     expect(reader.isSinglePanel, isTrue);
     expect(messenger.messages, isEmpty);
