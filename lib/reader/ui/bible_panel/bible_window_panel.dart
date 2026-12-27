@@ -31,6 +31,7 @@ class _BibleWindowPanelState extends State<BibleWindowPanel> {
       listenable: Listenable.merge([
         widget.settings.verseLayout,
         widget.settings.bibleFontScale,
+        widget.reader,
       ]),
       builder: (context, _) {
         final verseLayout = widget.settings.verseLayout.value;
@@ -60,6 +61,7 @@ class _BibleWindowPanelState extends State<BibleWindowPanel> {
                     bookId: chapter.key.bookId,
                     chapter: chapter.key.chapter,
                     state: chapter,
+                    textDirection: widget.reader.bibleTextDirection,
                     fontSize: fontSize,
                     verseLayout: verseLayout,
                   );

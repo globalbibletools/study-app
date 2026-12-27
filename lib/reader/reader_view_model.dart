@@ -76,6 +76,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
 
     audioPlayerViewModel.reference.addListener(_onAudioReferenceChanged);
     _session?.attachNavigationTarget(navigateTo);
+    _loadBibleTextDirection();
   }
 
   final ReaderKind kind;
@@ -94,11 +95,35 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
   String _currentBible;
   String get currentBible => _currentBible;
 
+  ResourceLanguageTextDirection _bibleTextDirection =
+      ResourceLanguageTextDirection.ltr;
+  ResourceLanguageTextDirection get bibleTextDirection => _bibleTextDirection;
+  int _bibleLanguageToken = 0;
+
+  void _loadBibleTextDirection() {
+    final resourceService = _resourceService ?? getIt<ResourceService>();
+    final token = ++_bibleLanguageToken;
+    unawaited(
+      resourceService
+          .getLanguageForResource(ResourceType.bible, _currentBible)
+          .then<void>((language) {
+            if (token != _bibleLanguageToken) return;
+            final direction =
+                language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+            if (direction == _bibleTextDirection) return;
+            _bibleTextDirection = direction;
+            notifyListeners();
+          })
+          .catchError((_) {}),
+    );
+  }
+
   void _onCurrentBibleChanged() {
     final bibleId = _currentBibleListenable.value;
     if (bibleId == _currentBible) return;
     _currentBible = bibleId;
     _disposeBibleWindow();
+    _loadBibleTextDirection();
     notifyListeners();
   }
 
@@ -432,6 +457,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
   @override
   void dispose() {
     _flushCurrentReferencePersist();
+    _bibleLanguageToken++;
     _readerSettings.removeListener(_onReaderSettingsChanged);
     _resourceService?.removeResourceChangeListener(
       ResourceType.bible,

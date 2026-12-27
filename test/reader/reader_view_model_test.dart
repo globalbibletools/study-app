@@ -159,6 +159,37 @@ void main() {
       await next.idle;
     });
 
+    test('bible text direction follows the current bible', () async {
+      final localSettings = FakeUserSettings(currentBible: 'hebrew_bible');
+      resourceService.language = ResourceLanguage(
+        code: 'he',
+        name: 'Hebrew',
+        textDirection: ResourceLanguageTextDirection.rtl,
+      );
+      final reader = ReaderViewModel.root(
+        settings: localSettings,
+        session: session,
+      );
+      addTearDown(reader.dispose);
+
+      await pumpEventQueue();
+
+      expect(reader.bibleTextDirection, ResourceLanguageTextDirection.rtl);
+      final callsAfterFirstFetch = resourceService.languageCalls;
+      expect(callsAfterFirstFetch, greaterThan(0));
+
+      resourceService.language = ResourceLanguage(
+        code: 'es',
+        name: 'Spanish',
+        textDirection: ResourceLanguageTextDirection.ltr,
+      );
+      await localSettings.currentBible.set('spa_blm');
+      await pumpEventQueue();
+
+      expect(reader.bibleTextDirection, ResourceLanguageTextDirection.ltr);
+      expect(resourceService.languageCalls, callsAfterFirstFetch + 1);
+    });
+
     test(
       'reloadChaptersForBible refreshes only the matching current Bible',
       () async {

@@ -166,6 +166,12 @@ class FakeResourceService implements ResourceService {
   Future<bool> resourceExists(ResourceType type, String id) async => false;
 
   @override
+  Future<ResourceLanguage?> getLanguageForResource(
+    ResourceType type,
+    String id,
+  ) async => null;
+
+  @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async =>
       '/mock/$id.db';
 

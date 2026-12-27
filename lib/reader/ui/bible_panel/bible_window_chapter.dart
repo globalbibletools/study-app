@@ -6,6 +6,7 @@ import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/reader/ui/scroll/chapter_geometry_measure.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
@@ -18,12 +19,14 @@ class BibleWindowChapter extends StatefulWidget {
     required this.chapter,
     required this.state,
     required this.verseLayout,
+    this.textDirection = ResourceLanguageTextDirection.ltr,
     this.fontSize = 20.0,
   });
 
   final int bookId;
   final int chapter;
   final LoadedChapter<BibleChapterContent> state;
+  final ResourceLanguageTextDirection textDirection;
   final double fontSize;
   final VerseLayout verseLayout;
 
@@ -124,7 +127,7 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
               ),
               const SizedBox(height: 10),
               Directionality(
-                textDirection: content.textDirection.toTextDirection,
+                textDirection: widget.textDirection.toTextDirection,
                 child: verses,
               ),
             ],
@@ -168,10 +171,7 @@ class _BibleWindowChapterState extends State<BibleWindowChapter> {
       verseLines: verseLines,
       selectionController: ScriptureSelectionController(),
       onFootnoteTapped: (footnote) {
-        _showFootnoteDialog(
-          footnote,
-          widget.state.content.textDirection.toTextDirection,
-        );
+        _showFootnoteDialog(footnote, widget.textDirection.toTextDirection);
       },
       onWordTapped: (id) => debug("Tapped word $id"),
       onSelectionRequested: (wordId) {},

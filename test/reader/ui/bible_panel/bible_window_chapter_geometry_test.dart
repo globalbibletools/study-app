@@ -6,7 +6,6 @@ import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/bible_window_view_model.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_window_chapter.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:scripture/scripture.dart';
@@ -44,10 +43,7 @@ void main() {
         bookId: 1,
         chapter: 1,
       ),
-      content: BibleChapterContent(
-        lines: _lines(),
-        textDirection: ResourceLanguageTextDirection.ltr,
-      ),
+      content: BibleChapterContent(lines: _lines()),
     );
 
     await tester.pumpWidget(

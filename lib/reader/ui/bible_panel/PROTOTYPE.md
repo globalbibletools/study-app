@@ -38,9 +38,14 @@ Both reader panels share one chapter-window system:
 - `lib/reader/hebrew_greek_window_view_model.dart` specializes the same loader
   for `HebrewGreekDatabase` words:
   `ChapterWindowViewModel<List<HebrewGreekWord>>`, with a fixed source id.
-- `ReaderViewModel` lazily constructs `bibleWindow` and `hebrewGreekWindow`,
-  forwards every reader position change into both, and disposes both. Laziness
-  means the parallel Bible window does not load while its panel is hidden.
+- `ReaderViewModel` owns the current Bible's language: `bibleTextDirection` is
+  fetched once per Bible at construction and on every Bible change, with
+  superseded fetches discarded. Chapter content carries no direction — the
+  panel passes the reader-level direction into the chapter widgets.
+  `ReaderViewModel` also lazily constructs `bibleWindow` and
+  `hebrewGreekWindow`, forwards every reader position change into both, and
+  disposes both. Laziness means the parallel Bible window does not load while
+  its panel is hidden.
 - `lib/reader/scroll_sync_model.dart` owns `Anchor`, `SyncPosition`, and the
   `ReaderScrollSync` interface used by the scroll view, so the shared scroll
   view does not depend on `ReaderViewModel`.

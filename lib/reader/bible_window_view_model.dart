@@ -6,10 +6,9 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 
 class BibleChapterContent {
-  const BibleChapterContent({required this.lines, required this.textDirection});
+  const BibleChapterContent({required this.lines});
 
   final List<UsfmLine> lines;
-  final ResourceLanguageTextDirection textDirection;
 }
 
 class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
@@ -21,21 +20,15 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
     required super.initialReference,
     this.onAcquisitionUnavailable,
     super.windowRadius = 2,
-  }) : super(sourceId: bibleId) {
-    _textDirection = _fetchTextDirection();
-  }
+  }) : super(sourceId: bibleId);
 
   final VoidCallback? onAcquisitionUnavailable;
-
-  late final Future<ResourceLanguageTextDirection> _textDirection;
 
   @override
   Future<BibleChapterContent> loadChapter(ChapterWindowKey key) async {
     try {
-      final lines = await _fetchChapter(key);
       return BibleChapterContent(
-        lines: List.unmodifiable(lines),
-        textDirection: await _textDirection,
+        lines: List.unmodifiable(await _fetchChapter(key)),
       );
     } on ResourceAcquisitionException {
       onAcquisitionUnavailable?.call();
@@ -65,18 +58,6 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
         key.sourceId,
         cause: e,
       );
-    }
-  }
-
-  Future<ResourceLanguageTextDirection> _fetchTextDirection() async {
-    try {
-      final language = await _resourceService.getLanguageForResource(
-        ResourceType.bible,
-        sourceId,
-      );
-      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
-    } catch (_) {
-      return ResourceLanguageTextDirection.ltr;
     }
   }
 }
