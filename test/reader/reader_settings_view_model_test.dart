@@ -5,9 +5,14 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/data/setting.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../fixtures/fake_resource_repository.dart';
+import '../fixtures/recording_log_writer.dart';
 
 class _RecordingSettings extends SettingsRepository {
   _RecordingSettings({
@@ -45,24 +50,13 @@ class _RecordingSettings extends SettingsRepository {
 }
 
 class _FakeResourceService implements ResourceService {
-  _FakeResourceService({required this.resources, Set<String>? available})
-    : available = available ?? {};
+  _FakeResourceService({Set<String>? available}) : available = available ?? {};
 
-  final List<Resource> resources;
   Set<String> available;
   Object? acquireError;
   Completer<void>? acquireGate;
   final List<String> acquisitions = [];
   final List<bool> respectDeclineCacheCalls = [];
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async {
-    return resources.where((r) => r.type == resourceType).toList();
-  }
 
   @override
   Future<bool> resourceExists(ResourceType resourceType, String id) async {
@@ -100,6 +94,7 @@ void main() {
     settings = SettingsRepository();
     await settings.init();
     getIt.registerSingleton<SettingsRepository>(settings);
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     viewModel = ReaderSettingsViewModel();
   });
 
@@ -171,6 +166,7 @@ void main() {
     await staleSettings.init();
     await getIt.reset();
     getIt.registerSingleton<SettingsRepository>(staleSettings);
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     final stale = ReaderSettingsViewModel();
     addTearDown(stale.dispose);
 
@@ -214,6 +210,8 @@ void main() {
   group('resources and selections', () {
     late _RecordingSettings recordingSettings;
     late _FakeResourceService resourceService;
+    late FakeResourceRepository resourceRepository;
+    late RecordingLogWriter logWriter;
     late ReaderSettingsViewModel resourceViewModel;
 
     final resources = [
@@ -230,12 +228,19 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       await getIt.reset();
+      logWriter = RecordingLogWriter();
+      getIt.registerSingleton<AppLogger>(
+        AppLogger(clock: () => DateTime.utc(2026, 1, 1), writers: [logWriter]),
+      );
       recordingSettings = _RecordingSettings(glossLang: 'eng');
       await recordingSettings.init();
       getIt.registerSingleton<SettingsRepository>(recordingSettings);
-      resourceService = _FakeResourceService(resources: resources);
+      resourceService = _FakeResourceService();
       getIt.registerSingleton<ResourceService>(resourceService);
+      resourceRepository = FakeResourceRepository(resources: resources);
+      getIt.registerSingleton<ResourceRepository>(resourceRepository);
       resourceViewModel = ReaderSettingsViewModel();
+      await pumpEventQueue();
     });
 
     tearDown(() {
@@ -243,8 +248,6 @@ void main() {
     });
 
     test('loads resources and resolves current names', () async {
-      await resourceViewModel.refreshResources();
-
       expect(resourceViewModel.bibleResources, hasLength(2));
       expect(resourceViewModel.glossResources, hasLength(2));
       expect(resourceViewModel.currentBibleName, 'BSB');
@@ -252,13 +255,67 @@ void main() {
     });
 
     test('display names follow the current settings', () async {
-      await resourceViewModel.refreshResources();
-
       await recordingSettings.currentBible.set('spa_blm');
       await recordingSettings.glossLang.set('spa');
 
       expect(resourceViewModel.currentBibleName, 'Spanish');
       expect(resourceViewModel.currentGlossLanguageName, 'Spanish');
+    });
+
+    test('watches resources including removed entries', () {
+      expect(
+        resourceRepository.resourceWatchRequests,
+        containsAll([
+          (type: ResourceType.bible, includeRemoved: true, langCode: null),
+          (type: ResourceType.gloss, includeRemoved: true, langCode: null),
+        ]),
+      );
+    });
+
+    test('updates resource lists on repository emissions', () async {
+      resourceRepository.setResources(ResourceType.bible, [
+        Resource(id: 'deu', type: ResourceType.bible, resourceName: 'German'),
+      ]);
+      await pumpEventQueue();
+
+      expect(resourceViewModel.bibleResources, hasLength(1));
+      expect(resourceViewModel.bibleResources.single.resourceName, 'German');
+      expect(resourceViewModel.glossResources, hasLength(2));
+    });
+
+    test('logs and ignores resource stream errors', () async {
+      resourceRepository.emitResourceError(
+        ResourceType.bible,
+        StateError('bible failed'),
+      );
+      resourceRepository.emitResourceError(
+        ResourceType.gloss,
+        StateError('gloss failed'),
+      );
+      await pumpEventQueue();
+
+      expect(resourceViewModel.bibleResources, hasLength(2));
+      expect(resourceViewModel.glossResources, hasLength(2));
+      expect(
+        logWriter.statements.map((statement) => statement.message),
+        containsAll([
+          'Failed to load bible resources',
+          'Failed to load gloss resources',
+        ]),
+      );
+    });
+
+    test('cancels resource subscriptions on dispose', () async {
+      expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 1);
+      expect(resourceRepository.resourceWatcherCount(ResourceType.gloss), 1);
+
+      resourceViewModel.dispose();
+      await pumpEventQueue();
+
+      expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 0);
+      expect(resourceRepository.resourceWatcherCount(ResourceType.gloss), 0);
+      resourceViewModel = ReaderSettingsViewModel();
+      await pumpEventQueue();
     });
 
     test(
@@ -331,8 +388,10 @@ void main() {
       resourceViewModel.dispose();
       await getIt.reset();
       getIt.registerSingleton<ResourceService>(resourceService);
+      getIt.registerSingleton<ResourceRepository>(resourceRepository);
       getIt.registerSingleton<SettingsRepository>(recordingSettings);
       resourceViewModel = ReaderSettingsViewModel();
+      await pumpEventQueue();
 
       final selected = await resourceViewModel.selectBible('eng_bsb');
 

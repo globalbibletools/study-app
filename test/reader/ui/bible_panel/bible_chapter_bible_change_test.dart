@@ -10,6 +10,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_chapter.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -22,6 +23,7 @@ import '../../../fixtures/fake_audio_service.dart';
 import '../../../fixtures/fake_bible_repository.dart';
 import '../../../fixtures/fake_resource_service.dart';
 import '../../../ui/home/common/fake_user_settings.dart';
+import '../../../fixtures/fake_resource_repository.dart';
 
 class _FakeReadingSessionViewModel extends Fake
     implements ReadingSessionViewModel {
@@ -41,6 +43,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );

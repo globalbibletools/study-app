@@ -1,7 +1,8 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
-import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -13,7 +14,7 @@ import 'package:gbt/reading_plan/ui/reading_plan_bottom_sheet.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/home/appbar/reference_chooser/reference_chooser.dart';
 
-class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
+class ReaderAppBar extends StatefulWidget implements PreferredSizeWidget {
   ReaderAppBar.root({
     super.key,
     required this.reader,
@@ -22,7 +23,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
        _initialReference = null,
        _readingSessionViewModel = getIt<ReadingSessionViewModel>();
 
-  ReaderAppBar.ephemeral({
+  const ReaderAppBar.ephemeral({
     super.key,
     required this.reader,
     required Reference reference,
@@ -36,10 +37,26 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool _isRoot;
   final Reference? _initialReference;
   final ReadingSessionViewModel? _readingSessionViewModel;
-  final _resourceService = getIt<ResourceService>();
+
+  @override
+  State<ReaderAppBar> createState() => _ReaderAppBarState();
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+class _ReaderAppBarState extends State<ReaderAppBar> {
+  late final Stream<OutdatedResourceCounts> _outdatedCounts;
+
+  @override
+  void initState() {
+    super.initState();
+    _outdatedCounts = getIt<ResourceRepository>().watchOutdatedResourceCounts();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final reader = widget.reader;
     final session = reader.session;
     return ListenableBuilder(
       listenable: Listenable.merge([reader, ?session]),
@@ -52,7 +69,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
           leading: _buildLeading(context),
           title: _buildTitle(context, reference),
           actions: [
-            if (_isRoot)
+            if (widget._isRoot)
               _buildReadingPlanAction(context, readingSessionStarted),
             Button.icon(
               icon: Icons.play_arrow,
@@ -70,18 +87,19 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildLeading(BuildContext context) {
-    if (!_isRoot) {
+    if (!widget._isRoot) {
       return Button.icon(
         icon: Icons.arrow_back,
         text: MaterialLocalizations.of(context).backButtonTooltip,
         onPressed: () => Navigator.maybePop(context),
       );
     }
-    return ValueListenableBuilder<OutdatedResourceCounts>(
-      valueListenable: _resourceService.outdatedResourceCounts,
-      builder: (context, counts, _) {
+    return StreamBuilder<OutdatedResourceCounts>(
+      stream: _outdatedCounts,
+      builder: (context, snapshot) {
+        final total = snapshot.data?.total ?? 0;
         return Badge(
-          isLabelVisible: counts.total > 0,
+          isLabelVisible: total > 0,
           backgroundColor: Colors.orange,
           alignment: const Alignment(0.2, -0.5),
           child: Button.icon(
@@ -95,8 +113,8 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _buildTitle(BuildContext context, Reference? reference) {
-    if (_isRoot) return _buildPicker(context, reference);
-    final initial = _initialReference;
+    if (widget._isRoot) return _buildPicker(context, reference);
+    final initial = widget._initialReference;
     if (initial == null) return const SizedBox.shrink();
     return Text(
       '${bookNameFromId(context, initial.bookId)} '
@@ -111,11 +129,11 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
       currentBookId: reference?.bookId ?? 1,
       currentChapter: reference?.chapter ?? 1,
       currentVerse: reference?.verse ?? 1,
-      onChapterSelected: (bookId, chapter) => reader.navigateTo(
+      onChapterSelected: (bookId, chapter) => widget.reader.navigateTo(
         Reference(bookId: bookId, chapter: chapter, verse: 1),
       ),
       onVerseSelected: (verse) {
-        reader.seekTo(
+        widget.reader.seekTo(
           Reference(
             bookId: reference?.bookId ?? 1,
             chapter: reference?.chapter ?? 1,
@@ -131,7 +149,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
     bool readingSessionStarted,
   ) {
     return GlobalRectReporter(
-      onRectChanged: onReadingSessionButtonRectChanged,
+      onRectChanged: widget.onReadingSessionButtonRectChanged,
       child: Button.icon(
         icon: readingSessionStarted
             ? Icons.auto_stories_rounded
@@ -142,7 +160,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Future<void> _toggleReadingSession(BuildContext context) async {
-    final viewModel = _readingSessionViewModel!;
+    final viewModel = widget._readingSessionViewModel!;
     if (viewModel.hasActiveSession) {
       try {
         await viewModel.endSession();
@@ -157,7 +175,4 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
       ReadingPlanBottomSheet.show(context);
     }
   }
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }

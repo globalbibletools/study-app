@@ -18,8 +18,6 @@ class ReaderSettingsBottomSheet extends StatelessWidget {
 
   static Future<void> show(BuildContext context) async {
     final viewModel = getIt<ReaderSettingsViewModel>();
-    await viewModel.refreshResources();
-    if (!context.mounted) return;
     await ModalBottomSheet.show<void>(
       context,
       builder: (sheetContext) =>

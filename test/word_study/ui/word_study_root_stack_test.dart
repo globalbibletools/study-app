@@ -26,6 +26,7 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -38,6 +39,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_resource_repository.dart';
 
 class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   @override
@@ -296,6 +298,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
 
     final settings = SettingsRepository();
     await settings.init();

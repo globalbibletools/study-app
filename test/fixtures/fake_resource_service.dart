@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 
 class FakeResourceService implements ResourceService {
@@ -24,10 +23,6 @@ class FakeResourceService implements ResourceService {
   final Map<ResourceType, List<ResourceTypeChangeListener>> _listeners = {};
   int addListenerCalls = 0;
   int removeListenerCalls = 0;
-
-  @override
-  final ValueNotifier<OutdatedResourceCounts> outdatedResourceCounts =
-      ValueNotifier(const OutdatedResourceCounts());
 
   @override
   Future<bool> resourceExists(ResourceType resourceType, String id) async =>
