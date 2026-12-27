@@ -104,9 +104,9 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
   Reference _scrollState;
   ChapterIdentifier _centerChapter;
   List<ChapterWindowKey> _desiredKeys = const [];
-  WindowEdgeState _seedState = const WindowEdgeState.idle();
-  WindowEdgeState _leadingState = const WindowEdgeState.idle();
-  WindowEdgeState _trailingState = const WindowEdgeState.idle();
+  final Map<_LoadSlot, WindowEdgeState> _slotStates = {
+    for (final slot in _LoadSlot.values) slot: const WindowEdgeState.idle(),
+  };
   final Map<ChapterWindowKey, Object> _failures = {};
   (int, int)? _previousCenter;
   int _direction = 0;
@@ -119,11 +119,11 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
   List<LoadedChapter<C>> get chapters => _chaptersView;
 
-  WindowEdgeState get seedState => _seedState;
+  WindowEdgeState get seedState => _slotStates[_LoadSlot.seed]!;
 
-  WindowEdgeState get leadingState => _leadingState;
+  WindowEdgeState get leadingState => _slotStates[_LoadSlot.leading]!;
 
-  WindowEdgeState get trailingState => _trailingState;
+  WindowEdgeState get trailingState => _slotStates[_LoadSlot.trailing]!;
 
   Future<void> get idle => _queue.idle;
 
@@ -154,11 +154,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
   void retry() {
     if (_disposed) return;
-    if (!_seedState.hasError &&
-        !_leadingState.hasError &&
-        !_trailingState.hasError) {
-      return;
-    }
+    if (_LoadSlot.values.every((slot) => _slotStates[slot]!.isIdle)) return;
     _restartLoads();
   }
 
@@ -167,7 +163,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     final next = _sourceIdListenable!.value;
     if (next == _sourceId) return;
     _sourceId = next;
-    _deriveDesiredWindow(force: true);
+    _deriveDesiredWindow();
   }
 
   void _restartLoads() {
@@ -184,12 +180,12 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
   }
 
   void _resetLoadStates() {
-    _seedState = const WindowEdgeState.idle();
-    _leadingState = const WindowEdgeState.idle();
-    _trailingState = const WindowEdgeState.idle();
+    for (final slot in _LoadSlot.values) {
+      _slotStates[slot] = const WindowEdgeState.idle();
+    }
   }
 
-  void _deriveDesiredWindow({bool force = false}) {
+  void _deriveDesiredWindow() {
     if (_disposed) return;
 
     final ids = _chaptersAround(_centerChapter, windowRadius);
@@ -202,7 +198,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
         ),
     ];
 
-    if (!force && listEquals(nextDesired, _desiredKeys)) return;
+    if (listEquals(nextDesired, _desiredKeys)) return;
 
     final previousCenter = _previousCenter;
     final currentCenter = (_centerChapter.bookId, _centerChapter.chapter);
@@ -213,14 +209,9 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
 
     _newWindowToken();
     _desiredKeys = List.unmodifiable(nextDesired);
-    if (force) {
-      _chapters.clear();
-      _failures.clear();
-    } else {
-      final desiredSet = nextDesired.toSet();
-      _chapters.removeWhere((chapter) => !desiredSet.contains(chapter.key));
-      _failures.removeWhere((key, _) => !desiredSet.contains(key));
-    }
+    final desiredSet = nextDesired.toSet();
+    _chapters.removeWhere((chapter) => !desiredSet.contains(chapter.key));
+    _failures.removeWhere((key, _) => !desiredSet.contains(key));
 
     _resetLoadStates();
     _scheduleNextLoads();
@@ -231,15 +222,11 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     if (_disposed) return;
 
     if (_chapters.isEmpty) {
-      if (_desiredKeys.isEmpty) return;
-      final centerKey = ChapterWindowKey(
+      final seedKey = ChapterWindowKey(
         sourceId: _sourceId,
         bookId: _centerChapter.bookId,
         chapter: _centerChapter.chapter,
       );
-      final seedKey = _desiredKeys.contains(centerKey)
-          ? centerKey
-          : _desiredKeys[_desiredKeys.length ~/ 2];
       _scheduleSlotLoad(_LoadSlot.seed, seedKey);
       return;
     }
@@ -263,13 +250,13 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
   }
 
   void _scheduleSlotLoad(_LoadSlot slot, ChapterWindowKey? key) {
-    if (key == null || !_stateFor(slot).isIdle) return;
+    if (key == null || !_slotStates[slot]!.isIdle) return;
     final failure = _failures[key];
     if (failure != null) {
-      _setStateFor(slot, WindowEdgeState.error(key, failure));
+      _slotStates[slot] = WindowEdgeState.error(key, failure);
       return;
     }
-    _setStateFor(slot, WindowEdgeState.loading(key));
+    _slotStates[slot] = WindowEdgeState.loading(key);
     _scheduleLoad(key, slot);
   }
 
@@ -284,7 +271,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
       } catch (error) {
         if (_disposed) return;
         _failures[key] = error;
-        _setStateFor(slot, WindowEdgeState.error(key, error));
+        _slotStates[slot] = WindowEdgeState.error(key, error);
         notifyListeners();
         return;
       }
@@ -294,7 +281,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
       } else {
         _chapters.add(LoadedChapter(key: key, content: content));
       }
-      _setStateFor(slot, const WindowEdgeState.idle());
+      _slotStates[slot] = const WindowEdgeState.idle();
       _scheduleNextLoads();
       notifyListeners();
     });
@@ -355,28 +342,12 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
   int _compareChapters((int, int) a, (int, int) b) =>
       a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1);
 
-  WindowEdgeState _stateFor(_LoadSlot slot) => switch (slot) {
-    _LoadSlot.seed => _seedState,
-    _LoadSlot.leading => _leadingState,
-    _LoadSlot.trailing => _trailingState,
-  };
-
-  void _setStateFor(_LoadSlot slot, WindowEdgeState state) => switch (slot) {
-    _LoadSlot.seed => _seedState = state,
-    _LoadSlot.leading => _leadingState = state,
-    _LoadSlot.trailing => _trailingState = state,
-  };
-
   @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
     _sourceIdListenable?.removeListener(_onSourceChanged);
     _windowToken.cancel();
-    _chapters.clear();
-    _desiredKeys = const [];
-    _failures.clear();
-    _resetLoadStates();
     // Keep the notifier undisposed until the serial queue drains so an
     // in-flight load can finish against a closed queue without notifying.
     unawaited(() async {
