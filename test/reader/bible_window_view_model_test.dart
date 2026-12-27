@@ -39,15 +39,11 @@ BibleNavigation _navigation() => BibleNavigation.withCounts({
   for (var chapter = 1; chapter <= 20; chapter++) (1, chapter): 3,
 });
 
-BibleWindowViewModel _createWindow(
-  BibleRepository repository,
-  ResourceService resourceService, {
+BibleWindowViewModel _createWindow({
   int windowRadius = 2,
   String bibleId = 'first',
 }) {
   return BibleWindowViewModel(
-    bibleRepository: repository,
-    resourceService: resourceService,
     bibleId: bibleId,
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
     windowRadius: windowRadius,
@@ -86,6 +82,8 @@ void main() {
     );
     resourceService = FakeResourceService();
     getIt.registerSingleton<BibleNavigation>(_navigation());
+    getIt.registerSingleton<BibleRepository>(repository);
+    getIt.registerSingleton<ResourceService>(resourceService);
   });
 
   tearDown(() async {
@@ -93,7 +91,7 @@ void main() {
   });
 
   test('loads a contiguous initial window', () async {
-    final vm = _createWindow(repository, resourceService);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
 
     expect(vm.chapters, isEmpty);
@@ -112,7 +110,7 @@ void main() {
   });
 
   test('window slides as the scroll state advances', () async {
-    final vm = _createWindow(repository, resourceService);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -132,7 +130,7 @@ void main() {
   });
 
   test('evicts chapters outside the window', () async {
-    final vm = _createWindow(repository, resourceService);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -146,7 +144,7 @@ void main() {
   });
 
   test('prefetches ahead of the scroll direction', () async {
-    final vm = _createWindow(repository, resourceService);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -170,7 +168,7 @@ void main() {
     () async {
       final gate = Completer<List<UsfmLine>>();
       repository.gates.add(gate);
-      final vm = _createWindow(repository, resourceService);
+      final vm = _createWindow();
       addTearDown(vm.dispose);
       await pumpEventQueue();
 
@@ -196,7 +194,7 @@ void main() {
     'acquisition failure with an empty window surfaces at the edge',
     () async {
       repository.isMissing = (bibleId) => bibleId == 'missing';
-      final vm = _createWindow(repository, resourceService, bibleId: 'missing');
+      final vm = _createWindow(bibleId: 'missing');
       addTearDown(vm.dispose);
       await vm.idle;
 
@@ -210,7 +208,7 @@ void main() {
   );
 
   test('failure loading the next chapter stays at the trailing edge', () async {
-    final vm = _createWindow(repository, resourceService);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -228,7 +226,7 @@ void main() {
   test(
     'failed edge loads stay failed across window slides until retried',
     () async {
-      final vm = _createWindow(repository, resourceService);
+      final vm = _createWindow();
       addTearDown(vm.dispose);
       await vm.idle;
 
@@ -257,7 +255,7 @@ void main() {
   );
 
   test('ignores out-of-range scroll references', () async {
-    final vm = _createWindow(repository, resourceService);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 

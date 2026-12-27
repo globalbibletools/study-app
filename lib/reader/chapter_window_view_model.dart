@@ -69,16 +69,14 @@ class WindowEdgeState {
 
 enum _LoadSlot { seed, leading, trailing }
 
-class ChapterWindowViewModel<C> extends ChangeNotifier {
+abstract class ChapterWindowViewModel<C> extends ChangeNotifier {
   final _bibleNavigation = getIt<BibleNavigation>();
 
   ChapterWindowViewModel({
-    required Future<C> Function(ChapterWindowKey key) load,
     required this.sourceId,
     required Reference initialReference,
     this.windowRadius = 2,
-  }) : _load = load,
-       _scrollState = initialReference,
+  }) : _scrollState = initialReference,
        _centerChapter = ChapterIdentifier(
          initialReference.bookId,
          initialReference.chapter,
@@ -86,13 +84,13 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     _deriveDesiredWindow();
   }
 
+  Future<C> loadChapter(ChapterWindowKey key);
+
   final _queue = SerialQueue();
   Future<void> get idle => _queue.idle;
 
   final String sourceId;
   final int windowRadius;
-
-  final Future<C> Function(ChapterWindowKey key) _load;
 
   Reference _scrollState;
   Reference get scrollState => _scrollState;
@@ -239,7 +237,7 @@ class ChapterWindowViewModel<C> extends ChangeNotifier {
     _enqueue(() async {
       final C content;
       try {
-        content = await token.guard(_load(key));
+        content = await token.guard(loadChapter(key));
       } on CancelledError {
         return;
       } catch (error) {

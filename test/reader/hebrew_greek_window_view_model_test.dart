@@ -37,9 +37,8 @@ BibleNavigation _navigation() => BibleNavigation.withCounts({
   for (var chapter = 1; chapter <= 20; chapter++) (1, chapter): 3,
 });
 
-HebrewGreekWindowViewModel _createWindow(_FakeHebrewGreekDatabase db) {
+HebrewGreekWindowViewModel _createWindow() {
   return HebrewGreekWindowViewModel(
-    database: db,
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
   );
 }
@@ -71,6 +70,7 @@ void main() {
   setUp(() {
     database = _FakeHebrewGreekDatabase();
     getIt.registerSingleton<BibleNavigation>(_navigation());
+    getIt.registerSingleton<HebrewGreekDatabase>(database);
   });
 
   tearDown(() async {
@@ -78,7 +78,7 @@ void main() {
   });
 
   test('loads a window of Hebrew/Greek chapters', () async {
-    final vm = _createWindow(database);
+    final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
@@ -95,7 +95,7 @@ void main() {
   test(
     'slides, evicts, and prefetches for Hebrew/Greek scroll state',
     () async {
-      final vm = _createWindow(database);
+      final vm = _createWindow();
       addTearDown(vm.dispose);
       await vm.idle;
 
@@ -119,7 +119,7 @@ void main() {
     () async {
       final gate = Completer<List<HebrewGreekWord>>();
       database.gates[(1, 5)] = [gate];
-      final vm = _createWindow(database);
+      final vm = _createWindow();
       addTearDown(vm.dispose);
       await pumpEventQueue();
 

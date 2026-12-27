@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 
 class BibleChapterContent {
@@ -12,48 +13,40 @@ class BibleChapterContent {
 }
 
 class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
+  final _bibleRepository = getIt<BibleRepository>();
+  final _resourceService = getIt<ResourceService>();
+
   BibleWindowViewModel({
-    required BibleRepository bibleRepository,
-    required ResourceService resourceService,
     required String bibleId,
     required super.initialReference,
-    VoidCallback? onAcquisitionUnavailable,
+    this.onAcquisitionUnavailable,
     super.windowRadius = 2,
-  }) : super(
-         load: (key) async {
-           try {
-             final lines = await _loadChapter(
-               bibleRepository,
-               resourceService,
-               key,
-             );
-             return BibleChapterContent(
-               lines: List.unmodifiable(lines),
-               textDirection: await _textDirection(
-                 resourceService,
-                 key.sourceId,
-               ),
-             );
-           } on ResourceAcquisitionException {
-             onAcquisitionUnavailable?.call();
-             rethrow;
-           }
-         },
-         sourceId: bibleId,
-       );
+  }) : super(sourceId: bibleId);
 
-  static Future<List<UsfmLine>> _loadChapter(
-    BibleRepository bibleRepository,
-    ResourceService resourceService,
-    ChapterWindowKey key,
-  ) async {
+  final VoidCallback? onAcquisitionUnavailable;
+
+  @override
+  Future<BibleChapterContent> loadChapter(ChapterWindowKey key) async {
+    try {
+      final lines = await _fetchChapter(key);
+      return BibleChapterContent(
+        lines: List.unmodifiable(lines),
+        textDirection: await _textDirection(key.sourceId),
+      );
+    } on ResourceAcquisitionException {
+      onAcquisitionUnavailable?.call();
+      rethrow;
+    }
+  }
+
+  Future<List<UsfmLine>> _fetchChapter(ChapterWindowKey key) async {
     Future<List<UsfmLine>> fetch() =>
-        bibleRepository.getChapter(key.sourceId, key.bookId, key.chapter);
+        _bibleRepository.getChapter(key.sourceId, key.bookId, key.chapter);
 
     try {
       return await fetch();
     } on ResourceMissingException {
-      await resourceService.acquireResource(
+      await _resourceService.acquireResource(
         ResourceType.bible,
         key.sourceId,
         respectDeclineCache: false,
@@ -71,12 +64,9 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
     }
   }
 
-  static Future<ResourceLanguageTextDirection> _textDirection(
-    ResourceService resourceService,
-    String bibleId,
-  ) async {
+  Future<ResourceLanguageTextDirection> _textDirection(String bibleId) async {
     try {
-      final language = await resourceService.getLanguageForResource(
+      final language = await _resourceService.getLanguageForResource(
         ResourceType.bible,
         bibleId,
       );

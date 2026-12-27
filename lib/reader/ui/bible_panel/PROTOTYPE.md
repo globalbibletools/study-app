@@ -23,9 +23,12 @@ Both reader panels share one chapter-window system:
     placeholders only render where they belong;
   - acquisition failures are stored per chapter. A failed edge stays failed
     across window slides instead of retrying on every chapter change, and an
-    explicit `retry()` (wired to the error UI) clears failures and reschedules;
-  - `reload()` refreshes currently loaded chapters in place, keeping the window
-    and scroll position stable instead of clearing to a full-window spinner.
+    explicit `retry()` (wired to the error UI) clears failures and reschedules.
+  Window view models are bound to one source for their lifetime and resolve
+  their shared references (`BibleRepository`, `ResourceService`,
+  `HebrewGreekDatabase`) from the service locator at construction; subclasses
+  implement `loadChapter`, and constructors carry instance data only (the
+  bible id, the initial reference, the acquisition callback).
 - `lib/reader/bible_window_view_model.dart` specializes the generic loader for
   `BibleRepository` USFM content (acquiring missing bibles through
   `ResourceService`):

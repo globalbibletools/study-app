@@ -10,10 +10,8 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/scroll_sync_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/data/bible_repository.dart';
 
 export 'package:gbt/reader/scroll_sync_model.dart';
 
@@ -143,8 +141,6 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     final existing = _bibleWindow;
     if (existing != null) return existing;
     final window = BibleWindowViewModel(
-      bibleRepository: getIt<BibleRepository>(),
-      resourceService: _resourceService ?? getIt<ResourceService>(),
       bibleId: _currentBible,
       initialReference: _windowInitialReference(),
       onAcquisitionUnavailable: () =>
@@ -160,7 +156,6 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     final existing = _hebrewGreekWindow;
     if (existing != null) return existing;
     final window = HebrewGreekWindowViewModel(
-      database: getIt<HebrewGreekDatabase>(),
       initialReference: _windowInitialReference(),
     );
     _hebrewGreekWindow = window;
