@@ -9,18 +9,8 @@ part 'resource_unit_of_work.dart';
 
 final Object _unitOfWorkZoneKey = Object();
 
-class ResourceRepository {
-  ResourceRepository._(this._database);
-
-  factory ResourceRepository() => ResourceRepository._(ResourceDatabase.open());
-
-  factory ResourceRepository.inMemory() =>
-      ResourceRepository._(ResourceDatabase.inMemory());
-
-  factory ResourceRepository.withDatabase(ResourceDatabase database) =>
-      ResourceRepository._(database);
-
-  final ResourceDatabase _database;
+mixin _ResourceReads {
+  ResourceDatabase get _database;
 
   Selectable<ResourceRow> _resourcesByTypeQuery(
     ResourceType resourceType, {
@@ -56,18 +46,6 @@ class ResourceRepository {
       langCode: langCode,
     ).get();
     return rows.map(_mapResource).toList();
-  }
-
-  Stream<List<Resource>> watchResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) {
-    return _resourcesByTypeQuery(
-      resourceType,
-      includeRemoved: includeRemoved,
-      langCode: langCode,
-    ).watch().map((rows) => rows.map(_mapResource).toList());
   }
 
   Future<List<Resource>> getResourcesByPath(
@@ -116,12 +94,6 @@ class ResourceRepository {
   Future<List<ResourceLanguage>> getLanguages() async {
     final rows = await _languagesQuery().get();
     return rows.map(_mapLanguage).toList();
-  }
-
-  Stream<List<ResourceLanguage>> watchLanguages() {
-    return _languagesQuery().watch().map(
-      (rows) => rows.map(_mapLanguage).toList(),
-    );
   }
 
   Future<ResourceLanguage?> getLanguageForResource(
@@ -181,13 +153,6 @@ class ResourceRepository {
     return _toOutdatedCounts(_mapOutdatedCounts(rows, query.count));
   }
 
-  Stream<OutdatedResourceCounts> watchOutdatedResourceCounts() {
-    final query = _outdatedCountsQuery();
-    return query.query.watch().map(
-      (rows) => _toOutdatedCounts(_mapOutdatedCounts(rows, query.count)),
-    );
-  }
-
   ({Selectable<TypedResult> query, Expression<int> count})
   _outdatedCountsQuery() {
     final resource = _database.resourceTable;
@@ -204,6 +169,155 @@ class ResourceRepository {
     return (query: query, count: count);
   }
 
+  Map<ResourceType, int> _mapOutdatedCounts(
+    List<TypedResult> rows,
+    Expression<int> count,
+  ) {
+    final resource = _database.resourceTable;
+    final result = <ResourceType, int>{};
+    for (final row in rows) {
+      final typeName = row.read(resource.resourceType) ?? '';
+      final type = ResourceType.values.firstWhere((t) => t.name == typeName);
+      result[type] = row.read(count) ?? 0;
+    }
+    return result;
+  }
+
+  OutdatedResourceCounts _toOutdatedCounts(Map<ResourceType, int> byType) {
+    final total = byType.values.fold(0, (sum, count) => sum + count);
+    return OutdatedResourceCounts(total: total, byType: byType);
+  }
+
+  Resource _mapResource(ResourceRow row) {
+    return _resourceFromFields(
+      id: row.id,
+      resourceType: row.resourceType,
+      serverState: row.serverState,
+      installState: row.installState,
+      serverUpdatedAt: row.serverUpdatedAt,
+      localUpdatedAt: row.localUpdatedAt,
+      sha256: row.sha256,
+      size: row.size,
+      url: row.url,
+      resourceName: row.resourceName,
+      creatorName: row.creatorName,
+      langCode: row.langCode,
+    );
+  }
+
+  Resource _resourceFromFields({
+    required String id,
+    required String resourceType,
+    required String? serverState,
+    required String? installState,
+    required String? serverUpdatedAt,
+    required String? localUpdatedAt,
+    required String? sha256,
+    required int? size,
+    required String? url,
+    required String resourceName,
+    required String? creatorName,
+    required String? langCode,
+  }) {
+    final hasInstallable =
+        size != null &&
+        sha256 != null &&
+        url != null &&
+        serverUpdatedAt != null &&
+        installState != null &&
+        serverState != null;
+
+    final installableDetails = hasInstallable
+        ? InstallableDetails(
+            size: size,
+            sha256: sha256,
+            url: url,
+            installState: InstallState.values.firstWhere(
+              (state) => state.name == installState,
+              orElse: () => InstallState.notInstalled,
+            ),
+            serverState: ServerState.values.firstWhere(
+              (state) => state.name == serverState,
+              orElse: () => ServerState.removed,
+            ),
+            serverUpdatedAt: serverUpdatedAt,
+            localUpdatedAt: localUpdatedAt,
+          )
+        : null;
+
+    return Resource(
+      id: id,
+      type: ResourceType.values.firstWhere((type) => type.name == resourceType),
+      resourceName: resourceName,
+      creatorName: creatorName,
+      installableDetails: installableDetails,
+      langCode: langCode,
+    );
+  }
+
+  ResourceLanguage _mapLanguage(LanguageRow row) {
+    return _languageFromFields(
+      code: row.code,
+      name: row.name,
+      textDirection: row.textDirection,
+    );
+  }
+
+  ResourceLanguage _languageFromFields({
+    required String code,
+    required String name,
+    required String textDirection,
+  }) {
+    return ResourceLanguage(
+      code: code,
+      name: name,
+      textDirection: ResourceLanguageTextDirection.values.firstWhere(
+        (direction) => direction.name == textDirection,
+        orElse: () => ResourceLanguageTextDirection.ltr,
+      ),
+    );
+  }
+}
+
+class ResourceRepository with _ResourceReads {
+  ResourceRepository._(this._database);
+
+  factory ResourceRepository() => ResourceRepository._(ResourceDatabase.open());
+
+  factory ResourceRepository.inMemory() =>
+      ResourceRepository._(ResourceDatabase.inMemory());
+
+  factory ResourceRepository.withDatabase(ResourceDatabase database) =>
+      ResourceRepository._(database);
+
+  @override
+  final ResourceDatabase _database;
+
+  Stream<List<Resource>> watchResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) {
+    return _resourcesByTypeQuery(
+      resourceType,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
+    ).watch().map((rows) => rows.map(_mapResource).toList());
+  }
+
+  Stream<List<ResourceLanguage>> watchLanguages() {
+    return _languagesQuery().watch().map(
+      (rows) => rows.map(_mapLanguage).toList(),
+    );
+  }
+
+  Stream<OutdatedResourceCounts> watchOutdatedResourceCounts() {
+    final query = _outdatedCountsQuery();
+    return query.query.watch().map(
+      (rows) => _toOutdatedCounts(_mapOutdatedCounts(rows, query.count)),
+    );
+  }
+
   Future<T> unitOfWork<T>(
     Future<T> Function(ResourceUnitOfWork uow) action,
   ) async {
@@ -213,7 +327,8 @@ class ResourceRepository {
 
     return _database.transaction(() async {
       final unitOfWork = ResourceUnitOfWork._(
-        _UnitOfWorkResourceRepository(_database),
+        this,
+        ResourceUnitOfWorkRepository._(_database),
       );
       return runZoned<Future<T>>(() async {
         try {
@@ -333,115 +448,6 @@ class ResourceRepository {
       ],
       updates: {_database.resourceTable},
       updateKind: UpdateKind.update,
-    );
-  }
-
-  Map<ResourceType, int> _mapOutdatedCounts(
-    List<TypedResult> rows,
-    Expression<int> count,
-  ) {
-    final resource = _database.resourceTable;
-    final result = <ResourceType, int>{};
-    for (final row in rows) {
-      final typeName = row.read(resource.resourceType) ?? '';
-      final type = ResourceType.values.firstWhere((t) => t.name == typeName);
-      result[type] = row.read(count) ?? 0;
-    }
-    return result;
-  }
-
-  OutdatedResourceCounts _toOutdatedCounts(Map<ResourceType, int> byType) {
-    final total = byType.values.fold(0, (sum, count) => sum + count);
-    return OutdatedResourceCounts(total: total, byType: byType);
-  }
-
-  Resource _mapResource(ResourceRow row) {
-    return _resourceFromFields(
-      id: row.id,
-      resourceType: row.resourceType,
-      serverState: row.serverState,
-      installState: row.installState,
-      serverUpdatedAt: row.serverUpdatedAt,
-      localUpdatedAt: row.localUpdatedAt,
-      sha256: row.sha256,
-      size: row.size,
-      url: row.url,
-      resourceName: row.resourceName,
-      creatorName: row.creatorName,
-      langCode: row.langCode,
-    );
-  }
-
-  Resource _resourceFromFields({
-    required String id,
-    required String resourceType,
-    required String? serverState,
-    required String? installState,
-    required String? serverUpdatedAt,
-    required String? localUpdatedAt,
-    required String? sha256,
-    required int? size,
-    required String? url,
-    required String resourceName,
-    required String? creatorName,
-    required String? langCode,
-  }) {
-    final hasInstallable =
-        size != null &&
-        sha256 != null &&
-        url != null &&
-        serverUpdatedAt != null &&
-        installState != null &&
-        serverState != null;
-
-    final installableDetails = hasInstallable
-        ? InstallableDetails(
-            size: size,
-            sha256: sha256,
-            url: url,
-            installState: InstallState.values.firstWhere(
-              (state) => state.name == installState,
-              orElse: () => InstallState.notInstalled,
-            ),
-            serverState: ServerState.values.firstWhere(
-              (state) => state.name == serverState,
-              orElse: () => ServerState.removed,
-            ),
-            serverUpdatedAt: serverUpdatedAt,
-            localUpdatedAt: localUpdatedAt,
-          )
-        : null;
-
-    return Resource(
-      id: id,
-      type: ResourceType.values.firstWhere((type) => type.name == resourceType),
-      resourceName: resourceName,
-      creatorName: creatorName,
-      installableDetails: installableDetails,
-      langCode: langCode,
-    );
-  }
-
-  ResourceLanguage _mapLanguage(LanguageRow row) {
-    return _languageFromFields(
-      code: row.code,
-      name: row.name,
-      textDirection: row.textDirection,
-    );
-  }
-
-  ResourceLanguage _languageFromFields({
-    required String code,
-    required String name,
-    required String textDirection,
-  }) {
-    return ResourceLanguage(
-      code: code,
-      name: name,
-      textDirection: ResourceLanguageTextDirection.values.firstWhere(
-        (direction) => direction.name == textDirection,
-        orElse: () => ResourceLanguageTextDirection.ltr,
-      ),
     );
   }
 }
