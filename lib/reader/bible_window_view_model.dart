@@ -21,9 +21,13 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
     required super.initialReference,
     this.onAcquisitionUnavailable,
     super.windowRadius = 2,
-  }) : super(sourceId: bibleId);
+  }) : super(sourceId: bibleId) {
+    _textDirection = _fetchTextDirection();
+  }
 
   final VoidCallback? onAcquisitionUnavailable;
+
+  late final Future<ResourceLanguageTextDirection> _textDirection;
 
   @override
   Future<BibleChapterContent> loadChapter(ChapterWindowKey key) async {
@@ -31,7 +35,7 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
       final lines = await _fetchChapter(key);
       return BibleChapterContent(
         lines: List.unmodifiable(lines),
-        textDirection: await _textDirection(key.sourceId),
+        textDirection: await _textDirection,
       );
     } on ResourceAcquisitionException {
       onAcquisitionUnavailable?.call();
@@ -64,11 +68,11 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
     }
   }
 
-  Future<ResourceLanguageTextDirection> _textDirection(String bibleId) async {
+  Future<ResourceLanguageTextDirection> _fetchTextDirection() async {
     try {
       final language = await _resourceService.getLanguageForResource(
         ResourceType.bible,
-        bibleId,
+        sourceId,
       );
       return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
     } catch (_) {

@@ -254,6 +254,30 @@ void main() {
     },
   );
 
+  test('text direction is fetched once per window', () async {
+    resourceService.language = ResourceLanguage(
+      code: 'he',
+      name: 'Hebrew',
+      textDirection: ResourceLanguageTextDirection.rtl,
+    );
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+
+    expect(resourceService.languageCalls, 1);
+
+    await vm.idle;
+
+    expect(resourceService.languageCalls, 1);
+    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+    expect(
+      vm.chapters.every(
+        (chapter) =>
+            chapter.content.textDirection == ResourceLanguageTextDirection.rtl,
+      ),
+      isTrue,
+    );
+  });
+
   test('ignores out-of-range scroll references', () async {
     final vm = _createWindow();
     addTearDown(vm.dispose);

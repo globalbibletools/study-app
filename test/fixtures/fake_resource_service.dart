@@ -15,6 +15,7 @@ class FakeResourceService implements ResourceService {
   Set<String>? existingIds;
   bool resourceExistsResult;
   ResourceLanguage? language;
+  int languageCalls = 0;
   Object? acquireError;
   List<Resource> resources;
   Completer<void>? acquireGate;
@@ -37,7 +38,10 @@ class FakeResourceService implements ResourceService {
   Future<ResourceLanguage?> getLanguageForResource(
     ResourceType resourceType,
     String id,
-  ) async => language;
+  ) async {
+    languageCalls++;
+    return language;
+  }
 
   @override
   Future<void> acquireResource(
