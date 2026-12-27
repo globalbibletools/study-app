@@ -362,26 +362,6 @@ class SyncLayout {
     final high = math.max(from, to);
     return low + (high - low) * position.t;
   }
-
-  /// The chapter a position is currently inside, used to re-center a panel.
-  Reference? chapterForPosition(SyncPosition position) {
-    final from = position.from.ref;
-    final to = position.to.ref;
-
-    Reference? chosen;
-    if (from != null && to != null) {
-      if (from.bookId == to.bookId && from.chapter == to.chapter) {
-        chosen = from;
-      } else {
-        chosen = position.t < 0.5 ? from : to;
-      }
-    } else {
-      chosen = from ?? to;
-    }
-
-    if (chosen == null) return null;
-    return Reference(bookId: chosen.bookId, chapter: chosen.chapter, verse: 1);
-  }
 }
 
 class _RawPiece {
