@@ -65,7 +65,17 @@ mixin SubscriptionMixin {
       },
       onError: (Object error, StackTrace stackTrace) {
         if (awaitingInitial) {
-          failInitial(error, stackTrace);
+          if (onError == null) {
+            failInitial(error, stackTrace);
+            return;
+          }
+          try {
+            onError(error, stackTrace);
+          } catch (handlerError, handlerStack) {
+            failInitial(handlerError, handlerStack);
+            rethrow;
+          }
+          settleInitial();
           return;
         }
         _handleStreamError(error, stackTrace, onError, caller);

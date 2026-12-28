@@ -92,36 +92,61 @@ void main() {
       await controller.close();
     });
 
+    test('fails the future on initial error without cancelling', () async {
+      final subject = _Subject();
+      final controller = StreamController<int>();
+      final values = <int>[];
+      final error = StateError('initial');
+      final stack = StackTrace.fromString('#0 initial stack');
+
+      final future = subject.deriveStream(controller.stream, values.add);
+
+      controller.addError(error, stack);
+      Object? caught;
+      StackTrace? caughtStack;
+      try {
+        await future;
+        fail('expected deriveStream to fail');
+      } catch (e, s) {
+        caught = e;
+        caughtStack = s;
+      }
+
+      expect(caught, same(error));
+      expect(caughtStack.toString(), stack.toString());
+      expect(controller.hasListener, isTrue);
+
+      controller.add(42);
+      await pumpEventQueue();
+      expect(values, [42]);
+
+      await controller.close();
+    });
+
     test(
-      'fails the future on initial error without cancelling or onError',
+      'passes an initial error to onError and continues when handled',
       () async {
         final subject = _Subject();
         final controller = StreamController<int>();
         final values = <int>[];
         final errors = <Object>[];
+        final stacks = <StackTrace>[];
         final error = StateError('initial');
         final stack = StackTrace.fromString('#0 initial stack');
 
         final future = subject.deriveStream(
           controller.stream,
           values.add,
-          onError: (error, _) => errors.add(error),
+          onError: (error, stackTrace) {
+            errors.add(error);
+            stacks.add(stackTrace);
+          },
         );
 
         controller.addError(error, stack);
-        Object? caught;
-        StackTrace? caughtStack;
-        try {
-          await future;
-          fail('expected deriveStream to fail');
-        } catch (e, s) {
-          caught = e;
-          caughtStack = s;
-        }
-
-        expect(caught, same(error));
-        expect(caughtStack.toString(), stack.toString());
-        expect(errors, isEmpty);
+        await expectLater(future, completes);
+        expect(errors, [same(error)]);
+        expect(stacks.single.toString(), stack.toString());
         expect(controller.hasListener, isTrue);
 
         controller.add(42);
@@ -131,11 +156,39 @@ void main() {
         final laterError = StateError('later');
         controller.addError(laterError, stack);
         await pumpEventQueue();
-        expect(errors, [same(laterError)]);
+        expect(errors, [same(error), same(laterError)]);
 
         await controller.close();
       },
     );
+
+    test('fails the future when an initial onError handler throws', () async {
+      final subject = _Subject();
+      final zoneErrors = <Object>[];
+
+      final result = runZonedGuarded<Future<void>>(
+        () async {
+          final controller = StreamController<int>();
+          final handlerError = StateError('handler');
+          final future = subject.deriveStream(
+            controller.stream,
+            (_) {},
+            onError: (_, _) => throw handlerError,
+          );
+
+          controller.addError(StateError('initial'));
+          await expectLater(future, throwsA(same(handlerError)));
+          await controller.close();
+        },
+        (error, _) {
+          zoneErrors.add(error);
+        },
+      );
+
+      await result;
+      await pumpEventQueue();
+      expect(zoneErrors, [isA<StateError>()]);
+    });
 
     test('fails when the stream closes before an event', () async {
       final subject = _Subject();
