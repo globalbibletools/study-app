@@ -22,7 +22,7 @@ import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -106,7 +106,7 @@ void main() {
   late SettingsRepository settings;
   late FakeOriginalTextRepository originalTextRepository;
   late FakeGlossRepository glossRepository;
-  late FakeLexiconsDatabase lexiconsDatabase;
+  late FakeLexiconRepository lexiconRepository;
   late FakeMessengerViewModel messenger;
 
   final hebrewWord = HebrewGreekWord(
@@ -134,7 +134,7 @@ void main() {
       ..strongsAndGrammar = ('H1732', 'N-mp');
     glossRepository = FakeGlossRepository()
       ..gloss = const Gloss(text: 'David', isAiGenerated: true);
-    lexiconsDatabase = FakeLexiconsDatabase()
+    lexiconRepository = FakeLexiconRepository()
       ..meanings = [
         LexiconMeaning(
           lexId: 1000000000,
@@ -154,7 +154,7 @@ void main() {
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<GlossRepository>(glossRepository);
-    getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
+    getIt.registerSingleton<LexiconRepository>(lexiconRepository);
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );
@@ -308,7 +308,7 @@ void main() {
   });
 
   testWidgets('lemmas are separated more than meanings', (tester) async {
-    lexiconsDatabase.meanings = [
+    lexiconRepository.meanings = [
       LexiconMeaning(
         lexId: 1000000000,
         grammar: 'noun',

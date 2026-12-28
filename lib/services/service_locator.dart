@@ -17,7 +17,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/file_service.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
@@ -34,15 +34,10 @@ void setupServiceLocator() {
     await settings.init();
     return settings;
   });
-  // TODO: Maybe we should delay loading the lexicon until it is needed.
-  getIt.registerSingletonAsync<LexiconsDatabase>(() async {
-    final database = LexiconsDatabase();
-    await database.init();
-    return database;
-  });
   getIt.registerLazySingleton<OriginalTextRepository>(
     () => OriginalTextRepository(),
   );
+  getIt.registerLazySingleton<LexiconRepository>(() => LexiconRepository());
   getIt.registerSingletonAsync<BibleNavigation>(
     () async => BibleNavigation.create(getIt<OriginalTextRepository>()),
   );

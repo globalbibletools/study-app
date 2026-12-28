@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/domains/original_text/hebrew_grammar.dart';
 import 'package:gbt/domains/original_text/srgnt_grammar.dart';
-import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
   final _originalTextRepository = getIt<OriginalTextRepository>();
-  final _lexiconDb = getIt<LexiconsDatabase>();
+  final _lexiconRepository = getIt<LexiconRepository>();
   final _settings = getIt<SettingsRepository>();
 
   WordStudyViewModel._();
@@ -60,7 +60,7 @@ class WordStudyViewModel extends ChangeNotifier {
     final grammar = strongsAndGrammar?.$2 ?? '';
     final meanings = strongsCode.isEmpty
         ? const <LexiconMeaning>[]
-        : await _lexiconDb.getMeaningsForStrongs(strongsCode);
+        : await _lexiconRepository.getMeaningsForStrongs(strongsCode);
     if (_disposed) return;
 
     _word = word.text;

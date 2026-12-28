@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
@@ -15,7 +15,7 @@ void main() {
 
   late SettingsRepository settings;
   late FakeOriginalTextRepository originalTextRepository;
-  late FakeLexiconsDatabase lexiconsDatabase;
+  late FakeLexiconRepository lexiconRepository;
 
   final word = HebrewGreekWord(
     id: 'w-ruth',
@@ -33,7 +33,7 @@ void main() {
     originalTextRepository = FakeOriginalTextRepository()
       ..word = word
       ..strongsAndGrammar = ('H1732', 'Np-ms');
-    lexiconsDatabase = FakeLexiconsDatabase()
+    lexiconRepository = FakeLexiconRepository()
       ..meanings = [
         LexiconMeaning(
           lexId: 1000,
@@ -47,7 +47,7 @@ void main() {
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
-    getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
+    getIt.registerSingleton<LexiconRepository>(lexiconRepository);
   });
 
   tearDown(() async {
@@ -65,7 +65,7 @@ void main() {
     expect(viewModel.isRtl, isTrue);
     expect(viewModel.lexiconMeanings, hasLength(1));
     expect(viewModel.lexiconMeanings.single.lemma, 'דָּוִד');
-    expect(lexiconsDatabase.requestedStrongs, 'H1732');
+    expect(lexiconRepository.requestedStrongs, 'H1732');
   });
 
   test('create handles a missing word with empty default details', () async {
@@ -81,13 +81,13 @@ void main() {
     expect(viewModel.grammar, isEmpty);
     expect(viewModel.isRtl, isFalse);
     expect(viewModel.lexiconMeanings, isEmpty);
-    expect(lexiconsDatabase.requestedStrongs, isNull);
+    expect(lexiconRepository.requestedStrongs, isNull);
   });
 
   test(
     'create keeps the sheet loadable when lexicon meanings are empty',
     () async {
-      lexiconsDatabase.meanings = [];
+      lexiconRepository.meanings = [];
 
       final viewModel = await WordStudyViewModel.create('w-ruth');
       addTearDown(viewModel.dispose);
@@ -107,7 +107,7 @@ void main() {
     expect(viewModel.word, 'דָּוִד');
     expect(viewModel.strongsCode, isEmpty);
     expect(viewModel.lexiconMeanings, isEmpty);
-    expect(lexiconsDatabase.requestedStrongs, isNull);
+    expect(lexiconRepository.requestedStrongs, isNull);
   });
 
   test('create rethrows loading failures', () async {

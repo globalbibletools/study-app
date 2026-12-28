@@ -4,7 +4,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 
 class FakeOriginalTextRepository implements OriginalTextRepository {
   HebrewGreekWord? word;
@@ -148,7 +148,7 @@ class FakeOriginalTextRepository implements OriginalTextRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeLexiconsDatabase implements LexiconsDatabase {
+class FakeLexiconRepository implements LexiconRepository {
   List<LexiconMeaning> meanings = [];
   bool throwOnMeanings = false;
   String? requestedStrongs;

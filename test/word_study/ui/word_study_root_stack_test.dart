@@ -22,7 +22,7 @@ import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/word_study/data_access/lexicon_database.dart';
+import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
@@ -141,7 +141,7 @@ class FakeOriginalTextRepository implements OriginalTextRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeLexiconsDatabase implements LexiconsDatabase {
+class FakeLexiconRepository implements LexiconRepository {
   @override
   Future<List<LexiconMeaning>> getMeaningsForStrongs(String strongs) async =>
       [];
@@ -293,7 +293,7 @@ void main() {
       FakeOriginalTextRepository(),
     );
     getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
-    getIt.registerSingleton<LexiconsDatabase>(FakeLexiconsDatabase());
+    getIt.registerSingleton<LexiconRepository>(FakeLexiconRepository());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );
