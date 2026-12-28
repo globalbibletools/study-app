@@ -66,10 +66,11 @@ The prompt shows the resource name and size from the manifest.
 - `GlossService` is removed; callers own gloss acquisition and read through
   `GlossRepository`, which never acquires or prompts.
 - `ResourceService.getTextDirection` loads a resource language's text direction;
-  `lib/features/gloss_preview/` holds `GlossPopover`, `GlossPreview`, and
-  `SparkleIcon`. `GlossPreview` caches direction per gloss language and
-  refreshes when the setting changes, and renders the shared gloss content in
-  both popups and word study.
+  `lib/features/gloss_preview/` holds `GlossBinding`, `GlossPopover`,
+  `GlossPreview`, and `SparkleIcon`. `GlossBinding` resolves the current gloss
+  language, caches direction per language, and refreshes when the setting
+  changes; `GlossPreview` renders the shared content, and `GlossPopover` adds
+  popup placement and dismissal around it.
 - Future auto-download settings replace the prompt inside the injected UI;
   background downloads can derive their UI from central download state.
 
