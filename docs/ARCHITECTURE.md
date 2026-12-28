@@ -434,6 +434,10 @@ no view model state is needed. It does not subscribe to a service stream
 directly — a service change that drives UI should be exposed as view model
 state. View models own their subscriptions: every subscription and notifier
 is disposed with the view model, and streams used for events are broadcast.
+View models track and cancel subscriptions through `SubscriptionMixin`
+(`lib/rxutils/subscription_mixin.dart`), calling `disposeSubscriptions()`
+from their own disposal path; see [View Model
+Subscriptions](decisions/2026-12-28-view-model-subscriptions.md).
 
 ## Asynchrony in view models
 
