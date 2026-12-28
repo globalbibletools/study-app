@@ -5,9 +5,49 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/components/resource_section.dart';
 import 'package:gbt/features/downloads/download_manager_view_model.dart';
+import 'package:gbt/services/logging/log.dart' as log;
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
 class DownloadManagerPage extends StatefulWidget {
-  const DownloadManagerPage({super.key});
+  const DownloadManagerPage({super.key, required this.viewModel});
+
+  final DownloadManagerViewModel viewModel;
+
+  static Future<void> navigateTo(BuildContext context) async {
+    final messengerViewModel = getIt<MessengerViewModel>();
+    DownloadManagerViewModel viewModel;
+    try {
+      viewModel = await DownloadManagerViewModel.create();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load downloads',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!context.mounted) return;
+
+      final l10n = AppLocalizations.of(context)!;
+      messengerViewModel.showError(l10n.errorLoadingContent);
+      return;
+    }
+
+    if (!context.mounted) {
+      viewModel.dispose();
+      return;
+    }
+
+    try {
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          builder: (_) => DownloadManagerPage(viewModel: viewModel),
+        ),
+      );
+    } catch (_) {
+      viewModel.dispose();
+      rethrow;
+    }
+  }
 
   @override
   State<DownloadManagerPage> createState() => _DownloadManagerPageState();
@@ -19,7 +59,7 @@ class _DownloadManagerPageState extends State<DownloadManagerPage> {
   @override
   void initState() {
     super.initState();
-    _viewModel = DownloadManagerViewModel();
+    _viewModel = widget.viewModel;
   }
 
   @override

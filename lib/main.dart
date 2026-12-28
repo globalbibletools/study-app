@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
+import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/database/database_factory.dart';
@@ -21,7 +22,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   PlatformDispatcher.instance.onError = (e, stackTrace) {
-    if (e is CancelledError) return true;
+    if (e is CancelledError || e is SerialQueueClosed) return true;
     error('Unhandled error', error: e, stackTrace: stackTrace);
     return true;
   };

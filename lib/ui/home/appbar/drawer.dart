@@ -83,13 +83,9 @@ class _AppDrawerState extends State<AppDrawer> {
                 },
               ),
               onTap: () {
+                final pageContext = Scaffold.of(context).context;
                 Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const DownloadManagerPage(),
-                  ),
-                );
+                DownloadManagerPage.navigateTo(pageContext);
               },
             ),
             ListTile(

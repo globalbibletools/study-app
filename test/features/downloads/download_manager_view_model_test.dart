@@ -67,7 +67,7 @@ void main() {
     getIt.registerSingleton<ResourceRepository>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<MessengerViewModel>(messenger);
-    viewModel = DownloadManagerViewModel();
+    viewModel = await DownloadManagerViewModel.create();
     await pumpEventQueue();
   });
 
@@ -90,6 +90,24 @@ void main() {
     await pumpEventQueue();
 
     expect(viewModel.languages.map((language) => language.code), ['spa']);
+  });
+
+  test('create waits for initial resource emissions', () async {
+    await viewModel.disposeAsync();
+    final gate = Completer<void>();
+    repository.watchGate = gate;
+
+    var completed = false;
+    final pending = DownloadManagerViewModel.create().then((viewModel) {
+      completed = true;
+      return viewModel;
+    });
+    await pumpEventQueue();
+    expect(completed, isFalse);
+
+    gate.complete();
+    viewModel = await pending;
+    expect(completed, isTrue);
   });
 
   test('cancels subscriptions on dispose', () async {

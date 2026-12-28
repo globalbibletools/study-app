@@ -67,7 +67,7 @@ void main() {
     await getIt.reset();
   });
 
-  testWidgets('shows resources and disposes its view model with the page', (
+  testWidgets('navigateTo opens the page and disposes its view model', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -75,9 +75,19 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const DownloadManagerPage(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () {
+                unawaited(DownloadManagerPage.navigateTo(context));
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
       ),
     );
+    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
@@ -112,8 +122,9 @@ void main() {
     expect(find.byType(DownloadProgressDialog), findsNothing);
     expect(resourceService.downloaded, [(type: ResourceType.gloss, id: 'spa')]);
 
-    await tester.pumpWidget(const SizedBox());
+    await tester.pageBack();
     await tester.pumpAndSettle();
+    expect(find.text(l10n.downloads), findsNothing);
 
     expect(repository.languageWatcherCount, 0);
     for (final type in ResourceType.values) {
