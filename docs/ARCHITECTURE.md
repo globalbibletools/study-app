@@ -438,11 +438,14 @@ is disposed with the view model, and streams used for events are broadcast.
 ## Asynchrony in view models
 
 Asynchronous work belongs to the view model and is serialized through
-`SerialQueue` (`lib/asyncutils/serial_queue.dart`). Queue every async entry
-point that mutates view-model state or a shared resource — commands, stream
-callbacks, resource callbacks, state refreshses. Pure reads that cannot overlap,
-and UI-only state changes, skip the queue. Rationale and alternatives are in
-[the decision record](decisions/2026-11-25-serialized-view-model-commands.md);
+`SerialQueue` (`lib/asyncutils/serial_queue.dart`), usually via
+`SerializedCommandsMixin` (`lib/asyncutils/serialized_commands_mixin.dart`).
+Queue every async entry point that mutates view-model state or a shared resource
+— commands, stream callbacks, resource callbacks, state refreshes. Pure reads
+that cannot overlap, and UI-only state changes, skip the queue. Rationale and
+alternatives are in [the queue decision
+record](decisions/2026-11-25-serialized-view-model-commands.md) and [the mixin
+decision record](decisions/2026-12-28-serialized-commands-mixin.md);
 
 - Queue the command body in the public method; shared helpers stay private
   and unqueued. A queued body must not await another public queued method
@@ -459,7 +462,20 @@ and UI-only state changes, skip the queue. Rationale and alternatives are in
     able to run side effects upon completion or failure
   - `runUnique` - repeat calls are dropped with [InFlightError]. Use when only
     the first caller should react to the result with side effects.
-- `SerialQueue.close()` is called during the view model's asynchronous
-  disposal path and the parent dispose is only called when the queue's pending
-  action has completed. This allows us to skip checking dispose state.
+- Mix `SerializedCommandsMixin` into a `ChangeNotifier` view model to get
+  protected `run`, `runCoalesced`, `runUnique`, `runDeferred`,
+  `completeDeferred`, and `setState` helpers over one private queue.
+- Dispose through the mixin: `dispose()` is synchronous and idempotent, closes
+  the queue immediately, runs `disposeInputs()` for timers, subscriptions,
+  observers, and external listeners that create new stimuli, then awaits the
+  current command. After drain it sets the final teardown flag, runs
+  `disposeResources()` for notifiers, controllers, child view models, and other
+  state the in-flight command may touch, and calls `super.dispose()` once.
+  `disposeAsync()` returns the same future for tests and owners.
+- Tasks never check disposal state. The current in-flight task may still
+  mutate state and notify through `setState` during drain; `setState` is blocked
+  only after final teardown. Pending tasks complete with `SerialQueueClosed`
+  and new submissions are rejected.
+- `SerialQueue.close()` releases the current deferred task before awaiting
+  idle so disposal cannot hang on `runDeferred`.
 

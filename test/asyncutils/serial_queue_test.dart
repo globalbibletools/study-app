@@ -326,6 +326,19 @@ void main() {
       expect(coalescedRan, isFalse);
     });
 
+    test(
+      'releases the current deferred task before waiting for idle',
+      () async {
+        final queue = SerialQueue();
+        final deferred = queue.runDeferred(() async => 1);
+
+        expect(await deferred, 1);
+        await queue.close();
+
+        expect(queue.isClosed, isTrue);
+      },
+    );
+
     test('is idempotent', () async {
       final queue = SerialQueue();
 
