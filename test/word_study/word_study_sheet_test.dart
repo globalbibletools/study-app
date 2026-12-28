@@ -133,8 +133,7 @@ void main() {
       ..word = hebrewWord
       ..strongsAndGrammar = ('H1732', 'N-mp');
     glossRepository = FakeGlossRepository()
-      ..gloss = const GlossResult(gloss: 'David', isAiGenerated: true)
-      ..direction = ResourceLanguageTextDirection.ltr;
+      ..gloss = const Gloss(text: 'David', isAiGenerated: true);
     lexiconsDatabase = FakeLexiconsDatabase()
       ..meanings = [
         LexiconMeaning(
@@ -296,10 +295,7 @@ void main() {
   });
 
   testWidgets('non-AI gloss uses the translate icon', (tester) async {
-    glossRepository.gloss = const GlossResult(
-      gloss: 'David',
-      isAiGenerated: false,
-    );
+    glossRepository.gloss = const Gloss(text: 'David', isAiGenerated: false);
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
     await tester.tap(find.text('open sheet'));

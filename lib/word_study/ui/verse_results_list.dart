@@ -5,13 +5,10 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
+import 'package:gbt/ui/common/gloss_popover.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,16 +48,12 @@ class VerseResultsList extends StatefulWidget {
     super.key,
     required this.loader,
     required this.textDirection,
-    this.glossTextDirection = TextDirection.ltr,
-    this.glossLangCode,
     this.totalCount,
     this.pageSize = defaultWindowedListPageSize,
   });
 
   final WindowedListLoader<VerseResult> loader;
   final TextDirection textDirection;
-  final TextDirection glossTextDirection;
-  final String? glossLangCode;
   final int? totalCount;
   final int pageSize;
 
@@ -126,8 +119,6 @@ class _VerseResultsListState extends State<VerseResultsList> {
                 return VerseListItem(
                   result: result,
                   textDirection: textDirection,
-                  glossTextDirection: widget.glossTextDirection,
-                  glossLangCode: widget.glossLangCode,
                 );
               },
             ),
@@ -143,16 +134,12 @@ class VerseListItem extends StatefulWidget {
     super.key,
     required this.result,
     required this.textDirection,
-    this.glossTextDirection = TextDirection.ltr,
-    this.glossLangCode,
     this.highlightColor,
     this.fontSize = 20.0,
   });
 
   final VerseResult result;
   final TextDirection textDirection;
-  final TextDirection glossTextDirection;
-  final String? glossLangCode;
   final Color? highlightColor;
   final double fontSize;
 
@@ -162,7 +149,6 @@ class VerseListItem extends StatefulWidget {
 
 class _VerseListItemState extends State<VerseListItem> {
   final List<TapGestureRecognizer> _recognizers = [];
-  final _glossRepository = getIt<GlossRepository>();
 
   void _clearRecognizers() {
     for (final recognizer in _recognizers) {
@@ -177,28 +163,11 @@ class _VerseListItemState extends State<VerseListItem> {
     super.dispose();
   }
 
-  Future<void> _onWordTapped(
-    HebrewGreekWord word,
-    Offset globalPosition,
-  ) async {
-    final langCode =
-        widget.glossLangCode ?? getIt<SettingsRepository>().glossLang.value;
-    GlossResult? gloss;
-    try {
-      gloss = await _glossRepository.getGloss(langCode, word.id);
-    } on ResourceMissingException {
-      return;
-    }
-    if (!mounted || gloss == null || gloss.gloss.isEmpty) return;
-
-    WordPopup.show(
+  Future<void> _onWordTapped(HebrewGreekWord word, Offset globalPosition) {
+    return GlossPopover.show(
       context: context,
+      wordId: word.id,
       anchorPosition: globalPosition,
-      popup: WordPopup(
-        text: gloss.gloss,
-        isAiGenerated: gloss.isAiGenerated,
-        textDirection: widget.glossTextDirection,
-      ),
     );
   }
 

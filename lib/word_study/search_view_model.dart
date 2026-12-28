@@ -6,12 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/design/components/windowed_list.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 sealed class SearchState {
@@ -48,34 +46,9 @@ class VerseSearchResults extends SearchState {
 
 class SearchViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  final _glossRepository = getIt<GlossRepository>();
   final _settings = getIt<SettingsRepository>();
   final _commands = SerialQueue();
   final _candidates = ValueNotifier<List<String>>(const []);
-
-  TextDirection _glossTextDirection = TextDirection.ltr;
-  TextDirection get glossTextDirection => _glossTextDirection;
-
-  String get glossLangCode => _settings.glossLang.value;
-
-  SearchViewModel() {
-    _settings.glossLang.addListener(_onGlossLangChanged);
-    unawaited(_refreshGlossTextDirection());
-  }
-
-  Future<void> _refreshGlossTextDirection() async {
-    final direction = await _glossRepository.getTextDirection(glossLangCode);
-    if (_disposed) return;
-    final next = direction.toTextDirection;
-    if (_glossTextDirection == next) return;
-    _setState(() {
-      _glossTextDirection = next;
-    });
-  }
-
-  void _onGlossLangChanged() {
-    unawaited(_refreshGlossTextDirection());
-  }
 
   SearchState _state = const SearchIdle();
   SearchState get state => _state;
@@ -374,7 +347,6 @@ class SearchViewModel extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _settings.glossLang.removeListener(_onGlossLangChanged);
     unawaited(() async {
       await _commands.close();
       _candidates.dispose();

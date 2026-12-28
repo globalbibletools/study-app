@@ -8,8 +8,8 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(
@@ -52,23 +53,25 @@ void main() {
   ];
 
   late FakeGlossRepository glossRepository;
+  late FakeResourceService resourceService;
+  late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    final settings = SettingsRepository();
+    settings = SettingsRepository();
     await settings.init();
     getIt.registerSingleton<SettingsRepository>(settings);
     glossRepository = FakeGlossRepository(
       glosses: {
-        'w1': const GlossResult(
-          gloss: 'in the beginning',
-          isAiGenerated: false,
-        ),
+        'w1': const Gloss(text: 'in the beginning', isAiGenerated: false),
       },
-      directions: {'eng': ResourceLanguageTextDirection.rtl},
+    );
+    resourceService = FakeResourceService(
+      textDirection: ResourceLanguageTextDirection.rtl,
     );
     getIt.registerSingleton<GlossRepository>(glossRepository);
+    getIt.registerSingleton<ResourceService>(resourceService);
   });
 
   tearDown(WordPopup.dismissActive);
@@ -134,7 +137,7 @@ void main() {
   });
 
   testWidgets(
-    'tapping a word shows its gloss popup with the passed direction',
+    'tapping a word shows its gloss popup with the language direction',
     (tester) async {
       await tester.pumpWidget(
         _wrap(
@@ -145,7 +148,6 @@ void main() {
               highlightedWordIds: const {},
             ),
             textDirection: TextDirection.rtl,
-            glossTextDirection: TextDirection.rtl,
           ),
         ),
       );
@@ -176,6 +178,73 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('gloss lookup and direction follow the gloss language setting', (
+    tester,
+  ) async {
+    glossRepository.glosses['w1'] = const Gloss(
+      text: 'in the beginning',
+      isAiGenerated: false,
+    );
+    resourceService.textDirections.addAll({
+      'eng': ResourceLanguageTextDirection.ltr,
+      'spa': ResourceLanguageTextDirection.rtl,
+    });
+
+    await tester.pumpWidget(
+      _wrap(
+        VerseListItem(
+          result: VerseResult(
+            reference: reference,
+            words: words,
+            highlightedWordIds: const {},
+          ),
+          textDirection: TextDirection.rtl,
+        ),
+      ),
+    );
+
+    Future<void> tapFirstWord() async {
+      final richTextFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('בְּרֵאשִׁ֖ית'),
+      );
+      final richText = tester.firstWidget<RichText>(richTextFinder);
+      final rootSpan = richText.text as TextSpan;
+      final verseSpan = rootSpan.children!.first as TextSpan;
+      final firstSpan = verseSpan.children!.first as TextSpan;
+      final recognizer = firstSpan.recognizer as TapGestureRecognizer;
+      recognizer.onTapUp?.call(
+        TapUpDetails(
+          kind: PointerDeviceKind.touch,
+          globalPosition: const Offset(100, 200),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tapFirstWord();
+    expect(
+      tester.widget<Text>(find.text('in the beginning')).textDirection,
+      TextDirection.ltr,
+    );
+    WordPopup.dismissActive();
+    await tester.pump();
+
+    settings.glossLang.set('spa');
+    await tester.pump();
+    await tapFirstWord();
+
+    expect(
+      tester.widget<Text>(find.text('in the beginning')).textDirection,
+      TextDirection.rtl,
+    );
+    expect(glossRepository.glossLangCodes, ['eng', 'spa']);
+    expect(resourceService.textDirectionIds, ['eng', 'spa']);
+    WordPopup.dismissActive();
+    await tester.pump();
+  });
 
   testWidgets('tapping a word with a missing gloss shows no popup', (
     tester,

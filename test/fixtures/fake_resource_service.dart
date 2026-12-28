@@ -9,13 +9,19 @@ class FakeResourceService implements ResourceService {
     this.acquireError,
     Map<String, String>? localPaths,
     this.onAcquired,
-  }) : localPaths = localPaths ?? {};
+    this.textDirection = ResourceLanguageTextDirection.ltr,
+    Map<String, ResourceLanguageTextDirection>? textDirections,
+  }) : localPaths = localPaths ?? {},
+       textDirections = textDirections ?? {};
 
   Set<String>? existingIds;
   bool resourceExistsResult;
   Object? acquireError;
   Map<String, String> localPaths;
   void Function(ResourceType type, String id)? onAcquired;
+  ResourceLanguageTextDirection textDirection;
+  final Map<String, ResourceLanguageTextDirection> textDirections;
+  final List<String> textDirectionIds = [];
   Completer<void>? acquireGate;
   int acquireCalls = 0;
   int resourceExistsCalls = 0;
@@ -45,6 +51,15 @@ class FakeResourceService implements ResourceService {
       path: await getResourceLocalPath(type, id),
       close: () {},
     );
+  }
+
+  @override
+  Future<ResourceLanguageTextDirection> getTextDirection(
+    ResourceType resourceType,
+    String id,
+  ) async {
+    textDirectionIds.add(id);
+    return textDirections[id] ?? textDirection;
   }
 
   @override

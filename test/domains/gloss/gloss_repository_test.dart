@@ -3,19 +3,14 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 // ignore: implementation_imports
 import 'package:sqflite/src/sqflite_import.dart'
     show SqfliteDatabaseFactoryBase;
-
-import '../../fixtures/fake_resource_repository.dart';
 
 class _FakeResourceService implements ResourceService {
   final Map<String, String> paths = {};
@@ -187,23 +182,15 @@ void main() {
 
   late Directory tempDir;
   late _FakeResourceService resourceService;
-  late FakeResourceRepository resourceRepository;
-  late SettingsRepository settings;
   late GlossRepository repository;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     await getIt.reset();
     tempDir = await Directory.systemTemp.createTemp('gloss_repository_test_');
     resourceService = _FakeResourceService();
-    resourceRepository = FakeResourceRepository();
-    settings = SettingsRepository();
-    await settings.init();
-    getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<ResourceRepository>(resourceRepository);
     repository = GlossRepository();
   });
 
@@ -254,7 +241,7 @@ void main() {
       () async {
         final gloss = await repository.getGloss('eng', 'w1');
 
-        expect(gloss?.gloss, 'in the beginning');
+        expect(gloss?.text, 'in the beginning');
         expect(gloss?.isAiGenerated, isTrue);
         expect(resourceService.acquireCalls, 0);
       },
@@ -293,10 +280,7 @@ void main() {
       );
       resourceService.paths['spa'] = secondPath;
 
-      expect(
-        (await repository.getGloss('spa', 'w1'))?.gloss,
-        'en el principio',
-      );
+      expect((await repository.getGloss('spa', 'w1'))?.text, 'en el principio');
       expect(resourceService.pathCalls, 2);
     });
 
@@ -310,8 +294,8 @@ void main() {
 
       resourceService.pathGate!.complete();
       final results = await Future.wait([first, second]);
-      expect(results[0]?.gloss, 'in the beginning');
-      expect(results[1]?.gloss, 'in the beginning');
+      expect(results[0]?.text, 'in the beginning');
+      expect(results[1]?.text, 'in the beginning');
       expect(resourceService.pathCalls, 1);
     });
 
@@ -412,7 +396,7 @@ void main() {
 
     test('reopens a handle after a resource change closes it', () async {
       expect(
-        (await repository.getGloss('eng', 'w1'))?.gloss,
+        (await repository.getGloss('eng', 'w1'))?.text,
         'in the beginning',
       );
 
@@ -434,7 +418,7 @@ void main() {
 
       await resourceService.releaseHandles(ResourceType.gloss, 'eng');
 
-      expect((await repository.getGloss('eng', 'w1'))?.gloss, 'updated gloss');
+      expect((await repository.getGloss('eng', 'w1'))?.text, 'updated gloss');
       expect(resourceService.pathCalls, 2);
     });
 
@@ -473,61 +457,5 @@ void main() {
         0,
       );
     });
-  });
-
-  group('getTextDirection', () {
-    test(
-      'caches direction once per language from the resource repository',
-      () async {
-        resourceRepository.language = ResourceLanguage(
-          code: 'eng',
-          name: 'English',
-          textDirection: ResourceLanguageTextDirection.rtl,
-        );
-
-        final first = await repository.getTextDirection('eng');
-        final second = await repository.getTextDirection('eng');
-
-        expect(first, ResourceLanguageTextDirection.rtl);
-        expect(second, ResourceLanguageTextDirection.rtl);
-        expect(resourceRepository.languageCalls, 1);
-      },
-    );
-
-    test('defaults to ltr when the language is unknown', () async {
-      expect(
-        await repository.getTextDirection('eng'),
-        ResourceLanguageTextDirection.ltr,
-      );
-    });
-
-    test(
-      'refreshes cached directions when the gloss language changes',
-      () async {
-        resourceRepository.language = ResourceLanguage(
-          code: 'eng',
-          name: 'English',
-          textDirection: ResourceLanguageTextDirection.ltr,
-        );
-        expect(
-          await repository.getTextDirection('eng'),
-          ResourceLanguageTextDirection.ltr,
-        );
-        expect(resourceRepository.languageCalls, 1);
-
-        resourceRepository.language = ResourceLanguage(
-          code: 'spa',
-          name: 'Spanish',
-          textDirection: ResourceLanguageTextDirection.rtl,
-        );
-        await settings.glossLang.set('spa');
-
-        expect(
-          await repository.getTextDirection('eng'),
-          ResourceLanguageTextDirection.rtl,
-        );
-        expect(resourceRepository.languageCalls, 2);
-      },
-    );
   });
 }

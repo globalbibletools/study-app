@@ -184,11 +184,7 @@ void main() {
     });
 
     test('reads text direction from the bible resource language', () async {
-      resourceRepository.language = ResourceLanguage(
-        code: 'heb',
-        name: 'Hebrew',
-        textDirection: ResourceLanguageTextDirection.rtl,
-      );
+      resourceService.textDirection = ResourceLanguageTextDirection.rtl;
       final viewModel = ReaderChapterViewModel();
       addTearDown(viewModel.dispose);
 
@@ -322,8 +318,8 @@ void main() {
 
   group('word popup', () {
     test('acquires a missing gloss and retries the repository once', () async {
-      glossRepository.glosses['w1'] = const GlossResult(
-        gloss: 'created',
+      glossRepository.glosses['w1'] = const Gloss(
+        text: 'created',
         isAiGenerated: true,
       );
       glossRepository.isMissing = (langCode) =>
@@ -382,27 +378,35 @@ void main() {
       expect(glossRepository.glossLangCodes, ['eng']);
     });
 
-    test('uses the current gloss language text direction', () async {
-      glossRepository.gloss = const GlossResult(
-        gloss: 'David',
-        isAiGenerated: false,
-      );
-      glossRepository.directions.addAll({
-        'eng': ResourceLanguageTextDirection.ltr,
-        'spa': ResourceLanguageTextDirection.rtl,
-      });
-      final viewModel = ReaderChapterViewModel();
-      addTearDown(viewModel.dispose);
+    test(
+      'caches the gloss direction and refreshes it when the language changes',
+      () async {
+        glossRepository.gloss = const Gloss(
+          text: 'David',
+          isAiGenerated: false,
+        );
+        resourceService.textDirections.addAll({
+          'eng': ResourceLanguageTextDirection.ltr,
+          'spa': ResourceLanguageTextDirection.rtl,
+        });
+        final viewModel = ReaderChapterViewModel();
+        addTearDown(viewModel.dispose);
 
-      final english = await viewModel.getPopupTextForId('w1');
-      await settings.glossLang.set('spa');
-      final spanish = await viewModel.getPopupTextForId('w1');
+        final first = await viewModel.getPopupTextForId('w1');
+        final cached = await viewModel.getPopupTextForId('w1');
+        expect(resourceService.textDirectionIds, ['eng']);
 
-      expect(english?.textDirection, TextDirection.ltr);
-      expect(spanish?.textDirection, TextDirection.rtl);
-      expect(glossRepository.glossLangCodes, ['eng', 'spa']);
-      expect(glossRepository.directionLangCodes, ['eng', 'spa']);
-    });
+        await settings.glossLang.set('spa');
+        await pumpEventQueue();
+        final spanish = await viewModel.getPopupTextForId('w1');
+
+        expect(first?.textDirection, TextDirection.ltr);
+        expect(cached?.textDirection, TextDirection.ltr);
+        expect(spanish?.textDirection, TextDirection.rtl);
+        expect(glossRepository.glossLangCodes, ['eng', 'eng', 'spa']);
+        expect(resourceService.textDirectionIds, ['eng', 'spa']);
+      },
+    );
   });
 
   test('scroll back within the window reuses cached chapter state', () async {

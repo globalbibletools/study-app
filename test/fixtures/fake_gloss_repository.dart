@@ -2,29 +2,19 @@ import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 
 class FakeGlossRepository implements GlossRepository {
-  FakeGlossRepository({
-    this.gloss,
-    Map<String, GlossResult>? glosses,
-    this.direction = ResourceLanguageTextDirection.ltr,
-    Map<String, ResourceLanguageTextDirection>? directions,
-    this.isMissing,
-  }) : glosses = glosses ?? {},
-       directions = directions ?? {};
+  FakeGlossRepository({this.gloss, Map<String, Gloss>? glosses, this.isMissing})
+    : glosses = glosses ?? {};
 
-  GlossResult? gloss;
-  final Map<String, GlossResult> glosses;
-  ResourceLanguageTextDirection direction;
-  final Map<String, ResourceLanguageTextDirection> directions;
+  Gloss? gloss;
+  final Map<String, Gloss> glosses;
   bool Function(String langCode)? isMissing;
   bool missing = false;
   bool throwOnGloss = false;
-  bool throwOnDirection = false;
   final List<String> glossLangCodes = [];
   final List<String> glossWordIds = [];
-  final List<String> directionLangCodes = [];
 
   @override
-  Future<GlossResult?> getGloss(String langCode, String wordId) async {
+  Future<Gloss?> getGloss(String langCode, String wordId) async {
     glossLangCodes.add(langCode);
     glossWordIds.add(wordId);
     if (throwOnGloss) throw StateError('gloss failure');
@@ -32,15 +22,6 @@ class FakeGlossRepository implements GlossRepository {
       throw ResourceMissingException(ResourceType.gloss, langCode);
     }
     return glosses[wordId] ?? gloss;
-  }
-
-  @override
-  Future<ResourceLanguageTextDirection> getTextDirection(
-    String langCode,
-  ) async {
-    directionLangCodes.add(langCode);
-    if (throwOnDirection) throw StateError('direction failure');
-    return directions[langCode] ?? direction;
   }
 
   @override

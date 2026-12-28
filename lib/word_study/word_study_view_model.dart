@@ -14,6 +14,7 @@ import 'package:gbt/ui/common/resource_language_text_direction.dart';
 class WordStudyViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
   final _glossRepository = getIt<GlossRepository>();
+  final _resourceService = getIt<ResourceService>();
   final _lexiconDb = getIt<LexiconsDatabase>();
   final _settings = getIt<SettingsRepository>();
 
@@ -66,7 +67,7 @@ class WordStudyViewModel extends ChangeNotifier {
     }
 
     final langCode = _settings.glossLang.value;
-    GlossResult? gloss;
+    Gloss? gloss;
     try {
       gloss = await _glossRepository.getGloss(langCode, wordId);
     } on ResourceMissingException {
@@ -81,11 +82,14 @@ class WordStudyViewModel extends ChangeNotifier {
     if (_disposed) return;
 
     _word = word.text;
-    _gloss = gloss?.gloss ?? '';
+    _gloss = gloss?.text ?? '';
     _glossIsAi = gloss?.isAiGenerated ?? false;
-    _glossTextDirection = gloss == null || gloss.gloss.isEmpty
+    _glossTextDirection = gloss == null || gloss.text.isEmpty
         ? TextDirection.ltr
-        : (await _glossRepository.getTextDirection(langCode)).toTextDirection;
+        : (await _resourceService.getTextDirection(
+            ResourceType.gloss,
+            langCode,
+          )).toTextDirection;
     _strongsCode = strongsCode;
     _grammar = grammar;
     _lexiconMeanings = meanings;

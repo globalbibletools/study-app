@@ -174,6 +174,26 @@ class ResourceService {
     return _resourceRepository.getLanguages();
   }
 
+  Future<ResourceLanguageTextDirection> getTextDirection(
+    ResourceType resourceType,
+    String id,
+  ) async {
+    try {
+      final language = await _resourceRepository.getLanguageForResource(
+        resourceType,
+        id,
+      );
+      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+    } catch (e, stackTrace) {
+      error(
+        'Failed to load language for ${resourceType.name} $id',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return ResourceLanguageTextDirection.ltr;
+    }
+  }
+
   Future<bool> resourceExists(ResourceType resourceType, String id) async {
     try {
       await getResourceLocalPath(resourceType, id);

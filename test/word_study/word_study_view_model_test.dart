@@ -4,15 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
-import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_gloss_repository.dart';
+import '../fixtures/fake_resource_service.dart';
 import 'fakes.dart';
 
 void main() {
@@ -21,6 +22,7 @@ void main() {
   late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
   late FakeGlossRepository glossRepository;
+  late FakeResourceService resourceService;
   late FakeLexiconsDatabase lexiconsDatabase;
 
   final word = HebrewGreekWord(
@@ -40,8 +42,8 @@ void main() {
       ..word = word
       ..strongsAndGrammar = ('H1732', 'Np-ms');
     glossRepository = FakeGlossRepository()
-      ..gloss = const GlossResult(gloss: 'David', isAiGenerated: true)
-      ..direction = ResourceLanguageTextDirection.ltr;
+      ..gloss = const Gloss(text: 'David', isAiGenerated: true);
+    resourceService = FakeResourceService();
     lexiconsDatabase = FakeLexiconsDatabase()
       ..meanings = [
         LexiconMeaning(
@@ -57,6 +59,7 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<GlossRepository>(glossRepository);
+    getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
   });
 
@@ -81,7 +84,7 @@ void main() {
   });
 
   test('create uses the gloss language text direction', () async {
-    glossRepository.direction = ResourceLanguageTextDirection.rtl;
+    resourceService.textDirection = ResourceLanguageTextDirection.rtl;
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
@@ -89,6 +92,7 @@ void main() {
     expect(viewModel.gloss, 'David');
     expect(viewModel.glossTextDirection, TextDirection.rtl);
     expect(glossRepository.glossLangCodes, ['eng']);
+    expect(resourceService.textDirectionIds, ['eng']);
   });
 
   test('create treats a missing gloss resource as no gloss', () async {
@@ -100,7 +104,7 @@ void main() {
     expect(viewModel.gloss, isEmpty);
     expect(viewModel.glossIsAi, isFalse);
     expect(viewModel.glossTextDirection, TextDirection.ltr);
-    expect(glossRepository.directionLangCodes, isEmpty);
+    expect(resourceService.textDirectionIds, isEmpty);
   });
 
   test('create handles a missing word with empty default details', () async {

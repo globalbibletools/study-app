@@ -57,10 +57,10 @@ resource-file handle to register.
 
 - `ResourceHandle` and `ResourceHandleCallback` live in
   `lib/resources/resource_service.dart`.
-- `lib/data/bible_repository.dart` and
-  `lib/domains/gloss/gloss_repository.dart` request a handle before opening a
-  database and close it on retire or failed open. Gloss handles are keyed by
-  language code; the old `GlossService` is removed.
+- `BibleRepository` and `GlossRepository` compose
+  `lib/domains/resources/database_registry.dart`, which requests a handle
+  before opening a database and closes it on retire or failed open. Gloss
+  handles are keyed by language code; the old `GlossService` is removed.
 - `DownloadService.downloadZip` accepts an optional replacement hook that wraps
   the destination swap.
 - Post-hoc resource-change listeners remain for UI and service state
