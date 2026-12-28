@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/data/bible_repository.dart';
@@ -18,7 +19,8 @@ class ReaderChapterViewModel {
   final VoidCallback? _onTranslationUnavailable;
 
   late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  late final _glossService = getIt<GlossService>();
+  late final _glossRepository = getIt<GlossRepository>();
+  late final _settings = getIt<SettingsRepository>();
   late final _bibleRepository = getIt<BibleRepository>();
   late final _resourceService = getIt<ResourceService>();
   late final _resourceRepository = getIt<ResourceRepository>();
@@ -143,12 +145,29 @@ class ReaderChapterViewModel {
   }
 
   Future<WordPopup?> getPopupTextForId(String wordId) async {
-    final gloss = await _glossService.glossForId(wordId: wordId);
-    if (gloss == null || gloss.gloss.isEmpty) return null;
+    final langCode = _settings.glossLang.value;
+    GlossResult? gloss;
+    try {
+      gloss = await _glossRepository.getGloss(langCode, wordId);
+    } on ResourceMissingException {
+      try {
+        await _resourceService.acquireResource(ResourceType.gloss, langCode);
+      } on ResourceAcquisitionException {
+        return null;
+      }
+      try {
+        gloss = await _glossRepository.getGloss(langCode, wordId);
+      } on ResourceMissingException {
+        return null;
+      }
+    }
+    if (_disposed || gloss == null || gloss.gloss.isEmpty) return null;
+    final direction = await _glossRepository.getTextDirection(langCode);
+    if (_disposed) return null;
     return WordPopup(
       text: gloss.gloss,
       isAiGenerated: gloss.isAiGenerated,
-      textDirection: gloss.textDirection.toTextDirection,
+      textDirection: direction.toTextDirection,
     );
   }
 

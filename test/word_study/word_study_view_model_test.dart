@@ -3,8 +3,7 @@ import 'dart:ui' show TextDirection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
@@ -13,6 +12,7 @@ import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../fixtures/fake_gloss_repository.dart';
 import 'fakes.dart';
 
 void main() {
@@ -20,7 +20,7 @@ void main() {
 
   late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
-  late FakeGlossService glossService;
+  late FakeGlossRepository glossRepository;
   late FakeLexiconsDatabase lexiconsDatabase;
 
   final word = HebrewGreekWord(
@@ -39,12 +39,9 @@ void main() {
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..word = word
       ..strongsAndGrammar = ('H1732', 'Np-ms');
-    glossService = FakeGlossService()
-      ..gloss = const GlossResult(
-        gloss: 'David',
-        isAiGenerated: true,
-        textDirection: ResourceLanguageTextDirection.ltr,
-      );
+    glossRepository = FakeGlossRepository()
+      ..gloss = const GlossResult(gloss: 'David', isAiGenerated: true)
+      ..direction = ResourceLanguageTextDirection.ltr;
     lexiconsDatabase = FakeLexiconsDatabase()
       ..meanings = [
         LexiconMeaning(
@@ -59,7 +56,7 @@ void main() {
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
-    getIt.registerSingleton<GlossService>(glossService);
+    getIt.registerSingleton<GlossRepository>(glossRepository);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
   });
 
@@ -81,6 +78,29 @@ void main() {
     expect(viewModel.lexiconMeanings, hasLength(1));
     expect(viewModel.lexiconMeanings.single.lemma, 'דָּוִד');
     expect(lexiconsDatabase.requestedStrongs, 'H1732');
+  });
+
+  test('create uses the gloss language text direction', () async {
+    glossRepository.direction = ResourceLanguageTextDirection.rtl;
+
+    final viewModel = await WordStudyViewModel.create('w-ruth');
+    addTearDown(viewModel.dispose);
+
+    expect(viewModel.gloss, 'David');
+    expect(viewModel.glossTextDirection, TextDirection.rtl);
+    expect(glossRepository.glossLangCodes, ['eng']);
+  });
+
+  test('create treats a missing gloss resource as no gloss', () async {
+    glossRepository.missing = true;
+
+    final viewModel = await WordStudyViewModel.create('w-ruth');
+    addTearDown(viewModel.dispose);
+
+    expect(viewModel.gloss, isEmpty);
+    expect(viewModel.glossIsAi, isFalse);
+    expect(viewModel.glossTextDirection, TextDirection.ltr);
+    expect(glossRepository.directionLangCodes, isEmpty);
   });
 
   test('create handles a missing word with empty default details', () async {

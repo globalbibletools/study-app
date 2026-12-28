@@ -14,12 +14,14 @@ import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/similar_verses_view_model.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../fixtures/fake_gloss_repository.dart';
 import '../fixtures/fake_resource_repository.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../fixtures/recording_log_writer.dart';
@@ -96,6 +98,7 @@ void main() {
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
   late FakeResourceService resourceService;
   late FakeResourceRepository resourceRepository;
+  late FakeGlossRepository glossRepository;
 
   void useResourceService(FakeResourceService service) {
     resourceService = service;
@@ -123,10 +126,12 @@ void main() {
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
     resourceService = FakeResourceService();
     resourceRepository = FakeResourceRepository();
+    glossRepository = FakeGlossRepository();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceRepository>(resourceRepository);
+    getIt.registerSingleton<GlossRepository>(glossRepository);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
   });
 
@@ -297,6 +302,28 @@ void main() {
     await pumpEventQueue();
 
     expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 0);
+  });
+
+  test('gloss text direction follows the gloss language setting', () async {
+    glossRepository.directions.addAll({
+      'eng': ResourceLanguageTextDirection.ltr,
+      'spa': ResourceLanguageTextDirection.rtl,
+    });
+
+    final viewModel = await SimilarVersesViewModel.create(
+      testWord,
+      testStrongsCode,
+    );
+    addTearDown(viewModel.dispose);
+    expect(viewModel.glossTextDirection, TextDirection.ltr);
+    expect(viewModel.glossLangCode, 'eng');
+
+    await settings.glossLang.set('spa');
+    await pumpEventQueue();
+
+    expect(viewModel.glossTextDirection, TextDirection.rtl);
+    expect(viewModel.glossLangCode, 'spa');
+    expect(glossRepository.directionLangCodes, ['eng', 'spa']);
   });
 
   test('search switches between root and exact results', () async {

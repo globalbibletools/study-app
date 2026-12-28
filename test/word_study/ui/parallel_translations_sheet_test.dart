@@ -7,6 +7,7 @@ import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -16,6 +17,7 @@ import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../fixtures/fake_gloss_repository.dart';
 import '../../fixtures/fake_resource_repository.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
@@ -76,6 +78,7 @@ void main() {
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceRepository>(resourceRepository);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
   });
 
   tearDown(() async {

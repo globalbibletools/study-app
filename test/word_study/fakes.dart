@@ -3,8 +3,6 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 
@@ -144,23 +142,6 @@ class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
         strongsCode: 'H1732',
       ),
     ];
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class FakeGlossService implements GlossService {
-  GlossResult? gloss;
-  bool throwOnGloss = false;
-
-  @override
-  Future<GlossResult?> glossForId({
-    required String wordId,
-    bool acquire = true,
-  }) async {
-    if (throwOnGloss) throw StateError('gloss failure');
-    return gloss;
   }
 
   @override

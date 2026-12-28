@@ -20,8 +20,7 @@ import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
@@ -39,6 +38,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures/bible_navigation_fixture.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_messenger_view_model.dart';
+import '../fixtures/fake_gloss_repository.dart';
 import '../fixtures/fake_resource_service.dart';
 import 'fakes.dart';
 import '../fixtures/fake_resource_repository.dart';
@@ -105,7 +105,7 @@ void main() {
 
   late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
-  late FakeGlossService glossService;
+  late FakeGlossRepository glossRepository;
   late FakeLexiconsDatabase lexiconsDatabase;
   late FakeMessengerViewModel messenger;
 
@@ -132,12 +132,9 @@ void main() {
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..word = hebrewWord
       ..strongsAndGrammar = ('H1732', 'N-mp');
-    glossService = FakeGlossService()
-      ..gloss = const GlossResult(
-        gloss: 'David',
-        isAiGenerated: true,
-        textDirection: ResourceLanguageTextDirection.ltr,
-      );
+    glossRepository = FakeGlossRepository()
+      ..gloss = const GlossResult(gloss: 'David', isAiGenerated: true)
+      ..direction = ResourceLanguageTextDirection.ltr;
     lexiconsDatabase = FakeLexiconsDatabase()
       ..meanings = [
         LexiconMeaning(
@@ -157,7 +154,7 @@ void main() {
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
-    getIt.registerSingleton<GlossService>(glossService);
+    getIt.registerSingleton<GlossRepository>(glossRepository);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
@@ -299,10 +296,9 @@ void main() {
   });
 
   testWidgets('non-AI gloss uses the translate icon', (tester) async {
-    glossService.gloss = const GlossResult(
+    glossRepository.gloss = const GlossResult(
       gloss: 'David',
       isAiGenerated: false,
-      textDirection: ResourceLanguageTextDirection.ltr,
     );
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));

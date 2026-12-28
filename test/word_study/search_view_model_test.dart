@@ -8,9 +8,11 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/word_study/search_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../fixtures/fake_gloss_repository.dart';
 import 'fakes.dart';
 
 class _GatedSearchDatabase extends FakeWordStudyHebrewGreekDatabase {
@@ -92,6 +94,7 @@ void main() {
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
     viewModel = SearchViewModel();
   });
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
@@ -9,6 +10,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
@@ -23,6 +25,7 @@ enum SearchType { root, exact }
 
 class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   final _db = getIt<HebrewGreekDatabase>();
+  final _glossRepository = getIt<GlossRepository>();
   final _bibleRepository = getIt<BibleRepository>();
   final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
@@ -71,6 +74,11 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
       UnmodifiableListView(_selectedBibles.toList());
 
   bool get isRtl => _strongsCode.startsWith('H');
+
+  String get glossLangCode => _settings.glossLang.value;
+
+  TextDirection _glossTextDirection = TextDirection.ltr;
+  TextDirection get glossTextDirection => _glossTextDirection;
 
   Future<int> _countReferences(SearchType searchType) {
     return searchType == SearchType.root
@@ -215,10 +223,26 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
+    _settings.glossLang.addListener(_onGlossLangChanged);
+    await _refreshGlossTextDirection();
     await _subscribeAvailableBibles();
 
     await _totalCount(SearchType.root);
     _loader = _buildLoader(SearchType.root);
+  }
+
+  Future<void> _refreshGlossTextDirection() async {
+    final direction = await _glossRepository.getTextDirection(glossLangCode);
+    if (_disposed) return;
+    final next = direction.toTextDirection;
+    if (_glossTextDirection == next) return;
+    _setState(() {
+      _glossTextDirection = next;
+    });
+  }
+
+  void _onGlossLangChanged() {
+    unawaited(_refreshGlossTextDirection());
   }
 
   Future<void> _subscribeAvailableBibles() {
@@ -416,6 +440,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   @override
   void dispose() {
     _disposed = true;
+    _settings.glossLang.removeListener(_onGlossLangChanged);
     disposeSubscriptions();
     _disposal ??= () async {
       await _commands.close();

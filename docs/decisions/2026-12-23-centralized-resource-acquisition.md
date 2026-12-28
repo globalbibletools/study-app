@@ -35,14 +35,16 @@ included; callers opt out of consulting the cache when they must always ask
 (notably Bible acquisition). Failures are not cached so retries remain
 possible.
 
-**Read paths acquire on demand where they are called.** `GlossService.glossForId`
-acquires on a missing database, reopens, and retries once; it gains an
-`acquire` option for callers that must stay silent. Reader view models query
+**Read paths acquire on demand where they are called.** Reader view models query
 `BibleRepository` directly and acquire a missing bible through
 `ResourceService` before retrying; concurrent callers share the service's
-in-flight acquisition future. Acquisition failures collapse into an
-unavailable outcome for views; the failure message is shown once by the
-injected UI through `MessengerViewModel`.
+in-flight acquisition future. The reader word popup queries `GlossRepository`,
+acquires a missing gloss through `ResourceService`, and retries once, returning
+no popup if acquisition fails or is declined. The reader settings gloss-language
+picker acquires before committing the setting. Word study and similar verses
+query `GlossRepository` without acquiring and show no gloss when it is missing.
+Acquisition failures collapse into an unavailable outcome for views; the failure
+message is shown once by the injected UI through `MessengerViewModel`.
 
 **The injected UI lives at the app root.** The UI implementation resolves a
 root `GlobalKey<NavigatorState>` installed on `MaterialApp` for dialogs and
@@ -59,6 +61,8 @@ The prompt shows the resource name and size from the manifest.
   implementation; `lib/main.dart` installs the root navigator key.
 - `ResourceUIHelper`, the prompt dialog statics, and
   `onDatabaseMissing` callbacks are removed.
+- `GlossService` is removed; callers own gloss acquisition and read through
+  `GlossRepository`, which never acquires or prompts.
 - Future auto-download settings replace the prompt inside the injected UI;
   background downloads can derive their UI from central download state.
 

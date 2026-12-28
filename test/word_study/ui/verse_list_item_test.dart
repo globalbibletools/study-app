@@ -7,27 +7,16 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeGlossService implements GlossService {
-  final Map<String, GlossResult> glosses;
-  _FakeGlossService({this.glosses = const {}});
-
-  @override
-  Future<GlossResult?> glossForId({
-    required String wordId,
-    bool acquire = true,
-  }) async => glosses[wordId];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../fixtures/fake_gloss_repository.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(
@@ -62,19 +51,24 @@ void main() {
     ),
   ];
 
+  late FakeGlossRepository glossRepository;
+
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<GlossService>(
-      _FakeGlossService(
-        glosses: {
-          'w1': const GlossResult(
-            gloss: 'in the beginning',
-            isAiGenerated: false,
-            textDirection: ResourceLanguageTextDirection.ltr,
-          ),
-        },
-      ),
+    final settings = SettingsRepository();
+    await settings.init();
+    getIt.registerSingleton<SettingsRepository>(settings);
+    glossRepository = FakeGlossRepository(
+      glosses: {
+        'w1': const GlossResult(
+          gloss: 'in the beginning',
+          isAiGenerated: false,
+        ),
+      },
+      directions: {'eng': ResourceLanguageTextDirection.rtl},
     );
+    getIt.registerSingleton<GlossRepository>(glossRepository);
   });
 
   tearDown(WordPopup.dismissActive);
@@ -139,7 +133,54 @@ void main() {
     );
   });
 
-  testWidgets('tapping a word shows its gloss popup', (tester) async {
+  testWidgets(
+    'tapping a word shows its gloss popup with the passed direction',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          VerseListItem(
+            result: VerseResult(
+              reference: reference,
+              words: words,
+              highlightedWordIds: const {},
+            ),
+            textDirection: TextDirection.rtl,
+            glossTextDirection: TextDirection.rtl,
+          ),
+        ),
+      );
+
+      final richTextFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('בְּרֵאשִׁ֖ית'),
+      );
+      final richText = tester.firstWidget<RichText>(richTextFinder);
+      final rootSpan = richText.text as TextSpan;
+      final verseSpan = rootSpan.children!.first as TextSpan;
+      final firstSpan = verseSpan.children!.first as TextSpan;
+      final recognizer = firstSpan.recognizer as TapGestureRecognizer;
+
+      recognizer.onTapUp?.call(
+        TapUpDetails(
+          kind: PointerDeviceKind.touch,
+          globalPosition: const Offset(100, 200),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final popup = tester.widget<Text>(find.text('in the beginning'));
+      expect(popup.textDirection, TextDirection.rtl);
+      expect(glossRepository.glossLangCodes, ['eng']);
+      WordPopup.dismissActive();
+      await tester.pump();
+    },
+  );
+
+  testWidgets('tapping a word with a missing gloss shows no popup', (
+    tester,
+  ) async {
+    glossRepository.missing = true;
     await tester.pumpWidget(
       _wrap(
         VerseListItem(
@@ -172,8 +213,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('in the beginning'), findsOneWidget);
-    WordPopup.dismissActive();
-    await tester.pump();
+    expect(find.text('in the beginning'), findsNothing);
+    expect(glossRepository.glossLangCodes, ['eng']);
   });
 }

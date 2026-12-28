@@ -9,24 +9,14 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _FakeGlossService implements GlossService {
-  @override
-  Future<GlossResult?> glossForId({
-    required String wordId,
-    bool acquire = true,
-  }) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../fixtures/fake_gloss_repository.dart';
 
 typedef _Request = ({int? cursor, int limit, WindowedListDirection direction});
 
@@ -105,7 +95,7 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    getIt.registerSingleton<GlossService>(_FakeGlossService());
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
   });
 
   tearDown(() {

@@ -1,7 +1,8 @@
 import 'dart:ui' show TextDirection;
 
 import 'package:flutter/foundation.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/hebrew_greek/hebrew_grammar.dart';
 import 'package:gbt/services/hebrew_greek/srgnt_grammar.dart';
@@ -12,7 +13,7 @@ import 'package:gbt/ui/common/resource_language_text_direction.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  final _glossService = getIt<GlossService>();
+  final _glossRepository = getIt<GlossRepository>();
   final _lexiconDb = getIt<LexiconsDatabase>();
   final _settings = getIt<SettingsRepository>();
 
@@ -64,10 +65,13 @@ class WordStudyViewModel extends ChangeNotifier {
       return;
     }
 
-    final gloss = await _glossService.glossForId(
-      wordId: wordId,
-      acquire: false,
-    );
+    final langCode = _settings.glossLang.value;
+    GlossResult? gloss;
+    try {
+      gloss = await _glossRepository.getGloss(langCode, wordId);
+    } on ResourceMissingException {
+      gloss = null;
+    }
     final strongsAndGrammar = await _hebrewGreekDb.getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';
@@ -79,8 +83,9 @@ class WordStudyViewModel extends ChangeNotifier {
     _word = word.text;
     _gloss = gloss?.gloss ?? '';
     _glossIsAi = gloss?.isAiGenerated ?? false;
-    _glossTextDirection =
-        gloss?.textDirection.toTextDirection ?? TextDirection.ltr;
+    _glossTextDirection = gloss == null || gloss.gloss.isEmpty
+        ? TextDirection.ltr
+        : (await _glossRepository.getTextDirection(langCode)).toTextDirection;
     _strongsCode = strongsCode;
     _grammar = grammar;
     _lexiconMeanings = meanings;

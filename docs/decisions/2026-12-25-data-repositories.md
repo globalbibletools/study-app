@@ -92,7 +92,11 @@ which this decision references rather than supersedes.
   [Domains and Features](2026-12-26-domains-and-features.md); the
   repository rules in this record are unchanged.
 - `lib/data/bible_repository.dart` was the first file in the shared data
-  foundation.
+  foundation. `lib/domains/gloss/gloss_repository.dart` mirrors its per-id
+  handle registry, shared pending opens, checkout leases, and `ResourceHandle`
+  invalidation, keyed by gloss language code. It folds in the gloss query and
+  replaces `GlossService`, returning only gloss text and the AI flag; text
+  direction is resolved separately from the resource language metadata.
 - Queries take bible ids as parameters: `getChapter` takes one id, while
   `getVerses` takes a set of ids and returns per-bible verse maps.
 - Registry state is one future entry per bible id that chains opens and

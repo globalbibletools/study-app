@@ -141,6 +141,8 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
                   textDirection: viewModel.isRtl
                       ? TextDirection.rtl
                       : TextDirection.ltr,
+                  glossTextDirection: viewModel.glossTextDirection,
+                  glossLangCode: viewModel.glossLangCode,
                 ),
               ),
             ],

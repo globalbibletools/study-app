@@ -138,6 +138,8 @@ class _SearchPageState extends State<SearchPage> {
                         loader: results.loader,
                         totalCount: results.count,
                         textDirection: _textDirection,
+                        glossTextDirection: _viewModel.glossTextDirection,
+                        glossLangCode: _viewModel.glossLangCode,
                       ),
                     },
                   ),
