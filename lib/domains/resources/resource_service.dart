@@ -21,7 +21,6 @@ export 'package:gbt/domains/resources/resource_acquisition.dart';
 export 'package:gbt/domains/resources/resource_language.dart';
 export 'package:gbt/domains/resources/resource_database.dart' show PathMatcher;
 
-typedef ResourceChangeListener = void Function(ResourceType type);
 typedef ResourceTypeChangeListener =
     void Function(ResourceType type, String id);
 
@@ -116,20 +115,6 @@ class ResourceService {
     for (final type in ResourceType.values) type: ResourceTypeListenerGroup(),
   };
 
-  void addResourceTypeChangeListener(
-    ResourceType type,
-    ResourceChangeListener listener,
-  ) {
-    _listeners[type]?.addTypeListener(listener);
-  }
-
-  void removeResourceTypeChangeListener(
-    ResourceType type,
-    ResourceChangeListener listener,
-  ) {
-    _listeners[type]?.removeTypeListener(listener);
-  }
-
   void addResourceChangeListener(
     ResourceType type,
     ResourceTypeChangeListener listener,
@@ -144,10 +129,6 @@ class ResourceService {
     _listeners[type]?.removeResourceListener(listener);
   }
 
-  void _notifyTypeResourceChange(ResourceType type) {
-    _listeners[type]?.notifyTypeListeners(type);
-  }
-
   void _notifyResourceChange(ResourceType type, String id) {
     _listeners[type]?.notifyResourceListeners(type, id);
   }
@@ -157,22 +138,6 @@ class ResourceService {
     Duration fileHolderReleaseTimeout = _defaultFileHolderReleaseTimeout,
   }) : _acquisitionUi = acquisitionUi,
        _fileHolderReleaseTimeout = fileHolderReleaseTimeout;
-
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async {
-    return _resourceRepository.getResourcesByType(
-      resourceType,
-      includeRemoved: includeRemoved,
-      langCode: langCode,
-    );
-  }
-
-  Future<List<ResourceLanguage>> getLanguages() async {
-    return _resourceRepository.getLanguages();
-  }
 
   Future<ResourceLanguageTextDirection> getTextDirection(
     ResourceType resourceType,
@@ -346,7 +311,6 @@ class ResourceService {
           break;
       }
 
-      _notifyTypeResourceChange(resourceType);
       _notifyResourceChange(resourceType, id);
     });
   }
@@ -481,7 +445,6 @@ class ResourceService {
       );
 
       info('Gloss download successful.');
-      _notifyTypeResourceChange(resourceType);
       _notifyResourceChange(resourceType, id);
     } catch (e, stack) {
       error('Gloss download failed for $id', error: e, stackTrace: stack);
@@ -532,7 +495,6 @@ class ResourceService {
         await _resourceRepository.unitOfWork(
           (uow) => uow.replaceResourcesFromManifest(type, entries),
         );
-        _notifyTypeResourceChange(type);
       } catch (error) {
         debugPrint('${type.name} manifest update error: $error');
       }
@@ -568,24 +530,7 @@ class ResourceService {
 }
 
 class ResourceTypeListenerGroup {
-  final List<ResourceChangeListener> typeListeners = [];
   final List<ResourceTypeChangeListener> resourceListeners = [];
-
-  void notifyTypeListeners(ResourceType type) {
-    final listeners = typeListeners;
-
-    for (final listener in listeners) {
-      try {
-        listener(type);
-      } catch (e, stackTrace) {
-        error(
-          'Resource change listener threw',
-          error: e,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-  }
 
   void notifyResourceListeners(ResourceType type, String id) {
     final listeners = resourceListeners;
@@ -601,14 +546,6 @@ class ResourceTypeListenerGroup {
         );
       }
     }
-  }
-
-  void addTypeListener(ResourceChangeListener listener) {
-    typeListeners.add(listener);
-  }
-
-  void removeTypeListener(ResourceChangeListener listener) {
-    typeListeners.remove(listener);
   }
 
   void addResourceListener(ResourceTypeChangeListener listener) {

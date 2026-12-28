@@ -5,7 +5,7 @@ import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/resources/ui/download_manager_page.dart';
+import 'package:gbt/features/downloads/views/download_manager_page.dart';
 import 'package:gbt/word_study/ui/search.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
 
@@ -83,13 +83,9 @@ class _AppDrawerState extends State<AppDrawer> {
                 },
               ),
               onTap: () {
+                final pageContext = Scaffold.of(context).context;
                 Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const DownloadManagerPage(),
-                  ),
-                );
+                DownloadManagerPage.navigateTo(pageContext);
               },
             ),
             ListTile(

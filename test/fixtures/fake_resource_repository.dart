@@ -11,9 +11,14 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
     List<Resource> resources = const [],
     OutdatedResourceCounts outdatedCounts = const OutdatedResourceCounts(),
     this.language,
+    List<ResourceLanguage> languages = const [],
     Map<ResourceType, Object> watchErrors = const {},
   }) : _outdatedCounts = outdatedCounts,
        watchErrors = Map.of(watchErrors) {
+    _languages.addAll(languages);
+    if (_languages.isEmpty && language != null) {
+      _languages.add(language!);
+    }
     for (final resource in resources) {
       (_resources[resource.type] ??= []).add(resource);
     }
@@ -23,13 +28,16 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
   OutdatedResourceCounts _outdatedCounts;
   ResourceLanguage? language;
   int languageCalls = 0;
+  final List<ResourceLanguage> _languages = [];
   final Map<ResourceType, Object> watchErrors;
   Completer<void>? watchGate;
   final Map<ResourceType, List<_ResourceWatch>> _resourceWatchers = {};
   final List<_OutdatedWatch> _outdatedWatchers = [];
+  final List<_LanguageWatch> _languageWatchers = [];
   final List<({ResourceType type, bool includeRemoved, String? langCode})>
   resourceWatchRequests = [];
   int outdatedWatchRequests = 0;
+  int languageWatchRequests = 0;
 
   void setResources(ResourceType type, List<Resource> resources) {
     _resources[type] = List.of(resources);
@@ -57,10 +65,21 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
     }
   }
 
+  void setLanguages(List<ResourceLanguage> languages) {
+    _languages
+      ..clear()
+      ..addAll(languages);
+    for (final watch in List.of(_languageWatchers)) {
+      watch.emit(List.unmodifiable(_languages));
+    }
+  }
+
   int resourceWatcherCount(ResourceType type) =>
       _resourceWatchers[type]?.length ?? 0;
 
   int get outdatedWatcherCount => _outdatedWatchers.length;
+
+  int get languageWatcherCount => _languageWatchers.length;
 
   List<Resource> _filter(
     ResourceType type, {
@@ -168,6 +187,26 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
   }
 
   @override
+  Stream<List<ResourceLanguage>> watchLanguages() {
+    languageWatchRequests++;
+    late final _LanguageWatch watch;
+    final controller = StreamController<List<ResourceLanguage>>(
+      sync: true,
+      onCancel: () {
+        _languageWatchers.remove(watch);
+      },
+    );
+    watch = _LanguageWatch(controller);
+    _languageWatchers.add(watch);
+    scheduleMicrotask(() {
+      if (!controller.isClosed) {
+        controller.add(List.unmodifiable(_languages));
+      }
+    });
+    return controller.stream;
+  }
+
+  @override
   Future<OutdatedResourceCounts> getOutdatedResourceCounts() async {
     return _outdatedCounts;
   }
@@ -211,4 +250,14 @@ class _OutdatedWatch {
   const _OutdatedWatch(this.controller);
 
   final StreamController<OutdatedResourceCounts> controller;
+}
+
+class _LanguageWatch {
+  const _LanguageWatch(this.controller);
+
+  final StreamController<List<ResourceLanguage>> controller;
+
+  void emit(List<ResourceLanguage> languages) {
+    if (!controller.isClosed) controller.add(languages);
+  }
 }

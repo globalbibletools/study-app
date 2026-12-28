@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:gbt/domains/resources/cancel_token.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 
 class FakeResourceService implements ResourceService {
@@ -27,6 +29,15 @@ class FakeResourceService implements ResourceService {
   int resourceExistsCalls = 0;
   bool? lastRespectDeclineCache;
   final List<String> acquiredIds = [];
+  final List<({ResourceType type, String id})> downloaded = [];
+  final List<({ResourceType type, String id})> deleted = [];
+  final List<double> downloadProgress = [];
+  Completer<void>? downloadGate;
+  Completer<void>? deleteGate;
+  Completer<void>? refreshGate;
+  Object? downloadError;
+  Object? deleteError;
+  int refreshCalls = 0;
   final Map<ResourceType, List<ResourceTypeChangeListener>> _listeners = {};
   int addListenerCalls = 0;
   int removeListenerCalls = 0;
@@ -75,6 +86,36 @@ class FakeResourceService implements ResourceService {
     if (error != null) throw error;
     acquiredIds.add(id);
     onAcquired?.call(type, id);
+  }
+
+  @override
+  Future<void> downloadResource(
+    ResourceType resourceType,
+    String id, {
+    ValueChanged<double>? onProgress,
+    required CancelToken cancelToken,
+  }) async {
+    if (downloadGate != null) await downloadGate!.future;
+    if (cancelToken.isCancelled) throw DownloadCanceledException();
+    final error = downloadError;
+    if (error != null) throw error;
+    downloaded.add((type: resourceType, id: id));
+    onProgress?.call(0.5);
+    downloadProgress.add(0.5);
+  }
+
+  @override
+  Future<void> deleteResource(ResourceType resourceType, String id) async {
+    if (deleteGate != null) await deleteGate!.future;
+    final error = deleteError;
+    if (error != null) throw error;
+    deleted.add((type: resourceType, id: id));
+  }
+
+  @override
+  Future<void> refresh() async {
+    refreshCalls++;
+    if (refreshGate != null) await refreshGate!.future;
   }
 
   @override
