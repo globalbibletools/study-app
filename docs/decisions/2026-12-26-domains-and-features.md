@@ -112,7 +112,7 @@ This record reorganizes the tree around where ownership actually resides.
       gloss/             gloss repository and service
       bible/             bible repository and service
       resources/         resource model, catalog, downloads, acquisition
-      lexicon/           lexicon database
+      lexicon/           lexicon repository and meanings
       reading_plans/     plan and session repositories, queries, services
       audio/             timing database, playback service
     features/            presentation; interaction state only
