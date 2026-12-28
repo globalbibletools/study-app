@@ -105,11 +105,9 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     final token = ++_bibleLanguageToken;
     unawaited(
       resourceService
-          .getLanguageForResource(ResourceType.bible, _currentBible)
-          .then<void>((language) {
+          .getTextDirection(ResourceType.bible, _currentBible)
+          .then<void>((direction) {
             if (token != _bibleLanguageToken) return;
-            final direction =
-                language?.textDirection ?? ResourceLanguageTextDirection.ltr;
             if (direction == _bibleTextDirection) return;
             _bibleTextDirection = direction;
             notifyListeners();

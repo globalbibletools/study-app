@@ -7,17 +7,16 @@ import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/ui/scroll/chapter_geometry_measure.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';
-import 'package:gbt/ui/common/resource_language_text_direction.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_study/ui/word_study_bottom_sheet.dart';
 import 'package:gbt/reader/reader_view_model.dart';
@@ -239,13 +238,14 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
           onVerseNumberLongPress: (verse) {
             _copyVerseToClipboard(context, words, verse);
           },
-          popupBackgroundColor: theme.colorScheme.inverseSurface,
-          popupTextStyle: textTheme.bodyMedium!.copyWith(
-            fontSize: widget.fontSize * 0.7,
-            color: theme.colorScheme.onInverseSurface,
-          ),
-          popupWordProvider: _popupTextForId,
-          onPopupShown: _ensurePopupIsVisible,
+          onWordTap: (wordId, globalPosition) {
+            GlossPopover.show(
+              context: context,
+              wordId: wordId,
+              anchorPosition: globalPosition,
+              acquire: true,
+            );
+          },
           onWordLongPress: _showWordDetails,
           flashedWordId: flashedWordId,
           highlightedVerse: verseToHighlight,
@@ -273,39 +273,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
         );
       },
     );
-  }
-
-  void _ensurePopupIsVisible(Rect globalPopupRect) {
-    // 1. Calculate the safe area top (Status Bar + App Bar + small padding)
-    final double statusBarHeight = MediaQuery.of(context).padding.top;
-    final double safeTopPadding = statusBarHeight + kToolbarHeight + 16.0;
-
-    final topY = globalPopupRect.top;
-
-    // 2. If the top of the popup is underneath the App Bar
-    if (topY < safeTopPadding) {
-      final double scrollAdjustment = safeTopPadding - topY;
-      final scrollable = Scrollable.maybeOf(context);
-      if (scrollable == null) {
-        return;
-      }
-      final position = scrollable.position;
-
-      // Push the screen DOWN by decreasing the offset
-      final targetOffset = position.pixels - scrollAdjustment;
-      final clampedOffset = targetOffset.clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-
-      if (position.pixels != clampedOffset) {
-        position.animateTo(
-          clampedOffset,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    }
   }
 
   void _reportReadingCheckboxGuideRect(Rect? localRect) {
@@ -339,19 +306,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
     );
     if (!mounted) return;
     widget.reader.flashWord(wordId);
-  }
-
-  Future<WordPopup?> _popupTextForId(String wordId) =>
-      _glossPopupTextForId(wordId);
-
-  Future<WordPopup?> _glossPopupTextForId(String wordId) async {
-    final gloss = await getIt<GlossService>().glossForId(wordId: wordId);
-    if (gloss == null || gloss.gloss.isEmpty) return null;
-    return WordPopup(
-      text: gloss.gloss,
-      isAiGenerated: gloss.isAiGenerated,
-      textDirection: gloss.textDirection.toTextDirection,
-    );
   }
 
   void _copyVerseToClipboard(

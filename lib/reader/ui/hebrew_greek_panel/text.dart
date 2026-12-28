@@ -8,12 +8,8 @@ import 'package:flutter/rendering.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/ui/common/sparkle_icon.dart';
-import 'package:gbt/ui/common/word_popup.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/geometry.dart';
-
-export 'package:gbt/ui/common/word_popup.dart' show WordPopup;
 
 /// A function that is called when a word is long-pressed.
 ///
@@ -21,12 +17,8 @@ export 'package:gbt/ui/common/word_popup.dart' show WordPopup;
 /// interaction (e.g., closing a dialog).
 typedef AsyncWordActionCallback = Future<void> Function(String wordId);
 
-/// A function that returns the popup content for a given word ID.
-///
-/// The lookup can be asynchronous (e.g., from a database or network).
-/// If the function's Future resolves to null, or to a popup with an
-/// empty text, no popup will be shown for that word.
-typedef AsyncPopupWordProvider = Future<WordPopup?> Function(String wordId);
+/// A function called when a word is tapped, with the global anchor position.
+typedef WordTapCallback = void Function(String wordId, Offset globalPosition);
 
 /// A callback to find a verse number at a specific Y offset
 typedef VerseAtOffsetCallback = int? Function(double y);
@@ -160,10 +152,7 @@ class HebrewGreekText extends LeafRenderObjectWidget {
     this.textDirection = TextDirection.ltr,
     this.textStyle,
     this.verseNumberStyle,
-    this.popupWordProvider,
-    this.popupBackgroundColor,
-    this.popupTextStyle,
-    this.onPopupShown,
+    this.onWordTap,
     this.onWordLongPress,
     this.onVerseNumberTap,
     this.onVerseCheckboxTap,
@@ -195,20 +184,8 @@ class HebrewGreekText extends LeafRenderObjectWidget {
   /// The style of the rendered verse numbers
   final TextStyle? verseNumberStyle;
 
-  /// An async function that provides the content of the popup when a word
-  /// is tapped.
-  final AsyncPopupWordProvider? popupWordProvider;
-
-  /// The background color of the popup. Defaults to a dark grey.
-  final Color? popupBackgroundColor;
-
-  /// The text style for the text inside the popup. Defaults to white text.
-  final TextStyle? popupTextStyle;
-
-  /// A callback that is invoked when a popup is about to be shown.
-  /// It provides the global [Rect] of the popup, allowing for actions
-  /// like scrolling to ensure visibility.
-  final ValueChanged<Rect>? onPopupShown;
+  /// A callback invoked when a word is tapped, with its global anchor.
+  final WordTapCallback? onWordTap;
 
   /// A callback that is invoked when a word is long-pressed.
   final AsyncWordActionCallback? onWordLongPress;
@@ -259,9 +236,6 @@ class HebrewGreekText extends LeafRenderObjectWidget {
     if (verseNumberStyle == null || verseNumberStyle!.inherit) {
       effectiveVerseNumberStyle = effectiveTextStyle!.merge(verseNumberStyle);
     }
-    final effectivePopupTextStyle = defaultTextStyle.style.merge(
-      popupTextStyle,
-    );
 
     return RenderHebrewGreekText(
       words: words,
@@ -269,10 +243,7 @@ class HebrewGreekText extends LeafRenderObjectWidget {
       textDirection: textDirection,
       style: effectiveTextStyle!,
       verseNumberStyle: effectiveVerseNumberStyle,
-      popupWordProvider: popupWordProvider,
-      popupBackgroundColor: popupBackgroundColor ?? Color(0xFF000000),
-      popupTextStyle: effectivePopupTextStyle,
-      onPopupShown: onPopupShown,
+      onWordTap: onWordTap,
       onWordLongPress: onWordLongPress,
       onVerseNumberTap: onVerseNumberTap,
       onVerseCheckboxTap: onVerseCheckboxTap,
@@ -310,10 +281,6 @@ class HebrewGreekText extends LeafRenderObjectWidget {
     if (verseNumberStyle == null || verseNumberStyle!.inherit) {
       effectiveVerseNumberStyle = effectiveTextStyle!.merge(verseNumberStyle);
     }
-    final effectivePopupTextStyle = const TextStyle(
-      fontSize: 20,
-      color: Color(0xFFFFFFFF),
-    ).merge(popupTextStyle);
 
     renderObject
       ..words = words
@@ -321,10 +288,7 @@ class HebrewGreekText extends LeafRenderObjectWidget {
       ..textDirection = textDirection
       ..textStyle = effectiveTextStyle!
       ..verseNumberStyle = effectiveVerseNumberStyle
-      ..popupWordProvider = popupWordProvider
-      ..popupBackgroundColor = popupBackgroundColor ?? Color(0xFF000000)
-      ..popupTextStyle = effectivePopupTextStyle
-      ..onPopupShown = onPopupShown
+      ..onWordTap = onWordTap
       ..onWordLongPress = onWordLongPress
       ..onVerseNumberTap = onVerseNumberTap
       ..onVerseCheckboxTap = onVerseCheckboxTap
@@ -359,17 +323,7 @@ class HebrewGreekText extends LeafRenderObjectWidget {
       DiagnosticsProperty<TextStyle>('verseNumberStyle', verseNumberStyle),
     );
     properties.add(
-      ObjectFlagProperty<AsyncPopupWordProvider>.has(
-        'popupWordProvider',
-        popupWordProvider,
-      ),
-    );
-    properties.add(ColorProperty('popupBackgroundColor', popupBackgroundColor));
-    properties.add(
-      DiagnosticsProperty<TextStyle>('popupTextStyle', popupTextStyle),
-    );
-    properties.add(
-      ObjectFlagProperty<ValueChanged<Rect>>.has('onPopupShown', onPopupShown),
+      ObjectFlagProperty<WordTapCallback>.has('onWordTap', onWordTap),
     );
     properties.add(
       ObjectFlagProperty<AsyncWordActionCallback>.has(
@@ -405,10 +359,7 @@ class RenderHebrewGreekText extends RenderBox {
     required TextDirection textDirection,
     required TextStyle style,
     required TextStyle? verseNumberStyle,
-    AsyncPopupWordProvider? popupWordProvider,
-    required Color popupBackgroundColor,
-    required TextStyle popupTextStyle,
-    ValueChanged<Rect>? onPopupShown,
+    WordTapCallback? onWordTap,
     AsyncWordActionCallback? onWordLongPress,
     ValueChanged<int>? onVerseNumberTap,
     ValueChanged<int>? onVerseNumberLongPress,
@@ -429,10 +380,7 @@ class RenderHebrewGreekText extends RenderBox {
        _textDirection = textDirection,
        _textStyle = style,
        _verseNumberStyle = verseNumberStyle,
-       _popupWordProvider = popupWordProvider,
-       _popupBackgroundColor = popupBackgroundColor,
-       _popupTextStyle = popupTextStyle,
-       _onPopupShown = onPopupShown,
+       _onWordTap = onWordTap,
        _onWordLongPress = onWordLongPress,
        _onVerseNumberTap = onVerseNumberTap,
        _onVerseCheckboxTap = onVerseCheckboxTap,
@@ -468,14 +416,7 @@ class RenderHebrewGreekText extends RenderBox {
   // Cached Paint objects
   final Paint _flashPaint = Paint();
   final Paint _highlightPaint = Paint();
-  final Paint _bgPaint = Paint();
 
-  String? _tappedWordId;
-  String? _popupText;
-  bool _popupIsAi = false;
-  TextDirection _popupTextDirection = TextDirection.ltr;
-  TextPainter? _popupPainter;
-  Timer? _popupDismissTimer;
   late final TapGestureRecognizer _tapRecognizer;
   late final LongPressGestureRecognizer _longPressRecognizer;
   final List<_LineMetrics> _lineMetrics = [];
@@ -622,53 +563,11 @@ class RenderHebrewGreekText extends RenderBox {
     markNeedsLayout();
   }
 
-  AsyncPopupWordProvider? _popupWordProvider;
-  AsyncPopupWordProvider? get popupWordProvider => _popupWordProvider;
-  set popupWordProvider(AsyncPopupWordProvider? value) {
-    if (_popupWordProvider == value) return;
-    _popupWordProvider = value;
-    if (value == null && _tappedWordId != null) {
-      _dismissPopup();
-    }
-  }
-
-  Color _popupBackgroundColor;
-  Color get popupBackgroundColor => _popupBackgroundColor;
-  set popupBackgroundColor(Color value) {
-    if (_popupBackgroundColor == value) return;
-    _popupBackgroundColor = value;
-    if (_tappedWordId != null) {
-      markNeedsPaint();
-    }
-  }
-
-  TextStyle _popupTextStyle;
-  TextStyle get popupTextStyle => _popupTextStyle;
-  set popupTextStyle(TextStyle value) {
-    if (_popupTextStyle == value) return;
-    _popupTextStyle = value;
-    if (_tappedWordId != null) {
-      _preparePopupPainter();
-      markNeedsPaint();
-    }
-  }
-
-  void _preparePopupPainter() {
-    if (_popupText == null || _popupText!.isEmpty) {
-      _popupPainter = null;
-      return;
-    }
-    _popupPainter = TextPainter(
-      text: TextSpan(text: _popupText!, style: _popupTextStyle),
-      textDirection: _popupTextDirection,
-    )..layout();
-  }
-
-  ValueChanged<Rect>? _onPopupShown;
-  ValueChanged<Rect>? get onPopupShown => _onPopupShown;
-  set onPopupShown(ValueChanged<Rect>? value) {
-    if (_onPopupShown == value) return;
-    _onPopupShown = value;
+  WordTapCallback? _onWordTap;
+  WordTapCallback? get onWordTap => _onWordTap;
+  set onWordTap(WordTapCallback? value) {
+    if (_onWordTap == value) return;
+    _onWordTap = value;
   }
 
   AsyncWordActionCallback? _onWordLongPress;
@@ -730,20 +629,6 @@ class RenderHebrewGreekText extends RenderBox {
   set highlightColor(Color? value) {
     if (_highlightColor == value) return;
     _highlightColor = value;
-    markNeedsPaint();
-  }
-
-  /// Clears all popup state and requests a repaint to make it disappear.
-  void _dismissPopup() {
-    _popupDismissTimer?.cancel();
-    _popupDismissTimer = null;
-
-    if (_tappedWordId == null) return;
-    _tappedWordId = null;
-    _popupText = null;
-    _popupIsAi = false;
-    _popupTextDirection = TextDirection.ltr;
-    _popupPainter = null;
     markNeedsPaint();
   }
 
@@ -1479,89 +1364,21 @@ class RenderHebrewGreekText extends RenderBox {
     if (entry is VerseNumberHitTestEntry) {
       debugPrint('Tapped on verse number: ${entry.verseNumber}');
       _onVerseNumberTap?.call(entry.verseNumber);
-      _dismissPopup();
       return;
     }
 
     if (entry is VerseCheckboxHitTestEntry) {
       debugPrint('Tapped on verse checkbox: ${entry.verseNumber}');
       _onVerseCheckboxTap?.call(entry.verseNumber);
-      _dismissPopup();
       return;
     }
 
-    if (_popupWordProvider == null) return;
-
-    if (entry is HebrewGreekWordHitTestEntry) {
-      _popupDismissTimer?.cancel();
-
-      final tappedId = entry.wordId;
-      final tappedWordRenderer = entry.wordRenderer;
-
-      _tappedWordId = tappedId;
-      _popupText = null;
-      _popupPainter = null;
-      markNeedsPaint(); // Hide any old popup immediately
-
-      _popupWordProvider!(tappedId).then((popup) {
-        if (_tappedWordId == tappedId) {
-          if (popup != null && popup.text.isNotEmpty) {
-            _popupText = popup.text;
-            _popupIsAi = popup.isAiGenerated;
-            _popupTextDirection = popup.textDirection;
-            _preparePopupPainter();
-
-            // Notify parent about the popup rect for potential scrolling.
-            final tappedWordRect = tappedWordRenderer.rect;
-            if (tappedWordRect != null) {
-              final localPopupRect = _getPopupRect(tappedWordRect);
-              final globalTopLeft = localToGlobal(localPopupRect.topLeft);
-              final globalPopupRect = globalTopLeft & localPopupRect.size;
-              onPopupShown?.call(globalPopupRect);
-            }
-
-            markNeedsPaint();
-            _popupDismissTimer = Timer(
-              const Duration(seconds: 3),
-              _dismissPopup,
-            );
-          } else {
-            _dismissPopup();
-          }
-        }
-      });
-    } else {
-      // The tap was on the background of the widget,
-      // not on a specific word or verse number.
-      _dismissPopup();
+    if (entry is HebrewGreekWordHitTestEntry && _onWordTap != null) {
+      final rect = entry.wordRenderer.rect;
+      if (rect != null) {
+        _onWordTap!(entry.wordId, localToGlobal(rect.center));
+      }
     }
-  }
-
-  Rect _getPopupRect(Rect tappedWordRect) {
-    final popupSize = _popupPainter!.size;
-    final contentWidth = popupSize.width + _popupIconBlockWidth;
-
-    // Center the popup horizontally above the tapped word.
-    double popupContentX = tappedWordRect.center.dx - (contentWidth / 2);
-    // Position it vertically above the tapped word.
-    const double verticalMargin = 6.0;
-    double popupContentY =
-        tappedWordRect.top - popupSize.height - verticalMargin;
-
-    // Adjust to stay within the render box's horizontal bounds.
-    if (popupContentX < 0.0) {
-      popupContentX = 0.0;
-    }
-    if (popupContentX + contentWidth > size.width) {
-      popupContentX = size.width - contentWidth;
-    }
-
-    return Rect.fromLTWH(
-      popupContentX - kPopupHorizontalPadding,
-      popupContentY - kPopupVerticalPadding,
-      contentWidth + kPopupHorizontalPadding * 2,
-      popupSize.height + kPopupVerticalPadding * 2,
-    );
   }
 
   /// This method is called by the [LongPressGestureRecognizer].
@@ -1578,7 +1395,6 @@ class RenderHebrewGreekText extends RenderBox {
 
     if (onWordLongPress == null) return;
     if (entry is HebrewGreekWordHitTestEntry) {
-      _dismissPopup();
       await onWordLongPress!(entry.wordId);
     }
   }
@@ -1715,14 +1531,7 @@ class RenderHebrewGreekText extends RenderBox {
           canvas.drawRRect(rrect, _flashPaint);
         }
 
-        // 2.2.2 Paint the popup if a word is tapped AND its painter is ready
-        if (_tappedWordId != null &&
-            _popupPainter != null &&
-            word.word.id == _tappedWordId) {
-          _paintPopup(canvas, rect);
-        }
-
-        // 2.2.3 Paint the word
+        // 2.2.2 Paint the word
         word.painter.paint(canvas, word.rect!.topLeft);
       }
     }
@@ -1794,67 +1603,10 @@ class RenderHebrewGreekText extends RenderBox {
     }
   }
 
-  static const double kPopupVerticalPadding = 4.0;
-  static const double kPopupHorizontalPadding = 8.0;
-
-  double get _popupIconExtent => (_popupTextStyle.fontSize ?? 16.0) * 0.9;
-
-  double get _popupIconGap => _popupIconExtent * 0.35;
-
-  double get _popupIconBlockWidth =>
-      _popupIsAi ? _popupIconExtent + _popupIconGap : 0.0;
-
-  void _paintPopup(Canvas canvas, Rect tappedWordRect) {
-    // Draw the background.
-    const double kPopupCornerRadius = 8.0;
-    final bgRect = _getPopupRect(tappedWordRect);
-    _bgPaint.color = _popupBackgroundColor;
-    final rrect = RRect.fromRectAndRadius(
-      bgRect,
-      const Radius.circular(kPopupCornerRadius),
-    );
-    canvas.drawRRect(rrect, _bgPaint);
-
-    var textOffset = Offset(
-      bgRect.left + kPopupHorizontalPadding,
-      bgRect.top + kPopupVerticalPadding,
-    );
-
-    if (_popupIsAi) {
-      final iconExtent = _popupIconExtent;
-      final textCenterY = textOffset.dy + _popupPainter!.height / 2;
-      final isRtl = _popupTextDirection == TextDirection.rtl;
-
-      final iconCenterX = isRtl
-          ? bgRect.right - kPopupHorizontalPadding - iconExtent / 2
-          : textOffset.dx + iconExtent / 2;
-      if (!isRtl) {
-        textOffset = Offset(
-          textOffset.dx + iconExtent + _popupIconGap,
-          textOffset.dy,
-        );
-      }
-
-      SparkleIcon.paint(
-        canvas,
-        Rect.fromCenter(
-          center: Offset(iconCenterX, textCenterY),
-          width: iconExtent,
-          height: iconExtent,
-        ),
-        _primaryColor,
-      );
-    }
-
-    // Paint the text.
-    _popupPainter!.paint(canvas, textOffset);
-  }
-
   @override
   void detach() {
     _tapRecognizer.dispose();
     _longPressRecognizer.dispose();
-    _popupDismissTimer?.cancel();
     super.detach();
   }
 }

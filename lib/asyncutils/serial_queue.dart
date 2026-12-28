@@ -112,7 +112,12 @@ class SerialQueue {
     _coalesced.clear();
     _inFlightKeys.clear();
 
-    if (_current == null) {
+    final current = _current;
+    if (current is _DeferredQueueCommand) {
+      current.complete();
+    }
+
+    if (current == null) {
       _completeIdle();
       return;
     }

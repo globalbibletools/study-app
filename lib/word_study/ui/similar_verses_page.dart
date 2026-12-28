@@ -7,7 +7,7 @@ import 'package:gbt/design/spacing.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_study/similar_verses_view_model.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
@@ -74,7 +74,7 @@ class _SimilarVersesPageState extends State<SimilarVersesPage> {
 
   @override
   void dispose() {
-    WordPopup.dismissActive();
+    GlossPopover.dismissActive();
     viewModel.dispose();
     super.dispose();
   }

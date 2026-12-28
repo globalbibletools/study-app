@@ -44,22 +44,23 @@ swaps the destination file inside the same serialized resource operation.
 Manifest refresh only updates catalog metadata and never swaps files, so it
 does not notify handles.
 
-**Repositories own their handle registration.** `BibleRepository` requests a
-`ResourceHandle` when opening a database, closes it after the database closes
-or an open fails, and no longer subscribes to post-hoc resource-change
-listeners for invalidation. On a replace callback it retires the old database
-and the next query opens the new file silently without prompting the user.
-`GlossService` stays on its existing post-hoc listener for now; moving it to
-this pattern is a follow-up. Audio timing data is loaded fully into memory and
-audio files are read by the platform player, so `AudioService` has no
-long-lived resource-file handle to register.
+**Repositories own their handle registration.** `BibleRepository` and
+`GlossRepository` request a `ResourceHandle` when opening a database, close it
+after the database closes or an open fails, and do not subscribe to post-hoc
+resource-change listeners for invalidation. On a replace callback they retire
+the old database and the next query opens the new file silently without
+prompting the user. Audio timing data is loaded fully into memory and audio
+files are read by the platform player, so `AudioService` has no long-lived
+resource-file handle to register.
 
 # Implementation Notes
 
 - `ResourceHandle` and `ResourceHandleCallback` live in
   `lib/resources/resource_service.dart`.
-- `lib/data/bible_repository.dart` requests a handle before opening its
-  database and closes it on retire or failed open.
+- `BibleRepository` and `GlossRepository` compose
+  `lib/domains/resources/database_registry.dart`, which requests a handle
+  before opening a database and closes it on retire or failed open. Gloss
+  handles are keyed by language code; the old `GlossService` is removed.
 - `DownloadService.downloadZip` accepts an optional replacement hook that wraps
   the destination swap.
 - Post-hoc resource-change listeners remain for UI and service state

@@ -1,46 +1,76 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:gbt/domains/resources/cancel_token.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 
 class FakeResourceService implements ResourceService {
   FakeResourceService({
     this.existingIds,
     this.resourceExistsResult = true,
-    this.language,
     this.acquireError,
-    List<Resource>? resources,
-  }) : resources = resources ?? const [];
+    Map<String, String>? localPaths,
+    this.onAcquired,
+    this.textDirection = ResourceLanguageTextDirection.ltr,
+    Map<String, ResourceLanguageTextDirection>? textDirections,
+  }) : localPaths = localPaths ?? {},
+       textDirections = textDirections ?? {};
 
   Set<String>? existingIds;
   bool resourceExistsResult;
-  ResourceLanguage? language;
-  int languageCalls = 0;
   Object? acquireError;
-  List<Resource> resources;
+  Map<String, String> localPaths;
+  void Function(ResourceType type, String id)? onAcquired;
+  ResourceLanguageTextDirection textDirection;
+  final Map<String, ResourceLanguageTextDirection> textDirections;
+  final List<String> textDirectionIds = [];
   Completer<void>? acquireGate;
   int acquireCalls = 0;
+  int resourceExistsCalls = 0;
   bool? lastRespectDeclineCache;
   final List<String> acquiredIds = [];
+  final List<({ResourceType type, String id})> downloaded = [];
+  final List<({ResourceType type, String id})> deleted = [];
+  final List<double> downloadProgress = [];
+  Completer<void>? downloadGate;
+  Completer<void>? deleteGate;
+  Completer<void>? refreshGate;
+  Object? downloadError;
+  Object? deleteError;
+  int refreshCalls = 0;
   final Map<ResourceType, List<ResourceTypeChangeListener>> _listeners = {};
   int addListenerCalls = 0;
   int removeListenerCalls = 0;
 
   @override
-  final ValueNotifier<OutdatedResourceCounts> outdatedResourceCounts =
-      ValueNotifier(const OutdatedResourceCounts());
+  Future<bool> resourceExists(ResourceType resourceType, String id) async {
+    resourceExistsCalls++;
+    return existingIds?.contains(id) ?? resourceExistsResult;
+  }
 
   @override
-  Future<bool> resourceExists(ResourceType resourceType, String id) async =>
-      existingIds?.contains(id) ?? resourceExistsResult;
+  Future<String> getResourceLocalPath(ResourceType type, String id) async =>
+      localPaths[id] ?? '/mock/$id.db';
 
   @override
-  Future<ResourceLanguage?> getLanguageForResource(
+  Future<ResourceHandle> getResourceHandle(
+    ResourceType type,
+    String id, {
+    required ResourceHandleCallback onChange,
+  }) async {
+    return ResourceHandle(
+      path: await getResourceLocalPath(type, id),
+      close: () {},
+    );
+  }
+
+  @override
+  Future<ResourceLanguageTextDirection> getTextDirection(
     ResourceType resourceType,
     String id,
   ) async {
-    languageCalls++;
-    return language;
+    textDirectionIds.add(id);
+    return textDirections[id] ?? textDirection;
   }
 
   @override
@@ -55,14 +85,38 @@ class FakeResourceService implements ResourceService {
     final error = acquireError;
     if (error != null) throw error;
     acquiredIds.add(id);
+    onAcquired?.call(type, id);
   }
 
   @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async => resources;
+  Future<void> downloadResource(
+    ResourceType resourceType,
+    String id, {
+    ValueChanged<double>? onProgress,
+    required CancelToken cancelToken,
+  }) async {
+    if (downloadGate != null) await downloadGate!.future;
+    if (cancelToken.isCancelled) throw DownloadCanceledException();
+    final error = downloadError;
+    if (error != null) throw error;
+    downloaded.add((type: resourceType, id: id));
+    onProgress?.call(0.5);
+    downloadProgress.add(0.5);
+  }
+
+  @override
+  Future<void> deleteResource(ResourceType resourceType, String id) async {
+    if (deleteGate != null) await deleteGate!.future;
+    final error = deleteError;
+    if (error != null) throw error;
+    deleted.add((type: resourceType, id: id));
+  }
+
+  @override
+  Future<void> refresh() async {
+    refreshCalls++;
+    if (refreshGate != null) await refreshGate!.future;
+  }
 
   @override
   void addResourceChangeListener(

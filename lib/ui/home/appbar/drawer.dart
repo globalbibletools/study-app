@@ -1,17 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_view.dart';
-import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/domains/resources/resource.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/resources/ui/download_manager_page.dart';
+import 'package:gbt/features/downloads/views/download_manager_page.dart';
 import 'package:gbt/word_study/ui/search.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
 
-class AppDrawer extends StatelessWidget {
-  AppDrawer({super.key});
+class AppDrawer extends StatefulWidget {
+  const AppDrawer({super.key});
 
-  final _resourceService = getIt<ResourceService>();
+  @override
+  State<AppDrawer> createState() => _AppDrawerState();
+}
+
+class _AppDrawerState extends State<AppDrawer> {
+  late final Stream<OutdatedResourceCounts> _outdatedCounts;
+
+  @override
+  void initState() {
+    super.initState();
+    _outdatedCounts = getIt<ResourceRepository>().watchOutdatedResourceCounts();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,25 +70,22 @@ class AppDrawer extends StatelessWidget {
             ),
             ListTile(
               title: Text(AppLocalizations.of(context)!.downloads),
-              leading: ValueListenableBuilder<OutdatedResourceCounts>(
-                valueListenable: _resourceService.outdatedResourceCounts,
-                builder: (context, counts, _) {
+              leading: StreamBuilder<OutdatedResourceCounts>(
+                stream: _outdatedCounts,
+                builder: (context, snapshot) {
+                  final total = snapshot.data?.total ?? 0;
                   return Badge.count(
-                    count: counts.total,
-                    isLabelVisible: counts.total > 0,
+                    count: total,
+                    isLabelVisible: total > 0,
                     backgroundColor: Colors.orange,
                     child: const Icon(Icons.download),
                   );
                 },
               ),
               onTap: () {
+                final pageContext = Scaffold.of(context).context;
                 Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const DownloadManagerPage(),
-                  ),
-                );
+                DownloadManagerPage.navigateTo(pageContext);
               },
             ),
             ListTile(

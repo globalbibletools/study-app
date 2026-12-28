@@ -8,6 +8,7 @@ import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -16,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_bible_repository.dart';
 import '../fixtures/fake_messenger_view_model.dart';
+import '../fixtures/fake_resource_repository.dart';
 import '../fixtures/fake_resource_service.dart';
 
 void main() {
@@ -39,6 +41,7 @@ void main() {
     messenger = FakeMessengerViewModel();
 
     getIt.registerSingleton<SettingsRepository>(settings);
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerSingleton<BibleRepository>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<MessengerViewModel>(messenger);

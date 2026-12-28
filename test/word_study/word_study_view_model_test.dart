@@ -1,13 +1,8 @@
-import 'dart:ui' show TextDirection;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
-import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
@@ -20,7 +15,6 @@ void main() {
 
   late SettingsRepository settings;
   late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
-  late FakeGlossService glossService;
   late FakeLexiconsDatabase lexiconsDatabase;
 
   final word = HebrewGreekWord(
@@ -39,12 +33,6 @@ void main() {
     hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
       ..word = word
       ..strongsAndGrammar = ('H1732', 'Np-ms');
-    glossService = FakeGlossService()
-      ..gloss = const GlossResult(
-        gloss: 'David',
-        isAiGenerated: true,
-        textDirection: ResourceLanguageTextDirection.ltr,
-      );
     lexiconsDatabase = FakeLexiconsDatabase()
       ..meanings = [
         LexiconMeaning(
@@ -59,7 +47,6 @@ void main() {
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
-    getIt.registerSingleton<GlossService>(glossService);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
   });
 
@@ -67,14 +54,12 @@ void main() {
     await getIt.reset();
   });
 
-  test('create loads details, gloss, and lexicon meanings', () async {
+  test('create loads details and lexicon meanings', () async {
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
 
+    expect(viewModel.wordId, 'w-ruth');
     expect(viewModel.word, 'דָּוִד');
-    expect(viewModel.gloss, 'David');
-    expect(viewModel.glossIsAi, isTrue);
-    expect(viewModel.glossTextDirection, TextDirection.ltr);
     expect(viewModel.strongsCode, 'H1732');
     expect(viewModel.grammar, 'Np-ms');
     expect(viewModel.isRtl, isTrue);
@@ -92,9 +77,6 @@ void main() {
     addTearDown(viewModel.dispose);
 
     expect(viewModel.word, isEmpty);
-    expect(viewModel.gloss, isEmpty);
-    expect(viewModel.glossIsAi, isFalse);
-    expect(viewModel.glossTextDirection, TextDirection.ltr);
     expect(viewModel.strongsCode, isEmpty);
     expect(viewModel.grammar, isEmpty);
     expect(viewModel.isRtl, isFalse);

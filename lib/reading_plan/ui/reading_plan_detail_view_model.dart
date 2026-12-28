@@ -1,7 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
-import 'package:gbt/asyncutils/serial_queue.dart';
+import 'package:gbt/asyncutils/serialized_commands_mixin.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
 import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
@@ -10,7 +8,8 @@ import 'package:gbt/reading_plan/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 
-class ReadingPlanDetailViewModel extends ChangeNotifier {
+class ReadingPlanDetailViewModel extends ChangeNotifier
+    with SerializedCommandsMixin {
   final _queries = getIt<ReadingPlanQueries>();
   final _planService = getIt<ReadingPlanService>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
@@ -25,17 +24,15 @@ class ReadingPlanDetailViewModel extends ChangeNotifier {
     try {
       await viewModel.refresh();
     } catch (_) {
-      viewModel.dispose();
+      await viewModel.disposeAsync();
       rethrow;
     }
 
     return viewModel;
   }
 
-  final _commands = SerialQueue();
-
   Future<void> refresh() {
-    return _commands.runCoalesced('refresh', () async {
+    return runCoalesced('refresh', () async {
       final summary = await _queries.getPlanSummary(_planId);
       if (summary == null) throw StateError('Reading plan not found');
 
@@ -48,7 +45,7 @@ class ReadingPlanDetailViewModel extends ChangeNotifier {
         _visibleMonth,
       );
 
-      _setState(() {
+      setState(() {
         _summary = summary;
         _monthProgress = monthProgress;
         _todaysProgress = todaysProgress;
@@ -67,10 +64,10 @@ class ReadingPlanDetailViewModel extends ChangeNotifier {
   bool get isBookmarked => _summary.isBookmarked;
 
   Future<void> toggleBookmark() {
-    return _commands.runCoalesced('bookmark', () async {
+    return runCoalesced('bookmark', () async {
       final isBookmarked = !_summary.isBookmarked;
       await _planService.setReadingPlanBookmark(_planId, isBookmarked);
-      _setState(() {
+      setState(() {
         _summary = _summary.copyWith(
           config: _summary.config.copyWith(isBookmarked: isBookmarked),
         );
@@ -160,34 +157,15 @@ class ReadingPlanDetailViewModel extends ChangeNotifier {
     return (read / value).clamp(0.0, 1.0);
   }
 
-  Future<void> showPreviousMonth() => _commands.run(() => _loadMonthStats(-1));
-  Future<void> showNextMonth() => _commands.run(() => _loadMonthStats(1));
+  Future<void> showPreviousMonth() => run(() => _loadMonthStats(-1));
+  Future<void> showNextMonth() => run(() => _loadMonthStats(1));
 
   Future<void> _loadMonthStats(int delta) async {
     final month = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
     final data = await _queries.getMonthDayProgress(_planId, month);
-    _setState(() {
+    setState(() {
       _visibleMonth = month;
       _monthProgress = data;
     });
-  }
-
-  // Lifecycle utils
-
-  bool _disposed = false;
-  void _setState(VoidCallback fn) {
-    if (_disposed) return;
-    fn();
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    unawaited(() async {
-      await _commands.close();
-
-      super.dispose();
-    }());
   }
 }

@@ -9,6 +9,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -24,6 +25,7 @@ import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_bible_repository.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_resource_repository.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
@@ -101,6 +103,7 @@ void main() {
     resourceService = FakeResourceService();
 
     getIt.registerSingleton<SettingsRepository>(userSettings);
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);

@@ -1,20 +1,16 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
 
-class ResourceRepository {
-  ResourceRepository._(this._database);
+part 'resource_unit_of_work.dart';
 
-  factory ResourceRepository() => ResourceRepository._(ResourceDatabase.open());
+final Object _unitOfWorkZoneKey = Object();
 
-  factory ResourceRepository.inMemory() =>
-      ResourceRepository._(ResourceDatabase.inMemory());
-
-  factory ResourceRepository.withDatabase(ResourceDatabase database) =>
-      ResourceRepository._(database);
-
-  final ResourceDatabase _database;
+mixin _ResourceReads {
+  ResourceDatabase get _database;
 
   Selectable<ResourceRow> _resourcesByTypeQuery(
     ResourceType resourceType, {
@@ -50,18 +46,6 @@ class ResourceRepository {
       langCode: langCode,
     ).get();
     return rows.map(_mapResource).toList();
-  }
-
-  Stream<List<Resource>> watchResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) {
-    return _resourcesByTypeQuery(
-      resourceType,
-      includeRemoved: includeRemoved,
-      langCode: langCode,
-    ).watch().map((rows) => rows.map(_mapResource).toList());
   }
 
   Future<List<Resource>> getResourcesByPath(
@@ -110,12 +94,6 @@ class ResourceRepository {
   Future<List<ResourceLanguage>> getLanguages() async {
     final rows = await _languagesQuery().get();
     return rows.map(_mapLanguage).toList();
-  }
-
-  Stream<List<ResourceLanguage>> watchLanguages() {
-    return _languagesQuery().watch().map(
-      (rows) => rows.map(_mapLanguage).toList(),
-    );
   }
 
   Future<ResourceLanguage?> getLanguageForResource(
@@ -175,13 +153,6 @@ class ResourceRepository {
     return _toOutdatedCounts(_mapOutdatedCounts(rows, query.count));
   }
 
-  Stream<OutdatedResourceCounts> watchOutdatedResourceCounts() {
-    final query = _outdatedCountsQuery();
-    return query.query.watch().map(
-      (rows) => _toOutdatedCounts(_mapOutdatedCounts(rows, query.count)),
-    );
-  }
-
   ({Selectable<TypedResult> query, Expression<int> count})
   _outdatedCountsQuery() {
     final resource = _database.resourceTable;
@@ -196,121 +167,6 @@ class ResourceRepository {
       )
       ..groupBy([resource.resourceType]);
     return (query: query, count: count);
-  }
-
-  Future<void> replaceResourcesFromManifest(
-    ResourceType resourceType,
-    List<Resource> resources,
-  ) async {
-    await _database.transaction(() async {
-      final table = _database.resourceTable;
-      await _database.batch((batch) {
-        batch.update(
-          table,
-          ResourceTableCompanion(serverState: Value(ServerState.removed.name)),
-          where: (r) => r.resourceType.equals(resourceType.name),
-        );
-
-        for (final resource in resources) {
-          final details = resource.installableDetails;
-          final depth = '/'.allMatches(resource.id).length;
-          batch.insert(
-            table,
-            ResourceTableCompanion(
-              id: Value(resource.id),
-              resourceType: Value(resourceType.name),
-              serverState: Value(details?.serverState.name),
-              installState: Value(details?.installState.name),
-              serverUpdatedAt: Value(details?.serverUpdatedAt),
-              localUpdatedAt: Value(details?.localUpdatedAt),
-              sha256: Value(details?.sha256),
-              size: Value(details?.size),
-              url: Value(details?.url),
-              resourceName: Value(resource.resourceName),
-              creatorName: Value(resource.creatorName),
-              depth: Value(depth),
-              langCode: Value(resource.langCode),
-            ),
-            mode: InsertMode.insertOrIgnore,
-          );
-          batch.update(
-            table,
-            ResourceTableCompanion(
-              serverState: Value(details?.serverState.name),
-              serverUpdatedAt: Value(details?.serverUpdatedAt),
-              sha256: Value(details?.sha256),
-              size: Value(details?.size),
-              url: Value(details?.url),
-              resourceName: Value(resource.resourceName),
-              creatorName: Value(resource.creatorName),
-              depth: Value(depth),
-              langCode: Value(resource.langCode),
-            ),
-            where: (r) =>
-                r.id.equals(resource.id) &
-                r.resourceType.equals(resourceType.name),
-          );
-        }
-      });
-    });
-  }
-
-  Future<void> replaceLanguagesFromManifest(
-    List<ResourceLanguage> languages,
-  ) async {
-    await _database.transaction(() async {
-      final table = _database.languageTable;
-      await _database.batch((batch) {
-        if (languages.isEmpty) {
-          batch.deleteAll(table);
-        } else {
-          final codes = languages.map((language) => language.code).toList();
-          batch.deleteWhere(table, (l) => l.code.isNotIn(codes));
-        }
-
-        for (final language in languages) {
-          final companion = LanguageTableCompanion(
-            code: Value(language.code),
-            name: Value(language.name),
-            textDirection: Value(language.textDirection.name),
-          );
-          batch.insert(table, companion, mode: InsertMode.insertOrIgnore);
-          batch.update(
-            table,
-            LanguageTableCompanion(
-              name: Value(language.name),
-              textDirection: Value(language.textDirection.name),
-            ),
-            where: (l) => l.code.equals(language.code),
-          );
-        }
-      });
-    });
-  }
-
-  Future<void> setInstallState(
-    ResourceType resourceType,
-    String id,
-    InstallState installState,
-  ) async {
-    final state = installState.name;
-    await _database.customUpdate(
-      '''
-        update resource set
-          install_state = ?,
-          local_updated_at = case when ? = 'installed'
-            then server_updated_at else null end
-        where resource_type = ? and id = ?;
-      ''',
-      variables: [
-        Variable<String>(state),
-        Variable<String>(state),
-        Variable<String>(resourceType.name),
-        Variable<String>(id),
-      ],
-      updates: {_database.resourceTable},
-      updateKind: UpdateKind.update,
-    );
   }
 
   Map<ResourceType, int> _mapOutdatedCounts(
@@ -420,6 +276,65 @@ class ResourceRepository {
         orElse: () => ResourceLanguageTextDirection.ltr,
       ),
     );
+  }
+}
+
+class ResourceRepository with _ResourceReads {
+  ResourceRepository._(this._database);
+
+  factory ResourceRepository() => ResourceRepository._(ResourceDatabase.open());
+
+  factory ResourceRepository.inMemory() =>
+      ResourceRepository._(ResourceDatabase.inMemory());
+
+  factory ResourceRepository.withDatabase(ResourceDatabase database) =>
+      ResourceRepository._(database);
+
+  @override
+  final ResourceDatabase _database;
+
+  Stream<List<Resource>> watchResourcesByType(
+    ResourceType resourceType, {
+    bool includeRemoved = true,
+    String? langCode,
+  }) {
+    return _resourcesByTypeQuery(
+      resourceType,
+      includeRemoved: includeRemoved,
+      langCode: langCode,
+    ).watch().map((rows) => rows.map(_mapResource).toList());
+  }
+
+  Stream<List<ResourceLanguage>> watchLanguages() {
+    return _languagesQuery().watch().map(
+      (rows) => rows.map(_mapLanguage).toList(),
+    );
+  }
+
+  Stream<OutdatedResourceCounts> watchOutdatedResourceCounts() {
+    final query = _outdatedCountsQuery();
+    return query.query.watch().map(
+      (rows) => _toOutdatedCounts(_mapOutdatedCounts(rows, query.count)),
+    );
+  }
+
+  Future<T> unitOfWork<T>(
+    Future<T> Function(ResourceUnitOfWorkRepository uow) action,
+  ) async {
+    if (identical(Zone.current[_unitOfWorkZoneKey], _database)) {
+      throw StateError('Resource units of work cannot be nested');
+    }
+
+    return _database.transaction(() async {
+      final unitOfWork = ResourceUnitOfWorkRepository._(_database);
+      return runZoned<Future<T>>(() async {
+        try {
+          return await action(unitOfWork);
+        } finally {
+          unitOfWork._close();
+        }
+      }, zoneValues: {_unitOfWorkZoneKey: _database});
+    });
   }
 }
 

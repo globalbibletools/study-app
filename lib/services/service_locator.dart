@@ -4,6 +4,7 @@ import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
@@ -15,13 +16,12 @@ import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/file_service.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/resources/ui/resource_acquisition_ui.dart';
+import 'package:gbt/features/downloads/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/data/settings_repository.dart';
 
@@ -60,10 +60,10 @@ void setupServiceLocator() {
   );
   getIt.registerLazySingleton<FileService>(() => FileService());
   getIt.registerLazySingleton<RemoteAssetService>(() => RemoteAssetService());
-  getIt.registerLazySingleton<GlossService>(() => GlossService());
   getIt.registerLazySingleton<AppState>(() => AppState());
   getIt.registerLazySingleton<DownloadService>(() => DownloadService());
   getIt.registerLazySingleton<BibleRepository>(() => BibleRepository());
+  getIt.registerLazySingleton<GlossRepository>(() => GlossRepository());
   getIt.registerLazySingleton<ResourceRepository>(() => ResourceRepository());
   getIt.registerLazySingleton<ResourceService>(
     () => ResourceService(acquisitionUi: showResourceAcquisitionUi),

@@ -7,6 +7,8 @@ import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -15,6 +17,9 @@ import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
 
 void main() {
@@ -25,6 +30,7 @@ void main() {
 
   late SettingsRepository settings;
   late FakeResourceService resourceService;
+  late FakeResourceRepository resourceRepository;
 
   final testBibles = [
     Resource(
@@ -63,13 +69,16 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    resourceService = FakeResourceService(bibles: testBibles);
+    resourceService = FakeResourceService();
+    resourceRepository = FakeResourceRepository(resources: testBibles);
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(
       FakeWordStudyHebrewGreekDatabase(),
     );
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<ResourceRepository>(resourceRepository);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
   });
 
   tearDown(() async {
@@ -148,14 +157,16 @@ void main() {
       ),
     );
     resourceService = FakeResourceService(
-      bibles: [notInstalled],
-      acquireFailure: const ResourceAcquisitionDeclinedException(
+      acquireError: const ResourceAcquisitionDeclinedException(
         ResourceType.bible,
         'eng_ult',
       ),
     );
+    resourceRepository = FakeResourceRepository(resources: [notInstalled]);
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.unregister<ResourceRepository>();
+    getIt.registerSingleton<ResourceRepository>(resourceRepository);
     getIt.unregister<BibleRepository>();
     getIt.registerSingleton<BibleRepository>(BibleRepository());
 
@@ -177,49 +188,70 @@ void main() {
     expect(find.byIcon(Icons.download), findsOneWidget);
   });
 
-  testWidgets('successful acquisition persists and refreshes install state', (
-    tester,
-  ) async {
-    final notInstalled = Resource(
-      id: 'eng_ult',
-      type: ResourceType.bible,
-      resourceName: 'Unlocked Literal Translation',
-      installableDetails: const InstallableDetails(
-        serverState: ServerState.available,
-        serverUpdatedAt: '2023-01-01',
-        sha256: 'abc',
-        size: 1000,
-        url: 'http://example.com',
-        installState: InstallState.notInstalled,
-      ),
-    );
-    resourceService = FakeResourceService(bibles: [notInstalled]);
-    getIt.unregister<ResourceService>();
-    getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.unregister<BibleRepository>();
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+  testWidgets(
+    'successful acquisition persists and updates install state from stream',
+    (tester) async {
+      final notInstalled = Resource(
+        id: 'eng_ult',
+        type: ResourceType.bible,
+        resourceName: 'Unlocked Literal Translation',
+        installableDetails: const InstallableDetails(
+          serverState: ServerState.available,
+          serverUpdatedAt: '2023-01-01',
+          sha256: 'abc',
+          size: 1000,
+          url: 'http://example.com',
+          installState: InstallState.notInstalled,
+        ),
+      );
+      final installed = Resource(
+        id: 'eng_ult',
+        type: ResourceType.bible,
+        resourceName: 'Unlocked Literal Translation',
+        installableDetails: const InstallableDetails(
+          serverState: ServerState.available,
+          serverUpdatedAt: '2023-01-01',
+          sha256: 'abc',
+          size: 1000,
+          url: 'http://example.com',
+          installState: InstallState.installed,
+        ),
+      );
+      resourceService = FakeResourceService();
+      resourceRepository = FakeResourceRepository(resources: [notInstalled]);
+      resourceService.onAcquired = (type, id) {
+        if (type == ResourceType.bible && id == 'eng_ult') {
+          resourceRepository.setResources(ResourceType.bible, [installed]);
+        }
+      };
+      getIt.unregister<ResourceService>();
+      getIt.registerSingleton<ResourceService>(resourceService);
+      getIt.unregister<ResourceRepository>();
+      getIt.registerSingleton<ResourceRepository>(resourceRepository);
+      getIt.unregister<BibleRepository>();
+      getIt.registerSingleton<BibleRepository>(BibleRepository());
 
-    final viewModel = await createViewModel();
-    addTearDown(viewModel.dispose);
+      final viewModel = await createViewModel();
+      addTearDown(viewModel.dispose);
 
-    await tester.pumpWidget(
-      wrap(Scaffold(body: ParallelTranslationsSheet(viewModel: viewModel))),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        wrap(Scaffold(body: ParallelTranslationsSheet(viewModel: viewModel))),
+      );
+      await tester.pumpAndSettle();
 
-    final callsBefore = resourceService.getResourcesCalls;
+      expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 1);
 
-    await tester.tap(find.byIcon(Icons.download));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.download));
+      await tester.pumpAndSettle();
 
-    expect(resourceService.acquiredIds, ['eng_ult']);
-    expect(settings.occurrenceParallelBibles.value, ['eng_ult']);
-    expect(viewModel.isBibleSelected('eng_ult'), isTrue);
-    expect(resourceService.getResourcesCalls, greaterThan(callsBefore));
-    expect(
-      viewModel.availableBibles.single.installableDetails?.installState,
-      InstallState.installed,
-    );
-    expect(find.byIcon(Icons.download), findsNothing);
-  });
+      expect(resourceService.acquiredIds, ['eng_ult']);
+      expect(settings.occurrenceParallelBibles.value, ['eng_ult']);
+      expect(viewModel.isBibleSelected('eng_ult'), isTrue);
+      expect(
+        viewModel.availableBibles.single.installableDetails?.installState,
+        InstallState.installed,
+      );
+      expect(find.byIcon(Icons.download), findsNothing);
+    },
+  );
 }

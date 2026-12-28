@@ -56,7 +56,7 @@ void main() {
 
   Future<ReadingPlanDetailViewModel> newDirectViewModel(int planId) async {
     final viewModel = await newViewModel(planId);
-    addTearDown(viewModel.dispose);
+    addTearDown(viewModel.disposeAsync);
     return viewModel;
   }
 
@@ -665,6 +665,7 @@ void main() {
         final viewModel = await ReadingPlanDetailViewModel.create(
           planId: planId,
         );
+        final nextMonth = DateTime(currentMonth.year, currentMonth.month + 1);
         var notifications = 0;
         viewModel.addListener(() => notifications++);
 
@@ -679,8 +680,9 @@ void main() {
 
         await current;
         await pendingExpectation;
-        expect(notifications, 0);
-        expect(viewModel.visibleMonth, currentMonth);
+        await viewModel.disposeAsync();
+        expect(notifications, 1);
+        expect(viewModel.visibleMonth, nextMonth);
       },
     );
 
@@ -830,7 +832,7 @@ void main() {
     });
 
     test(
-      'does not notify when disposed while a refresh is in flight',
+      'notifies the in-flight refresh during drain after disposal starts',
       () async {
         final planId = await createPlan(name: 'Dispose Plan');
         final viewModel = await ReadingPlanDetailViewModel.create(
@@ -843,7 +845,8 @@ void main() {
         viewModel.dispose();
 
         await future;
-        expect(notifications, 0);
+        await viewModel.disposeAsync();
+        expect(notifications, 1);
       },
     );
 

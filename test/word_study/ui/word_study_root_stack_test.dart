@@ -22,12 +22,12 @@ import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -39,7 +39,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_gloss_repository.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_resource_repository.dart';
 
 class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   @override
@@ -141,17 +143,6 @@ class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeGlossService implements GlossService {
-  @override
-  Future<GlossResult?> glossForId({
-    required String wordId,
-    bool acquire = true,
-  }) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class FakeLexiconsDatabase implements LexiconsDatabase {
   @override
   Future<List<LexiconMeaning>> getMeaningsForStrongs(String strongs) async =>
@@ -166,10 +157,10 @@ class FakeResourceService implements ResourceService {
   Future<bool> resourceExists(ResourceType type, String id) async => false;
 
   @override
-  Future<ResourceLanguage?> getLanguageForResource(
+  Future<ResourceLanguageTextDirection> getTextDirection(
     ResourceType type,
     String id,
-  ) async => null;
+  ) async => ResourceLanguageTextDirection.ltr;
 
   @override
   Future<String> getResourceLocalPath(ResourceType type, String id) async =>
@@ -186,13 +177,6 @@ class FakeResourceService implements ResourceService {
       close: () {},
     );
   }
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async => [];
 
   @override
   void addResourceChangeListener(
@@ -312,6 +296,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
 
     final settings = SettingsRepository();
     await settings.init();
@@ -321,7 +306,7 @@ void main() {
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(FakeHebrewGreekDatabase());
-    getIt.registerSingleton<GlossService>(FakeGlossService());
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
     getIt.registerSingleton<LexiconsDatabase>(FakeLexiconsDatabase());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),

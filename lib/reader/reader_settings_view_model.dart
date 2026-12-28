@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/data/setting.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -12,7 +13,47 @@ import 'package:gbt/services/service_locator.dart';
 class ReaderSettingsViewModel extends ChangeNotifier {
   final _settings = getIt<SettingsRepository>();
   late final _resources = getIt<ResourceService>();
+  final _resourceRepository = getIt<ResourceRepository>();
   final _commands = SerialQueue();
+  late final StreamSubscription<List<Resource>> _bibleSubscription;
+  late final StreamSubscription<List<Resource>> _glossSubscription;
+
+  ReaderSettingsViewModel() {
+    _bibleSubscription = _resourceRepository
+        .watchResourcesByType(ResourceType.bible)
+        .listen(
+          (resources) {
+            if (listEquals(_bibleResources, resources)) return;
+            _setState(() {
+              _bibleResources = resources;
+            });
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            log.error(
+              'Failed to load bible resources',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          },
+        );
+    _glossSubscription = _resourceRepository
+        .watchResourcesByType(ResourceType.gloss)
+        .listen(
+          (resources) {
+            if (listEquals(_glossResources, resources)) return;
+            _setState(() {
+              _glossResources = resources;
+            });
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            log.error(
+              'Failed to load gloss resources',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          },
+        );
+  }
 
   Setting<double> get hebrewFontScale => _settings.hebrewFontScale;
 
@@ -51,45 +92,6 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   }
 
   static bool isHebrew(int bookId) => bookId <= 39;
-
-  Future<void> refreshResources() =>
-      _commands.runCoalesced('refresh', _refreshResources);
-
-  Future<void> _refreshResources() async {
-    await Future.wait([_refreshBibleResources(), _refreshGlossResources()]);
-  }
-
-  Future<void> _refreshBibleResources() async {
-    try {
-      final resources = await _resources.getResourcesByType(ResourceType.bible);
-      if (listEquals(_bibleResources, resources)) return;
-      _setState(() {
-        _bibleResources = resources;
-      });
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to load bible resources',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
-  Future<void> _refreshGlossResources() async {
-    try {
-      final resources = await _resources.getResourcesByType(ResourceType.gloss);
-      if (listEquals(_glossResources, resources)) return;
-      _setState(() {
-        _glossResources = resources;
-      });
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to load gloss resources',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-  }
 
   void handleZoomForBook(int bookId, double newScale) {
     unawaited(
@@ -154,6 +156,8 @@ class ReaderSettingsViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_bibleSubscription.cancel());
+    unawaited(_glossSubscription.cancel());
     unawaited(() async {
       await _commands.close();
       super.dispose();

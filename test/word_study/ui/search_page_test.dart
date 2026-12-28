@@ -9,7 +9,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -19,6 +19,7 @@ import 'package:gbt/word_study/ui/search.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../fixtures/fake_gloss_repository.dart';
 import '../fakes.dart';
 
 class _GatedSearchDatabase extends FakeWordStudyHebrewGreekDatabase {
@@ -66,7 +67,7 @@ void main() {
       ];
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
-    getIt.registerSingleton<GlossService>(FakeGlossService());
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
   });
 
   tearDown(() async {

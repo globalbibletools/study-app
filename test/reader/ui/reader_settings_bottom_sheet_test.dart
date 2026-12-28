@@ -11,27 +11,18 @@ import 'package:gbt/reader/ui/section_font_size.dart';
 import 'package:gbt/reader/ui/section_gloss_language.dart';
 import 'package:gbt/reader/ui/section_parallel_bible.dart';
 import 'package:gbt/reader/ui/section_verse_layout.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeResourceService extends Fake implements ResourceService {
-  _FakeResourceService({required this.resources});
+import '../../fixtures/fake_resource_repository.dart';
 
-  final List<Resource> resources;
+class _FakeResourceService extends Fake implements ResourceService {
   final Set<String> available = {};
   final List<String> acquisitions = [];
-
-  @override
-  Future<List<Resource>> getResourcesByType(
-    ResourceType resourceType, {
-    bool includeRemoved = true,
-    String? langCode,
-  }) async {
-    return resources.where((r) => r.type == resourceType).toList();
-  }
 
   @override
   Future<bool> resourceExists(ResourceType resourceType, String id) async {
@@ -84,22 +75,38 @@ void main() {
     await getIt.reset();
     settings = SettingsRepository();
     await settings.init();
-    resourceService = _FakeResourceService(
-      resources: [
-        Resource(id: 'eng_bsb', type: ResourceType.bible, resourceName: 'BSB'),
-        Resource(
-          id: 'spa_blm',
-          type: ResourceType.bible,
-          resourceName: 'Spanish',
-        ),
-        Resource(id: 'eng', type: ResourceType.gloss, resourceName: 'English'),
-        Resource(id: 'spa', type: ResourceType.gloss, resourceName: 'Spanish'),
-      ],
-    );
+    resourceService = _FakeResourceService();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<ResourceRepository>(
+      FakeResourceRepository(
+        resources: [
+          Resource(
+            id: 'eng_bsb',
+            type: ResourceType.bible,
+            resourceName: 'BSB',
+          ),
+          Resource(
+            id: 'spa_blm',
+            type: ResourceType.bible,
+            resourceName: 'Spanish',
+          ),
+          Resource(
+            id: 'eng',
+            type: ResourceType.gloss,
+            resourceName: 'English',
+          ),
+          Resource(
+            id: 'spa',
+            type: ResourceType.gloss,
+            resourceName: 'Spanish',
+          ),
+        ],
+      ),
+    );
     settingsViewModel = ReaderSettingsViewModel();
     getIt.registerSingleton<ReaderSettingsViewModel>(settingsViewModel);
+    await pumpEventQueue();
   });
 
   tearDown(() async {

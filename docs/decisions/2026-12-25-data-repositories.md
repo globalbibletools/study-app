@@ -92,7 +92,12 @@ which this decision references rather than supersedes.
   [Domains and Features](2026-12-26-domains-and-features.md); the
   repository rules in this record are unchanged.
 - `lib/data/bible_repository.dart` was the first file in the shared data
-  foundation.
+  foundation. `lib/domains/gloss/gloss_repository.dart` mirrors its handle
+  registry and replaces `GlossService`, returning only gloss text and the AI
+  flag; text direction comes from `ResourceService`.
+- Both repositories compose `lib/domains/resources/database_registry.dart`, which
+  owns per-id shared pending opens, checkout leases, retirement on query
+  failure, and `ResourceHandle` invalidation for resource-backed SQLite files.
 - Queries take bible ids as parameters: `getChapter` takes one id, while
   `getVerses` takes a set of ids and returns per-bible verse maps.
 - Registry state is one future entry per bible id that chains opens and
@@ -105,10 +110,11 @@ which this decision references rather than supersedes.
   `ResourceService` for in-flight acquisition deduplication. `ReaderViewModel`
   follows the settings `currentBible` setting and listens to bible resource
   changes directly to reload chapters or clear a removed bible setting.
-- `SimilarVersesViewModel` uses `ResourceService` directly for listing bible
-  resources, language lookups, and acquiring an explicitly enabled bible with
-  `respectDeclineCache: false`. It keeps no per-bible handles or verse cache;
-  open handles live behind the repository.
+- `SimilarVersesViewModel` watches bible resources and resolves language
+  lookups through `ResourceRepository`, and uses `ResourceService` only to
+  acquire an explicitly enabled bible with `respectDeclineCache: false`. It
+  keeps no per-bible handles or verse cache; open handles live behind the
+  repository.
 - A persisted parallel selection pointing at an unavailable bible is removed
   from settings silently when a query reports it missing, never prompting.
   Persisted selections are not eagerly re-checked at load. Explicitly enabling

@@ -6,6 +6,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -15,6 +16,7 @@ import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_bible_repository.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../ui/home/common/fake_user_settings.dart';
+import '../fixtures/fake_resource_repository.dart';
 
 const _verse = Reference(bookId: 1, chapter: 2, verse: 4);
 
@@ -49,6 +51,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 3}),
     );
@@ -163,11 +166,7 @@ void main() {
 
     test('bible text direction follows the current bible', () async {
       final localSettings = FakeUserSettings(currentBible: 'hebrew_bible');
-      resourceService.language = ResourceLanguage(
-        code: 'he',
-        name: 'Hebrew',
-        textDirection: ResourceLanguageTextDirection.rtl,
-      );
+      resourceService.textDirection = ResourceLanguageTextDirection.rtl;
       final reader = ReaderViewModel.root(
         settings: localSettings,
         session: session,
@@ -177,19 +176,15 @@ void main() {
       await pumpEventQueue();
 
       expect(reader.bibleTextDirection, ResourceLanguageTextDirection.rtl);
-      final callsAfterFirstFetch = resourceService.languageCalls;
+      final callsAfterFirstFetch = resourceService.textDirectionIds.length;
       expect(callsAfterFirstFetch, greaterThan(0));
 
-      resourceService.language = ResourceLanguage(
-        code: 'es',
-        name: 'Spanish',
-        textDirection: ResourceLanguageTextDirection.ltr,
-      );
+      resourceService.textDirection = ResourceLanguageTextDirection.ltr;
       await localSettings.currentBible.set('spa_blm');
       await pumpEventQueue();
 
       expect(reader.bibleTextDirection, ResourceLanguageTextDirection.ltr);
-      expect(resourceService.languageCalls, callsAfterFirstFetch + 1);
+      expect(resourceService.textDirectionIds.length, callsAfterFirstFetch + 1);
     });
 
     test(

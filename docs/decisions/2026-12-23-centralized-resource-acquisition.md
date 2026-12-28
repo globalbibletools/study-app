@@ -35,14 +35,17 @@ included; callers opt out of consulting the cache when they must always ask
 (notably Bible acquisition). Failures are not cached so retries remain
 possible.
 
-**Read paths acquire on demand where they are called.** `GlossService.glossForId`
-acquires on a missing database, reopens, and retries once; it gains an
-`acquire` option for callers that must stay silent. Reader view models query
+**Read paths acquire on demand where they are called.** Reader view models query
 `BibleRepository` directly and acquire a missing bible through
 `ResourceService` before retrying; concurrent callers share the service's
-in-flight acquisition future. Acquisition failures collapse into an
-unavailable outcome for views; the failure message is shown once by the
-injected UI through `MessengerViewModel`.
+in-flight acquisition future. `GlossPopover` shows an ephemeral anchored popup
+and takes opt-in acquisition: the reader popup acquires a missing gloss and
+retries once, while similar-verse popups do not acquire and show no gloss when
+it is missing. `GlossPreview` renders gloss content in word study from its own
+subscription to the gloss language and never acquires. The reader settings
+gloss-language picker acquires before committing the setting. Acquisition
+failures collapse into an unavailable outcome for views; the failure message is
+shown once by the injected UI through `MessengerViewModel`.
 
 **The injected UI lives at the app root.** The UI implementation resolves a
 root `GlobalKey<NavigatorState>` installed on `MaterialApp` for dialogs and
@@ -59,6 +62,14 @@ The prompt shows the resource name and size from the manifest.
   implementation; `lib/main.dart` installs the root navigator key.
 - `ResourceUIHelper`, the prompt dialog statics, and
   `onDatabaseMissing` callbacks are removed.
+- `GlossService` is removed; callers own gloss acquisition and read through
+  `GlossRepository`, which never acquires or prompts.
+- `ResourceService.getTextDirection` loads a resource language's text direction;
+  `lib/features/gloss_preview/` holds `GlossPopover`, `GlossPreview`, and
+  `SparkleIcon`. `GlossPreview` subscribes to the gloss language setting and
+  reloads the gloss and direction when it changes. `GlossPopover` reuses a
+  shared binding that refreshes the language direction on setting changes, and
+  resolves each ephemeral popup's gloss once with opt-in acquisition.
 - Future auto-download settings replace the prompt inside the injected UI;
   background downloads can derive their UI from central download state.
 

@@ -68,7 +68,12 @@ Services get atomic access through a **unit of work**. A repository's
 Success commits; a throw rolls back; there is no manual commit.
 Transaction-bound repositories take their executor in the constructor and
 never open transactions of their own. Units of work never nest, because
-sqflite has no nested transactions.
+sqflite has no nested transactions. Keep long-running external I/O — manifest
+fetches, downloads, file operations, handle callbacks — outside the
+transaction, and notify listeners only after it commits. A repository may
+expose only reads and `unitOfWork` at the root, with public writes on the
+transaction-bound repository handed to the callback, so root callers cannot
+write outside a transaction.
 
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending
@@ -192,8 +197,8 @@ lib/
     settings/  text/  gloss/  bible/  resources/  lexicon/
     reading_plans/  audio/
   features/            presentation; interaction state only
-    reader/  word_study/  reading_plans/  audio/  home/  settings/
-    about/  downloads/  changelog/
+    gloss_preview/  reader/  word_study/  reading_plans/  audio/
+    home/  settings/  about/  downloads/  changelog/
   design/              shared presentation foundation
   common/              Reference, cross-cutting models, getIt
   logging/  asyncutils/  rxutils/  l10n/
@@ -318,9 +323,9 @@ feature. The initial mapping:
   `lib/domains/audio/`; the player UI and view model become
   `lib/features/audio/`.
 - `lib/ui/` becomes the `home`, `settings`, and `about` features; its
-  strays land by ownership — `word_popup` in word study, text-direction
-  helpers in `domains/resources/`, generic widgets in
-  `design/components/`.
+  strays land by ownership — `GlossPopover`, `GlossPreview`, and
+  `sparkle_icon` in `features/gloss_preview/`, text-direction helpers in
+  `domains/resources/`, generic widgets in `design/components/`.
 - `lib/services/logging/` becomes `lib/logging/`; the database factory
   moves under `common/`; `service_locator.dart` splits as described
   above.
@@ -429,15 +434,22 @@ no view model state is needed. It does not subscribe to a service stream
 directly — a service change that drives UI should be exposed as view model
 state. View models own their subscriptions: every subscription and notifier
 is disposed with the view model, and streams used for events are broadcast.
+View models track and cancel subscriptions through `SubscriptionMixin`
+(`lib/rxutils/subscription_mixin.dart`), calling `disposeSubscriptions()`
+from their own disposal path; see [View Model
+Subscriptions](decisions/2026-12-28-view-model-subscriptions.md).
 
 ## Asynchrony in view models
 
 Asynchronous work belongs to the view model and is serialized through
-`SerialQueue` (`lib/asyncutils/serial_queue.dart`). Queue every async entry
-point that mutates view-model state or a shared resource — commands, stream
-callbacks, resource callbacks, state refreshses. Pure reads that cannot overlap,
-and UI-only state changes, skip the queue. Rationale and alternatives are in
-[the decision record](decisions/2026-11-25-serialized-view-model-commands.md);
+`SerialQueue` (`lib/asyncutils/serial_queue.dart`), usually via
+`SerializedCommandsMixin` (`lib/asyncutils/serialized_commands_mixin.dart`).
+Queue every async entry point that mutates view-model state or a shared resource
+— commands, stream callbacks, resource callbacks, state refreshes. Pure reads
+that cannot overlap, and UI-only state changes, skip the queue. Rationale and
+alternatives are in [the queue decision
+record](decisions/2026-11-25-serialized-view-model-commands.md) and [the mixin
+decision record](decisions/2026-12-28-serialized-commands-mixin.md);
 
 - Queue the command body in the public method; shared helpers stay private
   and unqueued. A queued body must not await another public queued method
@@ -454,7 +466,20 @@ and UI-only state changes, skip the queue. Rationale and alternatives are in
     able to run side effects upon completion or failure
   - `runUnique` - repeat calls are dropped with [InFlightError]. Use when only
     the first caller should react to the result with side effects.
-- `SerialQueue.close()` is called during the view model's asynchronous
-  disposal path and the parent dispose is only called when the queue's pending
-  action has completed. This allows us to skip checking dispose state.
+- Mix `SerializedCommandsMixin` into a `ChangeNotifier` view model to get
+  protected `run`, `runCoalesced`, `runUnique`, `runDeferred`,
+  `completeDeferred`, and `setState` helpers over one private queue.
+- Dispose through the mixin: `dispose()` is synchronous and idempotent, closes
+  the queue immediately, runs `disposeInputs()` for timers, subscriptions,
+  observers, and external listeners that create new stimuli, then awaits the
+  current command. After drain it sets the final teardown flag, runs
+  `disposeResources()` for notifiers, controllers, child view models, and other
+  state the in-flight command may touch, and calls `super.dispose()` once.
+  `disposeAsync()` returns the same future for tests and owners.
+- Tasks never check disposal state. The current in-flight task may still
+  mutate state and notify through `setState` during drain; `setState` is blocked
+  only after final teardown. Pending tasks complete with `SerialQueueClosed`
+  and new submissions are rejected.
+- `SerialQueue.close()` releases the current deferred task before awaiting
+  idle so disposal cannot hang on `runDeferred`.
 

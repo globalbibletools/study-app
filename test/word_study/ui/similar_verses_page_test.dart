@@ -16,8 +16,9 @@ import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -32,7 +33,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
+import '../../fixtures/fake_resource_repository.dart';
 
 class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
   final loadGate = Completer<void>();
@@ -56,6 +60,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
 
     final settings = SettingsRepository();
     await settings.init();
@@ -67,7 +72,7 @@ void main() {
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
-    getIt.registerSingleton<GlossService>(FakeGlossService());
+    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );

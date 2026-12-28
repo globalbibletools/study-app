@@ -3,6 +3,8 @@
 * 2026-12-30 [Sentinel-Driven Window Coverage](2026-12-30-sentinel-driven-window-coverage.md) [In Review]
 * 2026-12-29 [Edge-Triggered Chapter Window](2026-12-29-edge-triggered-chapter-window.md) [In Review]
 * 2026-12-28 [Recreated Window View Models](2026-12-28-recreated-window-view-models.md) [In Review]
+* 2026-12-28 [Serialized Commands Mixin](2026-12-28-serialized-commands-mixin.md) [In Review]
+* 2026-12-28 [View Model Subscriptions](2026-12-28-view-model-subscriptions.md) [In Review]
 * 2026-12-27 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md) [In Review]
 * 2026-12-26 [Domains and Features](2026-12-26-domains-and-features.md) [In Review]
 * 2026-12-26 [Per-Field Reactive Settings Repository](2026-12-26-settings-repository.md) [In Review]
