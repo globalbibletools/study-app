@@ -1,8 +1,13 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/features/gloss_preview/gloss_binding.dart';
-import 'package:gbt/features/gloss_preview/gloss_preview.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/features/gloss_preview/sparkle_icon.dart';
+import 'package:gbt/rxutils/subscription_mixin.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/ui/common/resource_language_text_direction.dart';
 
 class GlossPopover extends StatefulWidget {
   const GlossPopover({
@@ -23,10 +28,26 @@ class GlossPopover extends StatefulWidget {
   final VoidCallback? onDismiss;
 
   static OverlayEntry? _activeEntry;
+  static _PopoverBinding? _binding;
 
   static void dismissActive() {
     _activeEntry?.remove();
     _activeEntry = null;
+  }
+
+  static _PopoverBinding _sharedBinding() {
+    final settings = getIt<SettingsRepository>();
+    final resourceService = getIt<ResourceService>();
+    final existing = _binding;
+    if (existing != null &&
+        identical(existing.settings, settings) &&
+        identical(existing.resourceService, resourceService)) {
+      return existing;
+    }
+    existing?.dispose();
+    final binding = _PopoverBinding();
+    _binding = binding;
+    return binding;
   }
 
   static void show({
@@ -73,8 +94,55 @@ class GlossPopover extends StatefulWidget {
   State<GlossPopover> createState() => _GlossPopoverState();
 }
 
+class _PopoverBinding with SubscriptionMixin {
+  _PopoverBinding() {
+    _langCode = settings.glossLang.value;
+    subscribeListenable(settings.glossLang, _onGlossLangChanged);
+    _directionFuture = _refreshDirection();
+  }
+
+  final settings = getIt<SettingsRepository>();
+  final resourceService = getIt<ResourceService>();
+  late String _langCode;
+  ResourceLanguageTextDirection _direction = ResourceLanguageTextDirection.ltr;
+  Future<ResourceLanguageTextDirection>? _directionFuture;
+
+  String get langCode => _langCode;
+
+  void _onGlossLangChanged() {
+    _langCode = settings.glossLang.value;
+    _directionFuture = _refreshDirection();
+  }
+
+  Future<ResourceLanguageTextDirection> _refreshDirection() async {
+    final langCode = _langCode;
+    final direction = await resourceService.getTextDirection(
+      ResourceType.gloss,
+      langCode,
+    );
+    if (_langCode == langCode) {
+      _direction = direction;
+    }
+    return direction;
+  }
+
+  Future<ResourceLanguageTextDirection> directionFor(String langCode) async {
+    if (_langCode == langCode) {
+      await (_directionFuture ??= _refreshDirection());
+      return _direction;
+    }
+    return resourceService.getTextDirection(ResourceType.gloss, langCode);
+  }
+
+  void dispose() => disposeSubscriptions();
+}
+
 class _GlossPopoverState extends State<GlossPopover> {
-  late final GlossBinding _binding;
+  final _glossRepository = getIt<GlossRepository>();
+  late final _PopoverBinding _binding;
+  late String _langCode;
+  Gloss? _gloss;
+  ResourceLanguageTextDirection _direction = ResourceLanguageTextDirection.ltr;
   Timer? _timer;
   bool _allowDismissOnTapOutside = false;
   bool _dismissed = false;
@@ -82,17 +150,51 @@ class _GlossPopoverState extends State<GlossPopover> {
   @override
   void initState() {
     super.initState();
-    _binding = GlossBinding(wordId: widget.wordId, acquire: widget.acquire);
-    _binding.addListener(_onBindingChanged);
+    _binding = GlossPopover._sharedBinding();
+    _langCode = _binding.langCode;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _allowDismissOnTapOutside = true;
     });
     _timer = Timer(const Duration(seconds: 3), _dismiss);
+    unawaited(_load());
   }
 
-  void _onBindingChanged() {
-    if (!_binding.loaded || _binding.gloss != null) return;
-    _dismiss();
+  Future<void> _load() async {
+    final langCode = _langCode;
+    Gloss? gloss;
+    try {
+      gloss = await _glossRepository.getGloss(langCode, widget.wordId);
+    } on ResourceMissingException {
+      if (!widget.acquire) {
+        _dismiss();
+        return;
+      }
+      try {
+        await getIt<ResourceService>().acquireResource(
+          ResourceType.gloss,
+          langCode,
+        );
+      } on ResourceAcquisitionException {
+        _dismiss();
+        return;
+      }
+      try {
+        gloss = await _glossRepository.getGloss(langCode, widget.wordId);
+      } on ResourceMissingException {
+        _dismiss();
+        return;
+      }
+    }
+    if (gloss == null || gloss.text.isEmpty) {
+      _dismiss();
+      return;
+    }
+    final direction = await _binding.directionFor(langCode);
+    if (!mounted || _dismissed) return;
+    setState(() {
+      _gloss = gloss;
+      _direction = direction;
+    });
   }
 
   void _dismiss() {
@@ -105,14 +207,39 @@ class _GlossPopoverState extends State<GlossPopover> {
   @override
   void dispose() {
     _timer?.cancel();
-    _binding.removeListener(_onBindingChanged);
-    _binding.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final gloss = _gloss;
+    final inheritedStyle = widget.textStyle;
+    final iconSize = inheritedStyle.fontSize ?? 20;
+    final iconColor = theme.colorScheme.primary;
+    final content = gloss == null || gloss.text.isEmpty
+        ? const SizedBox.shrink()
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  top: iconSize * ((inheritedStyle.height ?? 1) - 1) / 2,
+                ),
+                child: gloss.isAiGenerated
+                    ? SparkleIconWidget(size: iconSize, color: iconColor)
+                    : Icon(Icons.translate, size: iconSize, color: iconColor),
+              ),
+              SizedBox(width: iconSize * 0.35),
+              Text(
+                gloss.text,
+                textDirection: _direction.toTextDirection,
+                style: inheritedStyle,
+              ),
+            ],
+          );
+
     return Stack(
       children: [
         Positioned.fill(
@@ -144,13 +271,7 @@ class _GlossPopoverState extends State<GlossPopover> {
                   ),
                 ],
               ),
-              child: DefaultTextStyle(
-                style: widget.textStyle,
-                child: GlossPreview.bound(
-                  binding: _binding,
-                  textStyle: widget.textStyle,
-                ),
-              ),
+              child: DefaultTextStyle(style: widget.textStyle, child: content),
             ),
           ),
         ),

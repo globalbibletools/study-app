@@ -115,44 +115,6 @@ void main() {
     expect(resourceService.acquireCalls, 0);
   });
 
-  testWidgets('acquires a missing gloss and retries once when requested', (
-    tester,
-  ) async {
-    glossRepository.glosses['w1'] = const Gloss(
-      text: 'created',
-      isAiGenerated: true,
-    );
-    glossRepository.isMissing = (langCode) =>
-        !resourceService.acquiredIds.contains(langCode);
-
-    await tester.pumpWidget(
-      _wrap(const GlossPreview(wordId: 'w1', acquire: true)),
-    );
-    await tester.pumpAndSettle();
-
-    expect(resourceService.acquireCalls, 1);
-    expect(resourceService.acquiredIds, ['eng']);
-    expect(glossRepository.glossWordIds, ['w1', 'w1']);
-    expect(find.text('created'), findsOneWidget);
-  });
-
-  testWidgets('returns no gloss when acquisition is declined', (tester) async {
-    glossRepository.missing = true;
-    resourceService.acquireError = const ResourceAcquisitionDeclinedException(
-      ResourceType.gloss,
-      'eng',
-    );
-
-    await tester.pumpWidget(
-      _wrap(const GlossPreview(wordId: 'w1', acquire: true)),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(Text), findsNothing);
-    expect(resourceService.acquireCalls, 1);
-    expect(glossRepository.glossWordIds, ['w1']);
-  });
-
   testWidgets('caches direction and refreshes when gloss language changes', (
     tester,
   ) async {

@@ -1,31 +1,23 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/features/gloss_preview/gloss_binding.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/gloss_preview/sparkle_icon.dart';
+import 'package:gbt/rxutils/subscription_mixin.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
 
 class GlossPreview extends StatefulWidget {
   const GlossPreview({
     super.key,
-    required String wordId,
-    bool acquire = false,
+    required this.wordId,
     this.textStyle,
     this.selectable = false,
-  }) : _binding = null,
-       _wordId = wordId,
-       _acquire = acquire;
+  });
 
-  const GlossPreview.bound({
-    super.key,
-    required GlossBinding binding,
-    this.textStyle,
-    this.selectable = false,
-  }) : _binding = binding,
-       _wordId = null,
-       _acquire = false;
-
-  final GlossBinding? _binding;
-  final String? _wordId;
-  final bool _acquire;
+  final String wordId;
   final TextStyle? textStyle;
   final bool selectable;
 
@@ -33,88 +25,109 @@ class GlossPreview extends StatefulWidget {
   State<GlossPreview> createState() => _GlossPreviewState();
 }
 
-class _GlossPreviewState extends State<GlossPreview> {
-  GlossBinding? _ownedBinding;
+class _GlossPreviewState extends State<GlossPreview> with SubscriptionMixin {
+  final _settings = getIt<SettingsRepository>();
+  final _resourceService = getIt<ResourceService>();
+  final _glossRepository = getIt<GlossRepository>();
 
-  GlossBinding get _binding => widget._binding ?? _ownedBinding!;
+  late String _langCode;
+  Gloss? _gloss;
+  ResourceLanguageTextDirection _direction = ResourceLanguageTextDirection.ltr;
+  int _loadToken = 0;
 
   @override
   void initState() {
     super.initState();
-    if (widget._binding == null) {
-      _ownedBinding = GlossBinding(
-        wordId: widget._wordId!,
-        acquire: widget._acquire,
-      );
-    }
+    _langCode = _settings.glossLang.value;
+    subscribeListenable(_settings.glossLang, _onGlossLangChanged);
+    unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant GlossPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget._binding == null &&
-        (widget._wordId != oldWidget._wordId ||
-            widget._acquire != oldWidget._acquire)) {
-      _ownedBinding?.dispose();
-      _ownedBinding = GlossBinding(
-        wordId: widget._wordId!,
-        acquire: widget._acquire,
-      );
+    if (widget.wordId != oldWidget.wordId) {
+      unawaited(_load());
     }
+  }
+
+  void _onGlossLangChanged() {
+    _langCode = _settings.glossLang.value;
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final token = ++_loadToken;
+    final langCode = _langCode;
+    Gloss? gloss;
+    try {
+      gloss = await _glossRepository.getGloss(langCode, widget.wordId);
+    } on ResourceMissingException {
+      gloss = null;
+    }
+    if (!mounted || token != _loadToken) return;
+    if (gloss == null || gloss.text.isEmpty) {
+      setState(() {
+        _gloss = null;
+      });
+      return;
+    }
+    final direction = await _resourceService.getTextDirection(
+      ResourceType.gloss,
+      langCode,
+    );
+    if (!mounted || token != _loadToken) return;
+    setState(() {
+      _gloss = gloss;
+      _direction = direction;
+    });
   }
 
   @override
   void dispose() {
-    _ownedBinding?.dispose();
+    disposeSubscriptions();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _binding,
-      builder: (context, child) {
-        final gloss = _binding.gloss;
-        if (gloss == null || gloss.text.isEmpty) {
-          return const SizedBox.shrink();
-        }
+    final gloss = _gloss;
+    if (gloss == null || gloss.text.isEmpty) return const SizedBox.shrink();
 
-        final inheritedStyle = DefaultTextStyle.of(context).style;
-        final style = inheritedStyle.copyWith(
-          fontSize: widget.textStyle?.fontSize ?? inheritedStyle.fontSize,
-        );
-        final iconSize = style.fontSize ?? 24;
-        final iconColor = Theme.of(context).colorScheme.primary;
-        final text = widget.selectable
-            ? SelectableText(
-                gloss.text,
-                textAlign: TextAlign.left,
-                textDirection: _binding.direction.toTextDirection,
-                style: style,
-              )
-            : Text(
-                gloss.text,
-                textDirection: _binding.direction.toTextDirection,
-                style: style,
-              );
+    final inheritedStyle = DefaultTextStyle.of(context).style;
+    final style = inheritedStyle.copyWith(
+      fontSize: widget.textStyle?.fontSize ?? inheritedStyle.fontSize,
+    );
+    final iconSize = style.fontSize ?? 24;
+    final iconColor = Theme.of(context).colorScheme.primary;
+    final text = widget.selectable
+        ? SelectableText(
+            gloss.text,
+            textAlign: TextAlign.left,
+            textDirection: _direction.toTextDirection,
+            style: style,
+          )
+        : Text(
+            gloss.text,
+            textDirection: _direction.toTextDirection,
+            style: style,
+          );
 
-        return Row(
-          mainAxisSize: widget.selectable ? MainAxisSize.max : MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.only(
-                top: iconSize * ((style.height ?? 1) - 1) / 2,
-              ),
-              child: gloss.isAiGenerated
-                  ? SparkleIconWidget(size: iconSize, color: iconColor)
-                  : Icon(Icons.translate, size: iconSize, color: iconColor),
-            ),
-            SizedBox(width: iconSize * 0.35),
-            if (widget.selectable) Expanded(child: text) else text,
-          ],
-        );
-      },
+    return Row(
+      mainAxisSize: widget.selectable ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(
+            top: iconSize * ((style.height ?? 1) - 1) / 2,
+          ),
+          child: gloss.isAiGenerated
+              ? SparkleIconWidget(size: iconSize, color: iconColor)
+              : Icon(Icons.translate, size: iconSize, color: iconColor),
+        ),
+        SizedBox(width: iconSize * 0.35),
+        if (widget.selectable) Expanded(child: text) else text,
+      ],
     );
   }
 }
