@@ -2,7 +2,7 @@ import 'package:get_it/get_it.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/changelog/changelog_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
@@ -16,7 +16,7 @@ import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/file_service.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
@@ -40,12 +40,11 @@ void setupServiceLocator() {
     await database.init();
     return database;
   });
-  getIt.registerLazySingletonAsync<HebrewGreekDatabase>(
-    HebrewGreekDatabase.create,
+  getIt.registerLazySingleton<OriginalTextRepository>(
+    () => OriginalTextRepository(),
   );
   getIt.registerSingletonAsync<BibleNavigation>(
-    () async =>
-        BibleNavigation.create(await getIt.getAsync<HebrewGreekDatabase>()),
+    () async => BibleNavigation.create(getIt<OriginalTextRepository>()),
   );
   getIt.registerSingletonAsync<ReadingSessionDatabase>(() async {
     final settings = await getIt.getAsync<SettingsRepository>();

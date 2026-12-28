@@ -6,7 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
@@ -17,7 +17,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -38,7 +38,7 @@ import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
 import '../../fixtures/fake_resource_repository.dart';
 
-class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
+class _GatedOriginalTextRepository extends FakeOriginalTextRepository {
   final loadGate = Completer<void>();
 
   @override
@@ -51,7 +51,7 @@ class _GatedHebrewGreekDatabase extends FakeWordStudyHebrewGreekDatabase {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeOriginalTextRepository originalTextRepository;
   late FakeMessengerViewModel messenger;
 
   const testWord = 'דָּוִד';
@@ -64,14 +64,14 @@ void main() {
 
     final settings = SettingsRepository();
     await settings.init();
-    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
+    originalTextRepository = FakeOriginalTextRepository();
     messenger = FakeMessengerViewModel();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
@@ -179,7 +179,7 @@ void main() {
   });
 
   testWidgets('back from preview preserves list scroll state', (tester) async {
-    hebrewGreekDatabase.references = [
+    originalTextRepository.references = [
       for (var verse = 1; verse <= 30; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
@@ -240,7 +240,7 @@ void main() {
   testWidgets('search selection switches between root and exact results', (
     tester,
   ) async {
-    hebrewGreekDatabase
+    originalTextRepository
       ..references = const [
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
@@ -274,7 +274,7 @@ void main() {
       for (var verse = 1; verse <= 60; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
-    hebrewGreekDatabase
+    originalTextRepository
       ..references = references
       ..exactReferences = references;
     final viewModel = await createViewModel();
@@ -313,7 +313,7 @@ void main() {
   testWidgets('failed navigation shows error without opening page', (
     tester,
   ) async {
-    hebrewGreekDatabase.throwOnReferences = true;
+    originalTextRepository.throwOnReferences = true;
 
     await tester.pumpWidget(
       wrap(
@@ -380,9 +380,9 @@ void main() {
   testWidgets('navigateTo disposes view model when context unmounts', (
     tester,
   ) async {
-    final gated = _GatedHebrewGreekDatabase();
-    getIt.unregister<HebrewGreekDatabase>();
-    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+    final gated = _GatedOriginalTextRepository();
+    getIt.unregister<OriginalTextRepository>();
+    getIt.registerSingleton<OriginalTextRepository>(gated);
 
     await tester.pumpWidget(
       wrap(

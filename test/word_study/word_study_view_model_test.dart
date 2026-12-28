@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -14,7 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeOriginalTextRepository originalTextRepository;
   late FakeLexiconsDatabase lexiconsDatabase;
 
   final word = HebrewGreekWord(
@@ -30,7 +30,7 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
+    originalTextRepository = FakeOriginalTextRepository()
       ..word = word
       ..strongsAndGrammar = ('H1732', 'Np-ms');
     lexiconsDatabase = FakeLexiconsDatabase()
@@ -46,7 +46,7 @@ void main() {
       ];
 
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
   });
 
@@ -69,7 +69,7 @@ void main() {
   });
 
   test('create handles a missing word with empty default details', () async {
-    hebrewGreekDatabase
+    originalTextRepository
       ..word = null
       ..strongsAndGrammar = ('H1732', 'Np-ms');
 
@@ -99,7 +99,7 @@ void main() {
   );
 
   test('create handles a word without a Strongs code', () async {
-    hebrewGreekDatabase.strongsAndGrammar = null;
+    originalTextRepository.strongsAndGrammar = null;
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
@@ -111,7 +111,7 @@ void main() {
   });
 
   test('create rethrows loading failures', () async {
-    hebrewGreekDatabase.throwOnGetWord = true;
+    originalTextRepository.throwOnGetWord = true;
 
     await expectLater(
       WordStudyViewModel.create('w-ruth'),
@@ -153,7 +153,7 @@ void main() {
   });
 
   test('formattedGrammar expands tokens and preserves separators', () async {
-    hebrewGreekDatabase.strongsAndGrammar = ('H1732', 'Prep-b, Art | N-ms');
+    originalTextRepository.strongsAndGrammar = ('H1732', 'Prep-b, Art | N-ms');
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
@@ -168,13 +168,13 @@ void main() {
   test(
     'formattedGrammar expands Greek and falls back for unknown tokens',
     () async {
-      hebrewGreekDatabase.strongsAndGrammar = ('G3056', 'N....NFS');
+      originalTextRepository.strongsAndGrammar = ('G3056', 'N....NFS');
 
       final greek = await WordStudyViewModel.create('w-ruth');
       addTearDown(greek.dispose);
       expect(greek.formattedGrammar, 'noun: nominative feminine singular');
 
-      hebrewGreekDatabase.strongsAndGrammar = ('H1732', 'Np-ms');
+      originalTextRepository.strongsAndGrammar = ('H1732', 'Np-ms');
       final unknown = await WordStudyViewModel.create('w-ruth');
       addTearDown(unknown.dispose);
       expect(unknown.formattedGrammar, 'Np-ms');
@@ -182,7 +182,7 @@ void main() {
   );
 
   test('formattedGrammar hides empty grammar', () async {
-    hebrewGreekDatabase.strongsAndGrammar = ('H1732', '   ');
+    originalTextRepository.strongsAndGrammar = ('H1732', '   ');
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);

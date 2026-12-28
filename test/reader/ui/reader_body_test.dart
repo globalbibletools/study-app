@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_player.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -16,7 +16,7 @@ import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -30,7 +30,7 @@ import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_resource_repository.dart';
 
-class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
+class _FakeOriginalTextRepository implements OriginalTextRepository {
   @override
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async =>
       const [];
@@ -77,7 +77,9 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(userSettings);
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<HebrewGreekDatabase>(_FakeHebrewGreekDatabase());
+    getIt.registerSingleton<OriginalTextRepository>(
+      _FakeOriginalTextRepository(),
+    );
     getIt.registerSingleton<BibleRepository>(FakeBibleRepository());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());

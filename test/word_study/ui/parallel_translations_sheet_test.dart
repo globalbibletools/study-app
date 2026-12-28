@@ -6,7 +6,7 @@ import 'package:gbt/design/components/bottom_sheet_header.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
@@ -72,8 +72,8 @@ void main() {
     resourceService = FakeResourceService();
     resourceRepository = FakeResourceRepository(resources: testBibles);
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<HebrewGreekDatabase>(
-      FakeWordStudyHebrewGreekDatabase(),
+    getIt.registerSingleton<OriginalTextRepository>(
+      FakeOriginalTextRepository(),
     );
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceRepository>(resourceRepository);

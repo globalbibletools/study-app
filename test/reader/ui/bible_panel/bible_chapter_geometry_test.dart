@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/theme.dart';

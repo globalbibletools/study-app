@@ -6,14 +6,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
@@ -22,7 +22,7 @@ import 'package:gbt/word_study/ui/verse_results_list.dart';
 enum SearchType { root, exact }
 
 class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
-  final _db = getIt<HebrewGreekDatabase>();
+  final _originalTextRepository = getIt<OriginalTextRepository>();
   final _bibleRepository = getIt<BibleRepository>();
   final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
@@ -74,8 +74,8 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
 
   Future<int> _countReferences(SearchType searchType) {
     return searchType == SearchType.root
-        ? _db.countVersesForStrongsCode(_strongsCode)
-        : _db.countSearchExactMatchNoPunctuation(_word);
+        ? _originalTextRepository.countVersesForStrongsCode(_strongsCode)
+        : _originalTextRepository.countSearchExactMatchNoPunctuation(_word);
   }
 
   Future<int> _totalCount(SearchType searchType) async {
@@ -109,12 +109,12 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
     required int limit,
   }) {
     return searchType == SearchType.root
-        ? _db.versesForStrongsCodePage(
+        ? _originalTextRepository.versesForStrongsCodePage(
             _strongsCode,
             offset: offset,
             limit: limit,
           )
-        : _db.searchExactMatchNoPunctuationPage(
+        : _originalTextRepository.searchExactMatchNoPunctuationPage(
             _word,
             offset: offset,
             limit: limit,
@@ -213,7 +213,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   Future<void> _load() async {
-    _root = await _db.strongsCodeRoot(_strongsCode);
+    _root = await _originalTextRepository.strongsCodeRoot(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
     await _subscribeAvailableBibles();
 
@@ -393,7 +393,10 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   Future<List<HebrewGreekWord>> getVerseWords(Reference reference) {
-    return _db.wordsForVerse(reference, includeStrongs: true);
+    return _originalTextRepository.wordsForVerse(
+      reference,
+      includeStrongs: true,
+    );
   }
 
   bool isWordHighlighted(HebrewGreekWord word, [SearchType? searchType]) {

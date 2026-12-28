@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 
 @immutable
 class ChapterIdentifier {
@@ -28,8 +28,10 @@ class BibleNavigation {
   Map<(int, int), int> _verseCounts = const {};
   Map<int, int> _totalVerses = const {};
 
-  static Future<BibleNavigation> create(HebrewGreekDatabase db) async {
-    final counts = await db.getVersification();
+  static Future<BibleNavigation> create(
+    OriginalTextRepository repository,
+  ) async {
+    final counts = await repository.getVersification();
     return BibleNavigation.withCounts(counts);
   }
 

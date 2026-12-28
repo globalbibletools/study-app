@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/design/components/windowed_list.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
@@ -45,7 +45,7 @@ class VerseSearchResults extends SearchState {
 }
 
 class SearchViewModel extends ChangeNotifier {
-  final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
+  final _originalTextRepository = getIt<OriginalTextRepository>();
   final _settings = getIt<SettingsRepository>();
   final _commands = SerialQueue();
   final _candidates = ValueNotifier<List<String>>(const []);
@@ -84,7 +84,7 @@ class SearchViewModel extends ChangeNotifier {
     final generation = ++_candidateGeneration;
     return _commands.run(() async {
       if (_disposed || generation != _candidateGeneration) return;
-      final results = await _hebrewGreekDb.getWordsStartingWith(
+      final results = await _originalTextRepository.getWordsStartingWith(
         prefix,
         limit: 3,
       );
@@ -183,7 +183,7 @@ class SearchViewModel extends ChangeNotifier {
 
     final int count;
     try {
-      count = await _hebrewGreekDb.countSearchVersesByNormalizedWords(
+      count = await _originalTextRepository.countSearchVersesByNormalizedWords(
         searchWords,
       );
     } catch (error, stackTrace) {
@@ -261,13 +261,16 @@ class SearchViewModel extends ChangeNotifier {
       );
     }
 
-    final references = await _hebrewGreekDb.searchVersesByNormalizedWordsPage(
-      searchWords,
-      offset: start,
-      limit: end - start,
-    );
+    final references = await _originalTextRepository
+        .searchVersesByNormalizedWordsPage(
+          searchWords,
+          offset: start,
+          limit: end - start,
+        );
     final wordsByReference = await Future.wait(
-      references.map((reference) => _hebrewGreekDb.wordsForVerse(reference)),
+      references.map(
+        (reference) => _originalTextRepository.wordsForVerse(reference),
+      ),
     );
     final highlightedWords = searchWords.toSet();
     final results = <VerseResult>[];

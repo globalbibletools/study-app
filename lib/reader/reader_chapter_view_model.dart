@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
-import 'package:gbt/common/word.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -12,7 +12,7 @@ class ReaderChapterViewModel {
 
   final VoidCallback? _onTranslationUnavailable;
 
-  late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
+  late final _originalTextRepository = getIt<OriginalTextRepository>();
   late final _bibleRepository = getIt<BibleRepository>();
   late final _resourceService = getIt<ResourceService>();
 
@@ -54,7 +54,7 @@ class ReaderChapterViewModel {
     _hebrewGreekLoading = true;
     final token = ++_chapterLoadToken;
     _hebrewGreekWordsNotifier.value = [];
-    final words = await _hebrewGreekDb.getChapter(bookId, chapter);
+    final words = await _originalTextRepository.getChapter(bookId, chapter);
     _hebrewGreekLoading = false;
     if (_disposed || token != _chapterLoadToken) return;
     _hebrewGreekWordsNotifier.value = words;

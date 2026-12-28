@@ -1,4 +1,4 @@
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 
 /// Hardcoded versification fixture generated from
 /// `assets/databases/hebrew_greek.db` with:

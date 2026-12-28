@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
@@ -12,7 +12,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
@@ -23,8 +23,8 @@ import '../fixtures/fake_bible_repository.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../fixtures/fake_resource_repository.dart';
 
-class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
-  _FakeHebrewGreekDatabase(this.wordsByChapter);
+class _FakeOriginalTextRepository implements OriginalTextRepository {
+  _FakeOriginalTextRepository(this.wordsByChapter);
 
   final Map<(int, int), List<HebrewGreekWord>> wordsByChapter;
   final loadCounts = <(int, int), int>{};
@@ -69,7 +69,7 @@ List<UsfmLine> _lines() => [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late _FakeHebrewGreekDatabase hebrewGreekDb;
+  late _FakeOriginalTextRepository originalTextRepository;
   late FakeBibleRepository repository;
   late FakeResourceService resourceService;
   late FakeResourceRepository resourceRepository;
@@ -88,12 +88,14 @@ void main() {
     await settings.init();
     await settings.currentBible.set('test_bible');
 
-    hebrewGreekDb = _FakeHebrewGreekDatabase({(1, 2): _words(2, verse: 1)});
+    originalTextRepository = _FakeOriginalTextRepository({
+      (1, 2): _words(2, verse: 1),
+    });
     repository = FakeBibleRepository(linesByChapter: {(1, 2): _lines()});
     resourceService = FakeResourceService();
 
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<BibleRepository>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<BibleNavigation>(
@@ -114,7 +116,7 @@ void main() {
       await viewModel.loadHebrewGreek(1, 2);
       await viewModel.loadHebrewGreek(1, 2);
 
-      expect(hebrewGreekDb.loadCounts[(1, 2)], 1);
+      expect(originalTextRepository.loadCounts[(1, 2)], 1);
       expect(viewModel.hebrewGreekWords.value, hasLength(3));
       expect(viewModel.getVerseText(1), 'בְּרֵאשִׁית בָּרָא אֱלֹהִים');
     });
@@ -318,7 +320,7 @@ void main() {
 
     final chapter2 = reader.chapterViewModel(1, 2);
     await chapter2.loadHebrewGreek(1, 2);
-    expect(hebrewGreekDb.loadCounts[(1, 2)], 1);
+    expect(originalTextRepository.loadCounts[(1, 2)], 1);
 
     reader.navigateTo(const Reference(bookId: 1, chapter: 3, verse: 1));
 
@@ -326,7 +328,7 @@ void main() {
     expect(again, same(chapter2));
     await again.loadHebrewGreek(1, 2);
 
-    expect(hebrewGreekDb.loadCounts[(1, 2)], 1);
+    expect(originalTextRepository.loadCounts[(1, 2)], 1);
     expect(again.hebrewGreekWords.value, hasLength(3));
   });
 }
