@@ -7,6 +7,7 @@ import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -241,15 +242,14 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
               onVerseNumberLongPress: (verse) {
                 _copyVerseToClipboard(context, verse);
               },
-              popupBackgroundColor: theme.colorScheme.inverseSurface,
-              popupTextStyle: textTheme.bodyMedium!.copyWith(
-                fontSize: widget.fontSize * 0.7,
-                color: theme.colorScheme.onInverseSurface,
-              ),
-              popupWordProvider: (wordId) {
-                return _chapterViewModel.getPopupTextForId(wordId);
+              onWordTap: (wordId, globalPosition) {
+                GlossPopover.show(
+                  context: context,
+                  wordId: wordId,
+                  anchorPosition: globalPosition,
+                  acquire: true,
+                );
               },
-              onPopupShown: _ensurePopupIsVisible,
               onWordLongPress: _showWordDetails,
               flashedWordId: flashedWordId,
               highlightedVerse: verseToHighlight,
@@ -279,39 +279,6 @@ class HebrewGreekChapterState extends State<HebrewGreekChapter> {
         );
       },
     );
-  }
-
-  void _ensurePopupIsVisible(Rect globalPopupRect) {
-    // 1. Calculate the safe area top (Status Bar + App Bar + small padding)
-    final double statusBarHeight = MediaQuery.of(context).padding.top;
-    final double safeTopPadding = statusBarHeight + kToolbarHeight + 16.0;
-
-    final topY = globalPopupRect.top;
-
-    // 2. If the top of the popup is underneath the App Bar
-    if (topY < safeTopPadding) {
-      final double scrollAdjustment = safeTopPadding - topY;
-      final scrollable = Scrollable.maybeOf(context);
-      if (scrollable == null) {
-        return;
-      }
-      final position = scrollable.position;
-
-      // Push the screen DOWN by decreasing the offset
-      final targetOffset = position.pixels - scrollAdjustment;
-      final clampedOffset = targetOffset.clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      );
-
-      if (position.pixels != clampedOffset) {
-        position.animateTo(
-          clampedOffset,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    }
   }
 
   void _reportReadingCheckboxGuideRect(Rect? localRect) {

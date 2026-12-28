@@ -10,7 +10,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/features/gloss_popover/sparkle_icon.dart';
+import 'package:gbt/features/gloss_preview/gloss_preview.dart';
 import 'package:gbt/word_study/ui/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
@@ -119,7 +119,7 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                       fontSize: textTheme.titleSmall!.fontSize,
                     );
                     final hasIntro =
-                        viewModel.gloss.isNotEmpty ||
+                        viewModel.word.isNotEmpty ||
                         viewModel.formattedGrammar.isNotEmpty;
                     final hasLexicon = viewModel.lexiconMeanings.isNotEmpty;
 
@@ -127,8 +127,8 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (viewModel.gloss.isNotEmpty) _buildGloss(bodyStyle),
-                        if (viewModel.gloss.isNotEmpty &&
+                        if (viewModel.word.isNotEmpty) _buildGloss(bodyStyle),
+                        if (viewModel.word.isNotEmpty &&
                             viewModel.formattedGrammar.isNotEmpty)
                           const SizedBox(height: Spacing.sm),
                         if (viewModel.formattedGrammar.isNotEmpty)
@@ -212,33 +212,13 @@ class _WordStudyBottomSheetState extends State<WordStudyBottomSheet> {
   }
 
   Widget _buildGloss(TextStyle style) {
-    if (viewModel.gloss.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final gloss = SelectableText(
-      viewModel.gloss,
-      textAlign: TextAlign.left,
-      textDirection: viewModel.glossTextDirection,
+    return DefaultTextStyle(
       style: style,
-    );
-
-    final iconSize = style.fontSize ?? 24;
-    final iconColor = Theme.of(context).colorScheme.primary;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(
-            top: iconSize * ((style.height ?? 1) - 1) / 2,
-          ),
-          child: viewModel.glossIsAi
-              ? SparkleIconWidget(size: iconSize, color: iconColor)
-              : Icon(Icons.translate, size: iconSize, color: iconColor),
-        ),
-        SizedBox(width: iconSize * 0.35),
-        Expanded(child: gloss),
-      ],
+      child: GlossPreview(
+        wordId: viewModel.wordId,
+        textStyle: style,
+        selectable: true,
+      ),
     );
   }
 

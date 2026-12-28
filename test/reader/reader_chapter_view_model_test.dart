@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show TextDirection;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/audio/audio_service.dart';
@@ -13,7 +12,6 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
@@ -22,7 +20,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_bible_repository.dart';
-import '../fixtures/fake_gloss_repository.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../fixtures/fake_resource_repository.dart';
 
@@ -76,7 +73,6 @@ void main() {
   late FakeBibleRepository repository;
   late FakeResourceService resourceService;
   late FakeResourceRepository resourceRepository;
-  late FakeGlossRepository glossRepository;
   late SettingsRepository settings;
 
   setUp(() async {
@@ -95,11 +91,9 @@ void main() {
     hebrewGreekDb = _FakeHebrewGreekDatabase({(1, 2): _words(2, verse: 1)});
     repository = FakeBibleRepository(linesByChapter: {(1, 2): _lines()});
     resourceService = FakeResourceService();
-    glossRepository = FakeGlossRepository();
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
-    getIt.registerSingleton<GlossRepository>(glossRepository);
     getIt.registerSingleton<BibleRepository>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<BibleNavigation>(
@@ -314,99 +308,6 @@ void main() {
       expect(viewModel.translation.value, isEmpty);
       expect(unavailableCalls, 1);
     });
-  });
-
-  group('word popup', () {
-    test('acquires a missing gloss and retries the repository once', () async {
-      glossRepository.glosses['w1'] = const Gloss(
-        text: 'created',
-        isAiGenerated: true,
-      );
-      glossRepository.isMissing = (langCode) =>
-          !resourceService.acquiredIds.contains(langCode);
-      final viewModel = ReaderChapterViewModel();
-      addTearDown(viewModel.dispose);
-
-      final popup = await viewModel.getPopupTextForId('w1');
-
-      expect(resourceService.acquireCalls, 1);
-      expect(resourceService.acquiredIds, ['eng']);
-      expect(glossRepository.glossWordIds, ['w1', 'w1']);
-      expect(popup?.text, 'created');
-      expect(popup?.isAiGenerated, isTrue);
-    });
-
-    test('returns no popup when gloss acquisition is declined', () async {
-      glossRepository.missing = true;
-      resourceService.acquireError = const ResourceAcquisitionDeclinedException(
-        ResourceType.gloss,
-        'eng',
-      );
-      final viewModel = ReaderChapterViewModel();
-      addTearDown(viewModel.dispose);
-
-      final popup = await viewModel.getPopupTextForId('w1');
-
-      expect(popup, isNull);
-      expect(resourceService.acquireCalls, 1);
-      expect(glossRepository.glossWordIds, ['w1']);
-    });
-
-    test(
-      'returns no popup when the gloss is missing after acquisition',
-      () async {
-        glossRepository.missing = true;
-        final viewModel = ReaderChapterViewModel();
-        addTearDown(viewModel.dispose);
-
-        final popup = await viewModel.getPopupTextForId('w1');
-
-        expect(popup, isNull);
-        expect(resourceService.acquireCalls, 1);
-        expect(glossRepository.glossWordIds, ['w1', 'w1']);
-      },
-    );
-
-    test('returns no popup for a missing word without acquiring', () async {
-      final viewModel = ReaderChapterViewModel();
-      addTearDown(viewModel.dispose);
-
-      final popup = await viewModel.getPopupTextForId('missing');
-
-      expect(popup, isNull);
-      expect(resourceService.acquireCalls, 0);
-      expect(glossRepository.glossLangCodes, ['eng']);
-    });
-
-    test(
-      'caches the gloss direction and refreshes it when the language changes',
-      () async {
-        glossRepository.gloss = const Gloss(
-          text: 'David',
-          isAiGenerated: false,
-        );
-        resourceService.textDirections.addAll({
-          'eng': ResourceLanguageTextDirection.ltr,
-          'spa': ResourceLanguageTextDirection.rtl,
-        });
-        final viewModel = ReaderChapterViewModel();
-        addTearDown(viewModel.dispose);
-
-        final first = await viewModel.getPopupTextForId('w1');
-        final cached = await viewModel.getPopupTextForId('w1');
-        expect(resourceService.textDirectionIds, ['eng']);
-
-        await settings.glossLang.set('spa');
-        await pumpEventQueue();
-        final spanish = await viewModel.getPopupTextForId('w1');
-
-        expect(first?.textDirection, TextDirection.ltr);
-        expect(cached?.textDirection, TextDirection.ltr);
-        expect(spanish?.textDirection, TextDirection.rtl);
-        expect(glossRepository.glossLangCodes, ['eng', 'eng', 'spa']);
-        expect(resourceService.textDirectionIds, ['eng', 'spa']);
-      },
-    );
   });
 
   test('scroll back within the window reuses cached chapter state', () async {

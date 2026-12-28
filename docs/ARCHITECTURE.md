@@ -197,7 +197,7 @@ lib/
     settings/  text/  gloss/  bible/  resources/  lexicon/
     reading_plans/  audio/
   features/            presentation; interaction state only
-    gloss_popover/  reader/  word_study/  reading_plans/  audio/
+    gloss_preview/  reader/  word_study/  reading_plans/  audio/
     home/  settings/  about/  downloads/  changelog/
   design/              shared presentation foundation
   common/              Reference, cross-cutting models, getIt
@@ -323,8 +323,8 @@ feature. The initial mapping:
   `lib/domains/audio/`; the player UI and view model become
   `lib/features/audio/`.
 - `lib/ui/` becomes the `home`, `settings`, and `about` features; its
-  strays land by ownership — `GlossPopover`, `WordPopup`, and
-  `sparkle_icon` in `features/gloss_popover/`, text-direction helpers in
+  strays land by ownership — `GlossPopover`, `GlossPreview`, and
+  `sparkle_icon` in `features/gloss_preview/`, text-direction helpers in
   `domains/resources/`, generic widgets in `design/components/`.
 - `lib/services/logging/` becomes `lib/logging/`; the database factory
   moves under `common/`; `service_locator.dart` splits as described

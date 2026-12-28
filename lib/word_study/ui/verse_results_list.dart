@@ -7,9 +7,8 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
-import 'package:gbt/features/gloss_popover/gloss_popover.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/features/gloss_popover/word_popup.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ParallelVerseData {
@@ -107,7 +106,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
                   _totalCount = totalCount;
                 });
               },
-              onScrolled: WordPopup.dismissActive,
+              onScrolled: GlossPopover.dismissActive,
               onError: (error, stackTrace) {
                 log.error(
                   'Error loading verse results',
@@ -163,8 +162,8 @@ class _VerseListItemState extends State<VerseListItem> {
     super.dispose();
   }
 
-  Future<void> _onWordTapped(HebrewGreekWord word, Offset globalPosition) {
-    return GlossPopover.show(
+  void _onWordTapped(HebrewGreekWord word, Offset globalPosition) {
+    GlossPopover.show(
       context: context,
       wordId: word.id,
       anchorPosition: globalPosition,
@@ -172,7 +171,7 @@ class _VerseListItemState extends State<VerseListItem> {
   }
 
   void _openPreview() {
-    WordPopup.dismissActive();
+    GlossPopover.dismissActive();
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (context) =>

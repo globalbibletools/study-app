@@ -1,23 +1,12 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/features/gloss_popover/sparkle_icon.dart';
+import 'package:gbt/features/gloss_preview/gloss_preview.dart';
 
-class WordPopup {
-  const WordPopup({
-    required this.text,
-    this.isAiGenerated = false,
-    this.textDirection = TextDirection.ltr,
-  });
-
-  final String text;
-  final bool isAiGenerated;
-  final TextDirection textDirection;
-
+class GlossPopover {
   static OverlayEntry? _activeEntry;
   static Timer? _activeTimer;
 
-  /// Dismisses any currently visible floating word popup.
   static void dismissActive() {
     _activeTimer?.cancel();
     _activeTimer = null;
@@ -25,20 +14,27 @@ class WordPopup {
     _activeEntry = null;
   }
 
-  /// Displays a floating word gloss popup anchored at [anchorPosition].
-  static OverlayEntry? show({
+  static void show({
     required BuildContext context,
+    required String wordId,
     required Offset anchorPosition,
-    required WordPopup popup,
+    bool acquire = false,
     VoidCallback? onDismiss,
   }) {
     dismissActive();
 
     final overlayState = Overlay.maybeOf(context);
-    if (overlayState == null) return null;
+    if (overlayState == null) return;
 
     final theme = Theme.of(context);
     final topPadding = MediaQuery.paddingOf(context).top;
+    final textStyle = DefaultTextStyle.of(context).style.merge(
+      TextStyle(
+        fontFamily: 'sbl',
+        fontSize: 14.0,
+        color: theme.colorScheme.onInverseSurface,
+      ),
+    );
     bool allowDismissOnTapOutside = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       allowDismissOnTapOutside = true;
@@ -49,7 +45,6 @@ class WordPopup {
       builder: (context) {
         return Stack(
           children: [
-            // Tap outside to dismiss
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -61,7 +56,7 @@ class WordPopup {
               ),
             ),
             CustomSingleChildLayout(
-              delegate: _WordPopupPositionDelegate(
+              delegate: _GlossPopoverPositionDelegate(
                 anchorPosition: anchorPosition,
                 topPadding: topPadding,
               ),
@@ -83,28 +78,18 @@ class WordPopup {
                       ),
                     ],
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (popup.isAiGenerated) ...[
-                        CustomPaint(
-                          size: const Size(13, 13),
-                          painter: _SparkleCustomPainter(
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        popup.text,
-                        textDirection: popup.textDirection,
-                        style: TextStyle(
-                          fontFamily: 'sbl',
-                          fontSize: 14.0,
-                          color: theme.colorScheme.onInverseSurface,
-                        ),
-                      ),
-                    ],
+                  child: DefaultTextStyle(
+                    style: textStyle,
+                    child: GlossPreview(
+                      wordId: wordId,
+                      acquire: acquire,
+                      textStyle: textStyle,
+                      onEmpty: () {
+                        if (!identical(_activeEntry, entry)) return;
+                        dismissActive();
+                        onDismiss?.call();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -121,19 +106,17 @@ class WordPopup {
       dismissActive();
       onDismiss?.call();
     });
-
-    return entry;
   }
 }
 
-class _WordPopupPositionDelegate extends SingleChildLayoutDelegate {
-  final Offset anchorPosition;
-  final double topPadding;
-
-  const _WordPopupPositionDelegate({
+class _GlossPopoverPositionDelegate extends SingleChildLayoutDelegate {
+  const _GlossPopoverPositionDelegate({
     required this.anchorPosition,
     required this.topPadding,
   });
+
+  final Offset anchorPosition;
+  final double topPadding;
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
@@ -145,31 +128,14 @@ class _WordPopupPositionDelegate extends SingleChildLayoutDelegate {
 
     double y = anchorPosition.dy - childSize.height - 8.0;
     if (y < topPadding + 16.0) {
-      // Place below anchor if not enough room above
       y = anchorPosition.dy + 24.0;
     }
     return Offset(x, y);
   }
 
   @override
-  bool shouldRelayout(covariant _WordPopupPositionDelegate oldDelegate) {
+  bool shouldRelayout(covariant _GlossPopoverPositionDelegate oldDelegate) {
     return oldDelegate.anchorPosition != anchorPosition ||
         oldDelegate.topPadding != topPadding;
-  }
-}
-
-class _SparkleCustomPainter extends CustomPainter {
-  final Color color;
-
-  const _SparkleCustomPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    SparkleIcon.paint(canvas, Offset.zero & size, color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _SparkleCustomPainter oldDelegate) {
-    return oldDelegate.color != color;
   }
 }

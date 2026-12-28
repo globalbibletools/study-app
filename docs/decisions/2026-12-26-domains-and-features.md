@@ -140,8 +140,8 @@ This record reorganizes the tree around where ownership actually resides.
   `features/audio/` (the player view model is globally registered
   playback coordination).
 - `lib/ui/` becomes the `home`, `settings`, and `about` features.
-  `GlossPopover`, `WordPopup`, and `sparkle_icon` become
-  `features/gloss_popover/`; `resource_language_text_direction` moves to
+  `GlossPopover`, `GlossPreview`, and `sparkle_icon` become
+  `features/gloss_preview/`; `resource_language_text_direction` moves to
   `domains/resources/`, and `stream_dialog_host` to `design/components/`.
 - `lib/services/logging/` becomes the `lib/logging/` foundation; the
   database factory moves under `common/`; `service_locator.dart` splits

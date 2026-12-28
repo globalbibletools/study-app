@@ -1,7 +1,4 @@
-import 'dart:ui' show TextDirection;
-
 import 'package:flutter/foundation.dart';
-import 'package:gbt/features/gloss_popover/gloss_popover.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/hebrew_greek/hebrew_grammar.dart';
 import 'package:gbt/services/hebrew_greek/srgnt_grammar.dart';
@@ -29,17 +26,11 @@ class WordStudyViewModel extends ChangeNotifier {
     return viewModel;
   }
 
+  String _wordId = '';
+  String get wordId => _wordId;
+
   String _word = '';
   String get word => _word;
-
-  String _gloss = '';
-  String get gloss => _gloss;
-
-  bool _glossIsAi = false;
-  bool get glossIsAi => _glossIsAi;
-
-  TextDirection _glossTextDirection = TextDirection.ltr;
-  TextDirection get glossTextDirection => _glossTextDirection;
 
   String _strongsCode = '';
   String get strongsCode => _strongsCode;
@@ -55,6 +46,7 @@ class WordStudyViewModel extends ChangeNotifier {
   double get initialFontScale => _settings.wordDetailsFontScale.value;
 
   Future<void> _load(String wordId) async {
+    _wordId = wordId;
     final word = await _hebrewGreekDb.getWordForId(wordId);
     if (word == null) {
       if (_disposed) return;
@@ -62,7 +54,6 @@ class WordStudyViewModel extends ChangeNotifier {
       return;
     }
 
-    final popup = await GlossPopover.resolve(wordId: wordId, acquire: false);
     final strongsAndGrammar = await _hebrewGreekDb.getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';
@@ -72,9 +63,6 @@ class WordStudyViewModel extends ChangeNotifier {
     if (_disposed) return;
 
     _word = word.text;
-    _gloss = popup?.text ?? '';
-    _glossIsAi = popup?.isAiGenerated ?? false;
-    _glossTextDirection = popup?.textDirection ?? TextDirection.ltr;
     _strongsCode = strongsCode;
     _grammar = grammar;
     _lexiconMeanings = meanings;
@@ -82,9 +70,6 @@ class WordStudyViewModel extends ChangeNotifier {
 
   void _reset() {
     _word = '';
-    _gloss = '';
-    _glossIsAi = false;
-    _glossTextDirection = TextDirection.ltr;
     _strongsCode = '';
     _grammar = '';
     _lexiconMeanings = const [];

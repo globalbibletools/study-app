@@ -42,8 +42,9 @@ in-flight acquisition future. `GlossPopover` centralizes gloss lookup, current
 gloss language, and text direction for popups; its callers choose whether a
 missing gloss is acquired and retried once. The reader popup acquires, while
 word study and similar verses do not acquire and show no gloss when it is
-missing. The reader settings gloss-language picker acquires before committing
-the setting. Acquisition failures collapse into an unavailable outcome for
+missing. `GlossPreview` performs the lookups internally, and `GlossPopover.show`
+displays it as an anchored popup. The reader settings gloss-language picker
+acquires before committing the setting. Acquisition failures collapse into an unavailable outcome for
 views; the failure message is shown once by the injected UI through
 `MessengerViewModel`.
 
@@ -65,9 +66,10 @@ The prompt shows the resource name and size from the manifest.
 - `GlossService` is removed; callers own gloss acquisition and read through
   `GlossRepository`, which never acquires or prompts.
 - `ResourceService.getTextDirection` loads a resource language's text direction;
-  `lib/features/gloss_popover/` holds `GlossPopover`, `WordPopup`, and
-  `SparkleIcon`, with `GlossPopover` caching direction per gloss language and
-  refreshing when the setting changes.
+  `lib/features/gloss_preview/` holds `GlossPopover`, `GlossPreview`, and
+  `SparkleIcon`. `GlossPreview` caches direction per gloss language and
+  refreshes when the setting changes, and renders the shared gloss content in
+  both popups and word study.
 - Future auto-download settings replace the prompt inside the injected UI;
   background downloads can derive their UI from central download state.
 

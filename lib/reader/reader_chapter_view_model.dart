@@ -5,8 +5,6 @@ import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/features/gloss_popover/gloss_popover.dart';
-import 'package:gbt/features/gloss_popover/word_popup.dart';
 
 class ReaderChapterViewModel {
   ReaderChapterViewModel({VoidCallback? onTranslationUnavailable})
@@ -120,12 +118,6 @@ class ReaderChapterViewModel {
 
   Future<ResourceLanguageTextDirection> _loadTextDirection(String bibleId) {
     return _resourceService.getTextDirection(ResourceType.bible, bibleId);
-  }
-
-  Future<WordPopup?> getPopupTextForId(String wordId) async {
-    final popup = await GlossPopover.resolve(wordId: wordId, acquire: true);
-    if (_disposed) return null;
-    return popup;
   }
 
   String getVerseText(int verse) {
