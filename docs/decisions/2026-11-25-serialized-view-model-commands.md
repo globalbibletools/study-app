@@ -45,9 +45,10 @@ The view model needs a general ordering mechanism for asynchronous work, indepen
 7. **Close the queue during disposal.** `SerialQueue.close()` blocks new work,
    drops pending work, and waits only for the in-flight action. Pending task
    futures complete with `SerialQueueClosed`; new work submitted after close
-   fails the same way. `dispose()` starts the asynchronous close because
-   `ChangeNotifier.dispose` is synchronous, then disposes notifiers, closes
-   event streams, and calls `super.dispose()`.
+   fails the same way. View models dispose through `SerializedCommandsMixin`,
+   which closes the queue, tears down stimulus inputs, drains the in-flight
+   action, then disposes resources and calls `super.dispose()`; see
+   [Serialized Commands Mixin](2026-12-28-serialized-commands-mixin.md).
 8. **There is no supersession.** A running command finishes and a newer
    invocation waits its turn; the queue only controls what starts next. Public
    entry points are intentionally not guarded after disposal; callers must not
@@ -70,11 +71,10 @@ These notes cover what those sources do not.
   rejects a duplicate; it does not supersede one.
 - When a busy flag is warranted, set it in the public method before
   submitting (covering queued-not-yet-running work) and clear it when the
-  returned future completes. Disposal sets the disposed flag before starting
-  the asynchronous close; the completion callback must not touch a notifier
-  once disposed.
+  returned future completes. Disposal lifecycle belongs to
+  `SerializedCommandsMixin`; see [Serialized Commands Mixin](2026-12-28-serialized-commands-mixin.md).
 - `dispose()` does not block. Tests and owners that need deterministic
-  teardown can await the current command or the queue’s close future.
+  teardown can await `disposeAsync()`.
 - Work that reschedules itself must check `SerialQueue.isClosed` so a
   finishing command cannot enqueue more work during shutdown.
 - This serializes commands submitted through one view model. It does not make
@@ -108,5 +108,6 @@ These notes cover what those sources do not.
 
 - `lib/asyncutils/serial_queue.dart`
 - `docs/ARCHITECTURE.md` — Asynchrony in view models
+- [Serialized Commands Mixin](2026-12-28-serialized-commands-mixin.md)
 - `docs/decisions/2026-11-18-cancel-and-replace.md`
 - `docs/decisions/2026-11-18-reactivity-patterns.md`
