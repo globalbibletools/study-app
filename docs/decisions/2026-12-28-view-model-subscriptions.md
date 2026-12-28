@@ -24,20 +24,20 @@ async disposal, and some subscription owners are not notifiers.
    `disposeSubscriptions`. Owners call `disposeSubscriptions()` from their own
    disposal path, before closing their async queue.
 2. **`deriveStream` awaits the first event.** It calls `onData` before
-   completing the future. An initial stream error without an `onError` handler
-   fails the future with the original error and stack trace without cancelling
-   the subscription. With an `onError` handler, returning completes the future
-   and throwing fails it with the thrown error. Later events and errors
-   continue normally. Closing before an event fails the future with a
-   `StateError`, and disposal fails a pending future with
-   `SubscriptionDisposed`. A callback exception still completes the pending
-   future before propagating.
+   completing the future. Stream errors go through `onError`, or a default
+   handler that logs with caller context and rethrows the original error and
+   stack trace. For an initial error, returning from the handler completes the
+   future and throwing fails it with the thrown error, without cancelling the
+   subscription. Later events and errors continue normally. Closing before an
+   event fails the future with a `StateError`, and disposal fails a pending
+   future with `SubscriptionDisposed`. A callback exception still completes
+   the pending future before propagating.
 3. **`subscribeStream` attaches immediately without awaiting state.**
    It does not synthesize an initial event and routes every error, including
    the first, to `onError` or the default logger. `subscribeListenable` works
    with any `Listenable` and only runs on later changes.
-4. **Stream errors default to `log.error` with subscription-time caller
-   context.** `Caller.current()` accepts optional `skip` and `ignorePaths`
+4. **Default stream errors `log.error` with subscription-time caller context
+   and rethrow.** `Caller.current()` accepts optional `skip` and `ignorePaths`
    arguments; the mixin ignores its own frames so logs record the view model
    call site's filename and scope while keeping the stream error's stack
    trace.

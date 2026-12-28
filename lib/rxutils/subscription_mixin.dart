@@ -29,6 +29,8 @@ mixin SubscriptionMixin {
     }
 
     final caller = _captureCaller();
+    final errorHandler =
+        onError ?? _defaultErrorHandler(caller.filename, caller.scope);
     final completer = Completer<void>();
     _pendingDerives.add(completer);
     var awaitingInitial = true;
@@ -65,20 +67,16 @@ mixin SubscriptionMixin {
       },
       onError: (Object error, StackTrace stackTrace) {
         if (awaitingInitial) {
-          if (onError == null) {
-            failInitial(error, stackTrace);
-            return;
-          }
           try {
-            onError(error, stackTrace);
+            errorHandler(error, stackTrace);
           } catch (handlerError, handlerStack) {
             failInitial(handlerError, handlerStack);
-            rethrow;
+            return;
           }
           settleInitial();
           return;
         }
-        _handleStreamError(error, stackTrace, onError, caller);
+        errorHandler(error, stackTrace);
       },
       onDone: () {
         done = true;
@@ -114,14 +112,14 @@ mixin SubscriptionMixin {
     if (_subscriptionsDisposed) return;
 
     final caller = _captureCaller();
+    final errorHandler =
+        onError ?? _defaultErrorHandler(caller.filename, caller.scope);
     var done = false;
     StreamSubscription<T>? subscription;
 
     subscription = stream.listen(
       onData,
-      onError: (Object error, StackTrace stackTrace) {
-        _handleStreamError(error, stackTrace, onError, caller);
-      },
+      onError: errorHandler,
       onDone: () {
         done = true;
         final created = subscription;
@@ -170,23 +168,17 @@ mixin SubscriptionMixin {
     }
   }
 
-  void _handleStreamError(
-    Object error,
-    StackTrace stackTrace,
-    StreamErrorHandler? onError,
-    Caller caller,
-  ) {
-    if (onError != null) {
-      onError(error, stackTrace);
-      return;
-    }
-    log.error(
-      'Stream subscription error',
-      error: error,
-      stackTrace: stackTrace,
-      filename: caller.filename,
-      scope: caller.scope,
-    );
+  StreamErrorHandler _defaultErrorHandler(String filename, String scope) {
+    return (error, stackTrace) {
+      log.error(
+        'Stream subscription error',
+        error: error,
+        stackTrace: stackTrace,
+        filename: filename,
+        scope: scope,
+      );
+      Error.throwWithStackTrace(error, stackTrace);
+    };
   }
 
   void _cancelSubscription(StreamSubscription<dynamic> subscription) {

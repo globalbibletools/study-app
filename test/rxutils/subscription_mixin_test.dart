@@ -164,30 +164,17 @@ void main() {
 
     test('fails the future when an initial onError handler throws', () async {
       final subject = _Subject();
-      final zoneErrors = <Object>[];
-
-      final result = runZonedGuarded<Future<void>>(
-        () async {
-          final controller = StreamController<int>();
-          final handlerError = StateError('handler');
-          final future = subject.deriveStream(
-            controller.stream,
-            (_) {},
-            onError: (_, _) => throw handlerError,
-          );
-
-          controller.addError(StateError('initial'));
-          await expectLater(future, throwsA(same(handlerError)));
-          await controller.close();
-        },
-        (error, _) {
-          zoneErrors.add(error);
-        },
+      final controller = StreamController<int>();
+      final handlerError = StateError('handler');
+      final future = subject.deriveStream(
+        controller.stream,
+        (_) {},
+        onError: (_, _) => throw handlerError,
       );
 
-      await result;
-      await pumpEventQueue();
-      expect(zoneErrors, [isA<StateError>()]);
+      controller.addError(StateError('initial'));
+      await expectLater(future, throwsA(same(handlerError)));
+      await controller.close();
     });
 
     test('fails when the stream closes before an event', () async {
@@ -411,44 +398,80 @@ void main() {
       await getIt.reset();
     });
 
-    test('logs subscribeStream errors with call site context', () async {
-      final subject = _Subject();
-      final controller = StreamController<int>();
-      final stack = StackTrace.fromString('#0 subscribe error stack');
+    test(
+      'logs and rethrows subscribeStream errors with call site context',
+      () async {
+        final subject = _Subject();
+        final error = StateError('boom');
+        final stack = StackTrace.fromString('#0 subscribe error stack');
+        final zoneErrors = <Object>[];
 
-      _subscribeWithDefaultLogging(subject, controller.stream);
-      controller.addError(StateError('boom'), stack);
-      await pumpEventQueue();
+        await runZonedGuarded<Future<void>>(() async {
+          final controller = StreamController<int>();
+          _subscribeWithDefaultLogging(subject, controller.stream);
+          controller.addError(error, stack);
+          await pumpEventQueue();
+          await controller.close();
+        }, (error, _) => zoneErrors.add(error));
 
-      expect(writer.statements, hasLength(1));
-      final statement = writer.statements.single;
-      _expectCallerContext(statement, scope: '_subscribeWithDefaultLogging');
-      expect(statement.level, LogLevel.error);
-      expect(statement.error, contains('Bad state: boom'));
-      expect(statement.stackTrace, stack.toString());
+        expect(zoneErrors, [same(error)]);
+        expect(writer.statements, hasLength(1));
+        final statement = writer.statements.single;
+        _expectCallerContext(statement, scope: '_subscribeWithDefaultLogging');
+        expect(statement.level, LogLevel.error);
+        expect(statement.error, contains('Bad state: boom'));
+        expect(statement.stackTrace, stack.toString());
+      },
+    );
 
-      await controller.close();
-    });
+    test(
+      'logs and fails deriveStream initial errors with call site context',
+      () async {
+        final subject = _Subject();
+        final controller = StreamController<int>();
+        final error = StateError('boom');
+        final stack = StackTrace.fromString('#0 derive initial error stack');
 
-    test('logs deriveStream later errors with call site context', () async {
-      final subject = _Subject();
-      final controller = StreamController<int>();
-      final stack = StackTrace.fromString('#0 derive error stack');
+        final future = _deriveWithDefaultLogging(subject, controller.stream);
+        controller.addError(error, stack);
+        await expectLater(future, throwsA(same(error)));
 
-      final future = _deriveWithDefaultLogging(subject, controller.stream);
-      controller.add(1);
-      await future;
-      controller.addError(StateError('boom'), stack);
-      await pumpEventQueue();
+        expect(writer.statements, hasLength(1));
+        final statement = writer.statements.single;
+        _expectCallerContext(statement, scope: '_deriveWithDefaultLogging');
+        expect(statement.error, contains('Bad state: boom'));
+        expect(statement.stackTrace, stack.toString());
 
-      expect(writer.statements, hasLength(1));
-      final statement = writer.statements.single;
-      _expectCallerContext(statement, scope: '_deriveWithDefaultLogging');
-      expect(statement.error, contains('Bad state: boom'));
-      expect(statement.stackTrace, stack.toString());
+        await controller.close();
+      },
+    );
 
-      await controller.close();
-    });
+    test(
+      'logs and rethrows deriveStream later errors with call site context',
+      () async {
+        final subject = _Subject();
+        final error = StateError('boom');
+        final stack = StackTrace.fromString('#0 derive error stack');
+        final zoneErrors = <Object>[];
+
+        await runZonedGuarded<Future<void>>(() async {
+          final controller = StreamController<int>();
+          final future = _deriveWithDefaultLogging(subject, controller.stream);
+          controller.add(1);
+          await future;
+          controller.addError(error, stack);
+          await pumpEventQueue();
+          await controller.close();
+        }, (error, _) => zoneErrors.add(error));
+
+        expect(zoneErrors, [same(error)]);
+        expect(writer.statements, hasLength(1));
+        final statement = writer.statements.single;
+        _expectCallerContext(statement, scope: '_deriveWithDefaultLogging');
+        expect(statement.error, contains('Bad state: boom'));
+        expect(statement.stackTrace, stack.toString());
+      },
+    );
   });
 }
 
