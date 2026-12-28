@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
@@ -13,15 +14,11 @@ import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _FakeReader extends ChangeNotifier implements ReaderScrollSync {
-  @override
-  SyncPosition? get position => null;
+class _FakeReader implements ReaderScrollSync {
+  final _position = ValueNotifier<ReaderPositionUpdate?>(null);
 
   @override
-  bool get lastUpdateAnimated => false;
-
-  @override
-  bool get lastUpdateIsSeek => false;
+  ValueListenable<ReaderPositionUpdate?> get positionListenable => _position;
 
   @override
   bool isSourceActive(Object source) => false;
@@ -38,6 +35,8 @@ class _FakeReader extends ChangeNotifier implements ReaderScrollSync {
     SyncPosition position, {
     Reference? display,
   }) {}
+
+  void dispose() => _position.dispose();
 }
 
 class _TestWindow extends ChapterWindowViewModel<String> {

@@ -114,8 +114,8 @@ void main() {
     expect(vm.seedState.targetKey, _key(5));
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
-    expect(vm.scrollState.chapter, 5);
-    expect(vm.scrollState.verse, 1);
+    expect(vm.currentChapter.chapter, 5);
+    expect(vm.currentChapter.verse, 1);
 
     await vm.idle;
 
@@ -123,7 +123,7 @@ void main() {
     expect(vm.seedState.isIdle, isTrue);
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
-    expect(vm.scrollState.chapter, 5);
+    expect(vm.currentChapter.chapter, 5);
     expect(_chapter(vm, 5)!.content.lines.first.text, 'first');
   });
 
@@ -215,8 +215,8 @@ void main() {
 
       vm.ensure(const Reference(bookId: 1, chapter: 6, verse: 4));
 
-      expect(vm.scrollState.chapter, 6);
-      expect(vm.scrollState.verse, 1);
+      expect(vm.currentChapter.chapter, 6);
+      expect(vm.currentChapter.verse, 1);
       expect(_chapters(vm), [4, 5, 6]);
       expect(notifications, 0);
     },
@@ -268,8 +268,8 @@ void main() {
     expect(vm.seedState.targetKey, _key(9));
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
-    expect(vm.scrollState.chapter, 9);
-    expect(vm.scrollState.verse, 1);
+    expect(vm.currentChapter.chapter, 9);
+    expect(vm.currentChapter.verse, 1);
 
     gate.complete([_line('stale')]);
     await vm.idle;
@@ -303,6 +303,25 @@ void main() {
         isNot(contains('stale')),
       );
       expect(_chapters(vm), [5]);
+    },
+  );
+
+  test(
+    'disposing during an in-flight load settles without notifying',
+    () async {
+      final gate = Completer<List<UsfmLine>>();
+      repository.gates.add(gate);
+      final vm = _createWindow();
+      await pumpEventQueue();
+
+      var notifications = 0;
+      vm.addListener(() => notifications++);
+      vm.dispose();
+
+      gate.complete([_line('stale')]);
+      await vm.idle;
+
+      expect(notifications, 0);
     },
   );
 
@@ -401,6 +420,6 @@ void main() {
     vm.ensure(const Reference(bookId: 1, chapter: 99, verse: 1));
 
     expect(_chapters(vm), [5]);
-    expect(vm.scrollState.chapter, 5);
+    expect(vm.currentChapter.chapter, 5);
   });
 }

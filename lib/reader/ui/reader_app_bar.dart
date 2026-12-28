@@ -42,7 +42,7 @@ class ReaderAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final session = reader.session;
     return ListenableBuilder(
-      listenable: Listenable.merge([reader, ?session]),
+      listenable: Listenable.merge([reader.positionListenable, ?session]),
       builder: (context, _) {
         final readingSessionStarted = session?.hasActiveSession ?? false;
         final reference = reader.currentReference;

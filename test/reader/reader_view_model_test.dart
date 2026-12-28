@@ -473,6 +473,23 @@ void main() {
   });
 
   group('reportPosition', () {
+    test('position updates fire the position listenable, not the reader', () {
+      var readerNotifications = 0;
+      viewModel.addListener(() => readerNotifications++);
+      var positionNotifications = 0;
+      viewModel.positionListenable.addListener(() => positionNotifications++);
+
+      viewModel.setActiveSource('panel');
+      viewModel.reportPosition('panel', _positionFor(_verse), display: _verse);
+
+      expect(positionNotifications, 1);
+      expect(readerNotifications, 0);
+
+      viewModel.seekTo(const Reference(bookId: 1, chapter: 2, verse: 5));
+      expect(positionNotifications, 2);
+      expect(readerNotifications, 0);
+    });
+
     test('reports from a non-active source are ignored', () {
       final seeded = viewModel.position;
       viewModel.setActiveSource('leader');

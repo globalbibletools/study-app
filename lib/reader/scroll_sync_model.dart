@@ -58,12 +58,27 @@ class SyncPosition {
   String toString() => 'SyncPosition($from -> $to @ ${t.toStringAsFixed(4)})';
 }
 
-abstract interface class ReaderScrollSync implements Listenable {
-  SyncPosition? get position;
+/// A position change pushed through [ReaderScrollSync.positionListenable].
+///
+/// Carries the flags describing how the change was produced so followers can
+/// align without reading any other state.
+@immutable
+class ReaderPositionUpdate {
+  const ReaderPositionUpdate({
+    required this.position,
+    required this.displayReference,
+    required this.animated,
+    required this.isSeek,
+  });
 
-  bool get lastUpdateAnimated;
+  final SyncPosition position;
+  final Reference? displayReference;
+  final bool animated;
+  final bool isSeek;
+}
 
-  bool get lastUpdateIsSeek;
+abstract interface class ReaderScrollSync {
+  ValueListenable<ReaderPositionUpdate?> get positionListenable;
 
   bool isSourceActive(Object source);
 

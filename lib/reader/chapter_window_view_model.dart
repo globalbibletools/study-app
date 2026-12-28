@@ -92,7 +92,9 @@ abstract class ChapterWindowViewModel<C> extends ChangeNotifier {
   final int evictionRadius;
 
   ChapterIdentifier _currentChapter;
-  Reference get scrollState => Reference(
+
+  /// The chapter the reader is positioned in, at verse granularity of 1.
+  Reference get currentChapter => Reference(
     bookId: _currentChapter.bookId,
     chapter: _currentChapter.chapter,
     verse: 1,
@@ -127,12 +129,17 @@ abstract class ChapterWindowViewModel<C> extends ChangeNotifier {
       if (_evict()) notifyListeners();
       return;
     }
-    if (_chapters.isNotEmpty ||
-        seedState.targetKey != key ||
-        seedState.isIdle) {
-      _resetTo(key, target);
-      notifyListeners();
-    }
+    if (_seedTargets(key)) return;
+    _resetTo(key, target);
+    notifyListeners();
+  }
+
+  /// Whether a seed load for [key] is already in flight or has failed, so a
+  /// repeat [ensure] must leave it alone instead of cancelling and
+  /// restarting it; [retry] is the way out of a failed seed.
+  bool _seedTargets(ChapterWindowKey key) {
+    final seed = _edgeStates[_Edge.seed]!;
+    return _chapters.isEmpty && !seed.isIdle && seed.targetKey == key;
   }
 
   void extendLeading() => _extend(_Edge.leading);
@@ -264,11 +271,7 @@ abstract class ChapterWindowViewModel<C> extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _windowToken.cancel();
-    // Keep the notifier undisposed until the serial queue drains so an
-    // in-flight load can finish against a closed queue without notifying.
-    unawaited(() async {
-      await _queue.close();
-      super.dispose();
-    }());
+    unawaited(_queue.close());
+    super.dispose();
   }
 }

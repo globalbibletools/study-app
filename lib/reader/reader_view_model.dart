@@ -201,7 +201,6 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
   }
 
   SyncPosition? _position;
-  @override
   SyncPosition? get position => _position;
 
   Reference? _displayReference;
@@ -215,13 +214,22 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
 
   bool _lastUpdateAnimated = false;
 
-  @override
   bool get lastUpdateAnimated => _lastUpdateAnimated;
 
   bool _lastUpdateIsSeek = false;
 
-  @override
   bool get lastUpdateIsSeek => _lastUpdateIsSeek;
+
+  final ValueNotifier<ReaderPositionUpdate?> _positionNotifier = ValueNotifier(
+    null,
+  );
+
+  /// Position changes at scroll frequency. The reader notifier itself stays
+  /// silent for these; it only fires for structural changes (bible switch,
+  /// window recreation, settings).
+  @override
+  ValueListenable<ReaderPositionUpdate?> get positionListenable =>
+      _positionNotifier;
 
   bool _parallelBibleEnabled = false;
   bool get isSinglePanel => !_readerSettings.parallelBibleEnabled;
@@ -389,7 +397,12 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
       _hebrewGreekWindow?.ensure(scrollReference);
     }
 
-    notifyListeners();
+    _positionNotifier.value = ReaderPositionUpdate(
+      position: position,
+      displayReference: displayReference,
+      animated: animated,
+      isSeek: isSeek,
+    );
     return true;
   }
 
@@ -476,6 +489,7 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
     audioPlayerViewModel.dispose();
     _flashedReference.dispose();
     _flashedWordId.dispose();
+    _positionNotifier.dispose();
     anchor.dispose();
     super.dispose();
   }

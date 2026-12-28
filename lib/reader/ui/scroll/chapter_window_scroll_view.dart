@@ -1,14 +1,14 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/chapter_window_view_model.dart';
 import 'package:gbt/reader/scroll_sync_model.dart';
+import 'package:gbt/reader/ui/scroll/chapter_window_anchor.dart';
+import 'package:gbt/reader/ui/scroll/chapter_window_layout.dart';
+import 'package:gbt/reader/ui/scroll/edge_sentinel.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 
 const _topScrollOffset = 16.0;
@@ -67,29 +67,25 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     implements _ChapterWindowViewportReporter {
   late final ScrollController _scrollController;
   late final Object _panelId = widget.key ?? this;
-  final Map<ChapterWindowKey, GlobalKey> _chapterKeys = {};
-  final Map<ChapterWindowKey, ChapterGeometry?> _chapterGeometries = {};
-  List<ChapterWindowKey> _displayedKeys = const [];
-  ChapterWindowKey? _centerKey;
-  SyncPosition? _pendingAnchor;
+  late ChapterWindowLayout _layout;
+  final _anchor = ChapterWindowAnchor();
+  final _nearEdges = <WindowEdge>{};
+  bool _edgeExtensionScheduled = false;
   bool _aligningExternally = false;
   int? _lastVisibleBookId;
-  SyncLayout? _cachedLayout;
-  bool _layoutDirty = true;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController()..addListener(_onScroll);
+    _layout = ChapterWindowLayout(sourceId: widget.window.sourceId);
     widget.window.addListener(_onWindowChanged);
-    widget.reader.addListener(_onReaderChanged);
+    widget.reader.positionListenable.addListener(_onPositionUpdate);
     widget.controller?._attach(this);
     _syncWindowKeys(captureAnchor: false);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _onReaderChanged();
-      _ensureWindowCoversViewport();
+      if (mounted) _onPositionUpdate();
     });
   }
 
@@ -103,11 +99,15 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     if (widget.window != oldWidget.window) {
       oldWidget.window.removeListener(_onWindowChanged);
       widget.window.addListener(_onWindowChanged);
+      _layout = ChapterWindowLayout(sourceId: widget.window.sourceId);
+      _anchor
+        ..pin = null
+        ..pending = null;
       _syncWindowKeys(captureAnchor: false);
     }
     if (widget.reader != oldWidget.reader) {
-      oldWidget.reader.removeListener(_onReaderChanged);
-      widget.reader.addListener(_onReaderChanged);
+      oldWidget.reader.positionListenable.removeListener(_onPositionUpdate);
+      widget.reader.positionListenable.addListener(_onPositionUpdate);
     }
     if (!widget.scrollingEnabled &&
         oldWidget.scrollingEnabled &&
@@ -118,144 +118,50 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
 
   void _onWindowChanged() {
     if (!mounted) return;
-    final wasEmpty = _displayedKeys.isEmpty;
-    _layoutDirty = true;
-    final restore = _syncWindowKeys(captureAnchor: true);
+    final keysChanged = _syncWindowKeys(captureAnchor: true);
     setState(() {});
-    if (restore) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _onReaderChanged();
-        _restorePendingAnchor();
-        _ensureWindowCoversViewport();
-      });
-      WidgetsBinding.instance.ensureVisualUpdate();
-    } else if (wasEmpty && _displayedKeys.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _ensureWindowCoversViewport();
-      });
-    }
+    if (!keysChanged) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _onPositionUpdate();
+      _restorePendingAnchor();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   bool _syncWindowKeys({required bool captureAnchor}) {
-    final nextKeys = [
-      for (final chapter in widget.window.chapters) chapter.key,
-    ];
-    final structural = !listEquals(nextKeys, _displayedKeys);
-    if (!structural) return false;
-    _layoutDirty = true;
-
-    final oldKeys = _displayedKeys;
-    final oldPin = _centerKey;
+    final window = widget.window;
+    final oldKeys = _layout.displayedKeys;
+    final nextKeys = [for (final chapter in window.chapters) chapter.key];
     final nextSet = nextKeys.toSet();
-    final movesPixels = _removesPinnedOrEarlier(oldKeys, oldPin, nextSet);
-
-    if (captureAnchor && movesPixels && oldKeys.isNotEmpty) {
-      _pendingAnchor = null;
+    if (captureAnchor &&
+        oldKeys.isNotEmpty &&
+        _anchor.removesPinnedOrEarlier(oldKeys, nextSet)) {
+      _anchor.pending = null;
+      _layout.invalidate();
       final top = _currentLeader();
-      if (top != null) _pendingAnchor = top.position;
+      if (top != null) _anchor.pending = top.position;
     }
-
-    _chapterKeys.removeWhere((key, _) => !nextSet.contains(key));
-    _chapterGeometries.removeWhere((key, _) => !nextSet.contains(key));
-    for (final key in nextKeys) {
-      _chapterKeys.putIfAbsent(key, GlobalKey.new);
-    }
-    _displayedKeys = List.unmodifiable(nextKeys);
-
-    if (_centerKey == null || !nextSet.contains(_centerKey)) {
-      _centerKey = _chooseCenterKey(nextKeys, nextSet);
-    }
-    return movesPixels;
+    final keysChanged = _layout.syncKeys(nextKeys);
+    if (!keysChanged) return false;
+    _anchor.pin = _anchor.resolvePin(nextKeys, nextSet);
+    return true;
   }
 
-  bool _removesPinnedOrEarlier(
-    List<ChapterWindowKey> oldKeys,
-    ChapterWindowKey? oldPin,
-    Set<ChapterWindowKey> nextSet,
-  ) {
-    if (oldPin == null) return false;
-    final pinIndex = oldKeys.indexOf(oldPin);
-    if (pinIndex < 0) return false;
-    for (var i = 0; i <= pinIndex; i++) {
-      if (!nextSet.contains(oldKeys[i])) return true;
-    }
-    return false;
-  }
-
-  ChapterWindowKey? _chooseCenterKey(
-    List<ChapterWindowKey> nextKeys,
-    Set<ChapterWindowKey> nextSet,
-  ) {
-    if (nextKeys.isEmpty) return null;
-    if (nextSet.contains(nextKeys.first)) return nextKeys.first;
-    final desired = _keyForReference(widget.window.scrollState);
-    if (nextSet.contains(desired)) return desired;
-    return nextKeys[nextKeys.length ~/ 2];
-  }
-
-  ChapterWindowKey _keyForReference(Reference reference) => ChapterWindowKey(
-    sourceId: widget.window.sourceId,
-    bookId: reference.bookId,
-    chapter: reference.chapter,
+  SyncLayout? _buildLayout() => _layout.buildSyncLayout(
+    _scrollController,
+    trailingExtent: _isAtEndOfScripture ? _scriptureEndPadding : 0,
   );
 
-  bool _containsChapter(Reference reference) =>
-      _displayedKeys.contains(_keyForReference(reference));
-
-  ({double top, double height})? _chapterSlice(ChapterWindowKey key) {
-    final sliverContext = _chapterKeys[key]?.currentContext;
-    if (sliverContext == null) return null;
-
-    final renderObject = sliverContext.findRenderObject();
-    if (renderObject is! RenderSliver || !renderObject.attached) return null;
-    final geometry = renderObject.geometry;
-    if (geometry == null) return null;
-
-    final viewport = RenderAbstractViewport.of(renderObject);
-    final top = viewport.getOffsetToReveal(renderObject, 0.0).offset;
-    return (top: top, height: geometry.scrollExtent);
-  }
-
-  SyncLayout? _buildSyncLayout() {
-    if (!_layoutDirty) return _cachedLayout;
-    if (!_scrollController.hasClients || _displayedKeys.isEmpty) return null;
-
-    final snapshots = <ChapterLayoutSnapshot>[];
-    for (final key in _displayedKeys) {
-      final slice = _chapterSlice(key);
-      if (slice == null) continue;
-
-      snapshots.add(
-        ChapterLayoutSnapshot(
-          reference: Reference(
-            bookId: key.bookId,
-            chapter: key.chapter,
-            verse: 1,
-          ),
-          top: slice.top,
-          height: slice.height,
-          geometry: _chapterGeometries[key],
-        ),
-      );
-    }
-
-    if (snapshots.isEmpty) return null;
-
-    final trailingExtent = _isAtEndOfScripture ? _scriptureEndPadding : 0.0;
-    _cachedLayout = SyncLayout(snapshots, trailingExtent: trailingExtent);
-    _layoutDirty = false;
-    return _cachedLayout;
-  }
-
   bool get _isAtEndOfScripture {
-    if (_displayedKeys.isEmpty) return false;
-    final last = _displayedKeys.last;
+    final keys = _layout.displayedKeys;
+    if (keys.isEmpty) return false;
+    final last = keys.last;
     return widget.window.isLastChapter(last.bookId, last.chapter);
   }
 
   int? _bookIdAtOffset(double absoluteOffset) {
-    final layout = _buildSyncLayout();
+    final layout = _buildLayout();
     if (layout == null) return null;
     for (final chapter in layout.chapters) {
       if (absoluteOffset >= chapter.top &&
@@ -274,7 +180,7 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
 
   SyncLeaderInfo? _currentLeader() {
     if (!_scrollController.hasClients) return null;
-    final layout = _buildSyncLayout();
+    final layout = _buildLayout();
     if (layout == null) return null;
     return layout.leaderAt(
       _scrollController.offset,
@@ -301,24 +207,29 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     callback(bookId);
   }
 
-  void _ensureWindowCoversViewport() {
-    if (!_scrollController.hasClients) return;
-    final position = _scrollController.position;
-    final threshold = math.max(position.viewportDimension * 1.5, 600);
-    if (position.pixels - position.minScrollExtent < threshold) {
-      widget.window.extendLeading();
-    }
-    if (position.maxScrollExtent - position.pixels < threshold) {
-      widget.window.extendTrailing();
-    }
+  void _onEdgeNear(WindowEdge edge) {
+    if (!mounted) return;
+    _nearEdges.add(edge);
+    if (_edgeExtensionScheduled) return;
+    _edgeExtensionScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _edgeExtensionScheduled = false;
+      if (!mounted) {
+        _nearEdges.clear();
+        return;
+      }
+      final edges = _nearEdges.toList();
+      _nearEdges.clear();
+      if (edges.contains(WindowEdge.leading)) widget.window.extendLeading();
+      if (edges.contains(WindowEdge.trailing)) widget.window.extendTrailing();
+    });
   }
 
   void _onScroll() {
     if (!mounted) return;
-    _layoutDirty = true;
+    _layout.invalidate();
     _updateVisibleBook();
-    _ensureWindowCoversViewport();
-    if (_aligningExternally || _pendingAnchor != null) return;
+    if (_aligningExternally || _anchor.pending != null) return;
     final leader = _currentLeader();
     if (leader == null) return;
 
@@ -332,33 +243,34 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     }
   }
 
-  void _onReaderChanged() {
+  void _onPositionUpdate() {
     if (!mounted) return;
     if (widget.reader.isSourceActive(_panelId)) return;
 
-    final position = widget.reader.position;
-    if (position == null) return;
+    final update = widget.reader.positionListenable.value;
+    if (update == null) return;
+    final position = update.position;
 
     final targetRef = _referenceForPosition(position);
-    if (targetRef != null && !_containsChapter(targetRef)) {
+    if (targetRef != null && !_layout.containsChapter(targetRef)) {
       widget.window.ensure(targetRef);
       return;
     }
 
     if (!_scrollController.hasClients) return;
-    _pendingAnchor = null;
+    _anchor.pending = null;
 
-    final layout = _buildSyncLayout();
+    final layout = _buildLayout();
     if (layout == null) return;
 
     var targetPixels = layout.resolvePosition(position);
     if (targetPixels != null &&
-        widget.reader.lastUpdateIsSeek &&
+        update.isSeek &&
         (position.from.ref?.verse ?? 1) > 1) {
       targetPixels -= _topScrollOffset;
     }
 
-    _alignTo(targetPixels, animated: widget.reader.lastUpdateAnimated);
+    _alignTo(targetPixels, animated: update.animated);
   }
 
   void _alignTo(double? pixels, {required bool animated}) {
@@ -393,20 +305,20 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
   }
 
   void _restorePendingAnchor() {
-    final anchor = _pendingAnchor;
+    final anchor = _anchor.pending;
     if (anchor == null || !mounted || !_scrollController.hasClients) return;
     final anchorRef = _referenceForPosition(anchor);
-    if (anchorRef != null && !_containsChapter(anchorRef)) {
-      _pendingAnchor = null;
+    if (anchorRef != null && !_layout.containsChapter(anchorRef)) {
+      _anchor.pending = null;
       return;
     }
 
-    final layout = _buildSyncLayout();
+    final layout = _buildLayout();
     if (layout == null) return;
     final target = layout.resolvePosition(anchor);
     if (target == null) return;
 
-    _pendingAnchor = null;
+    _anchor.pending = null;
     _alignTo(target, animated: false);
   }
 
@@ -420,14 +332,16 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
 
   bool _onScrollNotification(Notification notification) {
     if (notification is ChapterGeometryChangedNotification) {
-      final key = ChapterWindowKey(
-        sourceId: widget.window.sourceId,
-        bookId: notification.bookId,
-        chapter: notification.chapter,
+      _layout.recordGeometry(
+        _layout.keyForReference(
+          Reference(
+            bookId: notification.bookId,
+            chapter: notification.chapter,
+            verse: 1,
+          ),
+        ),
+        notification.geometry,
       );
-      if (_chapterKeys.containsKey(key)) {
-        _chapterGeometries[key] = notification.geometry;
-      }
     } else if (notification is ScrollStartNotification) {
       if (notification.dragDetails != null) {
         widget.reader.setActiveSource(_panelId);
@@ -440,7 +354,7 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
 
     if (notification is SizeChangedLayoutNotification ||
         notification is ChapterGeometryChangedNotification) {
-      _layoutDirty = true;
+      if (notification is SizeChangedLayoutNotification) _layout.invalidate();
       WidgetsBinding.instance.addPostFrameCallback((_) => _onLayoutSettled());
       WidgetsBinding.instance.ensureVisualUpdate();
     }
@@ -455,17 +369,16 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
       final leader = _currentLeader();
       if (leader != null) _reportSyncPosition(leader);
     } else {
-      _onReaderChanged();
+      _onPositionUpdate();
       _restorePendingAnchor();
     }
-    _ensureWindowCoversViewport();
   }
 
   @override
   void dispose() {
     widget.controller?._detach(this);
     widget.window.removeListener(_onWindowChanged);
-    widget.reader.removeListener(_onReaderChanged);
+    widget.reader.positionListenable.removeListener(_onPositionUpdate);
     _scrollController.dispose();
     super.dispose();
   }
@@ -514,34 +427,25 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
       return const SizedBox.shrink();
     }
 
-    final slivers = <Widget>[];
-    if (!leadingState.isIdle) {
-      slivers.add(
+    final pin = _anchor.pin;
+    final slivers = <Widget>[
+      EdgeSentinelSliver(edge: WindowEdge.leading, onNearViewport: _onEdgeNear),
+      if (!leadingState.isIdle)
         SliverToBoxAdapter(child: _buildEdgeState(context, leadingState)),
-      );
-    }
-
-    for (final chapter in chapters) {
-      final key = chapter.key;
-      slivers.add(
+      for (final chapter in chapters)
         SliverToBoxAdapter(
-          key: _chapterKeys[key],
+          key: _layout.keyFor(chapter.key),
           child: widget.chapterBuilder(context, chapter),
         ),
-      );
-    }
-
-    if (!trailingState.isIdle) {
-      slivers.add(
+      if (!trailingState.isIdle)
         SliverToBoxAdapter(child: _buildEdgeState(context, trailingState)),
-      );
-    }
-
-    if (_isAtEndOfScripture) {
-      slivers.add(
+      if (_isAtEndOfScripture)
         const SliverToBoxAdapter(child: SizedBox(height: _scriptureEndPadding)),
-      );
-    }
+      EdgeSentinelSliver(
+        edge: WindowEdge.trailing,
+        onNearViewport: _onEdgeNear,
+      ),
+    ];
 
     return NotificationListener<Notification>(
       onNotification: _onScrollNotification,
@@ -550,7 +454,7 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
         physics: widget.scrollingEnabled
             ? widget.physics
             : const NeverScrollableScrollPhysics(),
-        center: _centerKey == null ? null : _chapterKeys[_centerKey],
+        center: pin == null ? null : _layout.keyFor(pin),
         slivers: slivers,
       ),
     );

@@ -142,8 +142,8 @@ void main() {
     vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 9));
     expect(_chapters(vm), [4, 5, 6]);
     expect(notifications, 1);
-    expect(vm.scrollState.chapter, 5);
-    expect(vm.scrollState.verse, 1);
+    expect(vm.currentChapter.chapter, 5);
+    expect(vm.currentChapter.verse, 1);
 
     vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 1));
     expect(_chapters(vm), [4, 5, 6]);
