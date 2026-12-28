@@ -10,7 +10,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/ui/keyboard.dart';
@@ -22,7 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/fake_gloss_repository.dart';
 import '../fakes.dart';
 
-class _GatedSearchDatabase extends FakeWordStudyHebrewGreekDatabase {
+class _GatedSearchDatabase extends FakeOriginalTextRepository {
   final countGate = Completer<void>();
 
   @override
@@ -51,7 +51,7 @@ Widget _wrap(Widget home) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeOriginalTextRepository originalTextRepository;
   late SettingsRepository settings;
 
   setUp(() async {
@@ -60,13 +60,13 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
+    originalTextRepository = FakeOriginalTextRepository()
       ..searchReferences = const [
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
       ];
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
   });
 
@@ -99,8 +99,8 @@ void main() {
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
       ];
-    getIt.unregister<HebrewGreekDatabase>();
-    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+    getIt.unregister<OriginalTextRepository>();
+    getIt.registerSingleton<OriginalTextRepository>(gated);
 
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
@@ -125,8 +125,8 @@ void main() {
     tester,
   ) async {
     final gated = _GatedSearchDatabase();
-    getIt.unregister<HebrewGreekDatabase>();
-    getIt.registerSingleton<HebrewGreekDatabase>(gated);
+    getIt.unregister<OriginalTextRepository>();
+    getIt.registerSingleton<OriginalTextRepository>(gated);
 
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
@@ -180,7 +180,7 @@ void main() {
     tester,
   ) async {
     await settings.shouldUseSystemKeyboard.set(false);
-    hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
+    originalTextRepository.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 

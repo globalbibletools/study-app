@@ -194,7 +194,7 @@ lib/
                       coordination (messaging, app guide),
                       setupServiceLocator
   domains/             data + rules; shared; no feature knowledge
-    settings/  text/  gloss/  bible/  resources/  lexicon/
+    settings/  original_text/  gloss/  bible/  resources/  lexicon/
     reading_plans/  audio/
   features/            presentation; interaction state only
     gloss_preview/  reader/  word_study/  reading_plans/  audio/
@@ -311,7 +311,7 @@ canonical queries move into the domain, consumer-shaped read models into the
 feature. The initial mapping:
 
 - `lib/data/` and `lib/services/bible/`, `gloss/`, `hebrew_greek/`, and
-  `settings/` become the `bible`, `gloss`, `text`, and `settings`
+  `settings/` become the `bible`, `gloss`, `original_text`, and `settings`
   domains.
 - `lib/resources/` splits: data and services become
   `lib/domains/resources/`; `ui/` becomes `lib/features/downloads/`.
@@ -329,9 +329,9 @@ feature. The initial mapping:
 - `lib/services/logging/` becomes `lib/logging/`; the database factory
   moves under `common/`; `service_locator.dart` splits as described
   above.
-- `lib/common/bible_navigation.dart`, `book_name.dart`, and `word.dart`
-  are text-domain logic and move to `lib/domains/text/`; `Reference`
-  stays in `common/` as the cross-domain reference type.
+- `lib/common/bible_navigation.dart` and `word.dart` move to
+  `lib/domains/original_text/`; `book_name.dart` and `Reference` stay in
+  `common/` for now.
 
 Tests mirror the path: `test/domains/<domain>/` and
 `test/features/<feature>/`; `test/data/` moves with its repositories.

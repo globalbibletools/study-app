@@ -6,7 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';

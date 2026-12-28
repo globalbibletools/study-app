@@ -1,12 +1,12 @@
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 
-class FakeWordStudyHebrewGreekDatabase implements HebrewGreekDatabase {
+class FakeOriginalTextRepository implements OriginalTextRepository {
   HebrewGreekWord? word;
   (String, String)? strongsAndGrammar;
   bool throwOnGetWord = false;

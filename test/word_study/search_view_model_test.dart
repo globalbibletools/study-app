@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/components/windowed_list.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/word_study/search_view_model.dart';
@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
 
-class _GatedSearchDatabase extends FakeWordStudyHebrewGreekDatabase {
+class _GatedSearchDatabase extends FakeOriginalTextRepository {
   final _countGates = <Completer<void>>[];
   final _prefixGates = <Completer<void>>[];
   Map<String, List<String>>? prefixResults;
@@ -67,7 +67,7 @@ class _GatedSearchDatabase extends FakeWordStudyHebrewGreekDatabase {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeOriginalTextRepository originalTextRepository;
   late SettingsRepository settings;
   late SearchViewModel viewModel;
 
@@ -76,10 +76,10 @@ void main() {
     viewModel = SearchViewModel();
   }
 
-  void useDatabase(FakeWordStudyHebrewGreekDatabase database) {
-    hebrewGreekDatabase = database;
-    getIt.unregister<HebrewGreekDatabase>();
-    getIt.registerSingleton<HebrewGreekDatabase>(database);
+  void useDatabase(FakeOriginalTextRepository database) {
+    originalTextRepository = database;
+    getIt.unregister<OriginalTextRepository>();
+    getIt.registerSingleton<OriginalTextRepository>(database);
     rebuildViewModel();
   }
 
@@ -89,9 +89,9 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
+    originalTextRepository = FakeOriginalTextRepository();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     viewModel = SearchViewModel();
   });
 
@@ -178,7 +178,7 @@ void main() {
       final gated = _GatedSearchDatabase();
       final gate = gated.gateNextCount();
       useDatabase(gated);
-      hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר'];
+      originalTextRepository.wordPrefixes = ['דָּוִד', 'דָּבָר'];
 
       await viewModel.updateCandidates(
         const TextEditingValue(
@@ -223,7 +223,7 @@ void main() {
   });
 
   test('updateCandidates uses the word at the cursor', () async {
-    hebrewGreekDatabase.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
+    originalTextRepository.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
 
     await viewModel.updateCandidates(
       const TextEditingValue(
@@ -232,8 +232,8 @@ void main() {
       ),
     );
 
-    expect(hebrewGreekDatabase.lastPrefix, 'ד');
-    expect(viewModel.candidates.value, hebrewGreekDatabase.wordPrefixes);
+    expect(originalTextRepository.lastPrefix, 'ד');
+    expect(viewModel.candidates.value, originalTextRepository.wordPrefixes);
   });
 
   test('replaceWordAtCursor replaces the word and fixes final forms', () {
@@ -254,7 +254,7 @@ void main() {
   });
 
   test('submitSearch starts a search and clears candidates', () async {
-    hebrewGreekDatabase.wordPrefixes = ['דָּוִד'];
+    originalTextRepository.wordPrefixes = ['דָּוִד'];
     await viewModel.updateCandidates(
       const TextEditingValue(
         text: 'ד',
@@ -307,7 +307,7 @@ void main() {
   });
 
   test('loader pages forward and backward with cursors', () async {
-    hebrewGreekDatabase.searchReferences = [
+    originalTextRepository.searchReferences = [
       for (var verse = 1; verse <= 7; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
@@ -377,7 +377,7 @@ void main() {
 
   test('loader propagates search failures', () async {
     await viewModel.searchVerses('דָּוִד');
-    hebrewGreekDatabase.throwOnSearch = true;
+    originalTextRepository.throwOnSearch = true;
 
     final loader = (viewModel.state as VerseSearchResults).loader;
     await expectLater(

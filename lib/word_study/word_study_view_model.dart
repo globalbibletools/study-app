@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
-import 'package:gbt/services/hebrew_greek/hebrew_grammar.dart';
-import 'package:gbt/services/hebrew_greek/srgnt_grammar.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/original_text/hebrew_grammar.dart';
+import 'package:gbt/domains/original_text/srgnt_grammar.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
-  final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
+  final _originalTextRepository = getIt<OriginalTextRepository>();
   final _lexiconDb = getIt<LexiconsDatabase>();
   final _settings = getIt<SettingsRepository>();
 
@@ -47,14 +47,15 @@ class WordStudyViewModel extends ChangeNotifier {
 
   Future<void> _load(String wordId) async {
     _wordId = wordId;
-    final word = await _hebrewGreekDb.getWordForId(wordId);
+    final word = await _originalTextRepository.getWordForId(wordId);
     if (word == null) {
       if (_disposed) return;
       _reset();
       return;
     }
 
-    final strongsAndGrammar = await _hebrewGreekDb.getStrongsAndGrammar(wordId);
+    final strongsAndGrammar = await _originalTextRepository
+        .getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';
     final meanings = strongsCode.isEmpty

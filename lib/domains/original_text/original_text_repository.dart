@@ -1,26 +1,21 @@
-import 'package:gbt/services/logging/log.dart';
-
 import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter/services.dart';
-import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/services/logging/log.dart';
+import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 
-class HebrewGreekDatabase {
+class OriginalTextRepository {
   static const _databaseName = 'hebrew_greek.db';
   static const _databaseVersion = HebrewGreekSchema.databaseVersion;
-  late Database _database;
+  Future<Database>? _database;
 
-  static Future<HebrewGreekDatabase> create() async {
-    final db = HebrewGreekDatabase();
-    await db.init();
-    return db;
-  }
+  Future<Database> _getDatabase() => _database ??= _openDatabase();
 
-  Future<void> init() async {
+  Future<Database> _openDatabase() async {
     var databasesPath = await getDatabasesPath();
     var path = join(databasesPath, _databaseName);
     var exists = await databaseExists(path);
@@ -29,7 +24,6 @@ class HebrewGreekDatabase {
       info('Creating new copy of $_databaseName from assets');
       await _copyDatabaseFromAssets(path);
     } else {
-      // Check if database needs update
       var currentVersion = await _getDatabaseVersion(path);
       if (currentVersion != _databaseVersion) {
         info(
@@ -41,7 +35,7 @@ class HebrewGreekDatabase {
         info("Opening existing $_databaseName database");
       }
     }
-    _database = await openDatabase(path, version: _databaseVersion);
+    return openDatabase(path, version: _databaseVersion);
   }
 
   Future<int> _getDatabaseVersion(String path) async {
@@ -71,8 +65,9 @@ class HebrewGreekDatabase {
   }
 
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async {
+    final database = await _getDatabase();
     final verseIdPrefix = _formatVerseId(bookId, chapter);
-    final List<Map<String, dynamic>> rows = await _database.rawQuery(
+    final List<Map<String, dynamic>> rows = await database.rawQuery(
       'SELECT w.${HebrewGreekSchema.wordsColWordId}, '
       'v.${HebrewGreekSchema.versesColBook}, '
       'v.${HebrewGreekSchema.versesColChapter}, '
@@ -93,7 +88,8 @@ class HebrewGreekDatabase {
   }
 
   Future<HebrewGreekWord?> getWordForId(String wordId) async {
-    final List<Map<String, dynamic>> rows = await _database.rawQuery(
+    final database = await _getDatabase();
+    final List<Map<String, dynamic>> rows = await database.rawQuery(
       'SELECT w.${HebrewGreekSchema.wordsColWordId}, '
       'v.${HebrewGreekSchema.versesColBook}, '
       'v.${HebrewGreekSchema.versesColChapter}, '
@@ -125,7 +121,8 @@ class HebrewGreekDatabase {
   }
 
   Future<(String, String)?> getStrongsAndGrammar(String wordId) async {
-    final List<Map<String, dynamic>> result = await _database.rawQuery(
+    final database = await _getDatabase();
+    final List<Map<String, dynamic>> result = await database.rawQuery(
       '''SELECT l.${HebrewGreekSchema.strongsColCode}, g.${HebrewGreekSchema.grammarColGrammar}
       FROM ${HebrewGreekSchema.wordsTable} w
       JOIN ${HebrewGreekSchema.strongsTable} l
@@ -147,7 +144,8 @@ class HebrewGreekDatabase {
   }
 
   Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async {
-    final List<Map<String, dynamic>> maps = await _database.rawQuery(
+    final database = await _getDatabase();
+    final List<Map<String, dynamic>> maps = await database.rawQuery(
       '''SELECT DISTINCT
         v.${HebrewGreekSchema.versesColBook},
         v.${HebrewGreekSchema.versesColChapter},
@@ -170,7 +168,8 @@ class HebrewGreekDatabase {
   }
 
   Future<int> countVersesForStrongsCode(String strongsCode) async {
-    final result = await _database.rawQuery(
+    final database = await _getDatabase();
+    final result = await database.rawQuery(
       '''SELECT COUNT(DISTINCT v.${HebrewGreekSchema.versesColVerseId}) AS count
       FROM ${HebrewGreekSchema.wordsTable} AS w
       INNER JOIN ${HebrewGreekSchema.versesTable} AS v
@@ -189,7 +188,8 @@ class HebrewGreekDatabase {
     required int offset,
     required int limit,
   }) async {
-    final List<Map<String, dynamic>> maps = await _database.rawQuery(
+    final database = await _getDatabase();
+    final List<Map<String, dynamic>> maps = await database.rawQuery(
       '''SELECT DISTINCT
         v.${HebrewGreekSchema.versesColBook},
         v.${HebrewGreekSchema.versesColChapter},
@@ -221,6 +221,7 @@ class HebrewGreekDatabase {
   }
 
   Future<String?> strongsCodeRoot(String strongsCode) async {
+    final database = await _getDatabase();
     final String sql =
         '''
     SELECT ${HebrewGreekSchema.strongsColRoot}
@@ -229,7 +230,7 @@ class HebrewGreekDatabase {
     LIMIT 1
     ''';
 
-    final result = await _database.rawQuery(sql, [strongsCode]);
+    final result = await database.rawQuery(sql, [strongsCode]);
 
     if (result.isNotEmpty) {
       return result.first[HebrewGreekSchema.strongsColRoot] as String?;
@@ -242,6 +243,7 @@ class HebrewGreekDatabase {
     Reference reference, {
     bool includeStrongs = false,
   }) async {
+    final database = await _getDatabase();
     final sql = StringBuffer();
     sql.write(
       'SELECT w.${HebrewGreekSchema.wordsColWordId}, '
@@ -271,7 +273,7 @@ class HebrewGreekDatabase {
       'ORDER BY w.${HebrewGreekSchema.wordsColWordId} ASC',
     );
 
-    final List<Map<String, dynamic>> words = await _database.rawQuery(
+    final List<Map<String, dynamic>> words = await database.rawQuery(
       sql.toString(),
       [_formatVerseId(reference.bookId, reference.chapter, reference.verse)],
     );
@@ -294,6 +296,7 @@ class HebrewGreekDatabase {
       return [];
     }
 
+    final database = await _getDatabase();
     String sql =
         'SELECT DISTINCT ${HebrewGreekSchema.textColNormalized} '
         'FROM ${HebrewGreekSchema.textTable} '
@@ -307,7 +310,7 @@ class HebrewGreekDatabase {
       arguments.add(limit);
     }
 
-    final maps = await _database.rawQuery(sql, arguments);
+    final maps = await database.rawQuery(sql, arguments);
 
     if (maps.isNotEmpty) {
       return maps
@@ -331,6 +334,7 @@ class HebrewGreekDatabase {
       return [];
     }
 
+    final database = await _getDatabase();
     // Using a Set handles duplicate search terms automatically.
     final uniqueWords = normalizedWords.toSet().toList();
 
@@ -364,7 +368,7 @@ class HebrewGreekDatabase {
 
     final List<dynamic> arguments = [...uniqueWords, uniqueWords.length];
 
-    final List<Map<String, dynamic>> maps = await _database.rawQuery(
+    final List<Map<String, dynamic>> maps = await database.rawQuery(
       sql,
       arguments,
     );
@@ -380,9 +384,10 @@ class HebrewGreekDatabase {
     List<String> normalizedWords,
   ) async {
     if (normalizedWords.isEmpty) return 0;
+    final database = await _getDatabase();
     final uniqueWords = normalizedWords.toSet().toList();
     final placeholders = List.filled(uniqueWords.length, '?').join(', ');
-    final result = await _database.rawQuery(
+    final result = await database.rawQuery(
       '''SELECT COUNT(*) AS count FROM (
       SELECT v.${HebrewGreekSchema.versesColVerseId}
       FROM ${HebrewGreekSchema.wordsTable} w
@@ -406,6 +411,7 @@ class HebrewGreekDatabase {
     required int limit,
   }) async {
     if (normalizedWords.isEmpty) return [];
+    final database = await _getDatabase();
     final uniqueWords = normalizedWords.toSet().toList();
     final placeholders = List.filled(uniqueWords.length, '?').join(', ');
     final sql =
@@ -434,7 +440,7 @@ class HebrewGreekDatabase {
       v.${HebrewGreekSchema.versesColVerse}
     LIMIT ? OFFSET ?
     ''';
-    final maps = await _database.rawQuery(sql, [
+    final maps = await database.rawQuery(sql, [
       ...uniqueWords,
       uniqueWords.length,
       limit,
@@ -453,6 +459,7 @@ class HebrewGreekDatabase {
       return [];
     }
 
+    final database = await _getDatabase();
     // Join words -> text (for the match) -> verses (for the reference), so the
     // result is a list of verse references rather than word ids that must be
     // decoded.
@@ -474,7 +481,7 @@ class HebrewGreekDatabase {
         v.${HebrewGreekSchema.versesColVerse}
     ''';
 
-    final maps = await _database.rawQuery(sql, [query]);
+    final maps = await database.rawQuery(sql, [query]);
 
     return maps.map(_toReference).toList();
   }
@@ -482,7 +489,8 @@ class HebrewGreekDatabase {
   Future<int> countSearchExactMatchNoPunctuation(String query) async {
     query = removePunctuation(query);
     if (query.isEmpty) return 0;
-    final result = await _database.rawQuery(
+    final database = await _getDatabase();
+    final result = await database.rawQuery(
       '''SELECT COUNT(DISTINCT v.${HebrewGreekSchema.versesColVerseId}) AS count
       FROM ${HebrewGreekSchema.wordsTable} AS w
       INNER JOIN ${HebrewGreekSchema.textTable} AS t
@@ -503,7 +511,8 @@ class HebrewGreekDatabase {
   }) async {
     query = removePunctuation(query);
     if (query.isEmpty) return [];
-    final maps = await _database.rawQuery(
+    final database = await _getDatabase();
+    final maps = await database.rawQuery(
       '''SELECT DISTINCT
         v.${HebrewGreekSchema.versesColBook},
         v.${HebrewGreekSchema.versesColChapter},
@@ -526,7 +535,8 @@ class HebrewGreekDatabase {
   }
 
   Future<Map<(int, int), int>> getVersification() async {
-    final rows = await _database.rawQuery(
+    final database = await _getDatabase();
+    final rows = await database.rawQuery(
       'SELECT ${HebrewGreekSchema.versesColBook} AS book, '
       '${HebrewGreekSchema.versesColChapter} AS chapter, '
       'COUNT(*) AS verses '
@@ -545,9 +555,10 @@ class HebrewGreekDatabase {
     required Set<int> bookIds,
   }) async {
     if (bookIds.isEmpty) return {};
+    final database = await _getDatabase();
 
     final placeholders = List.filled(bookIds.length, '?').join(', ');
-    final rows = await _database.rawQuery(
+    final rows = await database.rawQuery(
       'SELECT ${HebrewGreekSchema.versesColBook} AS book, '
       '${HebrewGreekSchema.versesColChapter} AS chapter, '
       '${HebrewGreekSchema.versesColVerse} AS verse '

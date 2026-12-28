@@ -1,4 +1,4 @@
-import 'reference.dart';
+import 'package:gbt/common/reference.dart';
 
 class HebrewGreekWord {
   /// Opaque word identifier.

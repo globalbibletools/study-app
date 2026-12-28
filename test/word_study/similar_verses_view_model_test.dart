@@ -5,9 +5,9 @@ import 'dart:ui' show TextDirection;
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/data/bible_repository.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
@@ -93,7 +93,7 @@ void main() {
   const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
 
   late SettingsRepository settings;
-  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeOriginalTextRepository originalTextRepository;
   late FakeResourceService resourceService;
   late FakeResourceRepository resourceRepository;
 
@@ -120,11 +120,11 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase();
+    originalTextRepository = FakeOriginalTextRepository();
     resourceService = FakeResourceService();
     resourceRepository = FakeResourceRepository();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceRepository>(resourceRepository);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
@@ -156,13 +156,13 @@ void main() {
   });
 
   test('create rethrows core root and result failures', () async {
-    hebrewGreekDatabase.throwOnRoot = true;
+    originalTextRepository.throwOnRoot = true;
     await expectLater(
       SimilarVersesViewModel.create(testWord, testStrongsCode),
       throwsA(isA<StateError>()),
     );
 
-    hebrewGreekDatabase
+    originalTextRepository
       ..throwOnRoot = false
       ..throwOnReferences = true;
     await expectLater(
@@ -311,7 +311,7 @@ void main() {
     var page = await _firstPage(viewModel);
     expect(
       page.items.map((result) => result.reference),
-      hebrewGreekDatabase.exactReferences,
+      originalTextRepository.exactReferences,
     );
 
     await viewModel.search(SearchType.root);
@@ -319,12 +319,12 @@ void main() {
     page = await _firstPage(viewModel);
     expect(
       page.items.map((result) => result.reference),
-      hebrewGreekDatabase.references,
+      originalTextRepository.references,
     );
   });
 
   test('loader pages forward and backward with cursors', () async {
-    hebrewGreekDatabase.references = [
+    originalTextRepository.references = [
       for (var verse = 1; verse <= 7; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];

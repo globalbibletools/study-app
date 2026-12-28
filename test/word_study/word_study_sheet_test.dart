@@ -6,9 +6,9 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
@@ -21,7 +21,7 @@ import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
@@ -104,7 +104,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeWordStudyHebrewGreekDatabase hebrewGreekDatabase;
+  late FakeOriginalTextRepository originalTextRepository;
   late FakeGlossRepository glossRepository;
   late FakeLexiconsDatabase lexiconsDatabase;
   late FakeMessengerViewModel messenger;
@@ -129,7 +129,7 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    hebrewGreekDatabase = FakeWordStudyHebrewGreekDatabase()
+    originalTextRepository = FakeOriginalTextRepository()
       ..word = hebrewWord
       ..strongsAndGrammar = ('H1732', 'N-mp');
     glossRepository = FakeGlossRepository()
@@ -152,7 +152,7 @@ void main() {
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDatabase);
+    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<GlossRepository>(glossRepository);
     getIt.registerSingleton<LexiconsDatabase>(lexiconsDatabase);
     getIt.registerSingleton<ReadingSessionViewModel>(
@@ -346,7 +346,7 @@ void main() {
   });
 
   testWidgets('Greek word title includes the original word', (tester) async {
-    hebrewGreekDatabase
+    originalTextRepository
       ..word = greekWord
       ..strongsAndGrammar = ('G3056', 'N....NFS');
 
@@ -403,7 +403,7 @@ void main() {
   testWidgets('missing word still opens the sheet with inactive copy', (
     tester,
   ) async {
-    hebrewGreekDatabase
+    originalTextRepository
       ..word = null
       ..strongsAndGrammar = ('H1732', 'Np-ms');
     var copyRequests = 0;
@@ -443,7 +443,7 @@ void main() {
   testWidgets('loading failure shows the error message without opening sheet', (
     tester,
   ) async {
-    hebrewGreekDatabase.throwOnGetWord = true;
+    originalTextRepository.throwOnGetWord = true;
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
     await tester.tap(find.text('open sheet'));

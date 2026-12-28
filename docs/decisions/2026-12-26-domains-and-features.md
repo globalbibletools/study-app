@@ -108,7 +108,7 @@ This record reorganizes the tree around where ownership actually resides.
                         guide, setupServiceLocator
     domains/             data + rules; shared; no feature knowledge
       settings/          settings repository, Setting, migrations
-      text/              hebrew-greek database, grammar, navigation
+      original_text/     hebrew-greek repository, grammar, navigation
       gloss/             gloss repository and service
       bible/             bible repository and service
       resources/         resource model, catalog, downloads, acquisition
@@ -124,7 +124,7 @@ This record reorganizes the tree around where ownership actually resides.
   ```
 
 - `lib/data/` and `lib/services/bible|gloss|hebrew_greek|settings/` become
-  the `bible`, `gloss`, `text`, and `settings` domains.
+  the `bible`, `gloss`, `original_text`, and `settings` domains.
 - `lib/resources/` splits: data and services to `domains/resources/`,
   `ui/` to `features/downloads/` (the acquisition prompt is rendered from
   anywhere, which is legal composition).
@@ -146,9 +146,9 @@ This record reorganizes the tree around where ownership actually resides.
 - `lib/services/logging/` becomes the `lib/logging/` foundation; the
   database factory moves under `common/`; `service_locator.dart` splits
   per decision 9.
-- `lib/common/bible_navigation.dart`, `book_name.dart`, and `word.dart`
-  are text-domain logic and move to `domains/text/`. `Reference` stays in
-  `common/` as the cross-domain reference type.
+- `lib/common/bible_navigation.dart` and `word.dart` move to
+  `domains/original_text/`. `book_name.dart` and `Reference` stay in
+  `common/` for now.
 - Gloss follows the bible pattern when next worked: repository with typed
   missing errors, acquisition-and-retry in the service. The move and the
   refactor are separate steps.

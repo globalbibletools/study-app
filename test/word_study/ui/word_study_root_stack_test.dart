@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/audio/audio_service.dart';
-import 'package:gbt/common/bible_navigation.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/common/word.dart';
+import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -21,7 +21,7 @@ import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
@@ -41,7 +41,7 @@ import '../../fixtures/fake_gloss_repository.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_resource_repository.dart';
 
-class FakeHebrewGreekDatabase implements HebrewGreekDatabase {
+class FakeOriginalTextRepository implements OriginalTextRepository {
   @override
   Future<String?> strongsCodeRoot(String strongsCode) async =>
       strongsCode.startsWith('G') ? 'λεγω' : 'דּוֹד';
@@ -289,7 +289,9 @@ void main() {
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<HebrewGreekDatabase>(FakeHebrewGreekDatabase());
+    getIt.registerSingleton<OriginalTextRepository>(
+      FakeOriginalTextRepository(),
+    );
     getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
     getIt.registerSingleton<LexiconsDatabase>(FakeLexiconsDatabase());
     getIt.registerSingleton<ReadingSessionViewModel>(

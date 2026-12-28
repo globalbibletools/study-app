@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/common/bible_navigation.dart';
-import 'package:gbt/services/hebrew_greek/database.dart';
+import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../fixtures/bible_navigation_fixture.dart';
+import '../../fixtures/bible_navigation_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -84,8 +84,8 @@ void main() {
   });
 
   test('BibleNavigation.create matches the hardcoded fixture', () async {
-    final db = await HebrewGreekDatabase.create();
-    final navigation = await BibleNavigation.create(db);
+    final repository = OriginalTextRepository();
+    final navigation = await BibleNavigation.create(repository);
     final fixture = createTestBibleNavigation();
 
     for (var bookId = 1; bookId <= navigation.getBooksCount(); bookId++) {
