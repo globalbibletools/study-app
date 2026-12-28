@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/ui/common/sparkle_icon.dart';
+import 'package:gbt/features/gloss_popover/sparkle_icon.dart';
 
 class WordPopup {
   const WordPopup({

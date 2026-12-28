@@ -1,20 +1,16 @@
 import 'dart:ui' show TextDirection;
 
 import 'package:flutter/foundation.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/features/gloss_popover/gloss_popover.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/hebrew_greek/hebrew_grammar.dart';
 import 'package:gbt/services/hebrew_greek/srgnt_grammar.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/ui/common/resource_language_text_direction.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  final _glossRepository = getIt<GlossRepository>();
-  final _resourceService = getIt<ResourceService>();
   final _lexiconDb = getIt<LexiconsDatabase>();
   final _settings = getIt<SettingsRepository>();
 
@@ -66,13 +62,7 @@ class WordStudyViewModel extends ChangeNotifier {
       return;
     }
 
-    final langCode = _settings.glossLang.value;
-    Gloss? gloss;
-    try {
-      gloss = await _glossRepository.getGloss(langCode, wordId);
-    } on ResourceMissingException {
-      gloss = null;
-    }
+    final popup = await GlossPopover.resolve(wordId: wordId, acquire: false);
     final strongsAndGrammar = await _hebrewGreekDb.getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';
@@ -82,14 +72,9 @@ class WordStudyViewModel extends ChangeNotifier {
     if (_disposed) return;
 
     _word = word.text;
-    _gloss = gloss?.text ?? '';
-    _glossIsAi = gloss?.isAiGenerated ?? false;
-    _glossTextDirection = gloss == null || gloss.text.isEmpty
-        ? TextDirection.ltr
-        : (await _resourceService.getTextDirection(
-            ResourceType.gloss,
-            langCode,
-          )).toTextDirection;
+    _gloss = popup?.text ?? '';
+    _glossIsAi = popup?.isAiGenerated ?? false;
+    _glossTextDirection = popup?.textDirection ?? TextDirection.ltr;
     _strongsCode = strongsCode;
     _grammar = grammar;
     _lexiconMeanings = meanings;

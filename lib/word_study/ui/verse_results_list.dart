@@ -7,9 +7,9 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
-import 'package:gbt/ui/common/gloss_popover.dart';
+import 'package:gbt/features/gloss_popover/gloss_popover.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/features/gloss_popover/word_popup.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ParallelVerseData {

@@ -415,9 +415,17 @@ void main() {
 
     final bible = _bible(id: 'eng_ult', name: 'Unlocked Literal Translation');
     resourceService = FakeResourceService(existingIds: {'eng_ult'});
-    resourceService.textDirection = ResourceLanguageTextDirection.rtl;
     useResourceService(resourceService);
-    useResourceRepository(FakeResourceRepository(resources: [bible]));
+    useResourceRepository(
+      FakeResourceRepository(
+        resources: [bible],
+        language: ResourceLanguage(
+          code: 'eng',
+          name: 'English',
+          textDirection: ResourceLanguageTextDirection.rtl,
+        ),
+      ),
+    );
     getIt.unregister<BibleRepository>();
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     resourceService.localPaths['eng_ult'] = dbPath;
@@ -465,7 +473,16 @@ void main() {
       resourceService = FakeResourceService(existingIds: {'eng_ult'});
       resourceService.localPaths['eng_ult'] = dbPath;
       useResourceService(resourceService);
-      useResourceRepository(FakeResourceRepository(resources: [bible]));
+      useResourceRepository(
+        FakeResourceRepository(
+          resources: [bible],
+          language: ResourceLanguage(
+            code: 'eng',
+            name: 'English',
+            textDirection: ResourceLanguageTextDirection.ltr,
+          ),
+        ),
+      );
       getIt.unregister<BibleRepository>();
       getIt.registerSingleton<BibleRepository>(BibleRepository());
 

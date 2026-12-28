@@ -360,11 +360,20 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   Future<TextDirection> _loadTextDirection(String bibleId) async {
-    final direction = await _resourceService.getTextDirection(
-      ResourceType.bible,
-      bibleId,
-    );
-    return direction.toTextDirection;
+    try {
+      final language = await _resourceRepository.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      return language?.textDirection.toTextDirection ?? TextDirection.ltr;
+    } catch (e, stackTrace) {
+      log.error(
+        'Error loading language for parallel bible $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return TextDirection.ltr;
+    }
   }
 
   Future<void> _removeUnavailableBible(String bibleId) async {

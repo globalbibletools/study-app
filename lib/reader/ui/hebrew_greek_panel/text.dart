@@ -8,12 +8,12 @@ import 'package:flutter/rendering.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
-import 'package:gbt/ui/common/sparkle_icon.dart';
-import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/features/gloss_popover/sparkle_icon.dart';
+import 'package:gbt/features/gloss_popover/word_popup.dart';
 import 'package:gbt/reader/ui/scroll/verse_sync_layout.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/geometry.dart';
 
-export 'package:gbt/ui/common/word_popup.dart' show WordPopup;
+export 'package:gbt/features/gloss_popover/word_popup.dart' show WordPopup;
 
 /// A function that is called when a word is long-pressed.
 ///

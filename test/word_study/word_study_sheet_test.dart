@@ -27,7 +27,7 @@ import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/ui/common/sparkle_icon.dart';
+import 'package:gbt/features/gloss_popover/sparkle_icon.dart';
 import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:gbt/word_study/ui/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';

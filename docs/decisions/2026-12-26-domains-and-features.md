@@ -139,10 +139,10 @@ This record reorganizes the tree around where ownership actually resides.
   service to `domains/audio/`; the player UI and view model to
   `features/audio/` (the player view model is globally registered
   playback coordination).
-- `lib/ui/` becomes the `home`, `settings`, and `about` features. Strays
-  land by ownership: `word_popup` to word study (rendered by reader),
-  `resource_language_text_direction` to `domains/resources/`,
-  `sparkle_icon` and `stream_dialog_host` to `design/components/`.
+- `lib/ui/` becomes the `home`, `settings`, and `about` features.
+  `GlossPopover`, `WordPopup`, and `sparkle_icon` become
+  `features/gloss_popover/`; `resource_language_text_direction` moves to
+  `domains/resources/`, and `stream_dialog_host` to `design/components/`.
 - `lib/services/logging/` becomes the `lib/logging/` foundation; the
   database factory moves under `common/`; `service_locator.dart` splits
   per decision 9.

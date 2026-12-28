@@ -7,7 +7,7 @@ import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/features/gloss_popover/word_popup.dart';
 
 class GlossPopover {
   static _Binding? _binding;
@@ -35,52 +35,42 @@ class GlossPopover {
   }
 
   static _Binding _currentBinding() {
-    final settings = getIt<SettingsRepository>();
-    final resourceService = getIt<ResourceService>();
-    final glossRepository = getIt<GlossRepository>();
     final existing = _binding;
-    if (existing != null &&
-        existing.settings == settings &&
-        existing.resourceService == resourceService &&
-        existing.glossRepository == glossRepository) {
-      return existing;
-    }
+    if (existing != null && existing.isCurrent) return existing;
     existing?.dispose();
-    final binding = _Binding(settings, resourceService, glossRepository);
+    final binding = _Binding();
     _binding = binding;
     return binding;
   }
 }
 
 class _Binding with SubscriptionMixin {
-  _Binding(this.settings, this.resourceService, this.glossRepository) {
-    _langCode = settings.glossLang.value;
-    subscribeListenable(settings.glossLang, _onGlossLangChanged);
-    _directionFuture = resourceService.getTextDirection(
-      ResourceType.gloss,
-      _langCode,
-    );
+  _Binding() {
+    _langCode = _settings.glossLang.value;
+    subscribeListenable(_settings.glossLang, _onGlossLangChanged);
   }
 
-  final SettingsRepository settings;
-  final ResourceService resourceService;
-  final GlossRepository glossRepository;
+  final _settings = getIt<SettingsRepository>();
+  final _resourceService = getIt<ResourceService>();
+  final _glossRepository = getIt<GlossRepository>();
   late String _langCode;
   Future<ResourceLanguageTextDirection>? _directionFuture;
 
+  bool get isCurrent =>
+      identical(_settings, getIt<SettingsRepository>()) &&
+      identical(_resourceService, getIt<ResourceService>()) &&
+      identical(_glossRepository, getIt<GlossRepository>());
+
   void _onGlossLangChanged() {
-    _langCode = settings.glossLang.value;
-    _directionFuture = resourceService.getTextDirection(
-      ResourceType.gloss,
-      _langCode,
-    );
+    _langCode = _settings.glossLang.value;
+    _directionFuture = null;
   }
 
   Future<ResourceLanguageTextDirection> _directionFor(String langCode) {
     if (_langCode != langCode) {
-      return resourceService.getTextDirection(ResourceType.gloss, langCode);
+      return _resourceService.getTextDirection(ResourceType.gloss, langCode);
     }
-    return _directionFuture ??= resourceService.getTextDirection(
+    return _directionFuture ??= _resourceService.getTextDirection(
       ResourceType.gloss,
       langCode,
     );
@@ -93,16 +83,16 @@ class _Binding with SubscriptionMixin {
     final langCode = _langCode;
     Gloss? gloss;
     try {
-      gloss = await glossRepository.getGloss(langCode, wordId);
+      gloss = await _glossRepository.getGloss(langCode, wordId);
     } on ResourceMissingException {
       if (!acquire) return null;
       try {
-        await resourceService.acquireResource(ResourceType.gloss, langCode);
+        await _resourceService.acquireResource(ResourceType.gloss, langCode);
       } on ResourceAcquisitionException {
         return null;
       }
       try {
-        gloss = await glossRepository.getGloss(langCode, wordId);
+        gloss = await _glossRepository.getGloss(langCode, wordId);
       } on ResourceMissingException {
         return null;
       }

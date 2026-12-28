@@ -11,7 +11,7 @@ import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/data/settings_repository.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/features/gloss_popover/word_popup.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
