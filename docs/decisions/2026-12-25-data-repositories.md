@@ -105,10 +105,11 @@ which this decision references rather than supersedes.
   `ResourceService` for in-flight acquisition deduplication. `ReaderViewModel`
   follows the settings `currentBible` setting and listens to bible resource
   changes directly to reload chapters or clear a removed bible setting.
-- `SimilarVersesViewModel` uses `ResourceService` directly for listing bible
-  resources, language lookups, and acquiring an explicitly enabled bible with
-  `respectDeclineCache: false`. It keeps no per-bible handles or verse cache;
-  open handles live behind the repository.
+- `SimilarVersesViewModel` watches bible resources and resolves language
+  lookups through `ResourceRepository`, and uses `ResourceService` only to
+  acquire an explicitly enabled bible with `respectDeclineCache: false`. It
+  keeps no per-bible handles or verse cache; open handles live behind the
+  repository.
 - A persisted parallel selection pointing at an unavailable bible is removed
   from settings silently when a query reports it missing, never prompting.
   Persisted selections are not eagerly re-checked at load. Explicitly enabling

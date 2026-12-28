@@ -78,12 +78,14 @@ void main() {
   late _FakeHebrewGreekDatabase hebrewGreekDb;
   late FakeBibleRepository repository;
   late FakeResourceService resourceService;
+  late FakeResourceRepository resourceRepository;
   late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    resourceRepository = FakeResourceRepository();
+    getIt.registerSingleton<ResourceRepository>(resourceRepository);
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -183,7 +185,7 @@ void main() {
     });
 
     test('reads text direction from the bible resource language', () async {
-      resourceService.language = ResourceLanguage(
+      resourceRepository.language = ResourceLanguage(
         code: 'heb',
         name: 'Hebrew',
         textDirection: ResourceLanguageTextDirection.rtl,

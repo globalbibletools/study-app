@@ -4,6 +4,7 @@ import 'package:gbt/audio/audio_timing.dart';
 import 'package:gbt/audio/audio_timing_database.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/services/logging/log.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
@@ -25,6 +26,7 @@ typedef AudioResourceChangeListener = void Function(String source, int bookId);
 
 class AudioService {
   final _resourceService = getIt<ResourceService>();
+  final _resourceRepository = getIt<ResourceRepository>();
   final _downloadService = getIt<DownloadService>();
 
   String? _currentSpeaker;
@@ -96,7 +98,7 @@ class AudioService {
 
   Future<List<Resource>> getSpeakers(Testament testament) async {
     try {
-      return await _resourceService.getResourcesByPath(ResourceType.audio, [
+      return await _resourceRepository.getResourcesByPath(ResourceType.audio, [
         PathMatcher.exact(testament.key),
         PathMatcher.any(),
       ]);

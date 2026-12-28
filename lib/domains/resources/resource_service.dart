@@ -11,7 +11,6 @@ import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_acquisition.dart';
-import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:path/path.dart';
@@ -173,20 +172,6 @@ class ResourceService {
 
   Future<List<ResourceLanguage>> getLanguages() async {
     return _resourceRepository.getLanguages();
-  }
-
-  Future<List<Resource>> getResourcesByPath(
-    ResourceType resourceType,
-    List<PathMatcher> path,
-  ) async {
-    return _resourceRepository.getResourcesByPath(resourceType, path);
-  }
-
-  Future<ResourceLanguage?> getLanguageForResource(
-    ResourceType resourceType,
-    String id,
-  ) async {
-    return _resourceRepository.getLanguageForResource(resourceType, id);
   }
 
   Future<bool> resourceExists(ResourceType resourceType, String id) async {

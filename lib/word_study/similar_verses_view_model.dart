@@ -10,7 +10,9 @@ import 'package:gbt/common/word.dart';
 import 'package:gbt/data/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -19,11 +21,12 @@ import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 enum SearchType { root, exact }
 
-class SimilarVersesViewModel extends ChangeNotifier {
+class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   final _db = getIt<HebrewGreekDatabase>();
   final _bibleRepository = getIt<BibleRepository>();
   final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
+  final _resourceRepository = getIt<ResourceRepository>();
   final _commands = SerialQueue();
   final _pageCommands = SerialQueue();
   final Map<SearchType, Future<int>> _countFutures = {};
@@ -212,10 +215,33 @@ class SimilarVersesViewModel extends ChangeNotifier {
   Future<void> _load() async {
     _root = await _db.strongsCodeRoot(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
-    await _refreshAvailableBibles();
+    await _subscribeAvailableBibles();
 
     await _totalCount(SearchType.root);
     _loader = _buildLoader(SearchType.root);
+  }
+
+  Future<void> _subscribeAvailableBibles() {
+    return deriveStream(
+      _resourceRepository.watchResourcesByType(ResourceType.bible),
+      (resources) {
+        if (listEquals(_availableBibles, resources)) return;
+        _setState(() {
+          _availableBibles = resources;
+        });
+      },
+      onError: (error, stackTrace) {
+        log.error(
+          'Error loading available bible translations',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        if (_availableBibles.isEmpty) return;
+        _setState(() {
+          _availableBibles = const [];
+        });
+      },
+    );
   }
 
   Future<void> search(SearchType searchType) {
@@ -256,27 +282,12 @@ class SimilarVersesViewModel extends ChangeNotifier {
       }
 
       await _settings.occurrenceParallelBibles.set(selected.toList());
-      await _refreshAvailableBibles();
 
       _setState(() {
         _selectedBibles = selected;
         _loader = _buildLoader(_searchType);
       });
     });
-  }
-
-  Future<void> _refreshAvailableBibles() async {
-    try {
-      _availableBibles = await _resourceService.getResourcesByType(
-        ResourceType.bible,
-      );
-    } catch (e, stackTrace) {
-      log.error(
-        'Error loading available bible translations',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
   }
 
   Future<Map<Reference, List<ParallelVerseData>>> _loadParallelVerses(
@@ -350,7 +361,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
 
   Future<TextDirection> _loadTextDirection(String bibleId) async {
     try {
-      final language = await _resourceService.getLanguageForResource(
+      final language = await _resourceRepository.getLanguageForResource(
         ResourceType.bible,
         bibleId,
       );
@@ -405,6 +416,7 @@ class SimilarVersesViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    disposeSubscriptions();
     _disposal ??= () async {
       await _commands.close();
       await _pageCommands.close();
