@@ -49,7 +49,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
+    getIt.registerSingleton<BibleNavigation>(
+      BibleNavigation.withCounts({(1, 1): 3}),
+    );
     getIt.registerSingleton<AudioService>(FakeAudioService());
     repository = FakeBibleRepository();
     resourceService = FakeResourceService();

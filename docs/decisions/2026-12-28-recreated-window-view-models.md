@@ -4,6 +4,7 @@
 - Status: In Review
 - Supersedes: None
 - Superseded By: None
+- Related: [Edge-Triggered Chapter Window](2026-12-29-edge-triggered-chapter-window.md)
 
 # Context
 

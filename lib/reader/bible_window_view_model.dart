@@ -19,7 +19,7 @@ class BibleWindowViewModel extends ChapterWindowViewModel<BibleChapterContent> {
     required String bibleId,
     required super.initialReference,
     this.onAcquisitionUnavailable,
-    super.windowRadius = 2,
+    super.evictionRadius = 3,
   }) : super(sourceId: bibleId);
 
   final VoidCallback? onAcquisitionUnavailable;

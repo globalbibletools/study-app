@@ -1,7 +1,7 @@
 # Edge-Triggered Chapter Window
 
 - Date: 2026-12-29
-- Status: Draft
+- Status: Implemented
 - Related: [Recreated Window View Models](../decisions/2026-12-28-recreated-window-view-models.md),
   [Reactivity Patterns](../decisions/2026-11-18-reactivity-patterns.md),
   [Cancel and Replace](../decisions/2026-11-18-cancel-and-replace.md)
@@ -314,6 +314,26 @@ their windows; empty failed window shows a retryable error),
    supersedes it; otherwise link it as related.
 3. Update this document's Status to "Implemented" with a short summary of
    deviations, if any.
+
+# Implementation Notes
+
+Implemented as specified. Minor deviations:
+
+- Edge checks read `position.pixels` (the `ScrollPosition` API in this
+  Flutter version) rather than the plan's illustrative `position.offset`.
+- `ensure` treats an already loading or errored seed for the same target as a
+  no-op, so initial widget synchronization does not cancel and restart the
+  seed; `retry` remains the way out of a seed failure.
+- Edge state notifies on entering loading as well as on completion/failure so
+  the existing edge spinner can render during a slow load.
+- The edge check also runs after the initial layout (and when the window first
+  becomes non-empty) so a one-chapter seed starts extending without waiting
+  for a scroll event.
+- `test/reader/ui/reader_panels_window_test.dart` assertions were updated from
+  the old fixed radius window (`[1, 2, 3]`) to assert contiguous edge-driven
+  windows, because its tiny test chapters now legitimately extend further
+  than the old radius. `test/reader/reader_view_model_test.dart` registers
+  chapter counts for its default reference so seed validation accepts it.
 
 # Alternatives considered
 

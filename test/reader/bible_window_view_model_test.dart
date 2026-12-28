@@ -37,16 +37,23 @@ UsfmLine _line(String text) =>
 
 BibleNavigation _navigation() => BibleNavigation.withCounts({
   for (var chapter = 1; chapter <= 20; chapter++) (1, chapter): 3,
+  for (var chapter = 1; chapter <= 3; chapter++) (2, chapter): 3,
 });
 
 BibleWindowViewModel _createWindow({
-  int windowRadius = 2,
+  int evictionRadius = 3,
   String bibleId = 'first',
+  int initialBookId = 1,
+  int initialChapter = 5,
 }) {
   return BibleWindowViewModel(
     bibleId: bibleId,
-    initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
-    windowRadius: windowRadius,
+    initialReference: Reference(
+      bookId: initialBookId,
+      chapter: initialChapter,
+      verse: 1,
+    ),
+    evictionRadius: evictionRadius,
   );
 }
 
@@ -54,15 +61,23 @@ List<int> _chapters(BibleWindowViewModel vm) => [
   for (final chapter in vm.chapters) chapter.key.chapter,
 ];
 
-ChapterWindowKey _key(int chapter, {String bibleId = 'first'}) =>
-    ChapterWindowKey(sourceId: bibleId, bookId: 1, chapter: chapter);
+List<(int, int)> _chapterIds(BibleWindowViewModel vm) => [
+  for (final chapter in vm.chapters) (chapter.key.bookId, chapter.key.chapter),
+];
+
+ChapterWindowKey _key(
+  int chapter, {
+  int bookId = 1,
+  String bibleId = 'first',
+}) => ChapterWindowKey(sourceId: bibleId, bookId: bookId, chapter: chapter);
 
 LoadedChapter<BibleChapterContent>? _chapter(
   BibleWindowViewModel vm,
   int chapter, {
+  int bookId = 1,
   String bibleId = 'first',
 }) {
-  final key = _key(chapter, bibleId: bibleId);
+  final key = _key(chapter, bookId: bookId, bibleId: bibleId);
   for (final loaded in vm.chapters) {
     if (loaded.key == key) return loaded;
   }
@@ -90,7 +105,7 @@ void main() {
     await getIt.reset();
   });
 
-  test('loads a contiguous initial window', () async {
+  test('constructor seeds exactly the initial chapter', () async {
     final vm = _createWindow();
     addTearDown(vm.dispose);
 
@@ -99,67 +114,169 @@ void main() {
     expect(vm.seedState.targetKey, _key(5));
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
+    expect(vm.scrollState.chapter, 5);
+    expect(vm.scrollState.verse, 1);
 
     await vm.idle;
 
-    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+    expect(_chapters(vm), [5]);
+    expect(vm.seedState.isIdle, isTrue);
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
+    expect(vm.scrollState.chapter, 5);
     expect(_chapter(vm, 5)!.content.lines.first.text, 'first');
   });
 
-  test('window slides as the scroll state advances', () async {
-    final vm = _createWindow();
+  test('extendTrailing appends the next chapter across books', () async {
+    final vm = _createWindow(initialChapter: 20);
     addTearDown(vm.dispose);
     await vm.idle;
 
-    vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 4));
-
-    expect(_chapters(vm), [4, 5, 6, 7]);
+    vm.extendTrailing();
     expect(vm.trailingState.isLoading, isTrue);
-    expect(vm.trailingState.targetKey, _key(8));
-    expect(vm.leadingState.isIdle, isTrue);
-    expect(vm.scrollState.chapter, 6);
-    expect(vm.scrollState.verse, 4);
-
+    expect(vm.trailingState.targetKey, _key(1, bookId: 2));
     await vm.idle;
 
-    expect(_chapters(vm), [4, 5, 6, 7, 8]);
+    expect(_chapterIds(vm), [(1, 20), (2, 1)]);
     expect(vm.trailingState.isIdle, isTrue);
   });
 
-  test('evicts chapters outside the window', () async {
-    final vm = _createWindow();
+  test('extendLeading prepends the previous chapter across books', () async {
+    final vm = _createWindow(initialBookId: 2, initialChapter: 1);
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(_chapter(vm, 3), isNotNull);
-
-    vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
+    vm.extendLeading();
+    expect(vm.leadingState.isLoading, isTrue);
+    expect(vm.leadingState.targetKey, _key(20, bookId: 1));
     await vm.idle;
 
-    expect(_chapter(vm, 3), isNull);
-    expect(_chapters(vm), [4, 5, 6, 7, 8]);
+    expect(_chapterIds(vm), [(1, 20), (2, 1)]);
+    expect(vm.leadingState.isIdle, isTrue);
   });
 
-  test('prefetches ahead of the scroll direction', () async {
+  test('extending while the edge is loading is a no-op', () async {
+    final gate = Completer<List<UsfmLine>>();
     final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(_chapter(vm, 7), isNotNull);
+    repository.gates.add(gate);
+    vm.extendTrailing();
+    expect(vm.trailingState.isLoading, isTrue);
+    final requests = repository.requestedBibleIds.length;
 
-    vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
+    vm.extendTrailing();
+    expect(vm.trailingState.isLoading, isTrue);
+    expect(repository.requestedBibleIds.length, requests);
+
+    gate.complete([_line('next')]);
     await vm.idle;
 
-    expect(repository.loadCounts[(1, 8)], greaterThan(0));
-    expect(_chapter(vm, 8), isNotNull);
+    expect(_chapters(vm), [5, 6]);
+    expect(_chapter(vm, 6)!.content.lines.first.text, 'next');
+  });
 
-    vm.updateScrollState(const Reference(bookId: 1, chapter: 4, verse: 1));
+  test('extending at the start or end of scripture stays idle', () async {
+    final start = _createWindow(initialChapter: 1);
+    addTearDown(start.dispose);
+    await start.idle;
+
+    start.extendLeading();
+    await start.idle;
+    expect(start.leadingState.isIdle, isTrue);
+    expect(_chapterIds(start), [(1, 1)]);
+
+    final end = _createWindow(initialBookId: 2, initialChapter: 3);
+    addTearDown(end.dispose);
+    await end.idle;
+
+    end.extendTrailing();
+    await end.idle;
+    expect(end.trailingState.isIdle, isTrue);
+    expect(_chapterIds(end), [(2, 3)]);
+  });
+
+  test(
+    'ensure in range updates the center without notifying on no eviction',
+    () async {
+      final vm = _createWindow(evictionRadius: 2);
+      addTearDown(vm.dispose);
+      await vm.idle;
+
+      vm.extendTrailing();
+      await vm.idle;
+      vm.extendLeading();
+      await vm.idle;
+      expect(_chapters(vm), [4, 5, 6]);
+
+      var notifications = 0;
+      vm.addListener(() => notifications++);
+
+      vm.ensure(const Reference(bookId: 1, chapter: 6, verse: 4));
+
+      expect(vm.scrollState.chapter, 6);
+      expect(vm.scrollState.verse, 1);
+      expect(_chapters(vm), [4, 5, 6]);
+      expect(notifications, 0);
+    },
+  );
+
+  test('ensure in range evicts beyond radius from both ends once', () async {
+    final vm = _createWindow(evictionRadius: 1);
+    addTearDown(vm.dispose);
     await vm.idle;
 
-    expect(repository.loadCounts[(1, 2)], greaterThan(0));
-    expect(_chapter(vm, 2), isNotNull);
+    for (var i = 0; i < 2; i++) {
+      vm.extendTrailing();
+      await vm.idle;
+    }
+    for (var i = 0; i < 2; i++) {
+      vm.extendLeading();
+      await vm.idle;
+    }
+    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+
+    var notifications = 0;
+    vm.addListener(() => notifications++);
+
+    vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 3));
+
+    expect(_chapters(vm), [4, 5, 6]);
+    expect(notifications, 1);
+
+    vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 1));
+    expect(_chapters(vm), [4, 5, 6]);
+    expect(notifications, 1);
+  });
+
+  test('ensure out of range resets and seeds the target chapter', () async {
+    final gate = Completer<List<UsfmLine>>();
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    repository.gates.add(gate);
+    vm.extendTrailing();
+    await pumpEventQueue();
+    expect(vm.trailingState.isLoading, isTrue);
+
+    vm.ensure(const Reference(bookId: 1, chapter: 9, verse: 2));
+
+    expect(vm.chapters, isEmpty);
+    expect(vm.seedState.isLoading, isTrue);
+    expect(vm.seedState.targetKey, _key(9));
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
+    expect(vm.scrollState.chapter, 9);
+    expect(vm.scrollState.verse, 1);
+
+    gate.complete([_line('stale')]);
+    await vm.idle;
+
+    expect(_chapters(vm), [9]);
+    expect(_chapter(vm, 6), isNull);
+    expect(vm.seedState.isIdle, isTrue);
   });
 
   test(
@@ -171,8 +288,8 @@ void main() {
       addTearDown(vm.dispose);
       await pumpEventQueue();
 
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 9, verse: 1));
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 5, verse: 1));
+      vm.ensure(const Reference(bookId: 1, chapter: 9, verse: 1));
+      vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 1));
 
       gate.complete([_line('stale')]);
       await vm.idle;
@@ -185,82 +302,105 @@ void main() {
             .map((line) => line.text),
         isNot(contains('stale')),
       );
-      expect(_chapters(vm), [3, 4, 5, 6, 7]);
+      expect(_chapters(vm), [5]);
     },
   );
 
-  test(
-    'acquisition failure with an empty window surfaces at the edge',
-    () async {
-      repository.isMissing = (bibleId) => bibleId == 'missing';
-      final vm = _createWindow(bibleId: 'missing');
-      addTearDown(vm.dispose);
-      await vm.idle;
-
-      expect(vm.chapters, isEmpty);
-      expect(vm.seedState.hasError, isTrue);
-      expect(vm.seedState.targetKey, _key(5, bibleId: 'missing'));
-      expect(vm.seedState.error, isA<ResourceAcquisitionFailedException>());
-      expect(vm.leadingState.isIdle, isTrue);
-      expect(vm.trailingState.isIdle, isTrue);
-    },
-  );
-
-  test('failure loading the next chapter stays at the trailing edge', () async {
-    final vm = _createWindow();
+  test('acquisition failure with an empty window surfaces at seed', () async {
+    repository.isMissing = (bibleId) => bibleId == 'missing';
+    final vm = _createWindow(bibleId: 'missing');
     addTearDown(vm.dispose);
     await vm.idle;
 
-    repository.failingChapters.add(('first', 1, 8));
-    vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
-    await vm.idle;
-
-    expect(_chapters(vm), [4, 5, 6, 7]);
-    expect(vm.trailingState.hasError, isTrue);
-    expect(vm.trailingState.targetKey, _key(8));
-    expect(vm.trailingState.error, isA<ResourceAcquisitionFailedException>());
+    expect(vm.chapters, isEmpty);
+    expect(vm.seedState.hasError, isTrue);
+    expect(vm.seedState.targetKey, _key(5, bibleId: 'missing'));
+    expect(vm.seedState.error, isA<ResourceAcquisitionFailedException>());
     expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
   });
 
-  test(
-    'failed edge loads stay failed across window slides until retried',
-    () async {
-      final vm = _createWindow();
-      addTearDown(vm.dispose);
-      await vm.idle;
-
-      repository.failingChapters.add(('first', 1, 8));
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
-      await vm.idle;
-
-      expect(vm.trailingState.hasError, isTrue);
-      expect(vm.trailingState.targetKey, _key(8));
-      final requestsAfterFailure = repository.requestedBibleIds.length;
-
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 7, verse: 1));
-      await vm.idle;
-
-      expect(vm.trailingState.hasError, isTrue);
-      expect(vm.trailingState.targetKey, _key(8));
-      expect(repository.requestedBibleIds.length, requestsAfterFailure);
-
-      repository.failingChapters.remove(('first', 1, 8));
-      vm.retry();
-      await vm.idle;
-
-      expect(vm.trailingState.isIdle, isTrue);
-      expect(_chapter(vm, 8), isNotNull);
-    },
-  );
-
-  test('ignores out-of-range scroll references', () async {
+  test('seed failure shows in seedState and retry recovers', () async {
+    repository.failingChapters.add(('first', 1, 5));
     final vm = _createWindow();
     addTearDown(vm.dispose);
     await vm.idle;
 
-    vm.updateScrollState(const Reference(bookId: 1, chapter: 99, verse: 1));
+    expect(vm.chapters, isEmpty);
+    expect(vm.seedState.hasError, isTrue);
+    expect(vm.seedState.targetKey, _key(5));
+    expect(vm.seedState.error, isA<ResourceAcquisitionFailedException>());
 
-    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+    repository.failingChapters.remove(('first', 1, 5));
+    vm.retry();
+    await vm.idle;
+
+    expect(vm.seedState.isIdle, isTrue);
+    expect(_chapters(vm), [5]);
+    expect(_chapter(vm, 5)!.content.lines.first.text, 'first');
+  });
+
+  test('failure loading the next chapter stays at trailing edge', () async {
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    repository.failingChapters.add(('first', 1, 6));
+    vm.extendTrailing();
+    await vm.idle;
+
+    expect(_chapters(vm), [5]);
+    expect(vm.trailingState.hasError, isTrue);
+    expect(vm.trailingState.targetKey, _key(6));
+    expect(vm.trailingState.error, isA<ResourceAcquisitionFailedException>());
+    expect(vm.leadingState.isIdle, isTrue);
+
+    final requests = repository.requestedBibleIds.length;
+    vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 2));
+    await vm.idle;
+    expect(vm.trailingState.hasError, isTrue);
+    expect(repository.requestedBibleIds.length, requests);
+
+    repository.failingChapters.remove(('first', 1, 6));
+    vm.retry();
+    await vm.idle;
+
+    expect(vm.trailingState.isIdle, isTrue);
+    expect(_chapters(vm), [5, 6]);
+  });
+
+  test('retry re-enqueues failed edges only', () async {
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    repository.failingChapters.add(('first', 1, 4));
+    vm.extendLeading();
+    await vm.idle;
+    expect(vm.leadingState.hasError, isTrue);
+
+    vm.extendTrailing();
+    await vm.idle;
+    expect(_chapters(vm), [5, 6]);
+    final trailingLoads = repository.loadCounts[(1, 6)];
+
+    repository.failingChapters.remove(('first', 1, 4));
+    vm.retry();
+    await vm.idle;
+
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(_chapters(vm), [4, 5, 6]);
+    expect(repository.loadCounts[(1, 6)], trailingLoads);
+  });
+
+  test('ignores invalid chapter references', () async {
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    vm.ensure(const Reference(bookId: 1, chapter: 99, verse: 1));
+
+    expect(_chapters(vm), [5]);
     expect(vm.scrollState.chapter, 5);
   });
 }

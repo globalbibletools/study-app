@@ -7,7 +7,7 @@ class HebrewGreekWindowViewModel
     extends ChapterWindowViewModel<List<HebrewGreekWord>> {
   HebrewGreekWindowViewModel({
     required super.initialReference,
-    super.windowRadius = 2,
+    super.evictionRadius = 3,
   }) : super(sourceId: hebrewGreekSourceId);
 
   final _database = getIt<HebrewGreekDatabase>();

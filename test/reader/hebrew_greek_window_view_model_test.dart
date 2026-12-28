@@ -12,10 +12,14 @@ import 'package:gbt/services/service_locator.dart';
 class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
   final requested = <(int, int)>[];
   final gates = <(int, int), List<Completer<List<HebrewGreekWord>>>>{};
+  final failing = <(int, int)>{};
 
   @override
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async {
     requested.add((bookId, chapter));
+    if (failing.contains((bookId, chapter))) {
+      throw StateError('chapter load failed');
+    }
     final pending = gates[(bookId, chapter)];
     if (pending != null && pending.isNotEmpty) {
       return pending.removeAt(0).future;
@@ -37,9 +41,10 @@ BibleNavigation _navigation() => BibleNavigation.withCounts({
   for (var chapter = 1; chapter <= 20; chapter++) (1, chapter): 3,
 });
 
-HebrewGreekWindowViewModel _createWindow() {
+HebrewGreekWindowViewModel _createWindow({int evictionRadius = 3}) {
   return HebrewGreekWindowViewModel(
     initialReference: const Reference(bookId: 1, chapter: 5, verse: 1),
+    evictionRadius: evictionRadius,
   );
 }
 
@@ -77,42 +82,93 @@ void main() {
     await getIt.reset();
   });
 
-  test('loads a window of Hebrew/Greek chapters', () async {
+  test('constructor seeds exactly the initial chapter', () async {
     final vm = _createWindow();
     addTearDown(vm.dispose);
+
+    expect(vm.chapters, isEmpty);
+    expect(vm.seedState.isLoading, isTrue);
+    expect(vm.seedState.targetKey, _key(5));
+    expect(vm.leadingState.isIdle, isTrue);
+    expect(vm.trailingState.isIdle, isTrue);
+
     await vm.idle;
 
-    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+    expect(_chapters(vm), [5]);
     expect(
       vm.chapters.every((chapter) => chapter.key.sourceId == 'hebrew_greek'),
       isTrue,
     );
     expect(vm.chapters.every((chapter) => chapter.content.isNotEmpty), isTrue);
+    expect(vm.seedState.isIdle, isTrue);
     expect(vm.leadingState.isIdle, isTrue);
     expect(vm.trailingState.isIdle, isTrue);
   });
 
-  test(
-    'slides, evicts, and prefetches for Hebrew/Greek scroll state',
-    () async {
-      final vm = _createWindow();
-      addTearDown(vm.dispose);
-      await vm.idle;
+  test('extends leading and trailing chapters', () async {
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
 
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 6, verse: 1));
+    vm.extendTrailing();
+    await vm.idle;
+    expect(_chapters(vm), [5, 6]);
+    expect(database.requested, contains((1, 6)));
 
-      expect(_chapters(vm), [4, 5, 6, 7]);
-      expect(vm.trailingState.isLoading, isTrue);
-      expect(vm.trailingState.targetKey, _key(8));
+    vm.extendLeading();
+    await vm.idle;
+    expect(_chapters(vm), [4, 5, 6]);
+    expect(database.requested, contains((1, 4)));
+  });
 
-      await vm.idle;
+  test('ensure evicts beyond radius and stays quiet otherwise', () async {
+    final vm = _createWindow(evictionRadius: 1);
+    addTearDown(vm.dispose);
+    await vm.idle;
 
-      expect(_chapters(vm), [4, 5, 6, 7, 8]);
-      expect(_chapter(vm, 3), isNull);
-      expect(_chapter(vm, 8), isNotNull);
-      expect(database.requested, contains((1, 8)));
-    },
-  );
+    vm.extendTrailing();
+    await vm.idle;
+    vm.extendTrailing();
+    await vm.idle;
+    vm.extendLeading();
+    await vm.idle;
+    vm.extendLeading();
+    await vm.idle;
+    expect(_chapters(vm), [3, 4, 5, 6, 7]);
+
+    var notifications = 0;
+    vm.addListener(() => notifications++);
+
+    vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 9));
+    expect(_chapters(vm), [4, 5, 6]);
+    expect(notifications, 1);
+    expect(vm.scrollState.chapter, 5);
+    expect(vm.scrollState.verse, 1);
+
+    vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 1));
+    expect(_chapters(vm), [4, 5, 6]);
+    expect(notifications, 1);
+  });
+
+  test('ensure out of range resets and seeds the target chapter', () async {
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
+    vm.extendTrailing();
+    await vm.idle;
+    expect(_chapters(vm), [5, 6]);
+
+    vm.ensure(const Reference(bookId: 1, chapter: 9, verse: 1));
+
+    expect(vm.chapters, isEmpty);
+    expect(vm.seedState.isLoading, isTrue);
+    expect(vm.seedState.targetKey, _key(9));
+    expect(vm.trailingState.isIdle, isTrue);
+    expect(vm.leadingState.isIdle, isTrue);
+
+    await vm.idle;
+    expect(_chapters(vm), [9]);
+  });
 
   test(
     'stale Hebrew/Greek loads do not overwrite fresh chapter state',
@@ -123,15 +179,37 @@ void main() {
       addTearDown(vm.dispose);
       await pumpEventQueue();
 
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 9, verse: 1));
-      vm.updateScrollState(const Reference(bookId: 1, chapter: 5, verse: 1));
+      vm.ensure(const Reference(bookId: 1, chapter: 9, verse: 1));
+      vm.ensure(const Reference(bookId: 1, chapter: 5, verse: 1));
 
       gate.complete([_word(1, 5, 99)]);
       await vm.idle;
 
       final words = _chapter(vm, 5)!.content;
       expect(words.single.reference.verse, 1);
-      expect(_chapters(vm), [3, 4, 5, 6, 7]);
+      expect(_chapters(vm), [5]);
     },
   );
+
+  test('edge failure enters error and retry recovers', () async {
+    final vm = _createWindow();
+    addTearDown(vm.dispose);
+    await vm.idle;
+
+    database.failing.add((1, 6));
+    vm.extendTrailing();
+    await vm.idle;
+
+    expect(_chapters(vm), [5]);
+    expect(vm.trailingState.hasError, isTrue);
+    expect(vm.trailingState.targetKey, _key(6));
+    expect(vm.trailingState.error, isA<StateError>());
+
+    database.failing.remove((1, 6));
+    vm.retry();
+    await vm.idle;
+
+    expect(vm.trailingState.isIdle, isTrue);
+    expect(_chapters(vm), [5, 6]);
+  });
 }

@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-29 [Edge-Triggered Chapter Window](2026-12-29-edge-triggered-chapter-window.md) [In Review]
 * 2026-12-28 [Recreated Window View Models](2026-12-28-recreated-window-view-models.md) [In Review]
 * 2026-12-27 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md) [In Review]
 * 2026-12-26 [Domains and Features](2026-12-26-domains-and-features.md) [In Review]

@@ -126,12 +126,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(reader.hebrewGreekWindow.chapters.map((c) => c.key.chapter), [
-      1,
-      2,
-      3,
-    ]);
-    expect(reader.bibleWindow.chapters.map((c) => c.key.chapter), [1, 2, 3]);
+    final hebrewGreekInitial = [
+      for (final chapter in reader.hebrewGreekWindow.chapters)
+        chapter.key.chapter,
+    ];
+    final bibleInitial = [
+      for (final chapter in reader.bibleWindow.chapters) chapter.key.chapter,
+    ];
+    expect(
+      hebrewGreekInitial,
+      orderedEquals([for (var i = 1; i <= hebrewGreekInitial.length; i++) i]),
+    );
+    expect(hebrewGreekInitial, containsAll([1, 2, 3]));
+    expect(
+      bibleInitial,
+      orderedEquals([for (var i = 1; i <= bibleInitial.length; i++) i]),
+    );
+    expect(bibleInitial, containsAll([1, 2, 3]));
     expect(hebrewGreekDb.requested, containsAll([(1, 1), (1, 2), (1, 3)]));
     expect(
       bibleRepository.loadCounts.keys,
@@ -144,13 +155,14 @@ void main() {
     reader.navigateTo(const Reference(bookId: 1, chapter: 2, verse: 1));
     await tester.pumpAndSettle();
 
-    expect(reader.hebrewGreekWindow.chapters.map((c) => c.key.chapter), [
-      1,
-      2,
-      3,
-      4,
-    ]);
-    expect(reader.bibleWindow.chapters.map((c) => c.key.chapter), [1, 2, 3, 4]);
+    expect(
+      reader.hebrewGreekWindow.chapters.map((c) => c.key.chapter),
+      containsAll([1, 2, 3, 4]),
+    );
+    expect(
+      reader.bibleWindow.chapters.map((c) => c.key.chapter),
+      containsAll([1, 2, 3, 4]),
+    );
     expect(hebrewGreekDb.requested, contains((1, 4)));
     expect(bibleRepository.loadCounts[(1, 4)], greaterThan(0));
     expect(find.text('Genesis 4'), findsNWidgets(2));

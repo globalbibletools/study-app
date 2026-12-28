@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -86,7 +87,9 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     _syncWindowKeys(captureAnchor: false);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _onReaderChanged();
+      if (!mounted) return;
+      _onReaderChanged();
+      _ensureWindowCoversViewport();
     });
   }
 
@@ -115,16 +118,22 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
 
   void _onWindowChanged() {
     if (!mounted) return;
+    final wasEmpty = _displayedKeys.isEmpty;
     _layoutDirty = true;
-    final structural = _syncWindowKeys(captureAnchor: true);
+    final restore = _syncWindowKeys(captureAnchor: true);
     setState(() {});
-    if (structural) {
+    if (restore) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _onReaderChanged();
         _restorePendingAnchor();
+        _ensureWindowCoversViewport();
       });
       WidgetsBinding.instance.ensureVisualUpdate();
+    } else if (wasEmpty && _displayedKeys.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensureWindowCoversViewport();
+      });
     }
   }
 
@@ -136,12 +145,17 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     if (!structural) return false;
     _layoutDirty = true;
 
-    if (captureAnchor && _displayedKeys.isNotEmpty) {
+    final oldKeys = _displayedKeys;
+    final oldPin = _centerKey;
+    final nextSet = nextKeys.toSet();
+    final movesPixels = _removesPinnedOrEarlier(oldKeys, oldPin, nextSet);
+
+    if (captureAnchor && movesPixels && oldKeys.isNotEmpty) {
+      _pendingAnchor = null;
       final top = _currentLeader();
       if (top != null) _pendingAnchor = top.position;
     }
 
-    final nextSet = nextKeys.toSet();
     _chapterKeys.removeWhere((key, _) => !nextSet.contains(key));
     _chapterGeometries.removeWhere((key, _) => !nextSet.contains(key));
     for (final key in nextKeys) {
@@ -150,12 +164,34 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     _displayedKeys = List.unmodifiable(nextKeys);
 
     if (_centerKey == null || !nextSet.contains(_centerKey)) {
-      final desired = _keyForReference(widget.window.scrollState);
-      _centerKey = nextSet.contains(desired)
-          ? desired
-          : (nextKeys.isEmpty ? null : nextKeys[nextKeys.length ~/ 2]);
+      _centerKey = _chooseCenterKey(nextKeys, nextSet);
     }
-    return true;
+    return movesPixels;
+  }
+
+  bool _removesPinnedOrEarlier(
+    List<ChapterWindowKey> oldKeys,
+    ChapterWindowKey? oldPin,
+    Set<ChapterWindowKey> nextSet,
+  ) {
+    if (oldPin == null) return false;
+    final pinIndex = oldKeys.indexOf(oldPin);
+    if (pinIndex < 0) return false;
+    for (var i = 0; i <= pinIndex; i++) {
+      if (!nextSet.contains(oldKeys[i])) return true;
+    }
+    return false;
+  }
+
+  ChapterWindowKey? _chooseCenterKey(
+    List<ChapterWindowKey> nextKeys,
+    Set<ChapterWindowKey> nextSet,
+  ) {
+    if (nextKeys.isEmpty) return null;
+    if (nextSet.contains(nextKeys.first)) return nextKeys.first;
+    final desired = _keyForReference(widget.window.scrollState);
+    if (nextSet.contains(desired)) return desired;
+    return nextKeys[nextKeys.length ~/ 2];
   }
 
   ChapterWindowKey _keyForReference(Reference reference) => ChapterWindowKey(
@@ -265,17 +301,30 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
     callback(bookId);
   }
 
+  void _ensureWindowCoversViewport() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final threshold = math.max(position.viewportDimension * 1.5, 600);
+    if (position.pixels - position.minScrollExtent < threshold) {
+      widget.window.extendLeading();
+    }
+    if (position.maxScrollExtent - position.pixels < threshold) {
+      widget.window.extendTrailing();
+    }
+  }
+
   void _onScroll() {
     if (!mounted) return;
     _layoutDirty = true;
     _updateVisibleBook();
+    _ensureWindowCoversViewport();
     if (_aligningExternally || _pendingAnchor != null) return;
     final leader = _currentLeader();
     if (leader == null) return;
 
     final reference = _referenceForPosition(leader.position);
     if (reference != null) {
-      widget.window.updateScrollState(reference);
+      widget.window.ensure(reference);
     }
 
     if (widget.reader.isSourceActive(_panelId)) {
@@ -292,7 +341,7 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
 
     final targetRef = _referenceForPosition(position);
     if (targetRef != null && !_containsChapter(targetRef)) {
-      widget.window.updateScrollState(targetRef);
+      widget.window.ensure(targetRef);
       return;
     }
 
@@ -409,6 +458,7 @@ class ChapterWindowScrollViewState<C> extends State<ChapterWindowScrollView<C>>
       _onReaderChanged();
       _restorePendingAnchor();
     }
+    _ensureWindowCoversViewport();
   }
 
   @override

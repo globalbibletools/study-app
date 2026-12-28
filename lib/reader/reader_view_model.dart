@@ -385,8 +385,8 @@ class ReaderViewModel extends ChangeNotifier implements ReaderScrollSync {
 
     final scrollReference = _chapterOf(position) ?? displayReference;
     if (scrollReference != null) {
-      _bibleWindow?.updateScrollState(scrollReference);
-      _hebrewGreekWindow?.updateScrollState(scrollReference);
+      _bibleWindow?.ensure(scrollReference);
+      _hebrewGreekWindow?.ensure(scrollReference);
     }
 
     notifyListeners();
