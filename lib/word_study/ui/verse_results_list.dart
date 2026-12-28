@@ -7,11 +7,8 @@ import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/services/logging/log.dart' as log;
-import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/word_popup.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ParallelVerseData {
@@ -109,7 +106,7 @@ class _VerseResultsListState extends State<VerseResultsList> {
                   _totalCount = totalCount;
                 });
               },
-              onScrolled: WordPopup.dismissActive,
+              onScrolled: GlossPopover.dismissActive,
               onError: (error, stackTrace) {
                 log.error(
                   'Error loading verse results',
@@ -151,7 +148,6 @@ class VerseListItem extends StatefulWidget {
 
 class _VerseListItemState extends State<VerseListItem> {
   final List<TapGestureRecognizer> _recognizers = [];
-  final _glossService = getIt<GlossService>();
 
   void _clearRecognizers() {
     for (final recognizer in _recognizers) {
@@ -166,26 +162,16 @@ class _VerseListItemState extends State<VerseListItem> {
     super.dispose();
   }
 
-  Future<void> _onWordTapped(
-    HebrewGreekWord word,
-    Offset globalPosition,
-  ) async {
-    final gloss = await _glossService.glossForId(wordId: word.id);
-    if (!mounted || gloss == null || gloss.gloss.isEmpty) return;
-
-    WordPopup.show(
+  void _onWordTapped(HebrewGreekWord word, Offset globalPosition) {
+    GlossPopover.show(
       context: context,
+      wordId: word.id,
       anchorPosition: globalPosition,
-      popup: WordPopup(
-        text: gloss.gloss,
-        isAiGenerated: gloss.isAiGenerated,
-        textDirection: gloss.textDirection.toTextDirection,
-      ),
     );
   }
 
   void _openPreview() {
-    WordPopup.dismissActive();
+    GlossPopover.dismissActive();
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (context) =>

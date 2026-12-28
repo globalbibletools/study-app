@@ -1,18 +1,13 @@
-import 'dart:ui' show TextDirection;
-
 import 'package:flutter/foundation.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/hebrew_greek/hebrew_grammar.dart';
 import 'package:gbt/services/hebrew_greek/srgnt_grammar.dart';
 import 'package:gbt/word_study/data_access/lexicon_database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/data/settings_repository.dart';
-import 'package:gbt/ui/common/resource_language_text_direction.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
   final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  final _glossService = getIt<GlossService>();
   final _lexiconDb = getIt<LexiconsDatabase>();
   final _settings = getIt<SettingsRepository>();
 
@@ -31,17 +26,11 @@ class WordStudyViewModel extends ChangeNotifier {
     return viewModel;
   }
 
+  String _wordId = '';
+  String get wordId => _wordId;
+
   String _word = '';
   String get word => _word;
-
-  String _gloss = '';
-  String get gloss => _gloss;
-
-  bool _glossIsAi = false;
-  bool get glossIsAi => _glossIsAi;
-
-  TextDirection _glossTextDirection = TextDirection.ltr;
-  TextDirection get glossTextDirection => _glossTextDirection;
 
   String _strongsCode = '';
   String get strongsCode => _strongsCode;
@@ -57,6 +46,7 @@ class WordStudyViewModel extends ChangeNotifier {
   double get initialFontScale => _settings.wordDetailsFontScale.value;
 
   Future<void> _load(String wordId) async {
+    _wordId = wordId;
     final word = await _hebrewGreekDb.getWordForId(wordId);
     if (word == null) {
       if (_disposed) return;
@@ -64,10 +54,6 @@ class WordStudyViewModel extends ChangeNotifier {
       return;
     }
 
-    final gloss = await _glossService.glossForId(
-      wordId: wordId,
-      acquire: false,
-    );
     final strongsAndGrammar = await _hebrewGreekDb.getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';
@@ -77,10 +63,6 @@ class WordStudyViewModel extends ChangeNotifier {
     if (_disposed) return;
 
     _word = word.text;
-    _gloss = gloss?.gloss ?? '';
-    _glossIsAi = gloss?.isAiGenerated ?? false;
-    _glossTextDirection =
-        gloss?.textDirection.toTextDirection ?? TextDirection.ltr;
     _strongsCode = strongsCode;
     _grammar = grammar;
     _lexiconMeanings = meanings;
@@ -88,9 +70,6 @@ class WordStudyViewModel extends ChangeNotifier {
 
   void _reset() {
     _word = '';
-    _gloss = '';
-    _glossIsAi = false;
-    _glossTextDirection = TextDirection.ltr;
     _strongsCode = '';
     _grammar = '';
     _lexiconMeanings = const [];

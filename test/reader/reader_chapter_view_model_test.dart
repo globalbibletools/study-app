@@ -12,7 +12,6 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:scripture/scripture.dart';
@@ -37,11 +36,6 @@ class _FakeHebrewGreekDatabase implements HebrewGreekDatabase {
     return wordsByChapter[key] ?? const [];
   }
 
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeGlossService implements GlossService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -100,7 +94,6 @@ void main() {
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<HebrewGreekDatabase>(hebrewGreekDb);
-    getIt.registerSingleton<GlossService>(_FakeGlossService());
     getIt.registerSingleton<BibleRepository>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<BibleNavigation>(
@@ -185,11 +178,7 @@ void main() {
     });
 
     test('reads text direction from the bible resource language', () async {
-      resourceRepository.language = ResourceLanguage(
-        code: 'heb',
-        name: 'Hebrew',
-        textDirection: ResourceLanguageTextDirection.rtl,
-      );
+      resourceService.textDirection = ResourceLanguageTextDirection.rtl;
       final viewModel = ReaderChapterViewModel();
       addTearDown(viewModel.dispose);
 

@@ -1,15 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
 import 'package:gbt/common/word.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
-import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/hebrew_greek/database.dart';
 import 'package:gbt/data/bible_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/resource_language_text_direction.dart';
-import 'package:gbt/ui/common/word_popup.dart';
 
 class ReaderChapterViewModel {
   ReaderChapterViewModel({VoidCallback? onTranslationUnavailable})
@@ -18,10 +13,8 @@ class ReaderChapterViewModel {
   final VoidCallback? _onTranslationUnavailable;
 
   late final _hebrewGreekDb = getIt<HebrewGreekDatabase>();
-  late final _glossService = getIt<GlossService>();
   late final _bibleRepository = getIt<BibleRepository>();
   late final _resourceService = getIt<ResourceService>();
-  late final _resourceRepository = getIt<ResourceRepository>();
 
   final _hebrewGreekWordsNotifier = ValueNotifier<List<HebrewGreekWord>>([]);
   ValueListenable<List<HebrewGreekWord>> get hebrewGreekWords =>
@@ -123,33 +116,8 @@ class ReaderChapterViewModel {
     }
   }
 
-  Future<ResourceLanguageTextDirection> _loadTextDirection(
-    String bibleId,
-  ) async {
-    try {
-      final language = await _resourceRepository.getLanguageForResource(
-        ResourceType.bible,
-        bibleId,
-      );
-      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
-    } catch (e, stackTrace) {
-      log.error(
-        'Failed to load language for bible $bibleId',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return ResourceLanguageTextDirection.ltr;
-    }
-  }
-
-  Future<WordPopup?> getPopupTextForId(String wordId) async {
-    final gloss = await _glossService.glossForId(wordId: wordId);
-    if (gloss == null || gloss.gloss.isEmpty) return null;
-    return WordPopup(
-      text: gloss.gloss,
-      isAiGenerated: gloss.isAiGenerated,
-      textDirection: gloss.textDirection.toTextDirection,
-    );
+  Future<ResourceLanguageTextDirection> _loadTextDirection(String bibleId) {
+    return _resourceService.getTextDirection(ResourceType.bible, bibleId);
   }
 
   String getVerseText(int verse) {

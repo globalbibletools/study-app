@@ -27,6 +27,7 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
   final Map<ResourceType, List<Resource>> _resources = {};
   OutdatedResourceCounts _outdatedCounts;
   ResourceLanguage? language;
+  int languageCalls = 0;
   final List<ResourceLanguage> _languages = [];
   final Map<ResourceType, Object> watchErrors;
   Completer<void>? watchGate;
@@ -137,6 +138,7 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
     ResourceType resourceType,
     String id,
   ) async {
+    languageCalls++;
     return language;
   }
 

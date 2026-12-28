@@ -9,24 +9,18 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/common/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/services/gloss/gloss_database.dart';
-import 'package:gbt/services/gloss/gloss_service.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/ui/common/word_popup.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeGlossService implements GlossService {
-  @override
-  Future<GlossResult?> glossForId({
-    required String wordId,
-    bool acquire = true,
-  }) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 
 typedef _Request = ({int? cursor, int limit, WindowedListDirection direction});
 
@@ -104,13 +98,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<GlossService>(_FakeGlossService());
+    final settings = SettingsRepository();
+    await settings.init();
+    getIt.registerSingleton<SettingsRepository>(settings);
+    getIt.registerSingleton<ResourceService>(FakeResourceService());
+    getIt.registerSingleton<GlossRepository>(
+      FakeGlossRepository(
+        gloss: const Gloss(text: 'active popup', isAiGenerated: false),
+      ),
+    );
   });
 
-  tearDown(() {
-    WordPopup.dismissActive();
-  });
+  tearDown(GlossPopover.dismissActive);
 
   testWidgets('renders results count header, rows, and text direction', (
     tester,
@@ -197,12 +198,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    WordPopup.show(
+    GlossPopover.show(
       context: tester.element(find.byType(VerseResultsList)),
+      wordId: 'w1',
       anchorPosition: const Offset(100, 100),
-      popup: const WordPopup(text: 'active popup'),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('active popup'), findsOneWidget);
 
     await tester.drag(find.byType(ListView), const Offset(0, -200));

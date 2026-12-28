@@ -174,6 +174,47 @@ void main() {
     }
   });
 
+  test(
+    'returns resource language text direction and defaults to ltr',
+    () async {
+      final repository = getIt<ResourceRepository>();
+      await repository.unitOfWork((uow) async {
+        await uow.replaceLanguagesFromManifest([
+          ResourceLanguage(
+            code: 'spa',
+            name: 'Spanish',
+            textDirection: ResourceLanguageTextDirection.rtl,
+          ),
+        ]);
+        await uow.replaceResourcesFromManifest(ResourceType.gloss, [
+          Resource(
+            id: 'spa',
+            type: ResourceType.gloss,
+            resourceName: 'Spanish Glosses',
+            langCode: 'spa',
+            installableDetails: InstallableDetails(
+              serverState: ServerState.available,
+              serverUpdatedAt: '2026-01-01',
+              sha256: 'abc',
+              size: 100,
+              url: 'https://example.com/spa',
+              installState: InstallState.notInstalled,
+            ),
+          ),
+        ]);
+      });
+
+      expect(
+        await service.getTextDirection(ResourceType.gloss, 'spa'),
+        ResourceLanguageTextDirection.rtl,
+      );
+      expect(
+        await service.getTextDirection(ResourceType.gloss, 'unknown'),
+        ResourceLanguageTextDirection.ltr,
+      );
+    },
+  );
+
   test('acquires from the catalog and prompts with manifest details', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');
 

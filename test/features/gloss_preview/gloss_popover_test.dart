@@ -1,0 +1,137 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/features/gloss_preview/gloss_popover.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
+
+Widget _wrap() {
+  return const MaterialApp(home: Scaffold(body: SizedBox.expand()));
+}
+
+Future<void> _show(
+  WidgetTester tester, {
+  String wordId = 'w1',
+  bool acquire = false,
+}) async {
+  GlossPopover.show(
+    context: tester.element(find.byType(Scaffold)),
+    wordId: wordId,
+    anchorPosition: const Offset(100, 100),
+    acquire: acquire,
+  );
+  await tester.pump();
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late SettingsRepository settings;
+  late FakeGlossRepository glossRepository;
+  late FakeResourceService resourceService;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await getIt.reset();
+    settings = SettingsRepository();
+    await settings.init();
+    glossRepository = FakeGlossRepository()
+      ..gloss = const Gloss(text: 'David', isAiGenerated: true);
+    resourceService = FakeResourceService();
+    getIt.registerSingleton<SettingsRepository>(settings);
+    getIt.registerSingleton<GlossRepository>(glossRepository);
+    getIt.registerSingleton<ResourceService>(resourceService);
+  });
+
+  tearDown(() async {
+    GlossPopover.dismissActive();
+    await getIt.reset();
+  });
+
+  testWidgets('defaults to no acquisition when the gloss is missing', (
+    tester,
+  ) async {
+    glossRepository.missing = true;
+    await tester.pumpWidget(_wrap());
+
+    await _show(tester);
+
+    expect(find.text('David'), findsNothing);
+    expect(resourceService.acquireCalls, 0);
+  });
+
+  testWidgets('acquires a missing gloss and retries once when opted in', (
+    tester,
+  ) async {
+    glossRepository.glosses['w1'] = const Gloss(
+      text: 'created',
+      isAiGenerated: true,
+    );
+    glossRepository.isMissing = (langCode) =>
+        !resourceService.acquiredIds.contains(langCode);
+    await tester.pumpWidget(_wrap());
+
+    await _show(tester, acquire: true);
+
+    expect(resourceService.acquireCalls, 1);
+    expect(resourceService.acquiredIds, ['eng']);
+    expect(glossRepository.glossWordIds, ['w1', 'w1']);
+    expect(find.text('created'), findsOneWidget);
+  });
+
+  testWidgets('returns no popup when acquisition is declined', (tester) async {
+    glossRepository.missing = true;
+    resourceService.acquireError = const ResourceAcquisitionDeclinedException(
+      ResourceType.gloss,
+      'eng',
+    );
+    await tester.pumpWidget(_wrap());
+
+    await _show(tester, acquire: true);
+
+    expect(find.text('David'), findsNothing);
+    expect(resourceService.acquireCalls, 1);
+    expect(glossRepository.glossWordIds, ['w1']);
+  });
+
+  testWidgets('reuses the binding and refreshes direction on language change', (
+    tester,
+  ) async {
+    resourceService.textDirections.addAll({
+      'eng': ResourceLanguageTextDirection.ltr,
+      'spa': ResourceLanguageTextDirection.rtl,
+    });
+    await tester.pumpWidget(_wrap());
+
+    await _show(tester);
+    expect(
+      tester.widget<Text>(find.text('David')).textDirection,
+      TextDirection.ltr,
+    );
+    expect(resourceService.textDirectionIds, ['eng']);
+
+    GlossPopover.dismissActive();
+    await tester.pump();
+    await _show(tester);
+    expect(resourceService.textDirectionIds, ['eng']);
+
+    GlossPopover.dismissActive();
+    await tester.pump();
+    settings.glossLang.set('spa');
+    await tester.pumpAndSettle();
+    expect(resourceService.textDirectionIds, ['eng', 'spa']);
+
+    await _show(tester);
+    expect(
+      tester.widget<Text>(find.text('David')).textDirection,
+      TextDirection.rtl,
+    );
+    expect(glossRepository.glossLangCodes, ['eng', 'eng', 'spa']);
+  });
+}
