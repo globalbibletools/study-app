@@ -3,7 +3,7 @@ import 'package:gbt/common/book_name.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/ui/common/stream_dialog_host.dart';
 
 class BookCompletedOverlay extends StatelessWidget {

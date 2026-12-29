@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/reading_plan/ui/confetti_view.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_session/components/confetti_view.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/ui/common/stream_dialog_host.dart';
 

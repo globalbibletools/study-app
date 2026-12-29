@@ -9,16 +9,16 @@ import 'package:gbt/domains/reading_plans/bible_collection.dart';
 import 'package:gbt/domains/reading_plans/rs_database.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/edit_book_list_view.dart';
-import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_view_model.dart';
+import 'package:gbt/features/reading_plans/views/edit_book_list_view.dart';
+import 'package:gbt/features/reading_plans/edit_book_list_view_model.dart';
+import 'package:gbt/features/reading_plans/views/edit_reading_plan_view.dart';
+import 'package:gbt/features/reading_plans/edit_reading_plan_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/reading_plan_test_stack.dart';
+import '../../../fixtures/fake_messenger_view_model.dart';
+import '../../../fixtures/reading_plan_test_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

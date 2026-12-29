@@ -12,23 +12,23 @@ import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
-import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
-import 'package:gbt/reading_plan/ui/progress_circle.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_card.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_detail_view.dart';
-import 'package:gbt/reading_plan/ui/backup_restore_view.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_bottom_sheet.dart';
-import 'package:gbt/reading_plan/ui/reading_plan_sheet_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_plans/views/edit_reading_plan_view.dart';
+import 'package:gbt/features/reading_plans/components/progress_circle.dart';
+import 'package:gbt/features/reading_plans/components/reading_plan_card.dart';
+import 'package:gbt/features/reading_plans/views/reading_plan_detail_view.dart';
+import 'package:gbt/features/reading_plans/views/backup_restore_view.dart';
+import 'package:gbt/features/reading_plans/views/reading_plan_bottom_sheet.dart';
+import 'package:gbt/features/reading_plans/reading_plan_sheet_view_model.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../../fixtures/bible_navigation_fixture.dart';
-import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/reading_plan_test_stack.dart';
+import '../../../fixtures/bible_navigation_fixture.dart';
+import '../../../fixtures/fake_messenger_view_model.dart';
+import '../../../fixtures/reading_plan_test_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart'
     show DailyGoal, GoalType;
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 
 class ReadingSessionHud extends StatelessWidget {
   const ReadingSessionHud({super.key, required this.viewModel});

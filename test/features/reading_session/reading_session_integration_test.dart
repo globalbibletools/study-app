@@ -4,10 +4,10 @@ import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
 import 'package:gbt/domains/reading_plans/rs_database.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../fixtures/reading_plan_test_stack.dart';
+import '../../fixtures/reading_plan_test_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

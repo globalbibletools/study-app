@@ -6,7 +6,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
-import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
+import 'package:gbt/features/reading_plans/backup_restore_view_model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';

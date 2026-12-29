@@ -2,8 +2,8 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/DropdownInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
-import 'package:gbt/reading_plan/ui/discard_book_list_changes_dialog.dart';
-import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
+import 'package:gbt/features/reading_plans/views/discard_book_list_changes_dialog.dart';
+import 'package:gbt/features/reading_plans/edit_book_list_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 typedef NavigateToEditBookListRoute =

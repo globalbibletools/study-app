@@ -197,8 +197,8 @@ lib/
     settings/  original_text/  gloss/  bible_translation/  resources/  lexicon/
     reading_plans/  audio/
   features/            presentation; interaction state only
-    gloss_preview/  reader/  word_study/  reading_plans/  audio_player/
-    home/  settings/  about/  downloads/  changelog/
+    gloss_preview/  reader/  word_study/  reading_plans/  reading_session/
+    audio_player/  home/  settings/  about/  downloads/  changelog/
   design/              shared presentation foundation
   common/              Reference, cross-cutting models, getIt
   logging/  asyncutils/  rxutils/  l10n/
@@ -248,8 +248,9 @@ Shared state lives in a domain repository, never in a view model —
 including globally registered ones. View models must not own state other
 views depend on. Globally registered view models are reserved for app-level
 UI coordination and events — `MessengerViewModel`,
-`ReadingSessionViewModel`, the audio player — and the domain data they
-mirror stays owned by the domain repository. Their changes go through
+`ReadingSessionViewModel` in `features/reading_session/`, the audio
+player — and the domain data they mirror stays owned by the domain
+repository. Their changes go through
 their methods, per [Who writes](#who-writes).
 
 ### Reads, writes, and read models
@@ -314,8 +315,11 @@ feature. The initial mapping:
 - `lib/resources/` splits: data and services become
   `lib/domains/resources/`; `ui/` becomes `lib/features/downloads/`.
 - `lib/reading_plan/` splits: `data_access/`, models, and services become
-  `lib/domains/reading_plans/`; `ui/` and view models become
-  `lib/features/reading_plans/`.
+  `lib/domains/reading_plans/`; its UI splits by ownership into
+  `lib/features/reading_plans/` (the bottom sheet and the views, dialogs,
+  and components reached from it) and `lib/features/reading_session/`
+  (the globally registered `ReadingSessionViewModel`, HUD, and overlays).
+  `reading_plans` may import the session view model for composition.
 - `lib/word_study/data_access/` becomes `lib/domains/lexicon/`.
 - `lib/audio/` splits: the timing database and playback service become
   `lib/domains/audio/`; the player UI and view model become

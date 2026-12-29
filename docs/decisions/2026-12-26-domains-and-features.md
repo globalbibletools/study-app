@@ -116,8 +116,8 @@ This record reorganizes the tree around where ownership actually resides.
       reading_plans/     plan and session repositories, queries, services
       audio/             timing database, playback service
     features/            presentation; interaction state only
-      reader/  word_study/  reading_plans/  audio_player/  home/  settings/
-      about/  downloads/  changelog/
+      reader/  word_study/  reading_plans/  reading_session/
+      audio_player/  home/  settings/  about/  downloads/  changelog/
     design/              shared presentation foundation
     common/              Reference, cross-cutting models, getIt, utilities
     logging/  asyncutils/  rxutils/  l10n/
@@ -130,9 +130,15 @@ This record reorganizes the tree around where ownership actually resides.
   `ui/` to `features/downloads/` (the acquisition prompt is rendered from
   anywhere, which is legal composition).
 - `lib/reading_plan/` splits: `data_access/`, models, and services to
-  `domains/reading_plans/`; `ui/` and view models to
-  `features/reading_plans/`. `ReadingSessionViewModel` stays a globally
-  registered view model living in the feature.
+  `domains/reading_plans/`; its UI splits by ownership. Everything reached
+  from the plans bottom sheet — the sheet and its view model, cards,
+  plan detail, edit, book list, day log, backup/restore, confirm dialogs,
+  calendar, and progress circle — goes to `features/reading_plans/`.
+  `ReadingSessionViewModel` (with its chapter view model), the HUD, the
+  book-completed and goal-reached overlays, and confetti go to
+  `features/reading_session/`. `ReadingSessionViewModel` stays a globally
+  registered view model living in `features/reading_session/`;
+  `reading_plans` may import it for composition.
 - `lib/word_study/data_access/lexicon_database.dart` becomes
   `domains/lexicon/`: it is registered, resource-backed data and follows
   the bible and gloss pattern even with a single feature consumer.
