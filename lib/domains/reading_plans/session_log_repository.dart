@@ -1,4 +1,4 @@
-import 'package:gbt/reading_plan/data_access/backup_rows.dart';
+import 'package:gbt/domains/reading_plans/backup_rows.dart';
 import 'package:sqflite/sqflite.dart';
 
 class SessionLogRepository {

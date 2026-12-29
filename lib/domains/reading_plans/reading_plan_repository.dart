@@ -1,5 +1,5 @@
-import 'package:gbt/reading_plan/data_access/backup_rows.dart';
-import 'package:gbt/reading_plan/model.dart' show GoalType;
+import 'package:gbt/domains/reading_plans/backup_rows.dart';
+import 'package:gbt/domains/reading_plans/model.dart' show GoalType;
 import 'package:sqflite/sqflite.dart';
 
 class ReadingPlanRepository {

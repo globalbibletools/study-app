@@ -4,7 +4,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/NumberInput.dart';
 import 'package:gbt/design/typography.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';

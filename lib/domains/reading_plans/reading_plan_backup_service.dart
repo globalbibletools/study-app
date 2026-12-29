@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:gbt/reading_plan/data_access/backup_rows.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_repository.dart'
+import 'package:gbt/domains/reading_plans/backup_rows.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_repository.dart'
     show ReadingPlan;
-import 'package:gbt/reading_plan/data_access/rs_database.dart';
-import 'package:gbt/reading_plan/data_access/unit_of_work.dart';
-import 'package:gbt/reading_plan/model.dart' show GoalType, dayString;
+import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/unit_of_work.dart';
+import 'package:gbt/domains/reading_plans/model.dart' show GoalType, dayString;
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart';

@@ -2,7 +2,7 @@ import 'package:gbt/design/components/bottom_sheet_header.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_view.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
 import 'package:gbt/reading_plan/ui/reading_plan_card.dart';

@@ -5,10 +5,10 @@ import 'package:gbt/design/elements/NumberInput.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/reading_plan/bible_collection.dart';
-import 'package:gbt/reading_plan/data_access/rs_database.dart';
-import 'package:gbt/reading_plan/model.dart';
-import 'package:gbt/reading_plan/reading_plan_service.dart';
+import 'package:gbt/domains/reading_plans/bible_collection.dart';
+import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/model.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_view.dart';
 import 'package:gbt/reading_plan/ui/edit_book_list_view_model.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';
@@ -18,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../fixtures/reading_plan_test_stack.dart';
+import '../../fixtures/reading_plan_test_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

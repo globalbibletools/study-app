@@ -1,7 +1,7 @@
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reading_plan/model.dart' show GoalType;
+import 'package:gbt/domains/reading_plans/model.dart' show GoalType;
 
-export 'package:gbt/reading_plan/model.dart' show GoalType;
+export 'package:gbt/domains/reading_plans/model.dart' show GoalType;
 
 class DailyGoal {
   const DailyGoal(this.type, this.value);

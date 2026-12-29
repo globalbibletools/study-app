@@ -4,10 +4,10 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/domains/original_text/bible_navigation.dart';
-import 'package:gbt/reading_plan/bible_collection.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
-import 'package:gbt/reading_plan/model.dart';
-import 'package:gbt/reading_plan/reading_plan_service.dart';
+import 'package:gbt/domains/reading_plans/bible_collection.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/model.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class EditReadingPlanViewModel extends ChangeNotifier {

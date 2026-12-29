@@ -12,7 +12,7 @@ import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
 import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_settings_bottom_sheet.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
 import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';

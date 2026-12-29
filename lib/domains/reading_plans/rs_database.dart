@@ -2,15 +2,15 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/services/logging/log.dart';
-import 'package:gbt/reading_plan/data_access/day_summary_repository.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart'
+import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_queries.dart'
     hide VerseInventoryProvider;
-import 'package:gbt/reading_plan/data_access/reading_plan_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_repository.dart';
-import 'package:gbt/reading_plan/data_access/unit_of_work.dart';
-import 'package:gbt/reading_plan/data_access/verse_state_repository.dart';
-import 'package:gbt/reading_plan/model.dart' show GoalType;
+import 'package:gbt/domains/reading_plans/reading_plan_repository.dart';
+import 'package:gbt/domains/reading_plans/session_log_repository.dart';
+import 'package:gbt/domains/reading_plans/session_repository.dart';
+import 'package:gbt/domains/reading_plans/unit_of_work.dart';
+import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
+import 'package:gbt/domains/reading_plans/model.dart' show GoalType;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:sqflite/sqflite.dart';

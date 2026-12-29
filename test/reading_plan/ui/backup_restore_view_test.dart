@@ -7,10 +7,10 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/reading_plan/data_access/rs_database.dart';
-import 'package:gbt/reading_plan/model.dart';
-import 'package:gbt/reading_plan/reading_plan_backup_service.dart';
-import 'package:gbt/reading_plan/reading_plan_service.dart';
+import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/model.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_view.dart';
 import 'package:gbt/reading_plan/ui/backup_restore_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -20,7 +20,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../fixtures/reading_plan_test_stack.dart';
+import '../../fixtures/reading_plan_test_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
