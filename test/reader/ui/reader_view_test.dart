@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/original_text/word.dart';

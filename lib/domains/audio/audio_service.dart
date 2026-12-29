@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:gbt/audio/audio_timing.dart';
-import 'package:gbt/audio/audio_timing_database.dart';
+import 'package:gbt/domains/audio/audio_timing.dart';
+import 'package:gbt/domains/audio/audio_timing_database.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';

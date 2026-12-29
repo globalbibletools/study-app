@@ -116,7 +116,7 @@ This record reorganizes the tree around where ownership actually resides.
       reading_plans/     plan and session repositories, queries, services
       audio/             timing database, playback service
     features/            presentation; interaction state only
-      reader/  word_study/  reading_plans/  audio/  home/  settings/
+      reader/  word_study/  reading_plans/  audio_player/  home/  settings/
       about/  downloads/  changelog/
     design/              shared presentation foundation
     common/              Reference, cross-cutting models, getIt, utilities
@@ -138,7 +138,7 @@ This record reorganizes the tree around where ownership actually resides.
   the bible and gloss pattern even with a single feature consumer.
 - `lib/audio/` splits by the same rule: the timing database and playback
   service to `domains/audio/`; the player UI and view model to
-  `features/audio/` (the player view model is globally registered
+  `features/audio_player/` (the player view model is globally registered
   playback coordination).
 - `lib/ui/` becomes the `home`, `settings`, and `about` features.
   `GlossPopover`, `GlossPreview`, and `sparkle_icon` become

@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/audio/audio_timing.dart';
-import 'package:gbt/audio/audio_timing_database.dart';
+import 'package:gbt/domains/audio/audio_timing.dart';
+import 'package:gbt/domains/audio/audio_timing_database.dart';
 
 void main() {
   group('AudioTiming', () {

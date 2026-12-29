@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/audio/audio_player.dart';
+import 'package:gbt/features/audio_player/bottom_audio_player.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
