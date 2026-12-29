@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/audio/audio_service.dart';
+import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
-import '../fixtures/fake_resource_repository.dart';
-import '../fixtures/fake_resource_service.dart';
+import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_service.dart';
 
 class _FakeDownloadService implements DownloadService {
   @override

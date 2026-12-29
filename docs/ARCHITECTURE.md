@@ -197,7 +197,7 @@ lib/
     settings/  original_text/  gloss/  bible_translation/  resources/  lexicon/
     reading_plans/  audio/
   features/            presentation; interaction state only
-    gloss_preview/  reader/  word_study/  reading_plans/  audio/
+    gloss_preview/  reader/  word_study/  reading_plans/  audio_player/
     home/  settings/  about/  downloads/  changelog/
   design/              shared presentation foundation
   common/              Reference, cross-cutting models, getIt
@@ -319,7 +319,7 @@ feature. The initial mapping:
 - `lib/word_study/data_access/` becomes `lib/domains/lexicon/`.
 - `lib/audio/` splits: the timing database and playback service become
   `lib/domains/audio/`; the player UI and view model become
-  `lib/features/audio/`.
+  `lib/features/audio_player/`.
 - `lib/ui/` becomes the `home`, `settings`, and `about` features; its
   strays land by ownership — `GlossPopover`, `GlossPreview`, and
   `sparkle_icon` in `features/gloss_preview/`, text-direction helpers in
