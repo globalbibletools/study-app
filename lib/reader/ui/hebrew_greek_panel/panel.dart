@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';

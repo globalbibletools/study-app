@@ -4,7 +4,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/book_names.dart';
-import 'package:gbt/reading_plan/ui/progress_circle.dart';
+import 'package:gbt/features/reading_plans/components/progress_circle.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 
 class ReadingPlanCard extends StatelessWidget {

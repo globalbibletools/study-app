@@ -17,7 +17,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
-import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
+import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';

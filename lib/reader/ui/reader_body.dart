@@ -6,9 +6,9 @@ import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/bible_panel/bible_panel.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/chapter.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/panel.dart';
-import 'package:gbt/reading_plan/ui/book_completed_overlay.dart';
-import 'package:gbt/reading_plan/ui/goal_reached_overlay.dart';
-import 'package:gbt/reading_plan/ui/reading_session_hud.dart';
+import 'package:gbt/features/reading_session/components/book_completed_overlay.dart';
+import 'package:gbt/features/reading_session/components/goal_reached_overlay.dart';
+import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
 
 class ReaderBody extends StatefulWidget {
   const ReaderBody({
