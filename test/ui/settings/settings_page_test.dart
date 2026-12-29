@@ -3,7 +3,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/ui/settings/section_language.dart';
 import 'package:gbt/ui/settings/section_theme.dart';
 import 'package:gbt/ui/settings/settings_page.dart';

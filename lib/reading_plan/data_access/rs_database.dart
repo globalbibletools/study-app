@@ -12,7 +12,7 @@ import 'package:gbt/reading_plan/data_access/unit_of_work.dart';
 import 'package:gbt/reading_plan/data_access/verse_state_repository.dart';
 import 'package:gbt/reading_plan/model.dart' show GoalType;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:sqflite/sqflite.dart';
 
 class ReadingSessionDatabase {

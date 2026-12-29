@@ -1,6 +1,6 @@
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/data/setting.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/setting.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 class _RecordingReferenceSetting extends Setting<Reference> {
   _RecordingReferenceSetting({

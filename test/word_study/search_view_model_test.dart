@@ -7,7 +7,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/word_study/search_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

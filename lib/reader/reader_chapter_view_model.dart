@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
 import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/bible_translation/bible_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 

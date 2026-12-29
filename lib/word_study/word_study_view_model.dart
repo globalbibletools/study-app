@@ -4,7 +4,7 @@ import 'package:gbt/domains/original_text/hebrew_grammar.dart';
 import 'package:gbt/domains/original_text/srgnt_grammar.dart';
 import 'package:gbt/domains/lexicon/lexicon_repository.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
   final _originalTextRepository = getIt<OriginalTextRepository>();

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 class AppState extends ChangeNotifier {
   final _settings = getIt<SettingsRepository>();

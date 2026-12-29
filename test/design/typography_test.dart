@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 void main() {
   group('TypeScale', () {

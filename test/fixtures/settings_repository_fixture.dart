@@ -1,4 +1,4 @@
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<SettingsRepository> createTestSettingsRepository({

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/data/setting.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/setting.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';

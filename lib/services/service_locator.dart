@@ -3,7 +3,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/audio/audio_service.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/domains/original_text/bible_navigation.dart';
-import 'package:gbt/data/bible_repository.dart';
+import 'package:gbt/domains/bible_translation/bible_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -23,7 +23,7 @@ import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 final getIt = GetIt.instance;
 

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/components/zoom_wrapper.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrap({
