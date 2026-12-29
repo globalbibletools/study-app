@@ -8,7 +8,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';

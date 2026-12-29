@@ -9,7 +9,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';

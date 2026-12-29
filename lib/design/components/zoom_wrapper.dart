@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:gbt/design/typography.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ZoomWrapper extends StatefulWidget {

@@ -194,7 +194,7 @@ lib/
                       coordination (messaging, app guide),
                       setupServiceLocator
   domains/             data + rules; shared; no feature knowledge
-    settings/  original_text/  gloss/  bible/  resources/  lexicon/
+    settings/  original_text/  gloss/  bible_translation/  resources/  lexicon/
     reading_plans/  audio/
   features/            presentation; interaction state only
     gloss_preview/  reader/  word_study/  reading_plans/  audio/
@@ -219,8 +219,6 @@ from `app/`.
 Shared foundations stay outside both groups: `lib/design/` for
 presentation, `lib/common/` for cross-cutting models and utilities,
 `lib/logging/`, `lib/asyncutils/`, `lib/rxutils/`, and `lib/l10n/`.
-`lib/data/` is the current shared home for repositories until migration
-moves them into their domains.
 
 ### Import boundaries
 
@@ -230,9 +228,9 @@ The lower boundary is checkable from the import path alone:
   from `features/` or `app/`.
 - Nothing in `domains/` imports from `design/` — domains have no
   presentation.
-- `domains/` may import other domains sparingly (`gloss` and `bible`
-  depend on `resources`); import cycles among shared references remain
-  prohibited.
+- `domains/` may import other domains sparingly (`gloss` and
+  `bible_translation` depend on `resources`); import cycles among shared
+  references remain prohibited.
 
 Within `features/`, cross-feature imports are composition only: rendering
 another feature's widgets and using globally registered view models. A
@@ -311,8 +309,8 @@ canonical queries move into the domain, consumer-shaped read models into the
 feature. The initial mapping:
 
 - `lib/data/` and `lib/services/bible/`, `gloss/`, `hebrew_greek/`, and
-  `settings/` become the `bible`, `gloss`, `original_text`, and `settings`
-  domains.
+  `settings/` become the `bible_translation`, `gloss`, `original_text`,
+  and `settings` domains.
 - `lib/resources/` splits: data and services become
   `lib/domains/resources/`; `ui/` becomes `lib/features/downloads/`.
 - `lib/reading_plan/` splits: `data_access/`, models, and services become

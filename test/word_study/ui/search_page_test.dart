@@ -12,7 +12,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/word_study/ui/keyboard.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/word_study/ui/search.dart';

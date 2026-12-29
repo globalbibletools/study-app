@@ -3,7 +3,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/l10n/app_languages.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 class HomeManager {
   final _settings = getIt<SettingsRepository>();

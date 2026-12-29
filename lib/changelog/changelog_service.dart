@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:gbt/changelog/changelog_entry.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 typedef ChangelogAssetLoader = Future<String> Function(String path);
 

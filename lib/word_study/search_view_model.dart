@@ -9,7 +9,7 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/word_study/ui/verse_results_list.dart';
 
 sealed class SearchState {

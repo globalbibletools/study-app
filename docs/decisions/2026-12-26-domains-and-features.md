@@ -68,9 +68,9 @@ This record reorganizes the tree around where ownership actually resides.
    `domains/`, `design/`, `common/`, or the foundations imports from
    `features/` or `app/`. Nothing in `domains/` imports from `design/`.
    `app/` is imported only by `main.dart` and tests. Domains may import
-   other domains sparingly (`gloss` and `bible` depend on `resources`);
-   import cycles among shared references remain prohibited. Within
-   `features/`, cross-feature imports are composition only.
+   other domains sparingly (`gloss` and `bible_translation` depend on
+   `resources`); import cycles among shared references remain prohibited.
+   Within `features/`, cross-feature imports are composition only.
 
 7. **Reads are open, writes are owned.** Restated from [Data
    Repositories](2026-12-25-data-repositories.md) as the boundary between
@@ -110,7 +110,7 @@ This record reorganizes the tree around where ownership actually resides.
       settings/          settings repository, Setting, migrations
       original_text/     hebrew-greek repository, grammar, navigation
       gloss/             gloss repository and service
-      bible/             bible repository and service
+      bible_translation/ bible repository and service
       resources/         resource model, catalog, downloads, acquisition
       lexicon/           lexicon repository and meanings
       reading_plans/     plan and session repositories, queries, services
@@ -124,7 +124,8 @@ This record reorganizes the tree around where ownership actually resides.
   ```
 
 - `lib/data/` and `lib/services/bible|gloss|hebrew_greek|settings/` become
-  the `bible`, `gloss`, `original_text`, and `settings` domains.
+  the `bible_translation`, `gloss`, `original_text`, and `settings`
+  domains.
 - `lib/resources/` splits: data and services to `domains/resources/`,
   `ui/` to `features/downloads/` (the acquisition prompt is rendered from
   anywhere, which is legal composition).

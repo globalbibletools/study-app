@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
-import 'package:gbt/data/setting.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/setting.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 void main() {
   test('notifies only on changes, respecting custom equality', () async {

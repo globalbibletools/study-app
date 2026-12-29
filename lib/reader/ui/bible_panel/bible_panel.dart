@@ -1,5 +1,5 @@
 import 'package:gbt/design/components/zoom_wrapper.dart';
-import 'package:gbt/data/settings_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/scroll/infinite_scroll_view.dart';
