@@ -32,8 +32,14 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
   final Map<ResourceType, Object> watchErrors;
   Completer<void>? watchGate;
   final Map<ResourceType, List<_ResourceWatch>> _resourceWatchers = {};
+  final Map<ResourceType, List<_SingleResourceWatch>> _singleResourceWatchers =
+      {};
+  final Map<ResourceType, List<_PathResourceWatch>> _pathResourceWatchers = {};
   final List<_OutdatedWatch> _outdatedWatchers = [];
   final List<_LanguageWatch> _languageWatchers = [];
+  final List<({ResourceType type, String id})> singleWatchRequests = [];
+  final List<({ResourceType type, List<PathMatcher> path})> pathWatchRequests =
+      [];
   final List<({ResourceType type, bool includeRemoved, String? langCode})>
   resourceWatchRequests = [];
   int outdatedWatchRequests = 0;
@@ -50,6 +56,27 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
         ),
       );
     }
+    for (final watch in List.of(_singleResourceWatchers[type] ?? const [])) {
+      watch.emit(resources.where((r) => r.id == watch.id).firstOrNull);
+    }
+    for (final watch in List.of(_pathResourceWatchers[type] ?? const [])) {
+      watch.emit(
+        resources
+            .where((resource) => _matchesPath(resource, watch.path))
+            .toList(),
+      );
+    }
+  }
+
+  bool _matchesPath(Resource resource, List<PathMatcher> path) {
+    final segments = resource.id.split('/');
+    if (segments.length != path.length) return false;
+    for (var i = 0; i < path.length; i++) {
+      final matcher = path[i].toString();
+      if (matcher == const PathMatcher.any().toString()) continue;
+      if (segments[i] != matcher) return false;
+    }
+    return true;
   }
 
   void emitResourceError(ResourceType type, Object error) {
@@ -121,16 +148,85 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
     if (path.isEmpty) {
       throw Exception('Cannot query resources with an empty path');
     }
-    return (_resources[resourceType] ?? const []).where((resource) {
-      final segments = resource.id.split('/');
-      if (segments.length != path.length) return false;
-      for (var i = 0; i < path.length; i++) {
-        final matcher = path[i].toString();
-        if (matcher == const PathMatcher.any().toString()) continue;
-        if (segments[i] != matcher) return false;
+    return (_resources[resourceType] ?? const [])
+        .where((resource) => _matchesPath(resource, path))
+        .toList();
+  }
+
+  @override
+  Stream<Resource?> watchResource(ResourceType resourceType, String id) {
+    singleWatchRequests.add((type: resourceType, id: id));
+    late final _SingleResourceWatch watch;
+    final controller = StreamController<Resource?>(
+      sync: true,
+      onCancel: () {
+        _singleResourceWatchers[resourceType]?.remove(watch);
+      },
+    );
+    watch = _SingleResourceWatch(id: id, controller: controller);
+    (_singleResourceWatchers[resourceType] ??= []).add(watch);
+    scheduleMicrotask(() {
+      if (controller.isClosed) return;
+      final error = watchErrors[resourceType];
+      if (error != null) {
+        controller.addError(error, StackTrace.current);
+        return;
       }
-      return true;
-    }).toList();
+      controller.add(
+        (_resources[resourceType] ?? const [])
+            .where((resource) => resource.id == id)
+            .firstOrNull,
+      );
+    });
+    return controller.stream;
+  }
+
+  @override
+  Stream<List<Resource>> watchResourcesByPath(
+    ResourceType resourceType,
+    List<PathMatcher> path,
+  ) {
+    if (path.isEmpty) {
+      throw Exception('Cannot query resources with an empty path');
+    }
+    pathWatchRequests.add((type: resourceType, path: path));
+    late final _PathResourceWatch watch;
+    final controller = StreamController<List<Resource>>(
+      sync: true,
+      onCancel: () {
+        _pathResourceWatchers[resourceType]?.remove(watch);
+      },
+    );
+    watch = _PathResourceWatch(path: path, controller: controller);
+    (_pathResourceWatchers[resourceType] ??= []).add(watch);
+    scheduleMicrotask(() {
+      if (controller.isClosed) return;
+      final error = watchErrors[resourceType];
+      if (error != null) {
+        controller.addError(error, StackTrace.current);
+        return;
+      }
+      controller.add(
+        (_resources[resourceType] ?? const [])
+            .where((resource) => _matchesPath(resource, path))
+            .toList(),
+      );
+    });
+    return controller.stream;
+  }
+
+  int singleResourceWatcherCount(ResourceType type, String id) =>
+      _singleResourceWatchers[type]?.where((watch) => watch.id == id).length ??
+      0;
+
+  int pathResourceWatcherCount(ResourceType type) =>
+      _pathResourceWatchers[type]?.length ?? 0;
+
+  @override
+  Future<Resource?> getResource(ResourceType resourceType, String id) async {
+    return (_resources[resourceType] ?? const [])
+        .where((resource) => resource.id == id)
+        .firstOrNull;
   }
 
   @override
@@ -227,6 +323,28 @@ class FakeResourceRepository extends Fake implements ResourceRepository {
       if (!controller.isClosed) controller.add(_outdatedCounts);
     });
     return controller.stream;
+  }
+}
+
+class _SingleResourceWatch {
+  const _SingleResourceWatch({required this.id, required this.controller});
+
+  final String id;
+  final StreamController<Resource?> controller;
+
+  void emit(Resource? resource) {
+    if (!controller.isClosed) controller.add(resource);
+  }
+}
+
+class _PathResourceWatch {
+  const _PathResourceWatch({required this.path, required this.controller});
+
+  final List<PathMatcher> path;
+  final StreamController<List<Resource>> controller;
+
+  void emit(List<Resource> resources) {
+    if (!controller.isClosed) controller.add(resources);
   }
 }
 

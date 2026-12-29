@@ -470,6 +470,114 @@ void main() {
       await _waitFor(() => emissions.last.isEmpty);
     });
 
+    test('watches a single resource and ignores unrelated rows', () async {
+      final repository = ResourceRepository.inMemory();
+      await _replaceResources(repository, ResourceType.audio, [
+        _resource(
+          id: 'OT/RDB',
+          type: ResourceType.audio,
+          resourceName: 'Reader',
+          installable: false,
+        ),
+      ]);
+
+      final emissions = <Resource?>[];
+      final subscription = repository
+          .watchResource(ResourceType.audio, 'OT/RDB')
+          .listen(emissions.add);
+      addTearDown(subscription.cancel);
+
+      await _waitFor(() => emissions.isNotEmpty);
+      expect(emissions.last!.resourceName, 'Reader');
+
+      await _replaceResources(repository, ResourceType.audio, [
+        _resource(
+          id: 'OT/RDB',
+          type: ResourceType.audio,
+          resourceName: 'Reader',
+          installable: false,
+        ),
+        _resource(
+          id: 'OT/OTHER',
+          type: ResourceType.audio,
+          resourceName: 'Other',
+          installable: false,
+        ),
+      ]);
+      await _replaceResources(repository, ResourceType.gloss, [
+        _resource(id: 'spa'),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(emissions, hasLength(1));
+
+      await _replaceResources(repository, ResourceType.audio, [
+        _resource(
+          id: 'OT/RDB',
+          type: ResourceType.audio,
+          resourceName: 'Reader Updated',
+          installable: false,
+        ),
+      ]);
+      await _waitFor(() => emissions.length == 2);
+      expect(emissions.last!.resourceName, 'Reader Updated');
+    });
+
+    test('watches resources by path', () async {
+      final repository = ResourceRepository.inMemory();
+      await _replaceResources(repository, ResourceType.audio, [
+        _resource(
+          id: 'OT/RDB',
+          type: ResourceType.audio,
+          resourceName: 'Reader',
+          installable: false,
+        ),
+        _resource(
+          id: 'OT/RDB/Gen',
+          type: ResourceType.audio,
+          resourceName: 'Genesis',
+        ),
+      ]);
+
+      final emissions = <List<Resource>>[];
+      final subscription = repository
+          .watchResourcesByPath(ResourceType.audio, [
+            PathMatcher.exact('OT'),
+            PathMatcher.any(),
+          ])
+          .listen(emissions.add);
+      addTearDown(subscription.cancel);
+
+      await _waitFor(() => emissions.isNotEmpty);
+      expect(emissions.last.map((r) => r.id), ['OT/RDB']);
+
+      await _replaceResources(repository, ResourceType.audio, [
+        _resource(
+          id: 'OT/RDB',
+          type: ResourceType.audio,
+          resourceName: 'Reader',
+          installable: false,
+        ),
+        _resource(
+          id: 'OT/OTHER',
+          type: ResourceType.audio,
+          resourceName: 'Other',
+          installable: false,
+        ),
+        _resource(
+          id: 'OT/RDB/Gen',
+          type: ResourceType.audio,
+          resourceName: 'Genesis',
+        ),
+      ]);
+      await _waitFor(() => emissions.last.length == 2);
+      expect(emissions.last.map((r) => r.id).toSet(), {'OT/RDB', 'OT/OTHER'});
+
+      expect(
+        () => repository.watchResourcesByPath(ResourceType.audio, const []),
+        throwsException,
+      );
+    });
+
     test('emits languages on changes', () async {
       final repository = ResourceRepository.inMemory();
       final emissions = <List<ResourceLanguage>>[];

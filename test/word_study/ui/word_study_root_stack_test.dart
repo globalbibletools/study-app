@@ -6,7 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/app_state.dart';
-import 'package:gbt/domains/audio/audio_service.dart';
+import 'package:gbt/domains/audio/audio_repository.dart';
 import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/original_text/word.dart';
@@ -36,7 +36,7 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
-import '../../fixtures/fake_audio_service.dart';
+import '../../fixtures/fake_audio_repository.dart';
 import '../../fixtures/fake_gloss_repository.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_resource_repository.dart';
@@ -288,7 +288,7 @@ void main() {
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleRepository>(BibleRepository());
-    getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<AudioRepository>(FakeAudioRepository());
     getIt.registerSingleton<OriginalTextRepository>(
       FakeOriginalTextRepository(),
     );

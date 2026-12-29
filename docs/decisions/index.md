@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2026-12-29 [Reactive Audio Repository](2026-12-29-reactive-audio-repository.md) [In Review]
 * 2026-12-28 [Serialized Commands Mixin](2026-12-28-serialized-commands-mixin.md) [In Review]
 * 2026-12-28 [View Model Subscriptions](2026-12-28-view-model-subscriptions.md) [In Review]
 * 2026-12-27 [Resource Handles and File-change Callbacks](2026-12-27-resource-file-holder-callbacks.md) [In Review]
