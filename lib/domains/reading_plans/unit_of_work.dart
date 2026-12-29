@@ -1,8 +1,8 @@
-import 'package:gbt/reading_plan/data_access/day_summary_repository.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_repository.dart';
-import 'package:gbt/reading_plan/data_access/verse_state_repository.dart';
+import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_repository.dart';
+import 'package:gbt/domains/reading_plans/session_log_repository.dart';
+import 'package:gbt/domains/reading_plans/session_repository.dart';
+import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:sqflite/sqflite.dart';
 
 class UnitOfWork {

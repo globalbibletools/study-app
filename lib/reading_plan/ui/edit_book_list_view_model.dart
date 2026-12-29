@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
-import 'package:gbt/reading_plan/bible_collection.dart';
+import 'package:gbt/domains/reading_plans/bible_collection.dart';
 
 class EditBookListViewModel extends ChangeNotifier {
   EditBookListViewModel(List<int> initialBookIds)

@@ -1,6 +1,6 @@
-import 'package:gbt/reading_plan/data_access/backup_rows.dart';
-import 'package:gbt/reading_plan/model.dart';
-import 'package:gbt/reading_plan/model.dart' as model show dayString;
+import 'package:gbt/domains/reading_plans/backup_rows.dart';
+import 'package:gbt/domains/reading_plans/model.dart';
+import 'package:gbt/domains/reading_plans/model.dart' as model show dayString;
 import 'package:sqflite/sqflite.dart';
 
 class DaySummaryRepository {

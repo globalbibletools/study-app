@@ -5,13 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_queries.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
-import 'package:gbt/reading_plan/reading_session_service.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/reading_session_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 
-export 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart'
+export 'package:gbt/domains/reading_plans/reading_plan_read_models.dart'
     show VerseReadState;
 
 part 'reading_session_chapter_view_model.dart';

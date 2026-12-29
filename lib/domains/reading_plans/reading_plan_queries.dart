@@ -1,6 +1,6 @@
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
-import 'package:gbt/reading_plan/model.dart' show dayString;
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/model.dart' show dayString;
 import 'package:sqflite/sqflite.dart';
 
 typedef VerseInventoryProvider =

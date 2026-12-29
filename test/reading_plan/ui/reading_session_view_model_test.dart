@@ -5,17 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reading_plan/data_access/rs_database.dart';
-import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_repository.dart';
-import 'package:gbt/reading_plan/model.dart';
-import 'package:gbt/reading_plan/reading_plan_service.dart';
-import 'package:gbt/reading_plan/reading_session_service.dart';
+import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/session_log_repository.dart';
+import 'package:gbt/domains/reading_plans/session_repository.dart';
+import 'package:gbt/domains/reading_plans/model.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
+import 'package:gbt/domains/reading_plans/reading_session_service.dart';
 import 'package:gbt/reading_plan/ui/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../fixtures/reading_plan_test_stack.dart';
+import '../../fixtures/reading_plan_test_stack.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

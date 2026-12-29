@@ -1,12 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/original_text/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_repository.dart'
-    as repo;
-import 'package:gbt/reading_plan/data_access/rs_database.dart';
-import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_repository.dart' as repo;
+import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/session_log_repository.dart';
+import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

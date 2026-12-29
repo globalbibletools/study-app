@@ -4,18 +4,18 @@ import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
-import 'package:gbt/reading_plan/data_access/rs_database.dart';
-import 'package:gbt/reading_plan/data_access/session_log_repository.dart';
-import 'package:gbt/reading_plan/data_access/session_repository.dart';
-import 'package:gbt/reading_plan/reading_plan_service.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/session_log_repository.dart';
+import 'package:gbt/domains/reading_plans/session_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../fixtures/reading_plan_test_stack.dart';
+import '../../fixtures/reading_plan_test_stack.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 
 void main() {

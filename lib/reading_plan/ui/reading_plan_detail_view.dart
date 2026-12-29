@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
-import 'package:gbt/reading_plan/data_access/reading_plan_read_models.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/reading_plan/ui/calendar_view.dart';
 import 'package:gbt/reading_plan/ui/day_activity_log_view.dart';
 import 'package:gbt/reading_plan/ui/edit_reading_plan_view.dart';

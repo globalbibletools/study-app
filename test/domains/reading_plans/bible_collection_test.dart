@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/reading_plan/bible_collection.dart';
+import 'package:gbt/domains/reading_plans/bible_collection.dart';
 
 void main() {
   test('presets are in display order with custom last', () {
