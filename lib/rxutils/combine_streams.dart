@@ -1,16 +1,5 @@
 import 'dart:async';
 
-Stream<R> combineStreams2<A, B, R>(
-  Stream<A> a,
-  Stream<B> b,
-  R Function(A a, B b) combine,
-) {
-  return _combineLatest([
-    a,
-    b,
-  ], (values) => combine(values[0] as A, values[1] as B));
-}
-
 Stream<R> combineStreams3<A, B, C, R>(
   Stream<A> a,
   Stream<B> b,

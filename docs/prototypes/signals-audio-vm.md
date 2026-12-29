@@ -85,7 +85,8 @@ close now falls out of `isVisible`/`reference` driving the stream keys.
   ADR (`2026-12-29-reactive-audio-repository.md`), which says speakers report
   book-level availability. Nothing in production reads it; removing it deletes
   the second drift query in `watchSpeakers` and `_isAudioAvailable`, halves
-  the streams combined for speakers, and updates repository tests.
+  the streams combined for speakers, and updates repository tests. The now
+  unused `combineStreams2` helper and its tests were removed from `rxutils`.
 - **Value equality.** `AudioTiming`, `AudioChapterState` subclasses, and
   `AudioSpeakersState` now implement value equality; speaker equality uses the
   existing `_resourceRevision` record (records compare structurally), replacing
