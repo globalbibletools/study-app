@@ -513,7 +513,7 @@ void main() {
   });
 
   group('watchSpeakers', () {
-    test('watches testament speakers with book availability', () async {
+    test('watches testament speakers', () async {
       await _replaceResources(resources, ResourceType.audio, [
         _audioResource(
           id: 'OT/RDB',
@@ -526,7 +526,6 @@ void main() {
           installable: false,
         ),
         _audioResource(id: 'NT/TK', resourceName: 'Greek', installable: false),
-        _audioResource(id: 'OT/RDB/Gen', resourceName: 'Genesis'),
       ]);
 
       final emissions = <AudioSpeakersState>[];
@@ -538,7 +537,6 @@ void main() {
         'OT/RDB',
         'OT/OTHER',
       });
-      expect(emissions.last.available, isTrue);
 
       await _replaceResources(resources, ResourceType.audio, [
         _audioResource(
@@ -546,46 +544,77 @@ void main() {
           resourceName: 'Reader',
           installable: false,
         ),
-        _audioResource(
-          id: 'OT/OTHER',
-          resourceName: 'Other',
-          installable: false,
-        ),
+        _audioResource(id: 'OT/NEW', resourceName: 'New', installable: false),
         _audioResource(id: 'NT/TK', resourceName: 'Greek', installable: false),
       ]);
-      await _waitFor(() => emissions.last.available == false);
-
-      await _replaceResources(resources, ResourceType.audio, [
-        _audioResource(
-          id: 'OT/RDB',
-          resourceName: 'Reader',
-          installable: false,
-        ),
-        _audioResource(
-          id: 'OT/OTHER',
-          resourceName: 'Other',
-          installable: false,
-        ),
-        _audioResource(id: 'NT/TK', resourceName: 'Greek', installable: false),
-      ]);
-      await resources.unitOfWork(
-        (uow) => uow.setInstallState(
-          ResourceType.audio,
-          'OT/RDB/Gen',
-          InstallState.installed,
-        ),
+      await _waitFor(
+        () =>
+            emissions.length == 2 &&
+            emissions.last.speakers.map((s) => s.id).toSet().containsAll([
+              'OT/RDB',
+              'OT/NEW',
+            ]),
       );
-      await _waitFor(() => emissions.last.available == true);
     });
 
-    test('emits an empty unavailable state for invalid book ids', () async {
+    test('emits an empty state for invalid book ids', () async {
       final state = await repository.watchSpeakers(67).first;
       expect(state.speakers, isEmpty);
-      expect(state.available, isFalse);
+    });
+
+    test('re-emits the current state to a new subscriber', () async {
+      await _replaceResources(resources, ResourceType.audio, [
+        _audioResource(
+          id: 'OT/RDB',
+          resourceName: 'Reader',
+          installable: false,
+        ),
+      ]);
+
+      final stream = repository.watchSpeakers(1);
+      final first = <AudioSpeakersState>[];
+      final firstSubscription = stream.listen(first.add);
+      await _waitFor(() => first.isNotEmpty);
+      await firstSubscription.cancel();
+
+      final second = <AudioSpeakersState>[];
+      final secondSubscription = stream.listen(second.add);
+      addTearDown(secondSubscription.cancel);
+      await _waitFor(() => second.isNotEmpty);
+
+      expect(second.first, first.first);
+      expect(second.first.speakers.single.id, 'OT/RDB');
     });
   });
 
   group('watchChapter', () {
+    test('re-emits the current state to a new subscriber', () async {
+      final id = 'OT/RDB/Gen';
+      await _replaceResources(resources, ResourceType.audio, [
+        _audioResource(id: id, installState: InstallState.installed),
+      ]);
+      await writeLocal(
+        id,
+        timingBytes: _records([
+          const _Record(book: 1, chapter: 1, verse: 1, start: 100, end: 200),
+        ]),
+      );
+
+      final stream = repository.watchChapter('RDB', 1, 1);
+      final first = <AudioChapterState>[];
+      final firstSubscription = stream.listen(first.add);
+      await _waitFor(() => first.isNotEmpty);
+      await firstSubscription.cancel();
+
+      final second = <AudioChapterState>[];
+      final secondSubscription = stream.listen(second.add);
+      addTearDown(secondSubscription.cancel);
+      await _waitFor(() => second.isNotEmpty);
+
+      expect(second.first, first.first);
+      expect(second.first, isA<AudioChapterAvailable>());
+    });
+
     test(
       'emits current state, stays open across unavailable and recovery',
       () async {

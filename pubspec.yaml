@@ -41,6 +41,8 @@ dependencies:
   wakelock_plus: ^1.5.1
   material_ui: ^1.11.0
   cupertino_ui: ^1.1.6
+  signals_core: ^7.0.0
+  signals_flutter: ^7.1.0
 
 dev_dependencies:
   flutter_test:

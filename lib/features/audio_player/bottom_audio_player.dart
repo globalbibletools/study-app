@@ -6,8 +6,9 @@ import 'package:gbt/domains/audio/audio_repository.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/features/audio_player/audio_player_view_model.dart';
 import 'package:gbt/l10n/app_localizations.dart';
+import 'package:signals_flutter/signals_flutter.dart';
 
-class BottomAudioPlayer extends StatelessWidget {
+class BottomAudioPlayer extends SignalWidget {
   final AudioPlayerViewModel viewModel;
 
   const BottomAudioPlayer({super.key, required this.viewModel});
@@ -19,107 +20,98 @@ class BottomAudioPlayer extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return ListenableBuilder(
-      listenable: viewModel,
-      builder: (buildContext, _) => _PlayerLauncher(
-        isVisible: viewModel.isVisible,
-        child: Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHigh,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 8,
-                offset: const Offset(0, -2),
-              ),
-            ],
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _ReferenceOrErrorRow(
-                    error: viewModel.error,
-                    reference: viewModel.reference.value,
-                  ),
-                  Row(
-                    spacing: 8,
-                    children: [
-                      _VoiceMenuButton(
-                        testament: viewModel.testament,
-                        activeSource: viewModel.testament != null
-                            ? viewModel.audioSource.forTestament(
-                                viewModel.testament!,
-                              )
-                            : null,
-                        speakers: viewModel.speakers,
-                        onChange: viewModel.changeSource,
+    return _PlayerLauncher(
+      isVisible: viewModel.isVisible.value,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHigh,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 8,
+              offset: const Offset(0, -2),
+            ),
+          ],
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ReferenceOrErrorRow(
+                  error: viewModel.error,
+                  reference: viewModel.reference.value,
+                ),
+                Row(
+                  spacing: 8,
+                  children: [
+                    _VoiceMenuButton(
+                      testament: viewModel.testament,
+                      activeSource: viewModel.effectiveSource.value,
+                      speakers: viewModel.speakers,
+                      onChange: viewModel.changeSource,
+                    ),
+                    Expanded(
+                      child: _ProgressBar(
+                        playback: viewModel.playback,
+                        onSeek: viewModel.error == null ? viewModel.seek : null,
                       ),
-                      Expanded(
-                        child: _ProgressBar(
-                          playback: viewModel.playback,
-                          onSeek: viewModel.error == null
-                              ? viewModel.seek
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: viewModel.close,
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _RepeatMenuButton(
+                      repeatMode: viewModel.repeatMode.value,
+                      onChange: viewModel.changeRepeatMode,
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 12,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left_rounded),
+                          iconSize: 28,
+                          color: colorScheme.primary,
+                          onPressed: viewModel.error == null
+                              ? viewModel.jumpToPrev
                               : null,
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: viewModel.close,
-                      ),
-                    ],
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _RepeatMenuButton(
-                        repeatMode: viewModel.repeatMode,
-                        onChange: viewModel.changeRepeatMode,
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 12,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left_rounded),
-                            iconSize: 28,
-                            color: colorScheme.primary,
-                            onPressed: viewModel.error == null
-                                ? viewModel.jumpToPrev
-                                : null,
-                          ),
-                          _PlayButton(
-                            playbackState: viewModel.playbackState,
-                            onPlay: viewModel.error == null
-                                ? viewModel.play
-                                : null,
-                            onPause: viewModel.error == null
-                                ? viewModel.pause
-                                : null,
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right_rounded),
-                            iconSize: 28,
-                            color: colorScheme.primary,
-                            onPressed: viewModel.error == null
-                                ? viewModel.jumpToNext
-                                : null,
-                          ),
-                        ],
-                      ),
-                      _SpeedMenuButton(
-                        speed: viewModel.speed,
-                        onChange: viewModel.setSpeed,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                        _PlayButton(
+                          playbackState: viewModel.playbackState,
+                          onPlay: viewModel.error == null
+                              ? viewModel.play
+                              : null,
+                          onPause: viewModel.error == null
+                              ? viewModel.pause
+                              : null,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right_rounded),
+                          iconSize: 28,
+                          color: colorScheme.primary,
+                          onPressed: viewModel.error == null
+                              ? viewModel.jumpToNext
+                              : null,
+                        ),
+                      ],
+                    ),
+                    _SpeedMenuButton(
+                      speed: viewModel.speed,
+                      onChange: viewModel.setSpeed,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

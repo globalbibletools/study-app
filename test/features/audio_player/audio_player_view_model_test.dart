@@ -120,10 +120,7 @@ void main() {
       expect(audioRepository.speakerBookRequests, [1]);
 
       audioRepository.emitSpeakers(
-        AudioSpeakersState(
-          speakers: [_speaker('OT/RDB', 'Reader')],
-          available: true,
-        ),
+        AudioSpeakersState(speakers: [_speaker('OT/RDB', 'Reader')]),
       );
       await pumpEventQueue();
 
@@ -164,7 +161,6 @@ void main() {
             _speaker('OT/RDB', 'Reader'),
             _speaker('OT/OTHER', 'Other'),
           ],
-          available: true,
         ),
       );
       await pumpEventQueue();
@@ -176,10 +172,7 @@ void main() {
       ]);
 
       audioRepository.emitSpeakers(
-        AudioSpeakersState(
-          speakers: [_speaker('OT/OTHER', 'Other')],
-          available: true,
-        ),
+        AudioSpeakersState(speakers: [_speaker('OT/OTHER', 'Other')]),
       );
       await pumpEventQueue();
 

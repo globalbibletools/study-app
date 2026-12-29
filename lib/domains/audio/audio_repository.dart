@@ -6,7 +6,6 @@ import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/rxutils/async_map_latest.dart';
-import 'package:gbt/rxutils/combine_streams.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 
@@ -26,13 +25,32 @@ class AudioTiming {
   AudioTiming({required this.verseId, required this.start, required this.end});
 
   int get verseNumber => verseId % 1000;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AudioTiming &&
+          verseId == other.verseId &&
+          start == other.start &&
+          end == other.end;
+
+  @override
+  int get hashCode => Object.hash(verseId, start, end);
 }
 
 class AudioSpeakersState {
-  const AudioSpeakersState({required this.speakers, required this.available});
+  const AudioSpeakersState({required this.speakers});
 
   final List<Resource> speakers;
-  final bool available;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AudioSpeakersState &&
+          _resourceListsEqual(speakers, other.speakers);
+
+  @override
+  int get hashCode => Object.hashAll(speakers.map(_resourceRevision));
 }
 
 sealed class AudioChapterState {
@@ -44,10 +62,26 @@ class AudioChapterAvailable extends AudioChapterState {
 
   final String audioUrl;
   final List<AudioTiming> timings;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AudioChapterAvailable &&
+          audioUrl == other.audioUrl &&
+          _timingsListsEqual(timings, other.timings);
+
+  @override
+  int get hashCode => Object.hash(audioUrl, Object.hashAll(timings));
 }
 
 class AudioChapterUnavailable extends AudioChapterState {
   const AudioChapterUnavailable();
+
+  @override
+  bool operator ==(Object other) => other is AudioChapterUnavailable;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
 }
 
 class AudioRepository {
@@ -72,32 +106,20 @@ class AudioRepository {
 
   Stream<AudioSpeakersState> watchSpeakers(int bookId) {
     if (bookId < 1 || bookId > bookKeys.length) {
-      return Stream.value(
-        const AudioSpeakersState(speakers: [], available: false),
-      );
+      return _singleValueStream(const AudioSpeakersState(speakers: []));
     }
 
     final testament = testamentForBookId(bookId);
-    final bookKey = bookKeys[bookId - 1];
-    final speakers = _resourceRepository.watchResourcesByPath(
-      ResourceType.audio,
-      [PathMatcher.exact(testament.key), PathMatcher.any()],
-    );
-    final bookResources = _resourceRepository
+    return _resourceRepository
         .watchResourcesByPath(ResourceType.audio, [
           PathMatcher.exact(testament.key),
           PathMatcher.any(),
-          PathMatcher.exact(bookKey),
-        ]);
-
-    return combineStreams2(
-      speakers,
-      bookResources,
-      (speakers, bookResources) => AudioSpeakersState(
-        speakers: List.unmodifiable(speakers),
-        available: bookResources.any(_isAudioAvailable),
-      ),
-    ).distinct(_speakersStatesEqual);
+        ])
+        .map(
+          (speakers) =>
+              AudioSpeakersState(speakers: List.unmodifiable(speakers)),
+        )
+        .distinct();
   }
 
   Future<AudioChapterState> getChapter(
@@ -117,7 +139,6 @@ class AudioRepository {
       _pruneTimingCache(resourceId, revision);
       return await _loadChapter(
         resourceId: resourceId,
-        bookId: bookId,
         chapter: chapter,
         revision: revision,
       );
@@ -138,7 +159,7 @@ class AudioRepository {
   ) {
     final resourceId = buildResourceId(source, bookId);
     if (resourceId == null) {
-      return Stream.value(const AudioChapterUnavailable());
+      return _singleValueStream(const AudioChapterUnavailable());
     }
 
     final revisions = _resourceRepository
@@ -153,61 +174,79 @@ class AudioRepository {
 
   Future<AudioChapterState> _loadChapter({
     required String resourceId,
-    required int bookId,
     required int chapter,
     required Object revision,
   }) async {
-    final fileName = _chapterFileName(chapter);
+    final local = await _loadLocalChapter(
+      resourceId: resourceId,
+      chapter: chapter,
+      revision: revision,
+    );
+    if (local != null) return local;
 
+    final remote = await _loadRemoteChapter(
+      resourceId: resourceId,
+      chapter: chapter,
+      revision: revision,
+    );
+    return remote ?? const AudioChapterUnavailable();
+  }
+
+  Future<AudioChapterAvailable?> _loadLocalChapter({
+    required String resourceId,
+    required int chapter,
+    required Object revision,
+  }) async {
+    final String localDirectory;
     try {
-      final localDirectory = await _resourceService.getResourceLocalPath(
+      localDirectory = await _resourceService.getResourceLocalPath(
         ResourceType.audio,
         resourceId,
       );
-      final localFile = File('$localDirectory/$fileName');
-      if (!await localFile.exists()) {
-        throw FileSystemException('Local audio file missing', localFile.path);
-      }
-      final chapters = await _loadLocalTimings(
-        resourceId,
-        revision,
-        localDirectory,
-      );
-      final timings = _timingsForChapter(chapters, chapter);
-      if (timings == null) {
-        throw StateError('No local timings for chapter $chapter');
-      }
-      return AudioChapterAvailable(
-        audioUrl: Uri.file(localFile.path).toString(),
-        timings: timings,
-      );
-    } catch (error, stackTrace) {
-      log.debug(
-        'Local audio unavailable for $resourceId chapter $chapter; '
-        'trying streaming',
-        error: error,
-        stackTrace: stackTrace,
-      );
+    } on ResourceMissingException {
+      return null;
     }
 
+    final localFile = File('$localDirectory/${_chapterFileName(chapter)}');
+    if (!await localFile.exists()) return null;
+
+    final chapters = await _loadLocalTimings(
+      resourceId,
+      revision,
+      localDirectory,
+    );
+    if (chapters == null) return null;
+    final timings = _timingsForChapter(chapters, chapter);
+    if (timings == null) return null;
+
+    return AudioChapterAvailable(
+      audioUrl: Uri.file(localFile.path).toString(),
+      timings: timings,
+    );
+  }
+
+  Future<AudioChapterAvailable?> _loadRemoteChapter({
+    required String resourceId,
+    required int chapter,
+    required Object revision,
+  }) async {
     try {
       final remoteUrl = await _resourceService.getResourceStreamingUrl(
         ResourceType.audio,
         resourceId,
       );
-      final audioUrl = '$remoteUrl/$fileName';
-      if (!await _downloadService.checkExistence(audioUrl)) {
-        return const AudioChapterUnavailable();
-      }
+      final audioUrl = '$remoteUrl/${_chapterFileName(chapter)}';
+      if (!await _downloadService.checkExistence(audioUrl)) return null;
+
       final chapters = await _loadRemoteTimings(
         resourceId,
         revision,
         remoteUrl,
       );
+      if (chapters == null) return null;
       final timings = _timingsForChapter(chapters, chapter);
-      if (timings == null) {
-        return const AudioChapterUnavailable();
-      }
+      if (timings == null) return null;
+
       return AudioChapterAvailable(audioUrl: audioUrl, timings: timings);
     } catch (error, stackTrace) {
       log.debug(
@@ -215,11 +254,11 @@ class AudioRepository {
         error: error,
         stackTrace: stackTrace,
       );
-      return const AudioChapterUnavailable();
+      return null;
     }
   }
 
-  Future<List<List<AudioTiming>>> _loadLocalTimings(
+  Future<List<List<AudioTiming>>?> _loadLocalTimings(
     String resourceId,
     Object revision,
     String localDirectory,
@@ -228,9 +267,7 @@ class AudioRepository {
     if (cached != null) return cached;
 
     final file = File('$localDirectory/timings.bin');
-    if (!await file.exists()) {
-      throw FileSystemException('Local audio timings missing', file.path);
-    }
+    if (!await file.exists()) return null;
     final chapters = _parseTimings(await file.readAsBytes());
     _timingCache[(resourceId, _TimingOrigin.local)] = _TimingCacheEntry(
       revision: revision,
@@ -239,7 +276,7 @@ class AudioRepository {
     return chapters;
   }
 
-  Future<List<List<AudioTiming>>> _loadRemoteTimings(
+  Future<List<List<AudioTiming>>?> _loadRemoteTimings(
     String resourceId,
     Object revision,
     String remoteUrl,
@@ -275,31 +312,47 @@ class AudioRepository {
       (key, entry) => key.$1 == resourceId && entry.revision != revision,
     );
   }
+}
 
-  static bool _isAudioAvailable(Resource resource) {
-    final details = resource.installableDetails;
-    if (details == null) return false;
-    if (details.installState == InstallState.installed) return true;
-    return details.serverState == ServerState.available;
-  }
+Object _resourceRevision(Resource? resource) {
+  final details = resource?.installableDetails;
+  return (
+    resource?.id,
+    resource?.type,
+    resource?.resourceName,
+    resource?.creatorName,
+    resource?.langCode,
+    details?.serverState,
+    details?.installState,
+    details?.serverUpdatedAt,
+    details?.localUpdatedAt,
+    details?.sha256,
+    details?.size,
+    details?.url,
+  );
+}
 
-  static Object _resourceRevision(Resource? resource) {
-    final details = resource?.installableDetails;
-    return (
-      resource?.id,
-      resource?.type,
-      resource?.resourceName,
-      resource?.creatorName,
-      resource?.langCode,
-      details?.serverState,
-      details?.installState,
-      details?.serverUpdatedAt,
-      details?.localUpdatedAt,
-      details?.sha256,
-      details?.size,
-      details?.url,
-    );
+bool _resourceListsEqual(List<Resource> a, List<Resource> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (_resourceRevision(a[i]) != _resourceRevision(b[i])) return false;
   }
+  return true;
+}
+
+bool _timingsListsEqual(List<AudioTiming> a, List<AudioTiming> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+Stream<T> _singleValueStream<T>(T value) {
+  return Stream<T>.multi((controller) {
+    controller.add(value);
+    controller.close();
+  }, isBroadcast: true);
 }
 
 String _chapterFileName(int chapter) =>
@@ -361,37 +414,6 @@ class _TimingCacheEntry {
 
   final Object revision;
   final List<List<AudioTiming>> chapters;
-}
-
-bool _speakersStatesEqual(AudioSpeakersState a, AudioSpeakersState b) {
-  if (a.available != b.available) return false;
-  if (a.speakers.length != b.speakers.length) return false;
-  for (var i = 0; i < a.speakers.length; i++) {
-    if (!_audioResourcesEqual(a.speakers[i], b.speakers[i])) return false;
-  }
-  return true;
-}
-
-bool _audioResourcesEqual(Resource a, Resource b) {
-  if (identical(a, b)) return true;
-  if (a.id != b.id ||
-      a.type != b.type ||
-      a.resourceName != b.resourceName ||
-      a.creatorName != b.creatorName ||
-      a.langCode != b.langCode ||
-      a.installableDetails?.serverState != b.installableDetails?.serverState ||
-      a.installableDetails?.installState !=
-          b.installableDetails?.installState ||
-      a.installableDetails?.serverUpdatedAt !=
-          b.installableDetails?.serverUpdatedAt ||
-      a.installableDetails?.localUpdatedAt !=
-          b.installableDetails?.localUpdatedAt ||
-      a.installableDetails?.sha256 != b.installableDetails?.sha256 ||
-      a.installableDetails?.size != b.installableDetails?.size ||
-      a.installableDetails?.url != b.installableDetails?.url) {
-    return false;
-  }
-  return true;
 }
 
 const List<String> bookKeys = [

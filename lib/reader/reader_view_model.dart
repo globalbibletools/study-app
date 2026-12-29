@@ -266,7 +266,7 @@ class ReaderViewModel extends ChangeNotifier {
   }
 
   Future<void> toggleAudio() async {
-    if (audioPlayerViewModel.isVisible) {
+    if (audioPlayerViewModel.isVisible.value) {
       await audioPlayerViewModel.close();
       return;
     }

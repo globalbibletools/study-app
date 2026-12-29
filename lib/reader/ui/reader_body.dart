@@ -63,7 +63,7 @@ class _ReaderBodyState extends State<ReaderBody> with RouteAware {
     return NotificationListener<VerseNumberTapNotification>(
       onNotification: (notification) {
         final audio = reader.audioPlayerViewModel;
-        if (audio.isVisible) {
+        if (audio.isVisible.value) {
           audio
               .jumpTo(
                 Reference(
