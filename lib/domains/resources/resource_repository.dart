@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
@@ -309,10 +310,9 @@ class ResourceRepository with _ResourceReads {
     final query = _database.select(_database.resourceTable)
       ..where((r) => r.resourceType.equals(resourceType.name) & r.id.equals(id))
       ..limit(1);
-    return query
-        .watchSingleOrNull()
-        .map((row) => row == null ? null : _mapResource(row))
-        .distinct(_resourcesEqual);
+    return query.watchSingleOrNull().distinct().map(
+      (row) => row == null ? null : _mapResource(row),
+    );
   }
 
   Stream<List<Resource>> watchResourcesByPath(
@@ -324,8 +324,8 @@ class ResourceRepository with _ResourceReads {
     }
     return _resourcesByPathQuery(resourceType, path)
         .watch()
-        .map((rows) => rows.map(_mapResource).toList())
-        .distinct(_resourceListsEqual);
+        .distinct((a, b) => listEquals(a, b))
+        .map((rows) => rows.map(_mapResource).toList());
   }
 
   Stream<List<ResourceLanguage>> watchLanguages() {
@@ -388,35 +388,4 @@ class _GlobExpression extends Expression<bool> {
         other.target == target &&
         other.pattern == pattern;
   }
-}
-
-bool _resourcesEqual(Resource? a, Resource? b) {
-  if (identical(a, b)) return true;
-  if (a == null || b == null) return false;
-  if (a.id != b.id ||
-      a.type != b.type ||
-      a.resourceName != b.resourceName ||
-      a.creatorName != b.creatorName ||
-      a.langCode != b.langCode ||
-      a.installableDetails?.serverState != b.installableDetails?.serverState ||
-      a.installableDetails?.installState !=
-          b.installableDetails?.installState ||
-      a.installableDetails?.serverUpdatedAt !=
-          b.installableDetails?.serverUpdatedAt ||
-      a.installableDetails?.localUpdatedAt !=
-          b.installableDetails?.localUpdatedAt ||
-      a.installableDetails?.sha256 != b.installableDetails?.sha256 ||
-      a.installableDetails?.size != b.installableDetails?.size ||
-      a.installableDetails?.url != b.installableDetails?.url) {
-    return false;
-  }
-  return (a.installableDetails == null) == (b.installableDetails == null);
-}
-
-bool _resourceListsEqual(List<Resource> a, List<Resource> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (!_resourcesEqual(a[i], b[i])) return false;
-  }
-  return true;
 }

@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/rxutils/async_map_latest.dart';
+import 'package:gbt/rxutils/combine_streams.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 
@@ -88,71 +90,14 @@ class AudioRepository {
           PathMatcher.exact(bookKey),
         ]);
 
-    late StreamController<AudioSpeakersState> controller;
-    final subscriptions = <StreamSubscription<List<Resource>>>[];
-    List<Resource>? latestSpeakers;
-    List<Resource>? latestBookResources;
-    AudioSpeakersState? lastEmitted;
-    var closed = false;
-
-    void emit() {
-      final speakersValue = latestSpeakers;
-      final bookResourcesValue = latestBookResources;
-      if (speakersValue == null || bookResourcesValue == null) return;
-      final state = AudioSpeakersState(
-        speakers: List.unmodifiable(speakersValue),
-        available: bookResourcesValue.any(_isAudioAvailable),
-      );
-      if (lastEmitted != null && _speakersStatesEqual(lastEmitted!, state)) {
-        return;
-      }
-      lastEmitted = state;
-      if (!controller.isClosed) controller.add(state);
-    }
-
-    Future<void> cancelSubscriptions() async {
-      for (final subscription in subscriptions) {
-        await subscription.cancel();
-      }
-      subscriptions.clear();
-    }
-
-    controller = StreamController<AudioSpeakersState>(
-      onListen: () {
-        subscriptions.add(
-          speakers.listen(
-            (value) {
-              latestSpeakers = value;
-              emit();
-            },
-            onError: (Object error, StackTrace stackTrace) {
-              if (!closed && !controller.isClosed) {
-                controller.addError(error, stackTrace);
-              }
-            },
-          ),
-        );
-        subscriptions.add(
-          bookResources.listen(
-            (value) {
-              latestBookResources = value;
-              emit();
-            },
-            onError: (Object error, StackTrace stackTrace) {
-              if (!closed && !controller.isClosed) {
-                controller.addError(error, stackTrace);
-              }
-            },
-          ),
-        );
-      },
-      onCancel: () async {
-        closed = true;
-        await cancelSubscriptions();
-      },
-    );
-
-    return controller.stream;
+    return combineStreams2(
+      speakers,
+      bookResources,
+      (speakers, bookResources) => AudioSpeakersState(
+        speakers: List.unmodifiable(speakers),
+        available: bookResources.any(_isAudioAvailable),
+      ),
+    ).distinct(_speakersStatesEqual);
   }
 
   Future<AudioChapterState> getChapter(
@@ -196,71 +141,14 @@ class AudioRepository {
       return Stream.value(const AudioChapterUnavailable());
     }
 
-    late StreamController<AudioChapterState> controller;
-    StreamSubscription<Resource?>? rowSubscription;
-    var cancelled = false;
-    var generation = 0;
-    Object? lastRevision;
-    var hasRevision = false;
-
-    void load() {
-      final loadGeneration = ++generation;
-      unawaited(
-        getChapter(source, bookId, chapter).then(
-          (state) {
-            if (cancelled || loadGeneration != generation) return;
-            if (!controller.isClosed) controller.add(state);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            if (cancelled || loadGeneration != generation) return;
-            log.error(
-              'Failed to watch audio chapter data for $resourceId',
-              error: error,
-              stackTrace: stackTrace,
-            );
-            if (!controller.isClosed) {
-              controller.add(const AudioChapterUnavailable());
-            }
-          },
-        ),
-      );
-    }
-
-    controller = StreamController<AudioChapterState>(
-      onListen: () {
-        rowSubscription = _resourceRepository
-            .watchResource(ResourceType.audio, resourceId)
-            .listen(
-              (resource) {
-                if (cancelled) return;
-                final revision = _resourceRevision(resource);
-                if (hasRevision && revision == lastRevision) return;
-                hasRevision = true;
-                lastRevision = revision;
-                load();
-              },
-              onError: (Object error, StackTrace stackTrace) {
-                if (cancelled) return;
-                log.error(
-                  'Failed to watch audio resource row for $resourceId',
-                  error: error,
-                  stackTrace: stackTrace,
-                );
-                if (!controller.isClosed) {
-                  controller.add(const AudioChapterUnavailable());
-                }
-              },
-            );
-      },
-      onCancel: () async {
-        cancelled = true;
-        generation++;
-        await rowSubscription?.cancel();
-        rowSubscription = null;
-      },
+    final revisions = _resourceRepository
+        .watchResource(ResourceType.audio, resourceId)
+        .map(_resourceRevision)
+        .distinct();
+    return asyncMapLatest(
+      revisions,
+      (_) => getChapter(source, bookId, chapter),
     );
-
-    return controller.stream;
   }
 
   Future<AudioChapterState> _loadChapter({

@@ -7,6 +7,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/rxutils/combine_streams.dart';
+import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/domains/audio/audio_repository.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/domains/resources/resource.dart';
@@ -66,7 +67,7 @@ class SourceSetting {
   int get hashCode => Object.hash(ot, nt);
 }
 
-class AudioPlayerViewModel extends ChangeNotifier {
+class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   var isVisible = false;
   void setVisibility(bool isVisible) {
     this.isVisible = isVisible;
@@ -168,10 +169,6 @@ class AudioPlayerViewModel extends ChangeNotifier {
     _localizations = localizations;
   }
 
-  late final StreamSubscription positionSubscription;
-  late final StreamSubscription playerStateSubscription;
-  late final StreamSubscription errorSubscription;
-
   AudioPlayerViewModel() {
     playback = combineStreams3(
       player.durationStream,
@@ -181,11 +178,9 @@ class AudioPlayerViewModel extends ChangeNotifier {
           (duration: duration, buffered: buffered, position: position),
     );
 
-    positionSubscription = player.positionStream.listen(_positionStreamHandler);
-    playerStateSubscription = player.playerStateStream.listen(
-      _playerStateStreamHandler,
-    );
-    errorSubscription = player.errorStream.listen(_errorStreamHandler);
+    subscribeStream(player.positionStream, _positionStreamHandler);
+    subscribeStream(player.playerStateStream, _playerStateStreamHandler);
+    subscribeStream(player.errorStream, _errorStreamHandler);
   }
 
   Future<void> changeRepeatMode(AudioRepeatModeType mode) async {
@@ -456,50 +451,49 @@ class AudioPlayerViewModel extends ChangeNotifier {
     _speakersBookId = bookId;
     _speakersInitial = completer;
     var initial = true;
-    _speakersSubscription = _audioRepository
-        .watchSpeakers(bookId)
-        .listen(
-          (state) {
-            _speakersState = state;
-            if (initial) {
-              initial = false;
-              setSpeakers(List.unmodifiable(state.speakers));
-              final pending = _speakersInitial;
-              _speakersInitial = null;
-              if (pending != null && !pending.isCompleted) {
-                pending.complete(state);
-              }
-              return;
-            }
-            _onSpeakersChanged(state);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            log.error(
-              'Failed to watch audio speakers for book $bookId',
-              error: error,
-              stackTrace: stackTrace,
-            );
-            if (initial) {
-              initial = false;
-              final pending = _speakersInitial;
-              _speakersInitial = null;
-              if (pending != null && !pending.isCompleted) {
-                pending.complete(
-                  const AudioSpeakersState(speakers: [], available: false),
-                );
-              }
-              return;
-            }
-            _onSpeakersError();
-          },
+    _speakersSubscription = subscribeStream<AudioSpeakersState>(
+      _audioRepository.watchSpeakers(bookId),
+      (state) {
+        _speakersState = state;
+        if (initial) {
+          initial = false;
+          setSpeakers(List.unmodifiable(state.speakers));
+          final pending = _speakersInitial;
+          _speakersInitial = null;
+          if (pending != null && !pending.isCompleted) {
+            pending.complete(state);
+          }
+          return;
+        }
+        _onSpeakersChanged(state);
+      },
+      onError: (error, stackTrace) {
+        log.error(
+          'Failed to watch audio speakers for book $bookId',
+          error: error,
+          stackTrace: stackTrace,
         );
+        if (initial) {
+          initial = false;
+          final pending = _speakersInitial;
+          _speakersInitial = null;
+          if (pending != null && !pending.isCompleted) {
+            pending.complete(
+              const AudioSpeakersState(speakers: [], available: false),
+            );
+          }
+          return;
+        }
+        _onSpeakersError();
+      },
+    );
     return completer.future;
   }
 
   void _cancelSpeakersWatch() {
     final subscription = _speakersSubscription;
     _speakersSubscription = null;
-    if (subscription != null) unawaited(subscription.cancel());
+    if (subscription != null) cancelSubscription(subscription);
     _speakersBookId = null;
     _speakersState = null;
     final pending = _speakersInitial;
@@ -604,48 +598,47 @@ class AudioPlayerViewModel extends ChangeNotifier {
     _chapterWatchKey = key;
     _chapterInitial = completer;
     var initial = true;
-    _chapterSubscription = _audioRepository
-        .watchChapter(source, bookId, chapter)
-        .listen(
-          (state) {
-            _chapterState = state;
-            if (initial) {
-              initial = false;
-              final pending = _chapterInitial;
-              _chapterInitial = null;
-              if (pending != null && !pending.isCompleted) {
-                pending.complete(state);
-              }
-              return;
-            }
-            _onChapterWatchState(state, key);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            log.error(
-              'Failed to watch audio chapter $source $bookId:$chapter',
-              error: error,
-              stackTrace: stackTrace,
-            );
-            const unavailable = AudioChapterUnavailable();
-            if (initial) {
-              initial = false;
-              final pending = _chapterInitial;
-              _chapterInitial = null;
-              if (pending != null && !pending.isCompleted) {
-                pending.complete(unavailable);
-              }
-              return;
-            }
-            _onChapterWatchState(unavailable, key);
-          },
+    _chapterSubscription = subscribeStream<AudioChapterState>(
+      _audioRepository.watchChapter(source, bookId, chapter),
+      (state) {
+        _chapterState = state;
+        if (initial) {
+          initial = false;
+          final pending = _chapterInitial;
+          _chapterInitial = null;
+          if (pending != null && !pending.isCompleted) {
+            pending.complete(state);
+          }
+          return;
+        }
+        _onChapterWatchState(state, key);
+      },
+      onError: (error, stackTrace) {
+        log.error(
+          'Failed to watch audio chapter $source $bookId:$chapter',
+          error: error,
+          stackTrace: stackTrace,
         );
+        const unavailable = AudioChapterUnavailable();
+        if (initial) {
+          initial = false;
+          final pending = _chapterInitial;
+          _chapterInitial = null;
+          if (pending != null && !pending.isCompleted) {
+            pending.complete(unavailable);
+          }
+          return;
+        }
+        _onChapterWatchState(unavailable, key);
+      },
+    );
     return completer.future;
   }
 
   void _cancelChapterWatch() {
     final subscription = _chapterSubscription;
     _chapterSubscription = null;
-    if (subscription != null) unawaited(subscription.cancel());
+    if (subscription != null) cancelSubscription(subscription);
     _chapterWatchKey = null;
     _chapterState = null;
     final pending = _chapterInitial;
@@ -964,14 +957,12 @@ class AudioPlayerViewModel extends ChangeNotifier {
     _reloadScope.cancelAll();
     _cancelSpeakersWatch();
     _cancelChapterWatch();
+    disposeSubscriptions();
 
     super.dispose();
 
     try {
       await player.dispose();
-      await playerStateSubscription.cancel();
-      await positionSubscription.cancel();
-      await errorSubscription.cancel();
     } catch (error, stackTrace) {
       log.error(
         'Error occurred disposing the audio player view model',

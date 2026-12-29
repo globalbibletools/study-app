@@ -74,6 +74,13 @@ unsubscribes on close or dispose. There is no audio changes stream.
 - `AudioService`, `AudioTimingDatabase`, the custom resource-change callback
   registry, and `FakeAudioService` are removed.
 - `ResourceRepository` gains `watchResource` and `watchResourcesByPath`.
+- Shared stream helpers live under `lib/rxutils/`: `combineStreams2` (with
+  `combineStreams3`) composes latest-value streams and `asyncMapLatest` runs
+  latest-wins async transforms without hand-managed subscription state. The
+  audio watches use both.
+- `AudioPlayerViewModel` uses `SubscriptionMixin` for its stream
+  subscriptions; `subscribeStream` returns the tracked subscription handle so
+  dynamically replaced watches can be cancelled individually.
 
 # Alternatives
 

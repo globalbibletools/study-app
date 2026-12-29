@@ -104,12 +104,12 @@ mixin SubscriptionMixin {
     return completer.future;
   }
 
-  void subscribeStream<T>(
+  StreamSubscription<T>? subscribeStream<T>(
     Stream<T> stream,
     void Function(T value) onData, {
     StreamErrorHandler? onError,
   }) {
-    if (_subscriptionsDisposed) return;
+    if (_subscriptionsDisposed) return null;
 
     final caller = _captureCaller();
     final errorHandler =
@@ -129,12 +129,18 @@ mixin SubscriptionMixin {
     );
 
     final created = subscription;
-    if (done) return;
+    if (done) return null;
     if (_subscriptionsDisposed) {
       _cancelSubscription(created);
-    } else {
-      _streamSubscriptions.add(created);
+      return null;
     }
+    _streamSubscriptions.add(created);
+    return created;
+  }
+
+  void cancelSubscription(StreamSubscription<dynamic> subscription) {
+    _streamSubscriptions.remove(subscription);
+    _cancelSubscription(subscription);
   }
 
   void subscribeListenable(Listenable listenable, VoidCallback onChanged) {

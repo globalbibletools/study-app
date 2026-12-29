@@ -275,6 +275,28 @@ void main() {
       await controller.close();
     });
 
+    test('returns a subscription that can be cancelled individually', () async {
+      final subject = _Subject();
+      final controller = StreamController<int>();
+      final values = <int>[];
+
+      final subscription = subject.subscribeStream(
+        controller.stream,
+        values.add,
+      );
+      expect(subscription, isNotNull);
+      expect(controller.hasListener, isTrue);
+
+      subject.cancelSubscription(subscription!);
+      await pumpEventQueue();
+      expect(controller.hasListener, isFalse);
+
+      controller.add(1);
+      await pumpEventQueue();
+      expect(values, isEmpty);
+      await controller.close();
+    });
+
     test('does not subscribe after disposal', () async {
       final subject = _Subject();
       subject.disposeSubscriptions();
