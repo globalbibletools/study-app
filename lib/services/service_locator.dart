@@ -1,6 +1,6 @@
 import 'package:get_it/get_it.dart';
 import 'package:gbt/app_state.dart';
-import 'package:gbt/domains/audio/audio_service.dart';
+import 'package:gbt/domains/bible_core/audio_query_service.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/bible_core/bible_query_service.dart';
@@ -66,7 +66,7 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<ResourceService>(
     () => ResourceService(acquisitionUi: showResourceAcquisitionUi),
   );
-  getIt.registerLazySingleton<AudioService>(() => AudioService());
+  getIt.registerLazySingleton<AudioQueryService>(() => AudioQueryService());
   getIt.registerLazySingleton<ReadingPlanBackupService>(
     () => ReadingPlanBackupService(),
   );

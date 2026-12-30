@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/audio/audio_service.dart';
+import 'package:gbt/domains/bible_core/audio_query_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/bible_query_service.dart';
@@ -19,7 +19,7 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../fixtures/fake_audio_service.dart';
+import '../../../fixtures/fake_audio_query_service.dart';
 import '../../../fixtures/fake_messenger_view_model.dart';
 import '../../../fixtures/fake_resource_query_service.dart';
 
@@ -104,7 +104,7 @@ void main() {
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),
     );
-    getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<AudioQueryService>(FakeAudioQueryService());
   });
 
   tearDown(() async {
