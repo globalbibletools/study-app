@@ -1,16 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/audio_query_service.dart';
+import 'package:gbt/domains/bible_core/audio_timing.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/features/audio_player/audio_player_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
+
+class _ChapterWatch {
+  late final StreamController<AudioChapter> controller =
+      StreamController<AudioChapter>(
+        onCancel: () {
+          cancelCount++;
+        },
+      );
+
+  int cancelCount = 0;
+
+  Future<void> close() async {
+    if (!controller.isClosed) await controller.close();
+  }
+}
 
 class _FakeAudioQueryService extends Fake implements AudioQueryService {
   int speakerRequests = 0;
   final List<({String source, int bookId, int chapter})> chapterRequests = [];
   final Map<Testament, List<Resource>> speakersByTestament = {};
   final List<AudioChapter> chapterResponses = [];
+  final List<_ChapterWatch> chapterWatches = [];
+  final List<({String source, int bookId, int chapter})> chapterWatchRequests =
+      [];
 
   @override
   Future<Map<Testament, List<Resource>>> getSpeakers() async {
@@ -30,10 +51,35 @@ class _FakeAudioQueryService extends Fake implements AudioQueryService {
     }
     return chapterResponses.removeAt(0);
   }
+
+  @override
+  Stream<AudioChapter> watchChapter(String source, int bookId, int chapter) {
+    chapterWatchRequests.add((
+      source: source,
+      bookId: bookId,
+      chapter: chapter,
+    ));
+    final watch = _ChapterWatch();
+    chapterWatches.add(watch);
+    return watch.controller.stream;
+  }
+
+  Future<void> close() async {
+    for (final watch in chapterWatches) {
+      await watch.close();
+    }
+  }
 }
 
 Resource _speaker(String id, String name) {
   return Resource(id: id, type: ResourceType.audio, resourceName: name);
+}
+
+AudioChapter _chapter({double start = 0}) {
+  return AudioChapter(
+    audioUrl: 'file:///chapter.mp3',
+    timings: [AudioTiming(verseId: 1001001, start: start, end: start + 1)],
+  );
 }
 
 void main() {
@@ -54,6 +100,7 @@ void main() {
 
   tearDown(() async {
     await viewModel?.dispose();
+    await audioQueryService.close();
     await getIt.reset();
     viewModel = null;
   });
@@ -83,9 +130,15 @@ void main() {
       viewModel.error!.reference,
       const Reference(bookId: 1, chapter: 1, verse: 2),
     );
+    expect(audioQueryService.chapterWatchRequests, [
+      (source: 'RDB', bookId: 1, chapter: 1),
+    ]);
+    expect(audioQueryService.chapterWatches.single.cancelCount, 0);
 
     await viewModel.close();
+    await pumpEventQueue();
 
+    expect(audioQueryService.chapterWatches.single.cancelCount, 1);
     expect(viewModel.reference.value, isNull);
     expect(viewModel.error, isNull);
   });
@@ -137,6 +190,48 @@ void main() {
       viewModel.error?.reference,
       const Reference(bookId: 40, chapter: 1, verse: 1),
     );
+  });
+
+  test('reloads chapter when watched chapter data changes', () async {
+    audioQueryService.speakersByTestament[Testament.ot] = [
+      _speaker('OT/RDB', 'Reader'),
+    ];
+    final viewModel = await createViewModel();
+
+    await viewModel.openAt(const Reference(bookId: 1, chapter: 1, verse: 1));
+    await pumpEventQueue();
+    expect(audioQueryService.chapterRequests, [
+      (source: 'RDB', bookId: 1, chapter: 1),
+    ]);
+
+    final watch = audioQueryService.chapterWatches.single;
+    watch.controller.add(_chapter(start: 1));
+    await pumpEventQueue();
+    expect(audioQueryService.chapterRequests, hasLength(1));
+
+    watch.controller.add(_chapter(start: 2));
+    await pumpEventQueue();
+    expect(audioQueryService.chapterRequests, [
+      (source: 'RDB', bookId: 1, chapter: 1),
+      (source: 'RDB', bookId: 1, chapter: 1),
+    ]);
+  });
+
+  test('switches chapter watch when jumping to another chapter', () async {
+    audioQueryService.speakersByTestament[Testament.ot] = [
+      _speaker('OT/RDB', 'Reader'),
+    ];
+    final viewModel = await createViewModel();
+
+    await viewModel.openAt(const Reference(bookId: 1, chapter: 1, verse: 1));
+    await viewModel.jumpTo(const Reference(bookId: 1, chapter: 2, verse: 1));
+    await pumpEventQueue();
+
+    expect(audioQueryService.chapterWatchRequests, [
+      (source: 'RDB', bookId: 1, chapter: 1),
+      (source: 'RDB', bookId: 1, chapter: 2),
+    ]);
+    expect(audioQueryService.chapterWatches.first.cancelCount, 1);
   });
 
   test('source setting updates only the matching testament', () {

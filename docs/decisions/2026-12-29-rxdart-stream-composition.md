@@ -33,7 +33,9 @@ already in the dependency graph.
 
 # Implementation Notes
 
-- `AudioPlayerViewModel` combines playback streams with `Rx.combineLatest3`.
+- `AudioQueryService.watchChapter` uses `switchMap` for latest-wins chapter loads
+  and `AudioPlayerViewModel` uses `switchMap` to switch the active chapter
+  watch, in addition to `Rx.combineLatest3` for playback streams.
 - The custom `lib/rxutils/combine_streams.dart` helper is removed.
 - View models use `deriveStream` with their `SerialQueue` for state streams
   whose initial value or error must be awaited during initialization.

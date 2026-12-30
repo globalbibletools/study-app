@@ -31,7 +31,9 @@ chapter request rather than a separate speaker availability flag.
 `getChapter(source, bookId, chapter)` returns `AudioChapter` with the audio URL
 and parsed timings together, or throws `AudioMissingException` when no playable
 chapter is available. The player only consumes the URL and timings and never
-knows whether they came from local files or streaming.
+knows whether they came from local files or streaming. Observable chapter
+updates are described in [Observable Audio
+Chapters](2026-12-29-observable-audio-chapters.md).
 
 **Local playback falls back to streaming as a package.** When the resource is
 installed the service tries local audio and local timings. If either cannot be
@@ -47,8 +49,9 @@ cached timings.
 
 **The player pulls data through its reload path.** `AudioPlayerViewModel`
 loads speakers once and calls `getChapter` when the chapter or source changes.
-It never subscribes to resource changes; failures become typed missing/unknown
-states in the view model. There is no audio changes stream.
+It never subscribes to resource changes directly; `AudioMissingException`
+becomes `AudioFileMissingError` and other failures become `AudioUnknownError`.
+There is no audio changes stream.
 
 # Implementation Notes
 

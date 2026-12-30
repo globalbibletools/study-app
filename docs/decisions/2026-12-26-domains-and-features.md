@@ -144,8 +144,8 @@ This record reorganizes the tree around where ownership actually resides.
   `domains/lexicon/`: it is registered, resource-backed data and follows
   the bible and gloss pattern even with a single feature consumer.
 - `lib/audio/` splits by the same rule: the timing database and playback
-  service to `domains/audio/`; the player UI and view model to
-  `features/audio_player/` (the player view model is globally registered
+  query service to `domains/bible_core/`; the player UI and view model
+  to `features/audio_player/` (the player view model is globally registered
   playback coordination).
 - `lib/ui/` becomes the `home`, `settings`, and `about` features.
   `GlossPopover`, `GlossPreview`, and `sparkle_icon` become

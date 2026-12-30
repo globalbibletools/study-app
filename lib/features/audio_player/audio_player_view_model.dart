@@ -68,6 +68,27 @@ class SourceSetting {
   int get hashCode => Object.hash(ot, nt);
 }
 
+typedef _ChapterKey = ({String source, int bookId, int chapter});
+
+sealed class _ChapterWatchEvent {
+  const _ChapterWatchEvent(this.key);
+
+  final _ChapterKey key;
+}
+
+class _ChapterDataEvent extends _ChapterWatchEvent {
+  const _ChapterDataEvent(super.key, this.chapter);
+
+  final AudioChapter chapter;
+}
+
+class _ChapterErrorEvent extends _ChapterWatchEvent {
+  const _ChapterErrorEvent(super.key, this.error, this.stackTrace);
+
+  final Object error;
+  final StackTrace stackTrace;
+}
+
 class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   var isVisible = false;
   void setVisibility(bool isVisible) {
@@ -168,6 +189,10 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
     }
   }
 
+  final _chapterRequests = StreamController<_ChapterKey?>.broadcast();
+  _ChapterKey? _chapterWatchKey;
+  bool _chapterWatchEventSeen = false;
+
   AppLocalizations? _localizations;
   void setLocalizations(AppLocalizations localizations) {
     _localizations = localizations;
@@ -185,6 +210,22 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
     subscribeStream(player.positionStream, _positionStreamHandler);
     subscribeStream(player.playerStateStream, _playerStateStreamHandler);
     subscribeStream(player.errorStream, _errorStreamHandler);
+    subscribeStream(
+      _chapterRequests.stream.switchMap<_ChapterWatchEvent>((key) {
+        if (key == null) return const Stream.empty();
+        return _audioQueryService
+            .watchChapter(key.source, key.bookId, key.chapter)
+            .transform(
+              StreamTransformer<AudioChapter, _ChapterWatchEvent>.fromHandlers(
+                handleData: (chapter, sink) =>
+                    sink.add(_ChapterDataEvent(key, chapter)),
+                handleError: (error, stackTrace, sink) =>
+                    sink.add(_ChapterErrorEvent(key, error, stackTrace)),
+              ),
+            );
+      }),
+      _onChapterEvent,
+    );
     unawaited(_loadSpeakers());
   }
 
@@ -226,6 +267,7 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   Future<void> close() async {
     setVisibility(false);
     _reloadScope.cancelAll();
+    _clearChapterWatch();
     await _reset();
   }
 
@@ -443,6 +485,50 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
 
   final _reloadScope = CancellationScope();
 
+  void _watchChapter(String source, int bookId, int chapter) {
+    final key = (source: source, bookId: bookId, chapter: chapter);
+    if (_chapterWatchKey == key) return;
+    _chapterWatchKey = key;
+    _chapterWatchEventSeen = false;
+    _chapterRequests.add(key);
+  }
+
+  void _clearChapterWatch() {
+    if (_chapterWatchKey == null) return;
+    _chapterWatchKey = null;
+    _chapterWatchEventSeen = false;
+    if (!_chapterRequests.isClosed) _chapterRequests.add(null);
+  }
+
+  void _onChapterEvent(_ChapterWatchEvent event) {
+    if (_chapterWatchKey != event.key) return;
+    final initial = !_chapterWatchEventSeen;
+    _chapterWatchEventSeen = true;
+    if (event is _ChapterErrorEvent && event.error is! AudioMissingException) {
+      log.error(
+        'Failed to watch audio chapter',
+        error: event.error,
+        stackTrace: event.stackTrace,
+      );
+    }
+    if (initial) return;
+    final ref = reference.value;
+    if (ref == null) return;
+    unawaited(
+      _reload(source: audioSource, newReference: ref, force: true).then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          if (error is CancelledError) return;
+          log.error(
+            'Failed to reload audio after chapter data changed',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _reload({
     required SourceSetting source,
     required Reference? newReference,
@@ -459,6 +545,7 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
 
       if (newReference == null) {
         setAudioSource(source);
+        _clearChapterWatch();
         await guard(_reset());
         return;
       }
@@ -472,6 +559,7 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
       setAudioSource(source);
 
       final activeSource = source.forTestament(nextTestament);
+      _watchChapter(activeSource, newReference.bookId, newReference.chapter);
       final needsReload =
           prevReference?.bookId != newReference.bookId ||
           prevReference?.chapter != newReference.chapter ||
@@ -681,7 +769,9 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   @override
   Future<void> dispose() async {
     _reloadScope.cancelAll();
+    _clearChapterWatch();
     disposeSubscriptions();
+    await _chapterRequests.close();
 
     super.dispose();
 

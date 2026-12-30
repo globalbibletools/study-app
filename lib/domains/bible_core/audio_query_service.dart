@@ -9,6 +9,7 @@ import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
+import 'package:rxdart/rxdart.dart';
 
 enum Testament {
   ot('OT'),
@@ -104,6 +105,31 @@ class AudioQueryService {
       );
       rethrow;
     }
+  }
+
+  Stream<AudioChapter> watchChapter(String source, int bookId, int chapter) {
+    final resourceId = buildResourceId(source, bookId);
+    if (resourceId == null) {
+      return Rx.defer(
+        () => Stream<AudioChapter>.error(
+          AudioMissingException(source, bookId, chapter),
+        ),
+        reusable: true,
+      );
+    }
+
+    return Rx.defer(
+      () => _resourceQueryService
+          .watchResource(ResourceType.audio, resourceId)
+          .map(_resourceRevision)
+          .distinct()
+          .switchMap(
+            (_) => Stream<AudioChapter>.fromFuture(
+              getChapter(source, bookId, chapter),
+            ),
+          ),
+      reusable: true,
+    );
   }
 
   Future<AudioChapter> _loadChapter({
