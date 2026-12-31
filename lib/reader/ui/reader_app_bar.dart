@@ -2,7 +2,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/domains/resources/resource.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -51,7 +51,8 @@ class _ReaderAppBarState extends State<ReaderAppBar> {
   @override
   void initState() {
     super.initState();
-    _outdatedCounts = getIt<ResourceRepository>().watchOutdatedResourceCounts();
+    _outdatedCounts = getIt<ResourceQueryService>()
+        .watchOutdatedResourceCounts();
   }
 
   @override

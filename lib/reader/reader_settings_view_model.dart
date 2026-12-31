@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/domains/settings/setting.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
@@ -13,13 +13,13 @@ import 'package:gbt/services/service_locator.dart';
 class ReaderSettingsViewModel extends ChangeNotifier {
   final _settings = getIt<SettingsRepository>();
   late final _resources = getIt<ResourceService>();
-  final _resourceRepository = getIt<ResourceRepository>();
+  final _resourceQueryService = getIt<ResourceQueryService>();
   final _commands = SerialQueue();
   late final StreamSubscription<List<Resource>> _bibleSubscription;
   late final StreamSubscription<List<Resource>> _glossSubscription;
 
   ReaderSettingsViewModel() {
-    _bibleSubscription = _resourceRepository
+    _bibleSubscription = _resourceQueryService
         .watchResourcesByType(ResourceType.bible)
         .listen(
           (resources) {
@@ -36,7 +36,7 @@ class ReaderSettingsViewModel extends ChangeNotifier {
             );
           },
         );
-    _glossSubscription = _resourceRepository
+    _glossSubscription = _resourceQueryService
         .watchResourcesByType(ResourceType.gloss)
         .listen(
           (resources) {

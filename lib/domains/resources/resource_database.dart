@@ -110,21 +110,3 @@ class ResourceDatabase extends _$ResourceDatabase {
     },
   );
 }
-
-class PathMatcher {
-  final String sqlSegment;
-
-  const PathMatcher.any() : sqlSegment = '[^/]*';
-
-  PathMatcher.exact(String value)
-    : sqlSegment = value
-          .replaceAll(r'*', r'[8]')
-          .replaceAll(r'?', r'[?]')
-          .replaceAll(r'[', r'[[]')
-          .replaceAll(r']', r'[]]');
-
-  @override
-  String toString() {
-    return sqlSegment;
-  }
-}

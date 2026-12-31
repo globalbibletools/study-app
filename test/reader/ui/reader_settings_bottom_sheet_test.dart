@@ -11,14 +11,14 @@ import 'package:gbt/reader/ui/section_font_size.dart';
 import 'package:gbt/reader/ui/section_gloss_language.dart';
 import 'package:gbt/reader/ui/section_parallel_bible.dart';
 import 'package:gbt/reader/ui/section_verse_layout.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 
 class _FakeResourceService extends Fake implements ResourceService {
   final Set<String> available = {};
@@ -78,8 +78,8 @@ void main() {
     resourceService = _FakeResourceService();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<ResourceRepository>(
-      FakeResourceRepository(
+    getIt.registerSingleton<ResourceQueryService>(
+      FakeResourceQueryService(
         resources: [
           Resource(
             id: 'eng_bsb',

@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 class _FakeDownloadService implements DownloadService {
@@ -22,8 +22,8 @@ void main() {
 
   setUp(() async {
     await getIt.reset();
-    getIt.registerSingleton<ResourceRepository>(
-      FakeResourceRepository(
+    getIt.registerSingleton<ResourceQueryService>(
+      FakeResourceQueryService(
         resources: [
           _audioResource('OT/reader'),
           _audioResource('OT/other'),

@@ -25,7 +25,7 @@ import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -39,7 +39,7 @@ import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 
 class FakeOriginalTextQueryService implements OriginalTextQueryService {
   @override
@@ -280,7 +280,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
 
     final settings = SettingsRepository();
     await settings.init();

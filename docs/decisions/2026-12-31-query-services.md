@@ -73,6 +73,11 @@ depends on the `resources` domain for database registries and resource lookup.
 - `docs/ARCHITECTURE.md` documents the QueryService role, layer diagram,
   directory layout, `_query_service` suffix, and import-boundary examples.
 - Mutation business rules keep the `Service` role and suffix.
+- Amended 2026-12-31: `resources` also exposes `ResourceQueryService` for
+  view-facing reads and watches over its mutable catalog, while
+  `ResourceRepository` remains a write model behind
+  `ResourceUnitOfWork.run`; see [Resource Query Service and Write
+  Repositories](2026-12-30-resource-query-service.md).
 
 # Alternatives
 

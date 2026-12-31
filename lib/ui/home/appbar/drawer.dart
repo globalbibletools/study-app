@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/changelog/changelog_view.dart';
 import 'package:gbt/domains/resources/resource.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -22,7 +22,8 @@ class _AppDrawerState extends State<AppDrawer> {
   @override
   void initState() {
     super.initState();
-    _outdatedCounts = getIt<ResourceRepository>().watchOutdatedResourceCounts();
+    _outdatedCounts = getIt<ResourceQueryService>()
+        .watchOutdatedResourceCounts();
   }
 
   @override

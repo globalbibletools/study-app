@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/gloss_preview/gloss_preview.dart';
 import 'package:gbt/features/gloss_preview/sparkle_icon.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/fake_gloss_query_service.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 Widget _wrap(Widget child) {
@@ -21,6 +23,7 @@ void main() {
   late SettingsRepository settings;
   late FakeGlossQueryService glossQueryService;
   late FakeResourceService resourceService;
+  late FakeResourceQueryService resourceQueryService;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -30,9 +33,11 @@ void main() {
     glossQueryService = FakeGlossQueryService()
       ..gloss = const Gloss(text: 'David', isAiGenerated: true);
     resourceService = FakeResourceService();
+    resourceQueryService = FakeResourceQueryService();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<GlossQueryService>(glossQueryService);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
   });
 
   tearDown(() async {
@@ -42,7 +47,7 @@ void main() {
   testWidgets('renders AI gloss with sparkle icon and direction', (
     tester,
   ) async {
-    resourceService.textDirections.addAll({
+    resourceQueryService.textDirections.addAll({
       'eng': ResourceLanguageTextDirection.rtl,
     });
 
@@ -122,20 +127,20 @@ void main() {
       text: 'David',
       isAiGenerated: false,
     );
-    resourceService.textDirections.addAll({
+    resourceQueryService.textDirections.addAll({
       'eng': ResourceLanguageTextDirection.ltr,
       'spa': ResourceLanguageTextDirection.rtl,
     });
 
     await tester.pumpWidget(_wrap(const GlossPreview(wordId: 'w1')));
     await tester.pumpAndSettle();
-    expect(resourceService.textDirectionIds, ['eng']);
+    expect(resourceQueryService.textDirectionIds, ['eng']);
 
     settings.glossLang.set('spa');
     await tester.pumpAndSettle();
 
     expect(glossQueryService.glossLangCodes, ['eng', 'spa']);
-    expect(resourceService.textDirectionIds, ['eng', 'spa']);
+    expect(resourceQueryService.textDirectionIds, ['eng', 'spa']);
     expect(
       tester.widget<Text>(find.text('David')).textDirection,
       TextDirection.rtl,

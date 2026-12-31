@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/features/gloss_preview/sparkle_icon.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -27,7 +29,7 @@ class GlossPreview extends StatefulWidget {
 
 class _GlossPreviewState extends State<GlossPreview> with SubscriptionMixin {
   final _settings = getIt<SettingsRepository>();
-  final _resourceService = getIt<ResourceService>();
+  final _resourceQueryService = getIt<ResourceQueryService>();
   final _glossQueryService = getIt<GlossQueryService>();
 
   late String _langCode;
@@ -72,15 +74,31 @@ class _GlossPreviewState extends State<GlossPreview> with SubscriptionMixin {
       });
       return;
     }
-    final direction = await _resourceService.getTextDirection(
-      ResourceType.gloss,
-      langCode,
-    );
+    final direction = await _loadTextDirection(langCode);
     if (!mounted || token != _loadToken) return;
     setState(() {
       _gloss = gloss;
       _direction = direction;
     });
+  }
+
+  Future<ResourceLanguageTextDirection> _loadTextDirection(
+    String langCode,
+  ) async {
+    try {
+      final language = await _resourceQueryService.getLanguageForResource(
+        ResourceType.gloss,
+        langCode,
+      );
+      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+    } catch (e, stackTrace) {
+      error(
+        'Failed to load language for ${ResourceType.gloss.name} $langCode',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return ResourceLanguageTextDirection.ltr;
+    }
   }
 
   @override

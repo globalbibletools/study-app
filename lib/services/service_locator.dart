@@ -19,7 +19,8 @@ import 'package:gbt/domains/resources/file_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_database.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/resource_acquisition_ui.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -58,7 +59,10 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<DownloadService>(() => DownloadService());
   getIt.registerLazySingleton<BibleQueryService>(() => BibleQueryService());
   getIt.registerLazySingleton<GlossQueryService>(() => GlossQueryService());
-  getIt.registerLazySingleton<ResourceRepository>(() => ResourceRepository());
+  getIt.registerLazySingleton<ResourceDatabase>(() => ResourceDatabase.open());
+  getIt.registerLazySingleton<ResourceQueryService>(
+    () => ResourceQueryService(getIt<ResourceDatabase>()),
+  );
   getIt.registerLazySingleton<ResourceService>(
     () => ResourceService(acquisitionUi: showResourceAcquisitionUi),
   );

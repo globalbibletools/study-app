@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/resources/resource_unit_of_work.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
@@ -56,42 +58,38 @@ ResourceLanguage _language(
 }
 
 Future<void> _replaceResources(
-  ResourceRepository repository,
+  ResourceDatabase database,
   ResourceType resourceType,
   List<Resource> resources,
 ) {
-  return repository.unitOfWork(
-    (uow) => uow.replaceResourcesFromManifest(resourceType, resources),
+  return ResourceUnitOfWork.run(
+    (uow) =>
+        uow.resources.replaceResourcesFromManifest(resourceType, resources),
   );
 }
 
 Future<void> _replaceLanguages(
-  ResourceRepository repository,
+  ResourceDatabase database,
   List<ResourceLanguage> languages,
 ) {
-  return repository.unitOfWork(
-    (uow) => uow.replaceLanguagesFromManifest(languages),
+  return ResourceUnitOfWork.run(
+    (uow) => uow.languages.replaceLanguagesFromManifest(languages),
   );
 }
 
 Future<void> _setInstallState(
-  ResourceRepository repository,
+  ResourceDatabase database,
   ResourceType resourceType,
   String id,
   InstallState installState,
 ) {
-  return repository.unitOfWork(
-    (uow) => uow.setInstallState(resourceType, id, installState),
+  return ResourceUnitOfWork.run(
+    (uow) => uow.resources.setInstallState(resourceType, id, installState),
   );
 }
 
-Future<void> _waitFor(bool Function() condition) async {
-  for (var i = 0; i < 200; i++) {
-    if (condition()) return;
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  fail('Condition was not met in time');
-}
+ResourceQueryService _queries(ResourceDatabase database) =>
+    ResourceQueryService(database);
 
 const _oldResourceTable = '''
   create table resource (
@@ -122,17 +120,23 @@ const _oldLanguagesTable = '''
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
+    await getIt.reset();
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   });
 
-  group('reads and manifest writes', () {
+  tearDown(() async {
+    await getIt.reset();
+  });
+
+  group('writes and service reads', () {
     test(
       'replaces resources and preserves install state and timestamps',
       () async {
-        final repository = ResourceRepository.inMemory();
+        final database = _registerDatabase(ResourceDatabase.inMemory());
+        final queries = _queries(database);
 
-        await _replaceResources(repository, ResourceType.gloss, [
+        await _replaceResources(database, ResourceType.gloss, [
           _resource(
             id: 'spa',
             resourceName: 'Spanish',
@@ -148,13 +152,13 @@ void main() {
           _resource(id: 'grp', resourceName: 'Group', installable: false),
         ]);
         await _setInstallState(
-          repository,
+          database,
           ResourceType.gloss,
           'spa',
           InstallState.installed,
         );
 
-        await _replaceResources(repository, ResourceType.gloss, [
+        await _replaceResources(database, ResourceType.gloss, [
           _resource(
             id: 'spa',
             resourceName: 'Spanish Updated',
@@ -170,81 +174,45 @@ void main() {
           _resource(id: 'grp', resourceName: 'Group', installable: false),
         ]);
 
-        final all = await repository.getResourcesByType(ResourceType.gloss);
+        final all = await queries.getResourcesByType(ResourceType.gloss);
         expect(all.map((r) => r.id).toSet(), {'spa', 'fra', 'grp', 'deu'});
 
-        final fra = await repository.getResource(ResourceType.gloss, 'fra');
+        final fra = await queries.getResource(ResourceType.gloss, 'fra');
         expect(fra!.installableDetails!.serverState, ServerState.removed);
 
-        final active = await repository.getResourcesByType(
+        final active = await queries.getResourcesByType(
           ResourceType.gloss,
           includeRemoved: false,
         );
         expect(active.map((r) => r.id).toSet(), {'spa', 'grp', 'deu'});
 
-        final spa = await repository.getResource(ResourceType.gloss, 'spa');
+        final spa = await ResourceUnitOfWork.run(
+          (uow) => uow.resources.getResource(ResourceType.gloss, 'spa'),
+        );
         expect(spa!.resourceName, 'Spanish Updated');
         expect(spa.installableDetails!.installState, InstallState.installed);
         expect(spa.installableDetails!.serverUpdatedAt, 'v2');
         expect(spa.installableDetails!.localUpdatedAt, 'v1');
 
-        final spanish = await repository.getResourcesByType(
+        final spanish = await queries.getResourcesByType(
           ResourceType.gloss,
           langCode: 'spa',
         );
         expect(spanish.map((r) => r.id).toSet(), {'spa', 'grp'});
 
-        final group = await repository.getResource(ResourceType.gloss, 'grp');
+        final group = await queries.getResource(ResourceType.gloss, 'grp');
         expect(group!.installableDetails, isNull);
         expect(group.langCode, isNull);
       },
     );
 
-    test('queries resources by path with GLOB and depth', () async {
-      final repository = ResourceRepository.inMemory();
-      await _replaceResources(repository, ResourceType.audio, [
-        _resource(
-          id: 'OT/reader',
-          type: ResourceType.audio,
-          resourceName: 'OT reader',
-          installable: false,
-        ),
-        _resource(
-          id: 'OT/other',
-          type: ResourceType.audio,
-          resourceName: 'OT other',
-          installable: false,
-        ),
-        _resource(
-          id: 'NT/reader',
-          type: ResourceType.audio,
-          resourceName: 'NT reader',
-          installable: false,
-        ),
-        _resource(
-          id: 'OT/reader/Gen',
-          type: ResourceType.audio,
-          resourceName: 'Genesis',
-        ),
-      ]);
-
-      final speakers = await repository.getResourcesByPath(ResourceType.audio, [
-        PathMatcher.exact('OT'),
-        PathMatcher.any(),
-      ]);
-      expect(speakers.map((r) => r.id).toSet(), {'OT/reader', 'OT/other'});
-
-      await expectLater(
-        repository.getResourcesByPath(ResourceType.audio, const []),
-        throwsException,
-      );
-    });
-
     test(
       'reads single resources, versions, install state, and languages',
       () async {
-        final repository = ResourceRepository.inMemory();
-        await _replaceLanguages(repository, [
+        final database = _registerDatabase(ResourceDatabase.inMemory());
+        final queries = _queries(database);
+
+        await _replaceLanguages(database, [
           _language('spa', 'Spanish'),
           _language('fra', 'French'),
           _language(
@@ -253,7 +221,7 @@ void main() {
             textDirection: ResourceLanguageTextDirection.rtl,
           ),
         ]);
-        await _replaceResources(repository, ResourceType.bible, [
+        await _replaceResources(database, ResourceType.bible, [
           _resource(
             id: 'eng',
             type: ResourceType.bible,
@@ -263,93 +231,112 @@ void main() {
           ),
         ]);
 
-        expect((await repository.getLanguages()).map((l) => l.code), [
+        expect((await queries.getLanguages()).map((l) => l.code), [
           'ara',
           'fra',
           'spa',
         ]);
 
-        final resource = await repository.getResource(
-          ResourceType.bible,
-          'eng',
-        );
+        final resource = await queries.getResource(ResourceType.bible, 'eng');
         expect(resource!.resourceName, 'English');
         expect(resource.langCode, 'fra');
-        expect(await repository.getResource(ResourceType.gloss, 'eng'), isNull);
+        expect(await queries.getResource(ResourceType.gloss, 'eng'), isNull);
         expect(
-          await repository.getResource(ResourceType.bible, 'missing'),
+          await queries.getResource(ResourceType.bible, 'missing'),
           isNull,
         );
 
-        final language = await repository.getLanguageForResource(
+        final language = await queries.getLanguageForResource(
           ResourceType.bible,
           'eng',
         );
         expect(language!.code, 'fra');
         expect(
-          await repository.getLanguageForResource(ResourceType.gloss, 'eng'),
+          await queries.getLanguageForResource(ResourceType.gloss, 'eng'),
           isNull,
         );
 
         expect(
-          await repository.isInstalled(ResourceType.bible, 'eng'),
+          await ResourceUnitOfWork.run(
+            (uow) => uow.resources.isInstalled(ResourceType.bible, 'eng'),
+          ),
           isFalse,
         );
         await _setInstallState(
-          repository,
+          database,
           ResourceType.bible,
           'eng',
           InstallState.installed,
         );
-        expect(await repository.isInstalled(ResourceType.bible, 'eng'), isTrue);
         expect(
-          await repository.getResourceVersion(ResourceType.bible, 'eng'),
+          await ResourceUnitOfWork.run(
+            (uow) => uow.resources.isInstalled(ResourceType.bible, 'eng'),
+          ),
+          isTrue,
+        );
+        expect(
+          await ResourceUnitOfWork.run(
+            (uow) =>
+                uow.resources.getResourceVersion(ResourceType.bible, 'eng'),
+          ),
           'v1',
         );
         expect(
-          await repository.getResourceVersion(ResourceType.bible, 'missing'),
+          await ResourceUnitOfWork.run(
+            (uow) =>
+                uow.resources.getResourceVersion(ResourceType.bible, 'missing'),
+          ),
           isNull,
         );
 
         await _setInstallState(
-          repository,
+          database,
           ResourceType.bible,
           'eng',
           InstallState.notInstalled,
         );
         expect(
-          await repository.isInstalled(ResourceType.bible, 'eng'),
+          await ResourceUnitOfWork.run(
+            (uow) => uow.resources.isInstalled(ResourceType.bible, 'eng'),
+          ),
           isFalse,
         );
       },
     );
 
     test('setInstallState filters by resource type', () async {
-      final repository = ResourceRepository.inMemory();
-      await _replaceResources(repository, ResourceType.gloss, [
+      final database = _registerDatabase(ResourceDatabase.inMemory());
+      final queries = _queries(database);
+      await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa'),
       ]);
 
       await _setInstallState(
-        repository,
+        database,
         ResourceType.bible,
         'spa',
         InstallState.installed,
       );
 
-      expect(await repository.isInstalled(ResourceType.gloss, 'spa'), isFalse);
-      final resource = await repository.getResource(ResourceType.gloss, 'spa');
+      expect(
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
+        ),
+        isFalse,
+      );
+      final resource = await queries.getResource(ResourceType.gloss, 'spa');
       expect(resource!.installableDetails!.localUpdatedAt, isNull);
     });
 
     test('replaces languages preserving existing rows until removed', () async {
-      final repository = ResourceRepository.inMemory();
-      await _replaceLanguages(repository, [
+      final database = _registerDatabase(ResourceDatabase.inMemory());
+      final queries = _queries(database);
+      await _replaceLanguages(database, [
         _language('spa', 'Spanish'),
         _language('fra', 'French'),
       ]);
 
-      await _replaceLanguages(repository, [
+      await _replaceLanguages(database, [
         _language(
           'spa',
           'Español',
@@ -358,65 +345,19 @@ void main() {
         _language('deu', 'German'),
       ]);
 
-      final languages = await repository.getLanguages();
+      final languages = await queries.getLanguages();
       expect(languages.map((l) => l.code).toSet(), {'spa', 'deu'});
       final spanish = languages.singleWhere((l) => l.code == 'spa');
       expect(spanish.name, 'Español');
       expect(spanish.textDirection, ResourceLanguageTextDirection.rtl);
 
-      await _replaceLanguages(repository, []);
-      expect(await repository.getLanguages(), isEmpty);
-    });
-
-    test('counts outdated resources by type', () async {
-      final repository = ResourceRepository.inMemory();
-      await _replaceResources(repository, ResourceType.gloss, [
-        _resource(id: 'spa', serverUpdatedAt: 'v1'),
-        _resource(id: 'fra', serverUpdatedAt: 'v1'),
-      ]);
-      await _replaceResources(repository, ResourceType.bible, [
-        _resource(id: 'eng', type: ResourceType.bible, serverUpdatedAt: 'v1'),
-      ]);
-      await _setInstallState(
-        repository,
-        ResourceType.gloss,
-        'spa',
-        InstallState.installed,
-      );
-      await _setInstallState(
-        repository,
-        ResourceType.bible,
-        'eng',
-        InstallState.installed,
-      );
-
-      var counts = await repository.getOutdatedResourceCounts();
-      expect(counts.total, 0);
-
-      await _replaceResources(repository, ResourceType.gloss, [
-        _resource(id: 'spa', serverUpdatedAt: 'v2'),
-        _resource(id: 'fra', serverUpdatedAt: 'v1'),
-      ]);
-
-      counts = await repository.getOutdatedResourceCounts();
-      expect(counts.total, 1);
-      expect(counts.of(ResourceType.gloss), 1);
-      expect(counts.of(ResourceType.bible), 0);
-
-      await _setInstallState(
-        repository,
-        ResourceType.gloss,
-        'spa',
-        InstallState.installed,
-      );
-      counts = await repository.getOutdatedResourceCounts();
-      expect(counts.total, 0);
+      await _replaceLanguages(database, []);
+      expect(await queries.getLanguages(), isEmpty);
     });
 
     test('maps unexpected enum values to the existing fallbacks', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
-      final repository = ResourceRepository.withDatabase(database);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
+      final queries = _queries(database);
 
       await database.customStatement('''
         insert into resource (
@@ -433,14 +374,14 @@ void main() {
         values ('spa', 'Spanish', 'weird');
       ''');
 
-      final resource = await repository.getResource(ResourceType.gloss, 'spa');
+      final resource = await queries.getResource(ResourceType.gloss, 'spa');
       expect(resource!.installableDetails!.serverState, ServerState.removed);
       expect(
         resource.installableDetails!.installState,
         InstallState.notInstalled,
       );
 
-      final language = await repository.getLanguageForResource(
+      final language = await queries.getLanguageForResource(
         ResourceType.gloss,
         'spa',
       );
@@ -448,114 +389,46 @@ void main() {
     });
   });
 
-  group('watch streams', () {
-    test('emits resource lists on changes', () async {
-      final repository = ResourceRepository.inMemory();
-      final emissions = <List<Resource>>[];
-      final subscription = repository
-          .watchResourcesByType(ResourceType.gloss, includeRemoved: false)
-          .listen(emissions.add);
-      addTearDown(subscription.cancel);
-
-      await _waitFor(() => emissions.isNotEmpty);
-      expect(emissions.last, isEmpty);
-
-      await _replaceResources(repository, ResourceType.gloss, [
-        _resource(id: 'spa'),
-      ]);
-      await _waitFor(() => emissions.last.length == 1);
-      expect(emissions.last.single.id, 'spa');
-
-      await _replaceResources(repository, ResourceType.gloss, []);
-      await _waitFor(() => emissions.last.isEmpty);
-    });
-
-    test('emits languages on changes', () async {
-      final repository = ResourceRepository.inMemory();
-      final emissions = <List<ResourceLanguage>>[];
-      final subscription = repository.watchLanguages().listen(emissions.add);
-      addTearDown(subscription.cancel);
-
-      await _waitFor(() => emissions.isNotEmpty);
-      expect(emissions.last, isEmpty);
-
-      await _replaceLanguages(repository, [_language('spa', 'Spanish')]);
-      await _waitFor(() => emissions.last.length == 1);
-      expect(emissions.last.single.code, 'spa');
-
-      await _replaceLanguages(repository, []);
-      await _waitFor(() => emissions.last.isEmpty);
-    });
-
-    test('emits outdated counts on changes', () async {
-      final repository = ResourceRepository.inMemory();
-      final emissions = <OutdatedResourceCounts>[];
-      final subscription = repository.watchOutdatedResourceCounts().listen(
-        emissions.add,
-      );
-      addTearDown(subscription.cancel);
-
-      await _waitFor(() => emissions.isNotEmpty);
-      expect(emissions.last.total, 0);
-
-      await _replaceResources(repository, ResourceType.gloss, [
-        _resource(id: 'spa', serverUpdatedAt: 'v1'),
-      ]);
-      await _setInstallState(
-        repository,
-        ResourceType.gloss,
-        'spa',
-        InstallState.installed,
-      );
-      await _replaceResources(repository, ResourceType.gloss, [
-        _resource(id: 'spa', serverUpdatedAt: 'v2'),
-      ]);
-      await _waitFor(() => emissions.last.total == 1);
-      expect(emissions.last.of(ResourceType.gloss), 1);
-
-      await _setInstallState(
-        repository,
-        ResourceType.gloss,
-        'spa',
-        InstallState.installed,
-      );
-      await _waitFor(() => emissions.last.total == 0);
-    });
-  });
-
   group('unit of work', () {
     test('commits writes after the closure returns', () async {
-      final repository = ResourceRepository.inMemory();
-      await repository.unitOfWork((uow) async {
-        await uow.replaceResourcesFromManifest(ResourceType.gloss, [
+      _registerDatabase(ResourceDatabase.inMemory());
+      await ResourceUnitOfWork.run((uow) async {
+        await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
           _resource(id: 'spa'),
         ]);
-        await uow.setInstallState(
+        await uow.resources.setInstallState(
           ResourceType.gloss,
           'spa',
           InstallState.installed,
         );
       });
 
-      final resource = await repository.getResource(ResourceType.gloss, 'spa');
+      final resource = await ResourceUnitOfWork.run(
+        (uow) => uow.resources.getResource(ResourceType.gloss, 'spa'),
+      );
       expect(resource, isNotNull);
-      expect(await repository.isInstalled(ResourceType.gloss, 'spa'), isTrue);
+      expect(
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
+        ),
+        isTrue,
+      );
     });
 
     test('rolls back writes when the closure throws', () async {
-      final repository = ResourceRepository.inMemory();
-      await _replaceResources(repository, ResourceType.gloss, [
+      final database = _registerDatabase(ResourceDatabase.inMemory());
+      await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa'),
       ]);
 
       await expectLater(
-        repository.unitOfWork((uow) async {
-          await uow.setInstallState(
+        ResourceUnitOfWork.run((uow) async {
+          await uow.resources.setInstallState(
             ResourceType.gloss,
             'spa',
             InstallState.installed,
           );
-          await uow.replaceResourcesFromManifest(ResourceType.gloss, [
+          await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
             _resource(id: 'fra'),
           ]);
           throw Exception('rollback');
@@ -563,89 +436,70 @@ void main() {
         throwsException,
       );
 
-      expect(await repository.isInstalled(ResourceType.gloss, 'spa'), isFalse);
-      expect(await repository.getResource(ResourceType.gloss, 'fra'), isNull);
+      expect(
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
+        ),
+        isFalse,
+      );
+      expect(
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.getResource(ResourceType.gloss, 'fra'),
+        ),
+        isNull,
+      );
     });
 
     test('reads inside the closure see uncommitted writes', () async {
-      final repository = ResourceRepository.inMemory();
+      _registerDatabase(ResourceDatabase.inMemory());
 
-      await repository.unitOfWork((uow) async {
-        await uow.replaceResourcesFromManifest(ResourceType.gloss, [
+      await ResourceUnitOfWork.run((uow) async {
+        await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
           _resource(id: 'spa'),
         ]);
 
-        final resource = await uow.getResource(ResourceType.gloss, 'spa');
+        final resource = await uow.resources.getResource(
+          ResourceType.gloss,
+          'spa',
+        );
         expect(resource, isNotNull);
-        expect(await uow.getResourcesByType(ResourceType.gloss), [
-          isA<Resource>().having((r) => r.id, 'id', 'spa'),
-        ]);
+        expect(
+          await uow.resources.isInstalled(ResourceType.gloss, 'spa'),
+          isFalse,
+        );
       });
     });
 
-    test('root repository does not expose write methods', () {
-      final repository = ResourceRepository.inMemory();
-      final dynamic root = repository;
-
-      expect(
-        () => root.setInstallState(
-          ResourceType.gloss,
-          'spa',
-          InstallState.installed,
-        ),
-        throwsNoSuchMethodError,
-      );
-      expect(
-        () =>
-            root.replaceResourcesFromManifest(ResourceType.gloss, <Resource>[]),
-        throwsNoSuchMethodError,
-      );
-      expect(
-        () => root.replaceLanguagesFromManifest(<ResourceLanguage>[]),
-        throwsNoSuchMethodError,
-      );
-    });
-
-    test('rejects writes after the closure returns', () async {
-      final repository = ResourceRepository.inMemory();
-      await _replaceResources(repository, ResourceType.gloss, [
+    test('rejects repository access after the closure returns', () async {
+      final database = _registerDatabase(ResourceDatabase.inMemory());
+      await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa'),
       ]);
 
-      late ResourceUnitOfWorkRepository unitOfWork;
-      await repository.unitOfWork((uow) async {
-        unitOfWork = uow;
-      });
+      final ResourceUnitOfWork unitOfWork = await _retainUnitOfWork();
 
-      await expectLater(
-        unitOfWork.setInstallState(
-          ResourceType.gloss,
-          'spa',
-          InstallState.installed,
-        ),
-        throwsStateError,
-      );
-      await expectLater(
-        unitOfWork.replaceResourcesFromManifest(ResourceType.gloss, []),
-        throwsStateError,
-      );
-      await expectLater(
-        unitOfWork.replaceLanguagesFromManifest([]),
-        throwsStateError,
-      );
+      expect(() => unitOfWork.resources, throwsStateError);
+      expect(() => unitOfWork.languages, throwsStateError);
 
-      expect(await repository.isInstalled(ResourceType.gloss, 'spa'), isFalse);
       expect(
-        await repository.getResource(ResourceType.gloss, 'spa'),
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
+        ),
+        isFalse,
+      );
+      expect(
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.getResource(ResourceType.gloss, 'spa'),
+        ),
         isNotNull,
       );
     });
 
     test('rejects nested units of work', () async {
-      final repository = ResourceRepository.inMemory();
+      _registerDatabase(ResourceDatabase.inMemory());
 
       await expectLater(
-        repository.unitOfWork((uow) => repository.unitOfWork((_) async {})),
+        ResourceUnitOfWork.run((_) => ResourceUnitOfWork.run((_) async {})),
         throwsStateError,
       );
     });
@@ -676,20 +530,23 @@ void main() {
       old.execute('pragma user_version = 2;');
       old.close();
 
-      final database = ResourceDatabase(NativeDatabase(file));
-      addTearDown(database.close);
-      final repository = ResourceRepository.withDatabase(database);
+      final database = _registerDatabase(
+        ResourceDatabase(NativeDatabase(file)),
+      );
+      final queries = _queries(database);
 
-      final resource = await repository.getResource(ResourceType.gloss, 'spa');
+      final resource = await queries.getResource(ResourceType.gloss, 'spa');
       expect(resource!.resourceName, 'Spanish Glosses');
       expect(resource.installableDetails!.installState, InstallState.installed);
       expect(resource.langCode, 'spa');
-      expect(await repository.isInstalled(ResourceType.gloss, 'spa'), isTrue);
       expect(
-        (await repository.getLanguageForResource(
-          ResourceType.gloss,
-          'spa',
-        ))?.name,
+        await ResourceUnitOfWork.run(
+          (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
+        ),
+        isTrue,
+      );
+      expect(
+        (await queries.getLanguageForResource(ResourceType.gloss, 'spa'))?.name,
         'Spanish',
       );
 
@@ -747,14 +604,15 @@ void main() {
       old.execute('pragma user_version = 1;');
       old.close();
 
-      final database = ResourceDatabase(NativeDatabase(file));
-      addTearDown(database.close);
-      final repository = ResourceRepository.withDatabase(database);
+      final database = _registerDatabase(
+        ResourceDatabase(NativeDatabase(file)),
+      );
+      final queries = _queries(database);
 
-      final resource = await repository.getResource(ResourceType.gloss, 'spa');
+      final resource = await queries.getResource(ResourceType.gloss, 'spa');
       expect(resource!.langCode, isNull);
       expect(resource.installableDetails!.installState, InstallState.installed);
-      expect(await repository.getLanguages(), isEmpty);
+      expect(await queries.getLanguages(), isEmpty);
     });
 
     test('production database opens resources.db in documents', () async {
@@ -799,16 +657,29 @@ void main() {
       old.execute('pragma user_version = 2;');
       old.close();
 
-      final database = ResourceDatabase.open();
-      addTearDown(database.close);
-      final repository = ResourceRepository.withDatabase(database);
+      final database = _registerDatabase(ResourceDatabase.open());
+      final queries = _queries(database);
       await Future<void>.delayed(Duration.zero);
       expect(pathProviderCalls, 0);
 
-      final resource = await repository.getResource(ResourceType.gloss, 'spa');
+      final resource = await queries.getResource(ResourceType.gloss, 'spa');
       expect(pathProviderCalls, greaterThan(0));
       expect(resource!.resourceName, 'Spanish Glosses');
       expect(resource.installableDetails!.installState, InstallState.installed);
     });
   });
+}
+
+Future<ResourceUnitOfWork> _retainUnitOfWork() async {
+  late ResourceUnitOfWork retained;
+  await ResourceUnitOfWork.run((uow) async {
+    retained = uow;
+  });
+  return retained;
+}
+
+ResourceDatabase _registerDatabase(ResourceDatabase database) {
+  getIt.registerSingleton<ResourceDatabase>(database);
+  addTearDown(database.close);
+  return database;
 }

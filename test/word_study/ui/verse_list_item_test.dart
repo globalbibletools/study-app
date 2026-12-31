@@ -8,6 +8,7 @@ import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -17,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/fake_gloss_query_service.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 Widget _wrap(Widget child) {
@@ -54,6 +56,7 @@ void main() {
 
   late FakeGlossQueryService glossQueryService;
   late FakeResourceService resourceService;
+  late FakeResourceQueryService resourceQueryService;
   late SettingsRepository settings;
 
   setUp(() async {
@@ -67,11 +70,13 @@ void main() {
         'w1': const Gloss(text: 'in the beginning', isAiGenerated: false),
       },
     );
-    resourceService = FakeResourceService(
+    resourceService = FakeResourceService();
+    resourceQueryService = FakeResourceQueryService(
       textDirection: ResourceLanguageTextDirection.rtl,
     );
     getIt.registerSingleton<GlossQueryService>(glossQueryService);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
   });
 
   tearDown(GlossPopover.dismissActive);
@@ -186,7 +191,7 @@ void main() {
       text: 'in the beginning',
       isAiGenerated: false,
     );
-    resourceService.textDirections.addAll({
+    resourceQueryService.textDirections.addAll({
       'eng': ResourceLanguageTextDirection.ltr,
       'spa': ResourceLanguageTextDirection.rtl,
     });
@@ -241,7 +246,7 @@ void main() {
       TextDirection.rtl,
     );
     expect(glossQueryService.glossLangCodes, ['eng', 'spa']);
-    expect(resourceService.textDirectionIds, ['eng', 'spa']);
+    expect(resourceQueryService.textDirectionIds, ['eng', 'spa']);
     GlossPopover.dismissActive();
     await tester.pump();
   });

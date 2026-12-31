@@ -23,7 +23,7 @@ import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -41,7 +41,7 @@ import '../fixtures/fake_messenger_view_model.dart';
 import '../fixtures/fake_gloss_query_service.dart';
 import '../fixtures/fake_resource_service.dart';
 import 'fakes.dart';
-import '../fixtures/fake_resource_repository.dart';
+import '../fixtures/fake_resource_query_service.dart';
 
 class _SheetHost extends StatelessWidget {
   const _SheetHost({
@@ -125,7 +125,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
 
     settings = SettingsRepository();
     await settings.init();
