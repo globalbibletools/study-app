@@ -3,17 +3,14 @@ import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 
 class ResourceRepository {
-  ResourceRepository(this._database, {required void Function() ensureNotClosed})
-    : _ensureNotClosed = ensureNotClosed;
+  ResourceRepository(this._database);
 
   final ResourceDatabase _database;
-  final void Function() _ensureNotClosed;
 
   Future<void> replaceResourcesFromManifest(
     ResourceType resourceType,
     List<Resource> resources,
   ) async {
-    _ensureNotClosed();
     final table = _database.resourceTable;
     await _database.batch((batch) {
       batch.update(
@@ -70,7 +67,6 @@ class ResourceRepository {
     String id,
     InstallState installState,
   ) async {
-    _ensureNotClosed();
     final table = _database.resourceTable;
     final row =
         await (_database.select(table)
@@ -98,7 +94,6 @@ class ResourceRepository {
   }
 
   Future<bool> isInstalled(ResourceType resourceType, String id) async {
-    _ensureNotClosed();
     final row =
         await (_database.select(_database.resourceTable)
               ..where(
@@ -112,7 +107,6 @@ class ResourceRepository {
   }
 
   Future<Resource?> getResource(ResourceType resourceType, String id) async {
-    _ensureNotClosed();
     final row =
         await (_database.select(_database.resourceTable)
               ..where(
@@ -128,7 +122,6 @@ class ResourceRepository {
     ResourceType resourceType,
     String id,
   ) async {
-    _ensureNotClosed();
     final row =
         await (_database.select(_database.resourceTable)
               ..where(

@@ -62,7 +62,7 @@ Future<void> _replaceResources(
   ResourceType resourceType,
   List<Resource> resources,
 ) {
-  return database.unitOfWork(
+  return ResourceUnitOfWork.run(
     (uow) =>
         uow.resources.replaceResourcesFromManifest(resourceType, resources),
   );
@@ -72,7 +72,7 @@ Future<void> _replaceLanguages(
   ResourceDatabase database,
   List<ResourceLanguage> languages,
 ) {
-  return database.unitOfWork(
+  return ResourceUnitOfWork.run(
     (uow) => uow.languages.replaceLanguagesFromManifest(languages),
   );
 }
@@ -83,7 +83,7 @@ Future<void> _setInstallState(
   String id,
   InstallState installState,
 ) {
-  return database.unitOfWork(
+  return ResourceUnitOfWork.run(
     (uow) => uow.resources.setInstallState(resourceType, id, installState),
   );
 }
@@ -186,7 +186,7 @@ void main() {
         );
         expect(active.map((r) => r.id).toSet(), {'spa', 'grp', 'deu'});
 
-        final spa = await database.unitOfWork(
+        final spa = await ResourceUnitOfWork.run(
           (uow) => uow.resources.getResource(ResourceType.gloss, 'spa'),
         );
         expect(spa!.resourceName, 'Spanish Updated');
@@ -257,7 +257,7 @@ void main() {
         );
 
         expect(
-          await database.unitOfWork(
+          await ResourceUnitOfWork.run(
             (uow) => uow.resources.isInstalled(ResourceType.bible, 'eng'),
           ),
           isFalse,
@@ -269,20 +269,20 @@ void main() {
           InstallState.installed,
         );
         expect(
-          await database.unitOfWork(
+          await ResourceUnitOfWork.run(
             (uow) => uow.resources.isInstalled(ResourceType.bible, 'eng'),
           ),
           isTrue,
         );
         expect(
-          await database.unitOfWork(
+          await ResourceUnitOfWork.run(
             (uow) =>
                 uow.resources.getResourceVersion(ResourceType.bible, 'eng'),
           ),
           'v1',
         );
         expect(
-          await database.unitOfWork(
+          await ResourceUnitOfWork.run(
             (uow) =>
                 uow.resources.getResourceVersion(ResourceType.bible, 'missing'),
           ),
@@ -296,7 +296,7 @@ void main() {
           InstallState.notInstalled,
         );
         expect(
-          await database.unitOfWork(
+          await ResourceUnitOfWork.run(
             (uow) => uow.resources.isInstalled(ResourceType.bible, 'eng'),
           ),
           isFalse,
@@ -319,7 +319,7 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
         ),
         isFalse,
@@ -391,8 +391,8 @@ void main() {
 
   group('unit of work', () {
     test('commits writes after the closure returns', () async {
-      final database = _registerDatabase(ResourceDatabase.inMemory());
-      await database.unitOfWork((uow) async {
+      _registerDatabase(ResourceDatabase.inMemory());
+      await ResourceUnitOfWork.run((uow) async {
         await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
           _resource(id: 'spa'),
         ]);
@@ -403,12 +403,12 @@ void main() {
         );
       });
 
-      final resource = await database.unitOfWork(
+      final resource = await ResourceUnitOfWork.run(
         (uow) => uow.resources.getResource(ResourceType.gloss, 'spa'),
       );
       expect(resource, isNotNull);
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
         ),
         isTrue,
@@ -422,7 +422,7 @@ void main() {
       ]);
 
       await expectLater(
-        database.unitOfWork((uow) async {
+        ResourceUnitOfWork.run((uow) async {
           await uow.resources.setInstallState(
             ResourceType.gloss,
             'spa',
@@ -437,13 +437,13 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
         ),
         isFalse,
       );
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.getResource(ResourceType.gloss, 'fra'),
         ),
         isNull,
@@ -451,9 +451,9 @@ void main() {
     });
 
     test('reads inside the closure see uncommitted writes', () async {
-      final database = _registerDatabase(ResourceDatabase.inMemory());
+      _registerDatabase(ResourceDatabase.inMemory());
 
-      await database.unitOfWork((uow) async {
+      await ResourceUnitOfWork.run((uow) async {
         await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
           _resource(id: 'spa'),
         ]);
@@ -476,40 +476,19 @@ void main() {
         _resource(id: 'spa'),
       ]);
 
-      final ResourceUnitOfWork unitOfWork = await _retainUnitOfWork(database);
+      final ResourceUnitOfWork unitOfWork = await _retainUnitOfWork();
 
-      await expectLater(
-        unitOfWork.resources.setInstallState(
-          ResourceType.gloss,
-          'spa',
-          InstallState.installed,
-        ),
-        throwsStateError,
-      );
-      await expectLater(
-        unitOfWork.resources.replaceResourcesFromManifest(
-          ResourceType.gloss,
-          [],
-        ),
-        throwsStateError,
-      );
-      await expectLater(
-        unitOfWork.resources.getResource(ResourceType.gloss, 'spa'),
-        throwsStateError,
-      );
-      await expectLater(
-        unitOfWork.languages.replaceLanguagesFromManifest([]),
-        throwsStateError,
-      );
+      expect(() => unitOfWork.resources, throwsStateError);
+      expect(() => unitOfWork.languages, throwsStateError);
 
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
         ),
         isFalse,
       );
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.getResource(ResourceType.gloss, 'spa'),
         ),
         isNotNull,
@@ -517,10 +496,10 @@ void main() {
     });
 
     test('rejects nested units of work', () async {
-      final database = _registerDatabase(ResourceDatabase.inMemory());
+      _registerDatabase(ResourceDatabase.inMemory());
 
       await expectLater(
-        database.unitOfWork((_) => database.unitOfWork((_) async {})),
+        ResourceUnitOfWork.run((_) => ResourceUnitOfWork.run((_) async {})),
         throwsStateError,
       );
     });
@@ -561,7 +540,7 @@ void main() {
       expect(resource.installableDetails!.installState, InstallState.installed);
       expect(resource.langCode, 'spa');
       expect(
-        await database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.isInstalled(ResourceType.gloss, 'spa'),
         ),
         isTrue,
@@ -691,9 +670,9 @@ void main() {
   });
 }
 
-Future<ResourceUnitOfWork> _retainUnitOfWork(ResourceDatabase database) async {
+Future<ResourceUnitOfWork> _retainUnitOfWork() async {
   late ResourceUnitOfWork retained;
-  await database.unitOfWork((uow) async {
+  await ResourceUnitOfWork.run((uow) async {
     retained = uow;
   });
   return retained;

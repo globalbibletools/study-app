@@ -305,7 +305,7 @@ any repository or query service, and widgets may read repositories and query
 services directly for simple presentation. In a write-split domain such as
 resources, `ResourceQueryService` owns all view-facing reads and watches while
 the repositories are write models reached only through
-`ResourceDatabase.unitOfWork`. Writes go through the owning domain's service —
+`ResourceUnitOfWork.run`. Writes go through the owning domain's service —
 or, when the data carries no rules beyond storage, through the data object
 itself (`Setting.set`). `SettingsRepository` is the canonical case: each setting
 is a public `Setting<T>` listenable whose `set`/`clear` persist optimistically

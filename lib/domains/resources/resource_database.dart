@@ -1,15 +1,10 @@
-import 'dart:async';
-
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:gbt/domains/resources/resource_unit_of_work.dart';
 
 part 'resource_database.g.dart';
-
-final Object _unitOfWorkZoneKey = Object();
 
 @DataClassName('ResourceRow')
 class ResourceTable extends Table {
@@ -70,30 +65,6 @@ class ResourceDatabase extends _$ResourceDatabase {
 
   @override
   int get schemaVersion => 2;
-
-  Future<T> unitOfWork<T>(
-    Future<T> Function(ResourceUnitOfWork uow) action,
-  ) async {
-    if (identical(Zone.current[_unitOfWorkZoneKey], this)) {
-      throw StateError('Resource units of work cannot be nested');
-    }
-
-    return transaction(() async {
-      final unitOfWork = await ResourceUnitOfWork.open();
-      if (!identical(unitOfWork.database, this)) {
-        throw StateError(
-          'Resource unit of work must use the registered ResourceDatabase',
-        );
-      }
-      return runZoned<Future<T>>(() async {
-        try {
-          return await action(unitOfWork);
-        } finally {
-          unitOfWork.close();
-        }
-      }, zoneValues: {_unitOfWorkZoneKey: this});
-    });
-  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

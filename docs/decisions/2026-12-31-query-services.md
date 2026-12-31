@@ -76,7 +76,7 @@ depends on the `resources` domain for database registries and resource lookup.
 - Amended 2026-12-31: `resources` also exposes `ResourceQueryService` for
   view-facing reads and watches over its mutable catalog, while
   `ResourceRepository` remains a write model behind
-  `ResourceDatabase.unitOfWork`; see [Resource Query Service and Write
+  `ResourceUnitOfWork.run`; see [Resource Query Service and Write
   Repositories](2026-12-30-resource-query-service.md).
 
 # Alternatives

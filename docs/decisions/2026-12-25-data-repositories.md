@@ -124,7 +124,7 @@ which this decision references rather than supersedes.
 - `docs/ARCHITECTURE.md` reflects the repository-first, optional-layer model
   this decision establishes. Amended 2026-12-30: the resources domain splits
   view-facing reads into `ResourceQueryService` and write repositories behind
-  `ResourceDatabase.unitOfWork`; see [Resource Query Service and Write
+  `ResourceUnitOfWork.run`; see [Resource Query Service and Write
   Repositories](2026-12-30-resource-query-service.md).
 
 - Amended 2026-12-31: read-only queries over immutable corpus data move

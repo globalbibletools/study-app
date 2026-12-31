@@ -12,7 +12,7 @@ import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_acquisition.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
-import 'package:gbt/domains/resources/resource_database.dart';
+import 'package:gbt/domains/resources/resource_unit_of_work.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -102,8 +102,6 @@ class ResourceService {
   final _assetService = getIt<RemoteAssetService>();
   final ResourceAcquisitionUi _acquisitionUi;
 
-  final _database = getIt<ResourceDatabase>();
-
   final _declinedAt = <String, DateTime>{};
   final _inFlightAcquisitions = <String, Future<void>>{};
   final Map<(ResourceType, String), List<_RegisteredResourceHandle>> _handles =
@@ -179,7 +177,7 @@ class ResourceService {
     ResourceType resourceType,
     String id,
   ) async {
-    final installed = await _database.unitOfWork(
+    final installed = await ResourceUnitOfWork.run(
       (uow) => uow.resources.isInstalled(resourceType, id),
     );
     if (!installed) {
@@ -277,7 +275,7 @@ class ResourceService {
   Future<void> deleteResource(ResourceType resourceType, String id) async {
     await _serializeFileOperation(resourceType, id, () async {
       await _notifyHandles(resourceType, id);
-      await _database.unitOfWork(
+      await ResourceUnitOfWork.run(
         (uow) => uow.resources.setInstallState(
           resourceType,
           id,
@@ -332,7 +330,7 @@ class ResourceService {
       throw ResourceAcquisitionDeclinedException(type, id);
     }
 
-    final resource = await _database.unitOfWork(
+    final resource = await ResourceUnitOfWork.run(
       (uow) => uow.resources.getResource(type, id),
     );
     if (resource == null) {
@@ -396,7 +394,7 @@ class ResourceService {
     final filePath = await _resolveLocalFilePath(resourceType, id);
 
     final remoteUrl = await _resolveUrl(resourceType, id);
-    final version = await _database.unitOfWork(
+    final version = await ResourceUnitOfWork.run(
       (uow) => uow.resources.getResourceVersion(resourceType, id),
     );
 
@@ -425,7 +423,7 @@ class ResourceService {
 
       if (cancelToken.isCancelled) throw DownloadCanceledException();
 
-      await _database.unitOfWork(
+      await ResourceUnitOfWork.run(
         (uow) => uow.resources.setInstallState(
           resourceType,
           id,
@@ -481,7 +479,7 @@ class ResourceService {
 
         debugPrint('${type.name} manifest contained ${entries.length} entries');
 
-        await _database.unitOfWork(
+        await ResourceUnitOfWork.run(
           (uow) => uow.resources.replaceResourcesFromManifest(type, entries),
         );
       } catch (error) {
@@ -504,7 +502,7 @@ class ResourceService {
 
       debugPrint('Language manifest contained ${languages.length} entries');
 
-      await _database.unitOfWork(
+      await ResourceUnitOfWork.run(
         (uow) => uow.languages.replaceLanguagesFromManifest(languages),
       );
     } catch (error) {

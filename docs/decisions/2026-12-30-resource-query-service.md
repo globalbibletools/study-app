@@ -18,17 +18,16 @@ transactions.
 # Decisions
 
 **Keep `ResourceDatabase` as the shared Drift database.** It owns the schema,
-migrations, and `SchemaVersion` 2 `resources.db` path, is registered as a
-singleton in the service locator, and exposes no repository accessors. It
-provides `ResourceDatabase.unitOfWork`, which opens one Drift transaction and
-passes a `ResourceUnitOfWork` to the callback.
+migrations, and schema version 2 `resources.db` path, is registered as a
+singleton in the service locator, and exposes no repository accessors.
+`ResourceUnitOfWork.run` resolves the registered database, ensures it is open,
+opens one Drift transaction, and passes a `ResourceUnitOfWork` to the callback.
 
 **`ResourceUnitOfWork` owns the write repositories.** It exposes `resources`
 (`ResourceRepository`) and `languages` (`ResourceLanguageRepository`). The
-repositories take the database and an open check in their constructors, reject
-calls after the callback returns, and never open transactions themselves.
-Units of work reject nesting. Repositories cannot be obtained outside a unit
-of work.
+unit-of-work getters reject access after the callback returns, and the
+repositories never open transactions themselves. Units of work reject nesting.
+Repositories cannot be obtained outside a unit of work.
 
 **`ResourceRepository` is the resource write model.** It keeps manifest
 replacement, install-state updates, and the service-support reads
@@ -42,7 +41,7 @@ language gets and watches, keeping get and watch methods over the same mapping
 queries.
 
 **Services keep external I/O outside the unit of work.** `ResourceService`
-uses `ResourceDatabase.unitOfWork` only for repository operations. Manifest
+uses `ResourceUnitOfWork.run` only for repository operations. Manifest
 fetches, downloads, file operations, handle callbacks, and change
 notifications run outside the transaction. `ResourceService.resourceExists`
 stays on the service because it checks local file and handle availability.

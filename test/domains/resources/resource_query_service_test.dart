@@ -4,6 +4,7 @@ import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
+import 'package:gbt/domains/resources/resource_unit_of_work.dart';
 import 'package:gbt/services/service_locator.dart';
 
 Resource _resource({
@@ -55,7 +56,7 @@ Future<void> _replaceResources(
   ResourceType resourceType,
   List<Resource> resources,
 ) {
-  return database.unitOfWork(
+  return ResourceUnitOfWork.run(
     (uow) =>
         uow.resources.replaceResourcesFromManifest(resourceType, resources),
   );
@@ -65,7 +66,7 @@ Future<void> _replaceLanguages(
   ResourceDatabase database,
   List<ResourceLanguage> languages,
 ) {
-  return database.unitOfWork(
+  return ResourceUnitOfWork.run(
     (uow) => uow.languages.replaceLanguagesFromManifest(languages),
   );
 }
@@ -76,7 +77,7 @@ Future<void> _setInstallState(
   String id,
   InstallState installState,
 ) {
-  return database.unitOfWork(
+  return ResourceUnitOfWork.run(
     (uow) => uow.resources.setInstallState(resourceType, id, installState),
   );
 }
