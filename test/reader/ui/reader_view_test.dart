@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -18,8 +18,8 @@ import 'package:gbt/features/reading_session/components/goal_reached_overlay.dar
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';

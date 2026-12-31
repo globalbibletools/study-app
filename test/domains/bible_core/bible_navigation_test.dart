@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/original_text/bible_navigation.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/original_text_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_repository.dart';
 
 @immutable
 class ChapterIdentifier {

@@ -3,7 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/reading_plans/bible_collection.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
 import 'package:gbt/domains/reading_plans/model.dart';

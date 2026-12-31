@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_queries.dart'

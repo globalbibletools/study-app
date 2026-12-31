@@ -3,11 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_repository.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';

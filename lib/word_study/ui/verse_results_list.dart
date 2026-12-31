@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';

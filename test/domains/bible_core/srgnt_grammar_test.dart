@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/original_text/srgnt_grammar.dart';
+import 'package:gbt/domains/bible_core/srgnt_grammar.dart';
 
 void main() {
   group('parseSrgntGrammar', () {
