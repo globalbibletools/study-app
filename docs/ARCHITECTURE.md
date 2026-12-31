@@ -492,9 +492,11 @@ is disposed with the view model, and streams used for events are broadcast.
 View models track and cancel subscriptions through `SubscriptionMixin`
 (`lib/rxutils/subscription_mixin.dart`), calling `disposeSubscriptions()`
 from their own disposal path; see [View Model
-Subscriptions](decisions/2026-12-28-view-model-subscriptions.md). Compose
-streams with `rxdart` operators rather than hand-rolled stream controllers and
-use `switchMap` for watches whose key changes; see [rxDart Stream
+Subscriptions](decisions/2026-12-28-view-model-subscriptions.md). Use
+`deriveStream` with the view model's `SerialQueue` for state streams whose
+initial value or error must be awaited during initialization. Compose streams
+with `rxdart` operators rather than hand-rolled stream controllers and use
+`switchMap` for watches whose key changes; see [rxDart Stream
 Composition](decisions/2026-12-29-rxdart-stream-composition.md).
 
 ## Asynchrony in view models
@@ -526,7 +528,8 @@ decision record](decisions/2026-12-28-serialized-commands-mixin.md);
     the first caller should react to the result with side effects.
 - Mix `SerializedCommandsMixin` into a `ChangeNotifier` view model to get
   protected `run`, `runCoalesced`, `runUnique`, `runDeferred`,
-  `completeDeferred`, and `setState` helpers over one private queue.
+  `completeDeferred`, `commandQueue`, and `setState` helpers over one private
+  queue.
 - Dispose through the mixin: `dispose()` is synchronous and idempotent, closes
   the queue immediately, runs `disposeInputs()` for timers, subscriptions,
   observers, and external listeners that create new stimuli, then awaits the

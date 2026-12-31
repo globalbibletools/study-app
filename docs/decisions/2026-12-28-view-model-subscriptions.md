@@ -19,38 +19,48 @@ async disposal, and some subscription owners are not notifiers.
 # Decisions
 
 1. **Use `SubscriptionMixin`** in `lib/rxutils/subscription_mixin.dart`. It is
-   unconstrained, does not override `dispose()`, and exposes
-   `deriveStream`, `subscribeStream`, `subscribeListenable`, and
-   `disposeSubscriptions`. Owners call `disposeSubscriptions()` from their own
-   disposal path, before closing their async queue.
-2. **`deriveStream` awaits the first event.** It calls `onData` before
-   completing the future. Stream errors go through `onError`, or a default
-   handler that logs with caller context and rethrows the original error and
-   stack trace. For an initial error, returning from the handler completes the
-   future and throwing fails it with the thrown error, without cancelling the
-   subscription. Later events and errors continue normally. Closing before an
-   event fails the future with a `StateError`, and disposal fails a pending
-   future with `SubscriptionDisposed`. A callback exception still completes
-   the pending future before propagating.
+   unconstrained, does not override `dispose()`, and exposes `deriveStream`,
+   `subscribeStream`, `subscribeListenable`, and `disposeSubscriptions`. Owners
+   call `disposeSubscriptions()` from their own disposal path, before closing
+   their async queue.
+2. **Use `deriveStream` for state streams.** It takes the view model's
+   `SerialQueue` and one data handler plus an error callback. It subscribes
+   immediately and awaits the first input in the caller's queued task: the
+   first value or error runs its handler directly, so that handler finishes
+   before initialization proceeds. Later values and errors are submitted as
+   separate queued tasks. A graceful initial error handler that returns lets
+   initialization continue with its fallback state; one that throws fails the
+   waiting future and cancels the subscription. When no error handler is
+   provided, `deriveStream` logs the error with the call site's filename and
+   scope and treats it as handled. Later handler errors surface as uncaught
+   errors, and `SerialQueueClosed` is ignored internally so disposal races do
+   not surface. Closing before the first event fails the future with a
+   `StateError`, and disposal fails a pending first event with
+   `SubscriptionDisposed`.
 3. **`subscribeStream` attaches immediately without awaiting state.**
    It does not synthesize an initial event and routes every error, including
    the first, to `onError` or the default logger. `subscribeListenable` works
    with any `Listenable` and only runs on later changes.
-4. **Default stream errors `log.error` with subscription-time caller context
-   and rethrow.** `Caller.current()` accepts optional `skip` and `ignorePaths`
-   arguments; the mixin ignores its own frames so logs record the view model
-   call site's filename and scope while keeping the stream error's stack
-   trace.
+4. **Default stream errors `log.error` with subscription-time caller context.**
+   `Caller.current()` accepts optional `skip` and `ignorePaths` arguments; the
+   mixin ignores its own frames so logs record the view model call site's
+   filename and scope while keeping the stream error's stack trace.
+   `subscribeStream` rethrows after logging; `deriveStream` treats the error as
+   handled so initialization can continue with its fallback state.
 5. **Disposal is synchronous, idempotent, and safe in any order.** It cancels
    tracked streams, removes tracked listeners, clears tracking, and fails
-   pending derivations. Subscribing after disposal is a no-op. The mixin never
-   disposes notifiers owned by the view model.
+   pending initial events. Subscribing after disposal is a no-op. The mixin
+   never disposes notifiers owned by the view model.
 
 # Implementation Notes
 
-- Callback exceptions from stream `onData` are not caught or routed to
-  `onError`; normal Dart stream behavior applies. Async work belongs in the
-  view model's `SerialQueue` with stale/disposed guards.
+- Call `deriveStream` from inside a queued task (the initialization `run`)
+  so its first handler and error callback run in that task's scope. Calling it
+  outside a queued task runs the first handler unserialized.
+- Callback exceptions from `subscribeStream` are not caught or routed to
+  `onError`; normal Dart stream behavior applies. State streams that need
+  initialization handling use `deriveStream`; event streams stay on
+  `subscribeStream`.
 - Existing view models are not migrated in the task that introduced the mixin.
 - `Caller.current()` remains backward compatible for logger callers; its
   default skips `services/logging/`.

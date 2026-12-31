@@ -203,7 +203,7 @@ class FakeResourceQueryService extends Fake implements ResourceQueryService {
       langCode: langCode,
     ));
     late final _ResourceWatch watch;
-    final controller = StreamController<List<Resource>>(
+    final controller = StreamController<List<Resource>>.broadcast(
       sync: true,
       onCancel: () {
         _resourceWatchers[resourceType]?.remove(watch);
@@ -298,7 +298,7 @@ class FakeResourceQueryService extends Fake implements ResourceQueryService {
   Stream<List<ResourceLanguage>> watchLanguages() {
     languageWatchRequests++;
     late final _LanguageWatch watch;
-    final controller = StreamController<List<ResourceLanguage>>(
+    final controller = StreamController<List<ResourceLanguage>>.broadcast(
       sync: true,
       onCancel: () {
         _languageWatchers.remove(watch);

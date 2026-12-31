@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/services/logging/caller.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 
@@ -16,73 +17,91 @@ class SubscriptionDisposed implements Exception {
 mixin SubscriptionMixin {
   final Set<StreamSubscription<dynamic>> _streamSubscriptions = {};
   final List<_ListenableSubscription> _listenableSubscriptions = [];
-  final Set<Completer<void>> _pendingDerives = {};
+  final Set<Completer<void>> _pendingInitials = {};
   bool _subscriptionsDisposed = false;
 
   Future<void> deriveStream<T>(
-    Stream<T> stream,
-    void Function(T value) onData, {
-    StreamErrorHandler? onError,
+    Stream<T> stream, {
+    required FutureOr<void> Function(T value) onData,
+    FutureOr<void> Function(Object error, StackTrace stackTrace)? onError,
+    required SerialQueue queue,
   }) {
+    final completer = Completer<void>();
     if (_subscriptionsDisposed) {
-      return Future<void>.error(const SubscriptionDisposed());
+      completer.completeError(const SubscriptionDisposed());
+      return completer.future;
     }
 
     final caller = _captureCaller();
     final errorHandler =
-        onError ?? _defaultErrorHandler(caller.filename, caller.scope);
-    final completer = Completer<void>();
-    _pendingDerives.add(completer);
-    var awaitingInitial = true;
+        onError ?? _loggingErrorHandler(caller.filename, caller.scope);
+    _pendingInitials.add(completer);
+    var initialPending = true;
     var done = false;
     StreamSubscription<T>? subscription;
 
-    void settleInitial() {
-      if (!awaitingInitial) return;
-      awaitingInitial = false;
-      _pendingDerives.remove(completer);
-      if (!completer.isCompleted) completer.complete();
+    void schedule(FutureOr<void> Function() callback) {
+      unawaited(
+        queue
+            .run<void>(() async {
+              await callback();
+            })
+            .then<void>(
+              (_) {},
+              onError: (Object error, StackTrace stackTrace) {
+                if (error is SerialQueueClosed) return;
+                Error.throwWithStackTrace(error, stackTrace);
+              },
+            ),
+      );
+    }
+
+    Future<void> handleInitial(FutureOr<void> Function() handler) async {
+      try {
+        await handler();
+        if (!completer.isCompleted) completer.complete();
+      } catch (error, stackTrace) {
+        final created = subscription;
+        if (created != null && _streamSubscriptions.remove(created)) {
+          _cancelSubscription(created);
+        }
+        if (!completer.isCompleted) {
+          completer.completeError(error, stackTrace);
+        }
+      }
     }
 
     void failInitial(Object error, StackTrace stackTrace) {
-      if (!awaitingInitial) return;
-      awaitingInitial = false;
-      _pendingDerives.remove(completer);
-      if (!completer.isCompleted) {
-        completer.completeError(error, stackTrace);
-      }
+      if (!initialPending) return;
+      initialPending = false;
+      _pendingInitials.remove(completer);
+      if (!completer.isCompleted) completer.completeError(error, stackTrace);
     }
 
     subscription = stream.listen(
       (value) {
-        if (awaitingInitial) {
-          try {
-            onData(value);
-          } finally {
-            settleInitial();
-          }
+        if (initialPending) {
+          initialPending = false;
+          _pendingInitials.remove(completer);
+          unawaited(handleInitial(() => onData(value)));
           return;
         }
-        onData(value);
+        schedule(() => onData(value));
       },
       onError: (Object error, StackTrace stackTrace) {
-        if (awaitingInitial) {
-          try {
-            errorHandler(error, stackTrace);
-          } catch (handlerError, handlerStack) {
-            failInitial(handlerError, handlerStack);
-            return;
-          }
-          settleInitial();
+        if (initialPending) {
+          initialPending = false;
+          _pendingInitials.remove(completer);
+          unawaited(handleInitial(() => errorHandler(error, stackTrace)));
           return;
         }
-        errorHandler(error, stackTrace);
+        schedule(() => errorHandler(error, stackTrace));
       },
       onDone: () {
         done = true;
         final created = subscription;
         if (created != null) _streamSubscriptions.remove(created);
-        if (awaitingInitial) {
+        if (initialPending) {
           failInitial(
             StateError('Stream closed before emitting an event'),
             StackTrace.current,
@@ -104,12 +123,12 @@ mixin SubscriptionMixin {
     return completer.future;
   }
 
-  void subscribeStream<T>(
+  StreamSubscription<T>? subscribeStream<T>(
     Stream<T> stream,
     void Function(T value) onData, {
     StreamErrorHandler? onError,
   }) {
-    if (_subscriptionsDisposed) return;
+    if (_subscriptionsDisposed) return null;
 
     final caller = _captureCaller();
     final errorHandler =
@@ -129,12 +148,18 @@ mixin SubscriptionMixin {
     );
 
     final created = subscription;
-    if (done) return;
+    if (done) return null;
     if (_subscriptionsDisposed) {
       _cancelSubscription(created);
-    } else {
-      _streamSubscriptions.add(created);
+      return null;
     }
+    _streamSubscriptions.add(created);
+    return created;
+  }
+
+  void cancelSubscription(StreamSubscription<dynamic> subscription) {
+    _streamSubscriptions.remove(subscription);
+    _cancelSubscription(subscription);
   }
 
   void subscribeListenable(Listenable listenable, VoidCallback onChanged) {
@@ -160,8 +185,8 @@ mixin SubscriptionMixin {
       _cancelSubscription(subscription);
     }
 
-    final pending = _pendingDerives.toList();
-    _pendingDerives.clear();
+    final pending = _pendingInitials.toList();
+    _pendingInitials.clear();
     const error = SubscriptionDisposed();
     for (final completer in pending) {
       if (!completer.isCompleted) completer.completeError(error);
@@ -170,15 +195,31 @@ mixin SubscriptionMixin {
 
   StreamErrorHandler _defaultErrorHandler(String filename, String scope) {
     return (error, stackTrace) {
-      log.error(
-        'Stream subscription error',
-        error: error,
-        stackTrace: stackTrace,
-        filename: filename,
-        scope: scope,
-      );
+      _logStreamError(filename, scope, error, stackTrace);
       Error.throwWithStackTrace(error, stackTrace);
     };
+  }
+
+  FutureOr<void> Function(Object error, StackTrace stackTrace)
+  _loggingErrorHandler(String filename, String scope) {
+    return (error, stackTrace) {
+      _logStreamError(filename, scope, error, stackTrace);
+    };
+  }
+
+  void _logStreamError(
+    String filename,
+    String scope,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    log.error(
+      'Stream subscription error',
+      error: error,
+      stackTrace: stackTrace,
+      filename: filename,
+      scope: scope,
+    );
   }
 
   void _cancelSubscription(StreamSubscription<dynamic> subscription) {
