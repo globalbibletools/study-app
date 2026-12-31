@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:gbt/domains/reading_plans/backup_rows.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_repository.dart'
     show ReadingPlan;
-import 'package:gbt/domains/reading_plans/rs_database.dart';
-import 'package:gbt/domains/reading_plans/unit_of_work.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:gbt/domains/reading_plans/model.dart' show GoalType, dayString;
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -42,7 +42,7 @@ class ReadingSessionBackupInfo {
 }
 
 class ReadingPlanBackupService {
-  final _database = getIt<ReadingSessionDatabase>();
+  final _database = getIt<ReadingPlanDatabase>();
 
   ReadingPlanBackupService({Directory? backupDirectory})
     : _backupDirectory = backupDirectory;
@@ -178,7 +178,7 @@ class ReadingPlanBackupService {
 
   Future<void> _restoreCurrentFormat(
     Map<String, dynamic> tables,
-    UnitOfWork uow,
+    ReadingPlanUnitOfWork uow,
   ) async {
     await uow.readingPlans.importAll(tables);
     await uow.session.importAll(tables['rs_session']);
@@ -186,7 +186,10 @@ class ReadingPlanBackupService {
     await uow.daySummary.importAll(tables['rs_day_summary']);
   }
 
-  Future<void> _restoreV1(Map<String, dynamic> tables, UnitOfWork uow) async {
+  Future<void> _restoreV1(
+    Map<String, dynamic> tables,
+    ReadingPlanUnitOfWork uow,
+  ) async {
     final sessionRows = parseBackupRows(tables['rs_daily_log'], 'rs_daily_log');
     final logRows = parseBackupRows(tables['rs_log'], 'rs_log');
     final statsRows = parseBackupRows(tables['rs_stats'], 'rs_stats');
@@ -223,7 +226,7 @@ class ReadingPlanBackupService {
   }
 
   Future<void> _rebuildDaySummariesFromV1Stats(
-    UnitOfWork uow,
+    ReadingPlanUnitOfWork uow,
     List<Map<String, Object?>> statsRows,
     ReadingPlan plan,
   ) async {

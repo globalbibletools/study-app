@@ -82,6 +82,14 @@ for view-facing reads and watches (resources is the current example); the
 query service reads the shared database directly and never depends on the
 repositories or the domain service.
 
+Some domains share one Drift database that owns the schema, migrations, and
+`unitOfWork` (`ReadingPlanDatabase`), with no repository accessors on the
+database itself. The transaction-scoped unit of work (`ReadingPlanUnitOfWork`)
+owns the repositories, rejects nesting, and closes repository access after its
+callback returns. Read-only view-facing queries live in a separate
+`QueryService` over the same database (`ReadingPlanQueryService`), while writes
+stay on the unit-of-work repositories.
+
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending
 opens, and closes them when the data source changes, waiting for in-flight

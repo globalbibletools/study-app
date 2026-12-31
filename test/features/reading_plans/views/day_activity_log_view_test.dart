@@ -5,7 +5,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
@@ -22,7 +22,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late FakeMessengerViewModel messenger;
   late DateTime date;
@@ -66,31 +66,35 @@ void main() {
     bool isManual = false,
   }) async {
     final start = startTime ?? DateTime(2026, 11, 17, 9);
-    final session = await database.session.commit(
-      Session(
-        rsDate: date,
-        startTime: start,
-        endTime: start.add(Duration(seconds: readSeconds)),
-        readSeconds: readSeconds,
-        verses: verses,
-        readingPlanId: planId,
-        isManual: isManual,
+    final session = await database.unitOfWork(
+      (uow) => uow.session.commit(
+        Session(
+          rsDate: date,
+          startTime: start,
+          endTime: start.add(Duration(seconds: readSeconds)),
+          readSeconds: readSeconds,
+          verses: verses,
+          readingPlanId: planId,
+          isManual: isManual,
+        ),
       ),
     );
-    await database.daySummary.upsert(planId, date);
+    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, date));
     return session;
   }
 
   Future<void> seedLogs(int sessionId, List<(int, int, int)> verses) async {
     for (final (bookId, chapter, verse) in verses) {
-      await database.sessionLog.append(
-        SessionLogEntry(
-          sessionId: sessionId,
-          readingPlanId: planId,
-          bookId: bookId,
-          chapter: chapter,
-          verse: verse,
-          dateTime: DateTime(2026, 11, 17, 9, 5),
+      await database.unitOfWork(
+        (uow) => uow.sessionLog.append(
+          SessionLogEntry(
+            sessionId: sessionId,
+            readingPlanId: planId,
+            bookId: bookId,
+            chapter: chapter,
+            verse: verse,
+            dateTime: DateTime(2026, 11, 17, 9, 5),
+          ),
         ),
       );
     }
@@ -258,7 +262,8 @@ void main() {
       expect(find.text('5.5 min • 2 verses'), findsNWidgets(2));
 
       final sessions = await tester.runAsync(
-        () => database.session.listForDate(date, planId),
+        () =>
+            database.unitOfWork((uow) => uow.session.listForDate(date, planId)),
       );
       expect(sessions, hasLength(1));
       final session = sessions!.single;
@@ -269,7 +274,7 @@ void main() {
       expect(session.isManual, isTrue);
 
       final summary = await tester.runAsync(
-        () => database.daySummary.get(planId, date),
+        () => database.unitOfWork((uow) => uow.daySummary.get(planId, date)),
       );
       expect(summary, isNotNull);
       expect(summary!.rsSeconds, 330);
@@ -291,7 +296,8 @@ void main() {
       expect(viewModel.sessions, isEmpty);
 
       final sessions = await tester.runAsync(
-        () => database.session.listForDate(date, planId),
+        () =>
+            database.unitOfWork((uow) => uow.session.listForDate(date, planId)),
       );
       expect(sessions, isEmpty);
     });
@@ -315,7 +321,8 @@ void main() {
       expect(viewModel.sessions, isEmpty);
 
       final sessions = await tester.runAsync(
-        () => database.session.listForDate(date, planId),
+        () =>
+            database.unitOfWork((uow) => uow.session.listForDate(date, planId)),
       );
       expect(sessions, isEmpty);
     });
@@ -352,12 +359,12 @@ void main() {
       expect(find.text('5 min • 3 verses'), findsNWidgets(2));
 
       final deleted = await tester.runAsync(
-        () => database.session.getById(manual.id!),
+        () => database.unitOfWork((uow) => uow.session.getById(manual.id!)),
       );
       expect(deleted, isNull);
 
       final summary = await tester.runAsync(
-        () => database.daySummary.get(planId, date),
+        () => database.unitOfWork((uow) => uow.daySummary.get(planId, date)),
       );
       expect(summary, isNotNull);
       expect(summary!.rsSeconds, 300);
@@ -440,7 +447,10 @@ void main() {
       await Future.wait([first, second]);
 
       expect(viewModel.sessions, isEmpty);
-      expect(await database.session.getById(manual.id!), isNull);
+      expect(
+        await database.unitOfWork((uow) => uow.session.getById(manual.id!)),
+        isNull,
+      );
     });
 
     test('a refresh queued behind an add sees the new session', () async {
@@ -478,7 +488,12 @@ void main() {
         expect(viewModel.sessions, sessionsBefore);
         expect(viewModel.totalMinutes, minutesBefore);
         expect(viewModel.totalVerses, versesBefore);
-        expect(await database.session.listForDate(date, planId), hasLength(1));
+        expect(
+          await database.unitOfWork(
+            (uow) => uow.session.listForDate(date, planId),
+          ),
+          hasLength(1),
+        );
 
         await viewModel.addManualSession(minutes: 5.5, verses: 2);
 
@@ -487,7 +502,12 @@ void main() {
         expect(viewModel.sessions.last.readSeconds, 330);
         expect(viewModel.totalMinutes, minutesBefore + 5.5);
         expect(viewModel.totalVerses, versesBefore + 2);
-        expect(await database.session.listForDate(date, planId), hasLength(2));
+        expect(
+          await database.unitOfWork(
+            (uow) => uow.session.listForDate(date, planId),
+          ),
+          hasLength(2),
+        );
       },
     );
 
@@ -517,8 +537,14 @@ void main() {
         await viewModel.deleteManualSession(manual.id!);
 
         expect(viewModel.sessions, isEmpty);
-        expect(await database.session.getById(manual.id!), isNull);
-        expect(await database.daySummary.get(planId, date), isNull);
+        expect(
+          await database.unitOfWork((uow) => uow.session.getById(manual.id!)),
+          isNull,
+        );
+        expect(
+          await database.unitOfWork((uow) => uow.daySummary.get(planId, date)),
+          isNull,
+        );
 
         await expectLater(
           viewModel.deleteManualSession(manual.id!),

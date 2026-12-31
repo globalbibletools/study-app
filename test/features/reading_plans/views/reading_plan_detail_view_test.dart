@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -5,7 +6,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
@@ -26,7 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late ReadingSessionViewModel sessionViewModel;
   late FakeMessengerViewModel messenger;
@@ -83,17 +84,19 @@ void main() {
     final day = dateOnly(date);
     final seconds = (minutes * 60).round();
     final start = DateTime(day.year, day.month, day.day, 9);
-    await database.session.commit(
-      Session(
-        rsDate: day,
-        startTime: start,
-        endTime: start.add(Duration(seconds: seconds)),
-        readSeconds: seconds,
-        verses: verses,
-        readingPlanId: planId,
+    await database.unitOfWork(
+      (uow) => uow.session.commit(
+        Session(
+          rsDate: day,
+          startTime: start,
+          endTime: start.add(Duration(seconds: seconds)),
+          readSeconds: seconds,
+          verses: verses,
+          readingPlanId: planId,
+        ),
       ),
     );
-    await database.daySummary.upsert(planId, day);
+    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
   }
 
   Future<void> seedVerseReads(
@@ -106,7 +109,9 @@ void main() {
     for (final entry in inventory.entries) {
       for (final verse in entry.value) {
         if (remaining == 0) return;
-        await database.verseState.markRead(planId, bookId, entry.key.$2, verse);
+        await database.unitOfWork(
+          (uow) => uow.verseState.markRead(planId, bookId, entry.key.$2, verse),
+        );
         remaining--;
       }
     }
@@ -121,18 +126,19 @@ void main() {
     required bool goalReached,
   }) async {
     await database.unitOfWork((uow) async {
-      await uow.executor.insert(
-        'rs_day_summary',
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: dateOnly(date),
-          rsSeconds: (minutes * 60).round(),
-          rsVerses: verses,
-          goalType: goal.type,
-          goalValue: goal.value,
-          goalReached: goalReached,
-        ).toMap(),
-      );
+      await uow.database
+          .into(uow.database.daySummaryTable)
+          .insert(
+            DaySummaryTableCompanion(
+              readingPlanId: Value(planId),
+              rsDate: Value(DaySummary.dayString(dateOnly(date))),
+              rsSeconds: Value((minutes * 60).round()),
+              rsVerses: Value(verses),
+              goalType: Value(goal.type.storageValue),
+              goalValue: Value(goal.value),
+              goalReached: Value(goalReached ? 1 : 0),
+            ),
+          );
     });
   }
 
@@ -143,24 +149,28 @@ void main() {
     int verse,
   ) async {
     final at = DateTime(2026, 11, 17, 9);
-    final session = await database.session.commit(
-      Session(
-        rsDate: dateOnly(at),
-        startTime: at,
-        endTime: at,
-        readSeconds: 0,
-        verses: 0,
-        readingPlanId: planId,
+    final session = await database.unitOfWork(
+      (uow) => uow.session.commit(
+        Session(
+          rsDate: dateOnly(at),
+          startTime: at,
+          endTime: at,
+          readSeconds: 0,
+          verses: 0,
+          readingPlanId: planId,
+        ),
       ),
     );
-    await database.sessionLog.append(
-      SessionLogEntry(
-        sessionId: session.id!,
-        readingPlanId: planId,
-        bookId: bookId,
-        chapter: chapter,
-        verse: verse,
-        dateTime: at,
+    await database.unitOfWork(
+      (uow) => uow.sessionLog.append(
+        SessionLogEntry(
+          sessionId: session.id!,
+          readingPlanId: planId,
+          bookId: bookId,
+          chapter: chapter,
+          verse: verse,
+          dateTime: at,
+        ),
       ),
     );
   }
@@ -381,7 +391,7 @@ void main() {
       );
 
       var plan = await tester.runAsync(
-        () => database.readingPlans.getById(planId),
+        () => database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
       );
       expect(plan!.isBookmarked, isTrue);
       expect(find.byIcon(Icons.bookmark_border), findsNothing);
@@ -392,7 +402,9 @@ void main() {
         () => find.byIcon(Icons.bookmark_border).evaluate().isNotEmpty,
       );
 
-      plan = await tester.runAsync(() => database.readingPlans.getById(planId));
+      plan = await tester.runAsync(
+        () => database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+      );
       expect(plan!.isBookmarked, isFalse);
       expect(find.byIcon(Icons.bookmark), findsNothing);
     });
@@ -419,7 +431,9 @@ void main() {
       await Future.wait([first, second]);
 
       expect(viewModel.isBookmarked, isTrue);
-      final plan = await database.readingPlans.getById(planId);
+      final plan = await database.unitOfWork(
+        (uow) => uow.readingPlans.getById(planId),
+      );
       expect(plan!.isBookmarked, isTrue);
     });
   });
@@ -444,9 +458,12 @@ void main() {
               as PageRoute<dynamic>;
       expect(route.fullscreenDialog, isFalse);
       await tester.runAsync(() async {
-        final plan = await database.readingPlans.getById(planId);
-        await database.readingPlans.commit(
-          plan!.copyWith(planName: 'Renamed Plan'),
+        final plan = await database.unitOfWork(
+          (uow) => uow.readingPlans.getById(planId),
+        );
+        await database.unitOfWork(
+          (uow) =>
+              uow.readingPlans.commit(plan!.copyWith(planName: 'Renamed Plan')),
         );
       });
       await tester.tap(
@@ -534,7 +551,9 @@ void main() {
       expect(sessionViewModel.hasActiveSession, isTrue);
 
       final sessions = await tester.runAsync(
-        () => database.session.listForDate(today, planId),
+        () => database.unitOfWork(
+          (uow) => uow.session.listForDate(today, planId),
+        ),
       );
       expect(sessions, hasLength(1));
       expect(sessions!.single.verses, 0);
@@ -562,7 +581,9 @@ void main() {
       ))!;
       await tester.runAsync(() async {
         await seedSessionLog(planId, 8, 4, 22);
-        await database.verseState.markRead(planId, 8, 4, 22);
+        await database.unitOfWork(
+          (uow) => uow.verseState.markRead(planId, 8, 4, 22),
+        );
       });
 
       await pumpDetail(tester, planId);
@@ -760,9 +781,13 @@ void main() {
               as PageRoute<dynamic>;
       expect(route.fullscreenDialog, isFalse);
       await tester.runAsync(() async {
-        final plan = await database.readingPlans.getById(planId);
-        await database.readingPlans.commit(
-          plan!.copyWith(planName: 'Refreshed Plan'),
+        final plan = await database.unitOfWork(
+          (uow) => uow.readingPlans.getById(planId),
+        );
+        await database.unitOfWork(
+          (uow) => uow.readingPlans.commit(
+            plan!.copyWith(planName: 'Refreshed Plan'),
+          ),
         );
       });
       await tester.tap(

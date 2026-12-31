@@ -7,7 +7,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
@@ -26,7 +26,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late FakeMessengerViewModel messenger;
   late Directory tempDir;
@@ -243,7 +243,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => database.unitOfWork((uow) => uow.readingPlans.getById(extraId)),
+        ),
         isNotNull,
       );
       expect(
@@ -266,11 +268,17 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => database.unitOfWork((uow) => uow.readingPlans.getById(extraId)),
+        ),
         isNull,
       );
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(originalId)),
+        await tester.runAsync(
+          () => database.unitOfWork(
+            (uow) => uow.readingPlans.getById(originalId),
+          ),
+        ),
         isNotNull,
       );
 
@@ -355,7 +363,9 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => database.unitOfWork((uow) => uow.readingPlans.getById(extraId)),
+        ),
         isNotNull,
       );
       expect(
@@ -381,11 +391,17 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => database.unitOfWork((uow) => uow.readingPlans.getById(extraId)),
+        ),
         isNull,
       );
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(originalId)),
+        await tester.runAsync(
+          () => database.unitOfWork(
+            (uow) => uow.readingPlans.getById(originalId),
+          ),
+        ),
         isNotNull,
       );
 

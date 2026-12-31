@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_repository.dart' as repo;
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart' show dayString;
@@ -22,7 +22,7 @@ class BookCompletedEvent {
 }
 
 class ReadingSessionService {
-  final _database = getIt<ReadingSessionDatabase>();
+  final _database = getIt<ReadingPlanDatabase>();
 
   Future<int?> startSession(int planId) async {
     final sessionId = await _database.unitOfWork((uow) async {

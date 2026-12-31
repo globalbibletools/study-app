@@ -7,7 +7,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
@@ -34,7 +34,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late ReadingSessionViewModel sessionViewModel;
   late FakeMessengerViewModel messenger;
@@ -61,7 +61,9 @@ void main() {
     );
     getIt.registerSingleton<ReadingPlanBackupService>(backupService);
 
-    for (final plan in await database.readingPlans.list()) {
+    for (final plan in await database.unitOfWork(
+      (uow) => uow.readingPlans.list(),
+    )) {
       await planService.deleteReadingPlan(plan.id);
     }
   });
@@ -96,17 +98,19 @@ void main() {
     final day = dateOnly(date ?? today);
     final seconds = (minutes * 60).round();
     final start = DateTime(day.year, day.month, day.day, 9);
-    await database.session.commit(
-      Session(
-        rsDate: day,
-        startTime: start,
-        endTime: start.add(Duration(seconds: seconds)),
-        readSeconds: seconds,
-        verses: verses,
-        readingPlanId: planId,
+    await database.unitOfWork(
+      (uow) => uow.session.commit(
+        Session(
+          rsDate: day,
+          startTime: start,
+          endTime: start.add(Duration(seconds: seconds)),
+          readSeconds: seconds,
+          verses: verses,
+          readingPlanId: planId,
+        ),
       ),
     );
-    await database.daySummary.upsert(planId, day);
+    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
   }
 
   Future<void> seedVerseReads(
@@ -119,7 +123,9 @@ void main() {
     for (final entry in inventory.entries) {
       for (final verse in entry.value) {
         if (remaining == 0) return;
-        await database.verseState.markRead(planId, bookId, entry.key.$2, verse);
+        await database.unitOfWork(
+          (uow) => uow.verseState.markRead(planId, bookId, entry.key.$2, verse),
+        );
         remaining--;
       }
     }
@@ -175,7 +181,10 @@ void main() {
 
   Future<List<String>> planNames() async {
     return [
-      for (final plan in await database.readingPlans.list()) plan.planName,
+      for (final plan in await database.unitOfWork(
+        (uow) => uow.readingPlans.list(),
+      ))
+        plan.planName,
     ];
   }
 
@@ -533,9 +542,12 @@ void main() {
       );
 
       await tester.runAsync(() async {
-        final plan = await database.readingPlans.getById(planId);
-        await database.readingPlans.commit(
-          plan!.copyWith(planName: 'Renamed Ruth'),
+        final plan = await database.unitOfWork(
+          (uow) => uow.readingPlans.getById(planId),
+        );
+        await database.unitOfWork(
+          (uow) =>
+              uow.readingPlans.commit(plan!.copyWith(planName: 'Renamed Ruth')),
         );
       });
       await tester.tap(
@@ -653,9 +665,12 @@ void main() {
       expect(find.byType(ReadingPlanDetailView), findsOneWidget);
 
       await tester.runAsync(() async {
-        final plan = (await database.readingPlans.list()).single;
-        await database.readingPlans.commit(
-          plan.copyWith(planName: 'Renamed Ruth'),
+        final plan = (await database.unitOfWork(
+          (uow) => uow.readingPlans.list(),
+        )).single;
+        await database.unitOfWork(
+          (uow) =>
+              uow.readingPlans.commit(plan.copyWith(planName: 'Renamed Ruth')),
         );
       });
       await tester.tap(
@@ -707,7 +722,9 @@ void main() {
       expect(sessionViewModel.hasActiveSession, isTrue);
 
       final sessions = await tester.runAsync(
-        () => database.session.listForDate(dateOnly(today), planId),
+        () => database.unitOfWork(
+          (uow) => uow.session.listForDate(dateOnly(today), planId),
+        ),
       );
       expect(sessions, hasLength(1));
 
@@ -739,7 +756,9 @@ void main() {
       expect(find.text('Open plans'), findsOneWidget);
       expect(sessionViewModel.hasActiveSession, isTrue);
       final sessions = await tester.runAsync(
-        () => database.session.listForDate(dateOnly(today), planId),
+        () => database.unitOfWork(
+          (uow) => uow.session.listForDate(dateOnly(today), planId),
+        ),
       );
       expect(sessions, hasLength(1));
 

@@ -26,7 +26,7 @@ flutter analyze && dart format --output=none --set-exit-if-changed . && flutter 
 
 **Dual constructors** (`withDependencies` + redirecting default):
 
-- `lib/reading_plan/data_access/rs_database.dart` — `ReadingSessionDatabase`
+- `lib/reading_plan/data_access/reading_plan_database.dart` — `ReadingPlanDatabase`
 - `lib/reading_plan/reading_plan_service.dart` — `ReadingPlanService`
 - `lib/reading_plan/ui/reading_session_view_model.dart` — `ReadingSessionViewModel`
 - `lib/changelog/changelog_service.dart` — `ChangelogService`
@@ -34,9 +34,9 @@ flutter analyze && dart format --output=none --set-exit-if-changed . && flutter 
 **Shared-reference constructor parameters** (become `final` fields
 initialized from the locator at the top of the class):
 
-- `lib/reading_plan/reading_plan_service.dart` — `ReadingSessionDatabase`
-- `lib/reading_plan/reading_session_service.dart` — `ReadingSessionDatabase`
-- `lib/reading_plan/reading_plan_backup_service.dart` — `ReadingSessionDatabase`
+- `lib/reading_plan/reading_plan_service.dart` — `ReadingPlanDatabase`
+- `lib/reading_plan/reading_session_service.dart` — `ReadingPlanDatabase`
+- `lib/reading_plan/reading_plan_backup_service.dart` — `ReadingPlanDatabase`
 - `lib/reading_plan/ui/reading_session_view_model.dart` — service, queries,
   navigation view model
 - `lib/reading_plan/ui/reading_plan_detail_view_model.dart` — queries, plan
@@ -106,7 +106,7 @@ The epicenter: every deviation shape lives here, plus the largest test
 suite. It proves the pattern and produces the reusable stack convention.
 
 1. Add `test/reading_plan/fixtures/` per-slice test stack: builds and
-   registers the standard set (in-memory `ReadingSessionDatabase` with the
+   registers the standard set (in-memory `ReadingPlanDatabase` with the
    test verse inventory, real `ReadingPlanService`/`ReadingSessionService`/
    queries, `ReadingSessionViewModel` wired to the
    `FakeNavigationViewModel`, `FakeMessengerViewModel`,

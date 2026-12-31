@@ -289,7 +289,7 @@ migration step lands.
 # Reference implementation
 
 The `reading-plan-read-models` worktree already follows this direction: a
-`ReadingPlanReadModels` container on `ReadingSessionDatabase`, view models
+`ReadingPlanQueryService` over the shared `ReadingPlanDatabase`, view models
 holding the container for reads, services reduced to commands with minimal
 returns, and batched queries replacing the N+1 loops. Its query set matches
 the table above almost exactly. Port it, correcting these deviations:

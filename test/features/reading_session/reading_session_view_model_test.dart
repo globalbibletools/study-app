@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
@@ -21,7 +21,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late List<Reference> navigatedReferences;
 
@@ -60,17 +60,19 @@ void main() {
     final day = today();
     final start = DateTime(day.year, day.month, day.day, 9);
 
-    await database.session.commit(
-      Session(
-        rsDate: day,
-        startTime: start,
-        endTime: start.add(Duration(seconds: seconds)),
-        readSeconds: seconds,
-        verses: verses,
-        readingPlanId: planId,
+    await database.unitOfWork(
+      (uow) => uow.session.commit(
+        Session(
+          rsDate: day,
+          startTime: start,
+          endTime: start.add(Duration(seconds: seconds)),
+          readSeconds: seconds,
+          verses: verses,
+          readingPlanId: planId,
+        ),
       ),
     );
-    await database.daySummary.upsert(planId, day);
+    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
   }
 
   Future<void> waitFor(bool Function() condition) async {
@@ -257,7 +259,9 @@ void main() {
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final sessions = await database.session.listForDate(today, planId);
+      final sessions = await database.unitOfWork(
+        (uow) => uow.session.listForDate(today, planId),
+      );
       expect(sessions, hasLength(2));
       expect(
         sessions.firstWhere((session) => session.id == firstSessionId).endTime,
@@ -274,26 +278,32 @@ void main() {
         goalValue: 10,
         bookIds: [19],
       );
-      await database.verseState.markRead(planId, 19, 1, 1);
+      await database.unitOfWork(
+        (uow) => uow.verseState.markRead(planId, 19, 1, 1),
+      );
 
       final now = DateTime.now();
-      final session = await database.session.commit(
-        Session(
-          rsDate: DateTime(now.year, now.month, now.day),
-          startTime: now,
-          endTime: now,
-          verses: 1,
-          readingPlanId: planId,
+      final session = await database.unitOfWork(
+        (uow) => uow.session.commit(
+          Session(
+            rsDate: DateTime(now.year, now.month, now.day),
+            startTime: now,
+            endTime: now,
+            verses: 1,
+            readingPlanId: planId,
+          ),
         ),
       );
-      await database.sessionLog.append(
-        SessionLogEntry(
-          sessionId: session.id!,
-          bookId: 19,
-          chapter: 1,
-          verse: 1,
-          dateTime: now,
-          readingPlanId: planId,
+      await database.unitOfWork(
+        (uow) => uow.sessionLog.append(
+          SessionLogEntry(
+            sessionId: session.id!,
+            bookId: 19,
+            chapter: 1,
+            verse: 1,
+            dateTime: now,
+            readingPlanId: planId,
+          ),
         ),
       );
 
@@ -334,8 +344,10 @@ void main() {
       expect(chapterStates[2]!.readThisSession, isFalse);
       expect(viewModel.sessionRuntime?.versesToday, 1);
 
-      var session = await database.session.getById(viewModel.sessionId!);
-      expect(session!.verses, 1);
+      var session = (await database.unitOfWork(
+        (uow) => uow.session.getById(viewModel.sessionId!),
+      ))!;
+      expect(session.verses, 1);
 
       await viewModel.setVerseRead(
         bookId: 63,
@@ -345,8 +357,10 @@ void main() {
       );
 
       expect(viewModel.sessionRuntime?.versesToday, 0);
-      session = await database.session.getById(viewModel.sessionId!);
-      expect(session!.verses, 0);
+      session = (await database.unitOfWork(
+        (uow) => uow.session.getById(viewModel.sessionId!),
+      ))!;
+      expect(session.verses, 0);
       chapterStates = await viewModel.getVerseReadStates(63, 1);
       expect(chapterStates[1]!.readCount, 0);
       expect(chapterStates[1]!.readThisSession, isFalse);
@@ -402,7 +416,9 @@ void main() {
       expect(await viewModel.getVerseReadStates(64, 1), isEmpty);
       expect(completionCount, 0);
       expect(viewModel.sessionRuntime?.versesToday, 0);
-      final session = await database.session.getById(viewModel.sessionId!);
+      final session = await database.unitOfWork(
+        (uow) => uow.session.getById(viewModel.sessionId!),
+      );
       expect(session!.verses, 0);
 
       viewModel.dispose();
@@ -658,9 +674,11 @@ void main() {
         expect(bookCompletedCount, 0);
         expect(lastCompletion, isNull);
 
-        final stats = await database.verseState.getBookStats(planId);
+        final stats = await database.unitOfWork(
+          (uow) => uow.verseState.getBookStats(planId),
+        );
         expect(stats[19]!.versesRead, 6);
-        final resume = (await database.queries.getPlanSummary(
+        final resume = (await stack.queries.getPlanSummary(
           planId,
         ))!.resumePosition;
         expect(resume, isNotNull);
@@ -700,7 +718,9 @@ void main() {
 
         expect(bookCompletedCount, 0);
 
-        final stats = await database.verseState.getBookStats(planId);
+        final stats = await database.unitOfWork(
+          (uow) => uow.verseState.getBookStats(planId),
+        );
         expect(stats[19]!.versesRead, 1);
 
         viewModel.dispose();
@@ -736,7 +756,9 @@ void main() {
         }
         expect(completionReceived, isNull);
 
-        var stats = await database.verseState.getBookStats(planId);
+        var stats = await database.unitOfWork(
+          (uow) => uow.verseState.getBookStats(planId),
+        );
         expect(stats[63]!.versesRead, 12);
 
         await viewModel.setVerseRead(
@@ -753,7 +775,9 @@ void main() {
         expect(viewModel.nextResumePosition!.bookId, 64);
         expect(viewModel.nextResumePosition!.chapter, 1);
         expect(viewModel.nextResumePosition!.verse, 1);
-        stats = await database.verseState.getBookStats(planId);
+        stats = await database.unitOfWork(
+          (uow) => uow.verseState.getBookStats(planId),
+        );
         expect(stats[63]!.versesRead, 13);
 
         viewModel.dispose();
@@ -828,9 +852,13 @@ void main() {
       await first;
       await second;
 
-      final session = await database.session.getById(viewModel.sessionId!);
+      final session = await database.unitOfWork(
+        (uow) => uow.session.getById(viewModel.sessionId!),
+      );
       expect(session!.verses, 2);
-      final stats = await database.verseState.getBookStats(planId);
+      final stats = await database.unitOfWork(
+        (uow) => uow.verseState.getBookStats(planId),
+      );
       expect(stats[63]!.versesRead, 2);
 
       viewModel.dispose();
@@ -862,7 +890,9 @@ void main() {
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final sessions = await database.session.listForDate(today, planId);
+      final sessions = await database.unitOfWork(
+        (uow) => uow.session.listForDate(today, planId),
+      );
       expect(sessions, hasLength(1));
       expect(sessions.single.verses, 1);
       expect(sessions.single.endTime, isNotNull);
@@ -906,7 +936,9 @@ void main() {
         await current;
         await pendingExpectation;
 
-        final session = await database.session.getById(sessionId);
+        final session = await database.unitOfWork(
+          (uow) => uow.session.getById(sessionId),
+        );
         expect(session!.verses, 1);
       },
     );
@@ -930,7 +962,9 @@ void main() {
       expect(viewModel.hasActiveSession, isTrue);
       expect(navigatedReferences, hasLength(2));
 
-      final sessions = await database.session.listForDate(today(), planId);
+      final sessions = await database.unitOfWork(
+        (uow) => uow.session.listForDate(today(), planId),
+      );
       expect(sessions, hasLength(2));
       expect(
         sessions.map((session) => session.id),

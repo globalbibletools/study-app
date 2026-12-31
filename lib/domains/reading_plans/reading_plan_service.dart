@@ -1,12 +1,12 @@
 import 'package:gbt/domains/reading_plans/reading_plan_repository.dart' as repo;
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class ReadingPlanService {
-  final _database = getIt<ReadingSessionDatabase>();
+  final _database = getIt<ReadingPlanDatabase>();
 
   Future<void> addManualSession({
     required int readingPlanId,

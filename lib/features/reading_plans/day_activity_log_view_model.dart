@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class DayActivityLogViewModel extends ChangeNotifier {
-  final _queries = getIt<ReadingPlanQueries>();
+  final _queries = getIt<ReadingPlanQueryService>();
   final _planService = getIt<ReadingPlanService>();
 
   DayActivityLogViewModel._({required this.readingPlanId, required this.date});

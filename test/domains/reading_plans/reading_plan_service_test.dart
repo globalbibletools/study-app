@@ -2,14 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_repository.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/settings_repository_fixture.dart';
@@ -34,32 +34,33 @@ Matcher _notFoundError(String message) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
-
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
 
   setUp(() async {
     getIt.registerSingleton(await createTestSettingsRepository());
-    getIt.registerSingleton(createTestBibleNavigation());
-    database = ReadingSessionDatabase.inMemory();
+    final navigation = createTestBibleNavigation();
+    getIt.registerSingleton(navigation);
+    database = ReadingPlanDatabase.inMemory(
+      verseInventoryProvider: verseInventoryProviderFor(navigation),
+      legacyDailyGoal: () => null,
+    );
     await database.init();
-    getIt.registerSingleton<ReadingSessionDatabase>(database);
+    getIt.registerSingleton<ReadingPlanDatabase>(database);
     planService = ReadingPlanService();
   });
 
   tearDown(() async {
-    database.dispose();
+    await database.close();
     await getIt.reset();
   });
 
   DateTime dayOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
   Future<Map<int, _BookStatsSnapshot>> bookStats(int planId) async {
-    final stats = await database.verseState.getBookStats(planId);
+    final stats = await database.unitOfWork(
+      (uow) => uow.verseState.getBookStats(planId),
+    );
     return {
       for (final entry in stats.entries) entry.key: _snapshotOf(entry.value),
     };
@@ -69,7 +70,9 @@ void main() {
     int planId,
     List<int> bookIds,
   ) async {
-    final stats = await database.verseState.getBookStats(planId);
+    final stats = await database.unitOfWork(
+      (uow) => uow.verseState.getBookStats(planId),
+    );
     expect(stats.keys.toSet(), bookIds.toSet());
 
     for (final bookId in bookIds) {
@@ -92,11 +95,9 @@ void main() {
         final (_, chapter) = entry.key;
         for (final verse in entry.value) {
           expect(
-            await database.verseState.getReadCount(
-              planId,
-              bookId,
-              chapter,
-              verse,
+            await database.unitOfWork(
+              (uow) =>
+                  uow.verseState.getReadCount(planId, bookId, chapter, verse),
             ),
             0,
             reason: 'book $bookId $chapter:$verse',
@@ -116,15 +117,17 @@ void main() {
   }) {
     final day = dayOnly(date);
     final start = DateTime(day.year, day.month, day.day, hour);
-    return database.session.commit(
-      Session(
-        rsDate: day,
-        startTime: start,
-        endTime: start.add(Duration(seconds: readSeconds)),
-        readSeconds: readSeconds,
-        verses: verses,
-        readingPlanId: planId,
-        isManual: isManual,
+    return database.unitOfWork(
+      (uow) => uow.session.commit(
+        Session(
+          rsDate: day,
+          startTime: start,
+          endTime: start.add(Duration(seconds: readSeconds)),
+          readSeconds: readSeconds,
+          verses: verses,
+          readingPlanId: planId,
+          isManual: isManual,
+        ),
       ),
     );
   }
@@ -135,14 +138,16 @@ void main() {
     int chapter = 1,
     int verse = 1,
   }) {
-    return database.sessionLog.append(
-      SessionLogEntry(
-        sessionId: session.id!,
-        readingPlanId: session.readingPlanId,
-        bookId: bookId,
-        chapter: chapter,
-        verse: verse,
-        dateTime: session.startTime,
+    return database.unitOfWork(
+      (uow) => uow.sessionLog.append(
+        SessionLogEntry(
+          sessionId: session.id!,
+          readingPlanId: session.readingPlanId,
+          bookId: bookId,
+          chapter: chapter,
+          verse: verse,
+          dateTime: session.startTime,
+        ),
       ),
     );
   }
@@ -158,7 +163,9 @@ void main() {
       );
       final after = DateTime.now();
 
-      final fetched = (await database.readingPlans.getById(planId))!;
+      final fetched = (await database.unitOfWork(
+        (uow) => uow.readingPlans.getById(planId),
+      ))!;
       expect(fetched.createdAt.isBefore(before), isFalse);
       expect(fetched.createdAt.isAfter(after), isFalse);
       expect(
@@ -187,15 +194,19 @@ void main() {
           bookIds: [63],
         );
         await planService.setReadingPlanBookmark(planId, true);
-        await database.verseState.markRead(
-          planId,
-          63,
-          1,
-          1,
-          timestamp: DateTime(2026, 11, 1, 9),
+        await database.unitOfWork(
+          (uow) => uow.verseState.markRead(
+            planId,
+            63,
+            1,
+            1,
+            timestamp: DateTime(2026, 11, 1, 9),
+          ),
         );
 
-        final before = (await database.readingPlans.getById(planId))!;
+        final before = (await database.unitOfWork(
+          (uow) => uow.readingPlans.getById(planId),
+        ))!;
         final book63Before = (await bookStats(planId))[63]!;
         expect(book63Before.versesRead, 1);
         expect(
@@ -213,7 +224,7 @@ void main() {
 
         expect(savedId, planId);
         expect(
-          await database.readingPlans.getById(planId),
+          await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
           before.copyWith(
             planName: 'Renamed',
             goalType: GoalType.minutes,
@@ -263,11 +274,9 @@ void main() {
           final (_, chapter) = entry.key;
           for (final verse in entry.value) {
             expect(
-              await database.verseState.getReadCount(
-                planId,
-                64,
-                chapter,
-                verse,
+              await database.unitOfWork(
+                (uow) =>
+                    uow.verseState.getReadCount(planId, 64, chapter, verse),
               ),
               0,
               reason: 'book 64 $chapter:$verse',
@@ -284,7 +293,9 @@ void main() {
         goalValue: 10,
         bookIds: [63],
       );
-      final plansBefore = await database.readingPlans.list();
+      final plansBefore = await database.unitOfWork(
+        (uow) => uow.readingPlans.list(),
+      );
 
       await expectLater(
         planService.saveReadingPlan(
@@ -294,14 +305,19 @@ void main() {
           goalValue: 1,
           bookIds: [64, 64],
         ),
-        throwsA(isA<DatabaseException>()),
+        throwsA(isA<SqliteException>()),
       );
 
-      expect(await database.readingPlans.list(), plansBefore);
+      expect(
+        await database.unitOfWork((uow) => uow.readingPlans.list()),
+        plansBefore,
+      );
     });
 
     test('throws for a missing plan id', () async {
-      final plansBefore = await database.readingPlans.list();
+      final plansBefore = await database.unitOfWork(
+        (uow) => uow.readingPlans.list(),
+      );
 
       await expectLater(
         planService.saveReadingPlan(
@@ -314,7 +330,10 @@ void main() {
         throwsA(_notFoundError('Reading plan not found: 99999')),
       );
 
-      expect(await database.readingPlans.list(), plansBefore);
+      expect(
+        await database.unitOfWork((uow) => uow.readingPlans.list()),
+        plansBefore,
+      );
     });
   });
 
@@ -326,30 +345,37 @@ void main() {
         goalValue: 7,
         bookIds: [63, 64],
       );
-      final before = (await database.readingPlans.getById(planId))!;
+      final before = (await database.unitOfWork(
+        (uow) => uow.readingPlans.getById(planId),
+      ))!;
 
       await planService.setReadingPlanBookmark(planId, true);
       expect(
-        await database.readingPlans.getById(planId),
+        await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
         before.copyWith(isBookmarked: true),
       );
 
       await planService.setReadingPlanBookmark(planId, false);
       expect(
-        await database.readingPlans.getById(planId),
+        await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
         before.copyWith(isBookmarked: false),
       );
     });
 
     test('throws for a missing plan id', () async {
-      final plansBefore = await database.readingPlans.list();
+      final plansBefore = await database.unitOfWork(
+        (uow) => uow.readingPlans.list(),
+      );
 
       await expectLater(
         planService.setReadingPlanBookmark(99999, true),
         throwsA(_notFoundError('Reading plan not found: 99999')),
       );
 
-      expect(await database.readingPlans.list(), plansBefore);
+      expect(
+        await database.unitOfWork((uow) => uow.readingPlans.list()),
+        plansBefore,
+      );
     });
   });
 
@@ -380,16 +406,22 @@ void main() {
         date: secondDay,
         hour: 9,
       );
-      await database.daySummary.upsert(planA, firstDay);
-      await database.daySummary.upsert(planA, secondDay);
+      await database.unitOfWork(
+        (uow) => uow.daySummary.upsert(planA, firstDay),
+      );
+      await database.unitOfWork(
+        (uow) => uow.daySummary.upsert(planA, secondDay),
+      );
       await insertLog(aFirst, bookId: 63, verse: 1);
       await insertLog(aSecond, bookId: 63, verse: 2);
-      await database.verseState.markRead(
-        planA,
-        63,
-        1,
-        1,
-        timestamp: DateTime(2026, 11, 20, 8),
+      await database.unitOfWork(
+        (uow) => uow.verseState.markRead(
+          planA,
+          63,
+          1,
+          1,
+          timestamp: DateTime(2026, 11, 20, 8),
+        ),
       );
 
       final bSession = await insertSession(
@@ -397,61 +429,130 @@ void main() {
         date: firstDay,
         hour: 10,
       );
-      await database.daySummary.upsert(planB, firstDay);
+      await database.unitOfWork(
+        (uow) => uow.daySummary.upsert(planB, firstDay),
+      );
       await insertLog(bSession, bookId: 64);
-      await database.verseState.markRead(
-        planB,
-        64,
-        1,
-        1,
-        timestamp: DateTime(2026, 11, 20, 10),
+      await database.unitOfWork(
+        (uow) => uow.verseState.markRead(
+          planB,
+          64,
+          1,
+          1,
+          timestamp: DateTime(2026, 11, 20, 10),
+        ),
       );
 
-      final planBBefore = (await database.readingPlans.getById(planB))!;
-      final bSessionsBefore = await database.session.listForDate(
-        firstDay,
-        planB,
+      final planBBefore = (await database.unitOfWork(
+        (uow) => uow.readingPlans.getById(planB),
+      ))!;
+      final bSessionsBefore = await database.unitOfWork(
+        (uow) => uow.session.listForDate(firstDay, planB),
       );
-      final bSummaryBefore = (await database.daySummary.get(planB, firstDay))!;
+      final bSummaryBefore = (await database.unitOfWork(
+        (uow) => uow.daySummary.get(planB, firstDay),
+      ))!;
       final bStatsBefore = await bookStats(planB);
-      final bLogBefore = await database.sessionLog.listForSession(bSession.id!);
+      final bLogBefore = await database.unitOfWork(
+        (uow) => uow.sessionLog.listForSession(bSession.id!),
+      );
 
       await planService.deleteReadingPlan(planA);
 
-      expect(await database.readingPlans.getById(planA), isNull);
-      expect(await database.session.listForDate(firstDay, planA), isEmpty);
-      expect(await database.session.listForDate(secondDay, planA), isEmpty);
-      expect(await database.session.getById(aFirst.id!), isNull);
-      expect(await database.session.getById(aSecond.id!), isNull);
-      expect(await database.daySummary.get(planA, firstDay), isNull);
-      expect(await database.daySummary.get(planA, secondDay), isNull);
-      expect(await database.verseState.getBookStats(planA), isEmpty);
-      expect(await database.verseState.getReadCount(planA, 63, 1, 1), isNull);
-      expect(await database.sessionLog.listForSession(aFirst.id!), isEmpty);
-      expect(await database.sessionLog.listForSession(aSecond.id!), isEmpty);
-
-      expect(await database.readingPlans.getById(planB), planBBefore);
       expect(
-        await database.session.listForDate(firstDay, planB),
+        await database.unitOfWork((uow) => uow.readingPlans.getById(planA)),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(firstDay, planA),
+        ),
+        isEmpty,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(secondDay, planA),
+        ),
+        isEmpty,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.session.getById(aFirst.id!)),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.session.getById(aSecond.id!)),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planA, firstDay)),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.daySummary.get(planA, secondDay),
+        ),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.verseState.getBookStats(planA)),
+        isEmpty,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.verseState.getReadCount(planA, 63, 1, 1),
+        ),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.sessionLog.listForSession(aFirst.id!),
+        ),
+        isEmpty,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.sessionLog.listForSession(aSecond.id!),
+        ),
+        isEmpty,
+      );
+
+      expect(
+        await database.unitOfWork((uow) => uow.readingPlans.getById(planB)),
+        planBBefore,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(firstDay, planB),
+        ),
         bSessionsBefore,
       );
-      expect(await database.daySummary.get(planB, firstDay), bSummaryBefore);
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planB, firstDay)),
+        bSummaryBefore,
+      );
       expect(await bookStats(planB), bStatsBefore);
       expect(
-        await database.sessionLog.listForSession(bSession.id!),
+        await database.unitOfWork(
+          (uow) => uow.sessionLog.listForSession(bSession.id!),
+        ),
         bLogBefore,
       );
     });
 
     test('throws for a missing plan id', () async {
-      final plansBefore = await database.readingPlans.list();
+      final plansBefore = await database.unitOfWork(
+        (uow) => uow.readingPlans.list(),
+      );
 
       await expectLater(
         planService.deleteReadingPlan(99999),
         throwsA(_notFoundError('Reading plan not found: 99999')),
       );
 
-      expect(await database.readingPlans.list(), plansBefore);
+      expect(
+        await database.unitOfWork((uow) => uow.readingPlans.list()),
+        plansBefore,
+      );
     });
   });
 
@@ -475,7 +576,9 @@ void main() {
       );
       final after = DateTime.now();
 
-      final saved = (await database.session.listForDate(day, planId)).single;
+      final saved = (await database.unitOfWork(
+        (uow) => uow.session.listForDate(day, planId),
+      )).single;
       expect(saved.startTime.isBefore(before), isFalse);
       expect(saved.startTime.isAfter(after), isFalse);
       expect(
@@ -493,7 +596,7 @@ void main() {
       );
 
       expect(
-        await database.daySummary.get(planId, day),
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
         DaySummary(
           readingPlanId: planId,
           rsDate: day,
@@ -505,7 +608,12 @@ void main() {
         ),
       );
 
-      expect(await database.sessionLog.listForSession(saved.id!), isEmpty);
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.sessionLog.listForSession(saved.id!),
+        ),
+        isEmpty,
+      );
       await expectMaterializedWithNoReads(planId, [63]);
     });
 
@@ -527,7 +635,7 @@ void main() {
         verses: 4,
       );
       expect(
-        await database.daySummary.get(planId, pastDay),
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, pastDay)),
         DaySummary(
           readingPlanId: planId,
           rsDate: pastDay,
@@ -539,7 +647,9 @@ void main() {
         ),
       );
 
-      final planBefore = (await database.readingPlans.getById(planId))!;
+      final planBefore = (await database.unitOfWork(
+        (uow) => uow.readingPlans.getById(planId),
+      ))!;
       final updatedId = await planService.saveReadingPlan(
         planId: planId,
         planName: planBefore.planName,
@@ -549,7 +659,7 @@ void main() {
       );
       expect(updatedId, planId);
       expect(
-        await database.readingPlans.getById(planId),
+        await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
         planBefore.copyWith(goalType: GoalType.minutes, goalValue: 20),
       );
 
@@ -561,7 +671,7 @@ void main() {
       );
 
       expect(
-        await database.daySummary.get(planId, pastDay),
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, pastDay)),
         DaySummary(
           readingPlanId: planId,
           rsDate: pastDay,
@@ -572,7 +682,12 @@ void main() {
           goalReached: true,
         ),
       );
-      expect(await database.session.listForDate(pastDay, planId), hasLength(2));
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(pastDay, planId),
+        ),
+        hasLength(2),
+      );
     });
 
     test('rejects invalid input without writing anything', () async {
@@ -604,8 +719,16 @@ void main() {
         );
       }
 
-      expect(await database.session.listForDate(day, planId), isEmpty);
-      expect(await database.daySummary.get(planId, day), isNull);
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(day, planId),
+        ),
+        isEmpty,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
+        isNull,
+      );
     });
 
     test(
@@ -623,8 +746,16 @@ void main() {
           throwsA(_notFoundError('Reading plan not found: 99999')),
         );
 
-        expect(await database.session.listForDate(day, 99999), isEmpty);
-        expect(await database.daySummary.get(99999, day), isNull);
+        expect(
+          await database.unitOfWork(
+            (uow) => uow.session.listForDate(day, 99999),
+          ),
+          isEmpty,
+        );
+        expect(
+          await database.unitOfWork((uow) => uow.daySummary.get(99999, day)),
+          isNull,
+        );
       },
     );
   });
@@ -645,26 +776,41 @@ void main() {
         minutes: 6,
         verses: 4,
       );
-      final first = (await database.session.listForDate(today, planId)).single;
+      final first = (await database.unitOfWork(
+        (uow) => uow.session.listForDate(today, planId),
+      )).single;
       await planService.addManualSession(
         readingPlanId: planId,
         date: today,
         minutes: 5,
         verses: 2,
       );
-      final second = (await database.session.listForDate(
-        today,
-        planId,
+      final second = (await database.unitOfWork(
+        (uow) => uow.session.listForDate(today, planId),
       )).singleWhere((session) => session.id != first.id);
-      final firstBefore = (await database.session.getById(first.id!))!;
-      final secondBefore = (await database.session.getById(second.id!))!;
+      final firstBefore = (await database.unitOfWork(
+        (uow) => uow.session.getById(first.id!),
+      ))!;
+      final secondBefore = (await database.unitOfWork(
+        (uow) => uow.session.getById(second.id!),
+      ))!;
 
       await planService.deleteManualSession(firstBefore.id!);
 
-      expect(await database.session.getById(firstBefore.id!), isNull);
-      expect(await database.session.getById(secondBefore.id!), secondBefore);
       expect(
-        await database.daySummary.get(planId, today),
+        await database.unitOfWork(
+          (uow) => uow.session.getById(firstBefore.id!),
+        ),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.getById(secondBefore.id!),
+        ),
+        secondBefore,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, today)),
         DaySummary(
           readingPlanId: planId,
           rsDate: today,
@@ -678,9 +824,22 @@ void main() {
 
       await planService.deleteManualSession(secondBefore.id!);
 
-      expect(await database.session.getById(secondBefore.id!), isNull);
-      expect(await database.daySummary.get(planId, today), isNull);
-      expect(await database.session.listForDate(today, planId), isEmpty);
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.getById(secondBefore.id!),
+        ),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, today)),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(today, planId),
+        ),
+        isEmpty,
+      );
 
       final pastDay = dayOnly(
         DateTime.now().subtract(const Duration(days: 30)),
@@ -697,10 +856,14 @@ void main() {
         minutes: 2,
         verses: 1,
       );
-      final pastSessions = await database.session.listForDate(pastDay, planId);
+      final pastSessions = await database.unitOfWork(
+        (uow) => uow.session.listForDate(pastDay, planId),
+      );
       expect(pastSessions, hasLength(2));
 
-      final plan = (await database.readingPlans.getById(planId))!;
+      final plan = (await database.unitOfWork(
+        (uow) => uow.readingPlans.getById(planId),
+      ))!;
       await planService.saveReadingPlan(
         planId: planId,
         planName: plan.planName,
@@ -710,14 +873,17 @@ void main() {
       );
 
       final deleted = pastSessions.first;
-      final remaining = (await database.session.getById(
-        pastSessions.last.id!,
+      final remaining = (await database.unitOfWork(
+        (uow) => uow.session.getById(pastSessions.last.id!),
       ))!;
       await planService.deleteManualSession(deleted.id!);
 
-      expect(await database.session.getById(deleted.id!), isNull);
       expect(
-        await database.daySummary.get(planId, pastDay),
+        await database.unitOfWork((uow) => uow.session.getById(deleted.id!)),
+        isNull,
+      );
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, pastDay)),
         DaySummary(
           readingPlanId: planId,
           rsDate: pastDay,
@@ -747,12 +913,11 @@ void main() {
           minutes: 5,
           verses: 2,
         );
-        final session = (await database.session.listForDate(
-          day,
-          planId,
+        final session = (await database.unitOfWork(
+          (uow) => uow.session.listForDate(day, planId),
         )).single;
         expect(
-          await database.daySummary.get(planId, day),
+          await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
           DaySummary(
             readingPlanId: planId,
             rsDate: day,
@@ -766,9 +931,20 @@ void main() {
 
         await planService.deleteManualSession(session.id!);
 
-        expect(await database.session.getById(session.id!), isNull);
-        expect(await database.session.listForDate(day, planId), isEmpty);
-        expect(await database.daySummary.get(planId, day), isNull);
+        expect(
+          await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+          isNull,
+        );
+        expect(
+          await database.unitOfWork(
+            (uow) => uow.session.listForDate(day, planId),
+          ),
+          isEmpty,
+        );
+        expect(
+          await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
+          isNull,
+        );
       },
     );
 
@@ -784,14 +960,19 @@ void main() {
         date: DateTime(2026, 11, 18),
         isManual: false,
       );
-      final before = (await database.session.getById(session.id!))!;
+      final before = (await database.unitOfWork(
+        (uow) => uow.session.getById(session.id!),
+      ))!;
 
       await expectLater(
         planService.deleteManualSession(session.id!),
         throwsStateError,
       );
 
-      expect(await database.session.getById(session.id!), before);
+      expect(
+        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        before,
+      );
     });
 
     test('throws for a missing session without changing anything', () async {
@@ -809,11 +990,12 @@ void main() {
         verses: 2,
       );
 
-      final sessionsBefore = await database.session.listForDate(
-        pastDay,
-        planId,
+      final sessionsBefore = await database.unitOfWork(
+        (uow) => uow.session.listForDate(pastDay, planId),
       );
-      final summaryBefore = await database.daySummary.get(planId, pastDay);
+      final summaryBefore = await database.unitOfWork(
+        (uow) => uow.daySummary.get(planId, pastDay),
+      );
 
       await expectLater(
         planService.deleteManualSession(999999),
@@ -821,10 +1003,15 @@ void main() {
       );
 
       expect(
-        await database.session.listForDate(pastDay, planId),
+        await database.unitOfWork(
+          (uow) => uow.session.listForDate(pastDay, planId),
+        ),
         sessionsBefore,
       );
-      expect(await database.daySummary.get(planId, pastDay), summaryBefore);
+      expect(
+        await database.unitOfWork((uow) => uow.daySummary.get(planId, pastDay)),
+        summaryBefore,
+      );
     });
   });
 }
