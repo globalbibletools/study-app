@@ -10,7 +10,7 @@ import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/reader/reader_chapter_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -21,7 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_bible_repository.dart';
 import '../fixtures/fake_resource_service.dart';
-import '../fixtures/fake_resource_repository.dart';
+import '../fixtures/fake_resource_query_service.dart';
 
 class _FakeOriginalTextRepository implements OriginalTextRepository {
   _FakeOriginalTextRepository(this.wordsByChapter);
@@ -72,14 +72,14 @@ void main() {
   late _FakeOriginalTextRepository originalTextRepository;
   late FakeBibleRepository repository;
   late FakeResourceService resourceService;
-  late FakeResourceRepository resourceRepository;
+  late FakeResourceQueryService resourceQueryService;
   late SettingsRepository settings;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    resourceRepository = FakeResourceRepository();
-    getIt.registerSingleton<ResourceRepository>(resourceRepository);
+    resourceQueryService = FakeResourceQueryService();
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
     getIt.registerLazySingleton<ReaderSettingsViewModel>(
       () => ReaderSettingsViewModel(),
     );
@@ -180,7 +180,7 @@ void main() {
     });
 
     test('reads text direction from the bible resource language', () async {
-      resourceService.textDirection = ResourceLanguageTextDirection.rtl;
+      resourceQueryService.textDirection = ResourceLanguageTextDirection.rtl;
       final viewModel = ReaderChapterViewModel();
       addTearDown(viewModel.dispose);
 

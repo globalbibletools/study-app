@@ -111,7 +111,7 @@ which this decision references rather than supersedes.
   follows the settings `currentBible` setting and listens to bible resource
   changes directly to reload chapters or clear a removed bible setting.
 - `SimilarVersesViewModel` watches bible resources and resolves language
-  lookups through `ResourceRepository`, and uses `ResourceService` only to
+  lookups through `ResourceQueryService`, and uses `ResourceService` only to
   acquire an explicitly enabled bible with `respectDeclineCache: false`. It
   keeps no per-bible handles or verse cache; open handles live behind the
   repository.
@@ -122,7 +122,10 @@ which this decision references rather than supersedes.
   when acquisition is needed. The reader's main translation selection keeps
   its existing behavior.
 - `docs/ARCHITECTURE.md` reflects the repository-first, optional-layer model
-  this decision establishes.
+  this decision establishes. Amended 2026-12-30: the resources domain splits
+  view-facing reads into `ResourceQueryService` and write repositories behind
+  `ResourceDatabase.unitOfWork`; see [Resource Query Service and Write
+  Repositories](2026-12-30-resource-query-service.md).
 
 # Alternatives
 

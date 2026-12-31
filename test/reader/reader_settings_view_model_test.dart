@@ -5,13 +5,13 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/settings/setting.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../fixtures/fake_resource_repository.dart';
+import '../fixtures/fake_resource_query_service.dart';
 import '../fixtures/recording_log_writer.dart';
 
 class _RecordingSettings extends SettingsRepository {
@@ -94,7 +94,7 @@ void main() {
     settings = SettingsRepository();
     await settings.init();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
     viewModel = ReaderSettingsViewModel();
   });
 
@@ -166,7 +166,7 @@ void main() {
     await staleSettings.init();
     await getIt.reset();
     getIt.registerSingleton<SettingsRepository>(staleSettings);
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
     final stale = ReaderSettingsViewModel();
     addTearDown(stale.dispose);
 
@@ -210,7 +210,7 @@ void main() {
   group('resources and selections', () {
     late _RecordingSettings recordingSettings;
     late _FakeResourceService resourceService;
-    late FakeResourceRepository resourceRepository;
+    late FakeResourceQueryService resourceQueryService;
     late RecordingLogWriter logWriter;
     late ReaderSettingsViewModel resourceViewModel;
 
@@ -237,8 +237,8 @@ void main() {
       getIt.registerSingleton<SettingsRepository>(recordingSettings);
       resourceService = _FakeResourceService();
       getIt.registerSingleton<ResourceService>(resourceService);
-      resourceRepository = FakeResourceRepository(resources: resources);
-      getIt.registerSingleton<ResourceRepository>(resourceRepository);
+      resourceQueryService = FakeResourceQueryService(resources: resources);
+      getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
       resourceViewModel = ReaderSettingsViewModel();
       await pumpEventQueue();
     });
@@ -264,7 +264,7 @@ void main() {
 
     test('watches resources including removed entries', () {
       expect(
-        resourceRepository.resourceWatchRequests,
+        resourceQueryService.resourceWatchRequests,
         containsAll([
           (type: ResourceType.bible, includeRemoved: true, langCode: null),
           (type: ResourceType.gloss, includeRemoved: true, langCode: null),
@@ -273,7 +273,7 @@ void main() {
     });
 
     test('updates resource lists on repository emissions', () async {
-      resourceRepository.setResources(ResourceType.bible, [
+      resourceQueryService.setResources(ResourceType.bible, [
         Resource(id: 'deu', type: ResourceType.bible, resourceName: 'German'),
       ]);
       await pumpEventQueue();
@@ -284,11 +284,11 @@ void main() {
     });
 
     test('logs and ignores resource stream errors', () async {
-      resourceRepository.emitResourceError(
+      resourceQueryService.emitResourceError(
         ResourceType.bible,
         StateError('bible failed'),
       );
-      resourceRepository.emitResourceError(
+      resourceQueryService.emitResourceError(
         ResourceType.gloss,
         StateError('gloss failed'),
       );
@@ -306,14 +306,14 @@ void main() {
     });
 
     test('cancels resource subscriptions on dispose', () async {
-      expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 1);
-      expect(resourceRepository.resourceWatcherCount(ResourceType.gloss), 1);
+      expect(resourceQueryService.resourceWatcherCount(ResourceType.bible), 1);
+      expect(resourceQueryService.resourceWatcherCount(ResourceType.gloss), 1);
 
       resourceViewModel.dispose();
       await pumpEventQueue();
 
-      expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 0);
-      expect(resourceRepository.resourceWatcherCount(ResourceType.gloss), 0);
+      expect(resourceQueryService.resourceWatcherCount(ResourceType.bible), 0);
+      expect(resourceQueryService.resourceWatcherCount(ResourceType.gloss), 0);
       resourceViewModel = ReaderSettingsViewModel();
       await pumpEventQueue();
     });
@@ -388,7 +388,7 @@ void main() {
       resourceViewModel.dispose();
       await getIt.reset();
       getIt.registerSingleton<ResourceService>(resourceService);
-      getIt.registerSingleton<ResourceRepository>(resourceRepository);
+      getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
       getIt.registerSingleton<SettingsRepository>(recordingSettings);
       resourceViewModel = ReaderSettingsViewModel();
       await pumpEventQueue();

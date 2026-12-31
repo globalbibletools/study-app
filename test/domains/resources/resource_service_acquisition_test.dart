@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/resources/cancel_token.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/remote_asset_service.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 
@@ -102,6 +102,7 @@ void main() {
   late Directory tempDir;
   late _FakeDownloadService downloadService;
   late ResourceService service;
+  late ResourceDatabase database;
   late DateTime now;
   late ResourceAcquisitionOutcome uiOutcome;
   Completer<ResourceAcquisitionOutcome>? uiGate;
@@ -145,7 +146,8 @@ void main() {
     downloadService = _FakeDownloadService();
     getIt.registerSingleton<DownloadService>(downloadService);
     getIt.registerSingleton<RemoteAssetService>(RemoteAssetService());
-    getIt.registerSingleton<ResourceRepository>(ResourceRepository.inMemory());
+    database = ResourceDatabase.inMemory();
+    getIt.registerSingleton<ResourceDatabase>(database);
     now = DateTime(2026, 12, 23, 12);
     uiOutcome = ResourceAcquisitionOutcome.acquired;
     uiGate = null;
@@ -163,6 +165,7 @@ void main() {
   });
 
   tearDown(() async {
+    await database.close();
     await getIt.reset();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -173,47 +176,6 @@ void main() {
       await tempDir.delete(recursive: true);
     }
   });
-
-  test(
-    'returns resource language text direction and defaults to ltr',
-    () async {
-      final repository = getIt<ResourceRepository>();
-      await repository.unitOfWork((uow) async {
-        await uow.replaceLanguagesFromManifest([
-          ResourceLanguage(
-            code: 'spa',
-            name: 'Spanish',
-            textDirection: ResourceLanguageTextDirection.rtl,
-          ),
-        ]);
-        await uow.replaceResourcesFromManifest(ResourceType.gloss, [
-          Resource(
-            id: 'spa',
-            type: ResourceType.gloss,
-            resourceName: 'Spanish Glosses',
-            langCode: 'spa',
-            installableDetails: InstallableDetails(
-              serverState: ServerState.available,
-              serverUpdatedAt: '2026-01-01',
-              sha256: 'abc',
-              size: 100,
-              url: 'https://example.com/spa',
-              installState: InstallState.notInstalled,
-            ),
-          ),
-        ]);
-      });
-
-      expect(
-        await service.getTextDirection(ResourceType.gloss, 'spa'),
-        ResourceLanguageTextDirection.rtl,
-      );
-      expect(
-        await service.getTextDirection(ResourceType.gloss, 'unknown'),
-        ResourceLanguageTextDirection.ltr,
-      );
-    },
-  );
 
   test('acquires from the catalog and prompts with manifest details', () async {
     await service.acquireResource(ResourceType.gloss, 'spa');

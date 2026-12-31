@@ -74,8 +74,8 @@ This record reorganizes the tree around where ownership actually resides.
 
 7. **Reads are open, writes are owned.** Restated from [Data
    Repositories](2026-12-25-data-repositories.md) as the boundary between
-   the groups: any view model may query any repository, and widgets may
-   read repositories for simple presentation. Writes go through the
+   the groups: any view model may query any repository or read-only query
+   service, and widgets may read the read surface for simple presentation. Writes go through the
    owning domain's service — or, when the data carries no rules beyond
    storage, through the data object itself (`Setting.set`).
 

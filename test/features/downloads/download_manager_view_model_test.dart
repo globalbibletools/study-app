@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/resources/cancel_token.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/download_manager_view_model.dart';
 import 'package:gbt/features/downloads/resource_tree_node.dart';
@@ -13,7 +13,7 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 Resource _resource(
@@ -50,7 +50,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeResourceRepository repository;
+  late FakeResourceQueryService repository;
   late FakeResourceService resourceService;
   late FakeMessengerViewModel messenger;
   late DownloadManagerViewModel viewModel;
@@ -60,11 +60,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     settings = SettingsRepository();
     await settings.init();
-    repository = FakeResourceRepository();
+    repository = FakeResourceQueryService();
     resourceService = FakeResourceService();
     messenger = FakeMessengerViewModel();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<ResourceRepository>(repository);
+    getIt.registerSingleton<ResourceQueryService>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<MessengerViewModel>(messenger);
     viewModel = await DownloadManagerViewModel.create();

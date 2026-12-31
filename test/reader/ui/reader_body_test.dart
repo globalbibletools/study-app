@@ -14,7 +14,7 @@ import 'package:gbt/features/reading_session/components/book_completed_overlay.d
 import 'package:gbt/features/reading_session/components/goal_reached_overlay.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
 import 'package:gbt/domains/bible_translation/bible_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -28,7 +28,7 @@ import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_bible_repository.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 
 class _FakeOriginalTextRepository implements OriginalTextRepository {
   @override
@@ -70,7 +70,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
 
     final userSettings = SettingsRepository();
     await userSettings.init();

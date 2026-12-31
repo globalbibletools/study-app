@@ -49,31 +49,34 @@ full decision is [Data Repositories](decisions/2026-12-25-data-repositories.md).
   (`ChangeNotifier`, `ValueNotifier`, `Stream`) when the data can change.
 - Does not know: business rules, services, view models, widgets, navigation,
   or *why* anyone wants the data.
-- Is a process singleton registered in the service locator. Repositories are
-  shared, not feature-owned, and are the coupling point for data changes.
-  Anything — widgets, view models, or services — may depend on them.
-- Defines how data is observed; services define how data is mutated.
-  Repositories are the home for state several views depend on. Immutable
-  data (such as bible text) may stay query-only with no reactive surface;
-  mutable stores add streams or listenables when they need them.
+- Read repositories or read-only query services are process singletons
+  registered in the service locator. Transaction-bound write repositories are
+  constructed inside a database's unit of work and cannot be obtained outside
+  it. Shared data is the coupling point for data changes, and any view model
+  or widget may depend on the read surface.
+- The read surface defines how data is observed; services define how data is
+  mutated. Repositories and query services are the home for state several views
+  depend on. Immutable data (such as bible text) may stay query-only with no
+  reactive surface; mutable stores add streams or listenables when they need
+  them.
 - Never acquires downloads or prompts. A resource-backed repository asks the
   resource subsystem where available data lives and throws a typed missing
   error when it is absent. Callers that need a missing resource acquire
   through `ResourceService` and retry, per [Centralized Resource
   Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
 
-Services get atomic access through a **unit of work**. A repository's
+Services get atomic access through a **unit of work**. A database's
 `unitOfWork` method runs a closure inside one transaction and hands it a
-`UnitOfWork` exposing the repository's operations bound to that transaction.
-Success commits; a throw rolls back; there is no manual commit.
-Transaction-bound repositories take their executor in the constructor and
-never open transactions of their own. Units of work never nest, because
-sqflite has no nested transactions. Keep long-running external I/O — manifest
-fetches, downloads, file operations, handle callbacks — outside the
-transaction, and notify listeners only after it commits. A repository may
-expose only reads and `unitOfWork` at the root, with public writes on the
-transaction-bound repository handed to the callback, so root callers cannot
-write outside a transaction.
+`UnitOfWork` exposing the domain's transaction-bound repositories. Success
+commits; a throw rolls back; there is no manual commit. Transaction-bound
+repositories never open transactions of their own. Units of work never nest,
+because databases have no nested transactions. Keep long-running external I/O
+— manifest fetches, downloads, file operations, handle callbacks — outside the
+transaction, and notify listeners only after it commits. A database may keep
+writes behind the unit of work and expose a separate read-only query service
+for view-facing reads and watches (resources is the current example); the
+query service reads the shared database directly and never depends on the
+repositories or the domain service.
 
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending
@@ -150,8 +153,8 @@ Renders what a view model or repository exposes and forwards user gestures.
 
 When a widget owns a local view model, it also constructs and disposes it;
 a widget disposing something it did not construct is a layering violation.
-Widgets may read repositories directly for simple presentation without a
-view model. They subscribe with `ListenableBuilder` /
+Widgets may read repositories or query services directly for simple
+presentation without a view model. They subscribe with `ListenableBuilder` /
 `ValueListenableBuilder`, scoped as narrowly as possible, and never use
 `setState` to propagate data changes upward or sideways.
 
@@ -255,18 +258,20 @@ their methods, per [Who writes](#who-writes).
 
 ### Reads, writes, and read models
 
-Repositories are the read surface: any view model may query any
-repository, and widgets may read repositories directly for simple
-presentation. Writes go through the owning domain's service — or, when the
-data carries no rules beyond storage, through the data object itself
-(`Setting.set`). `SettingsRepository` is the canonical case: each setting
+The read surface is a repository or a read-only query service: any view model
+may query it, and widgets may read it directly for simple presentation. In a
+write-split domain such as resources, `ResourceQueryService` owns all
+view-facing reads and watches while the repositories are write models reached
+only through `ResourceDatabase.unitOfWork`. Writes go through the owning
+domain's service — or, when the data carries no rules beyond storage, through
+the data object itself (`Setting.set`). `SettingsRepository` is the canonical case: each setting
 is a public `Setting<T>` listenable whose `set`/`clear` persist optimistically
 through the repository; see [Per-Field Reactive Settings
 Repository](decisions/2026-12-26-settings-repository.md).
 
-Repositories answer questions about their own data in canonical shapes;
-`VerseReadState` is the reading-plans domain's answer to "is this verse
-read" and stays in the domain. Consumer-shaped projections — joins across
+Repositories and query services answer questions about their own data in
+canonical shapes; `VerseReadState` is the reading-plans domain's answer to
+"is this verse read" and stays in the domain. Consumer-shaped projections — joins across
 domains, shapes that exist to feed one feature's views — live in the
 consuming feature. This is the rule for former slice-local `data_access/`
 directories: canonical queries and models move into the domain;

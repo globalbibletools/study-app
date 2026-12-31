@@ -3,7 +3,9 @@ import 'package:scripture/scripture.dart';
 import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 
 class ReaderChapterViewModel {
@@ -15,6 +17,7 @@ class ReaderChapterViewModel {
   late final _originalTextRepository = getIt<OriginalTextRepository>();
   late final _bibleRepository = getIt<BibleRepository>();
   late final _resourceService = getIt<ResourceService>();
+  late final _resourceQueryService = getIt<ResourceQueryService>();
 
   final _hebrewGreekWordsNotifier = ValueNotifier<List<HebrewGreekWord>>([]);
   ValueListenable<List<HebrewGreekWord>> get hebrewGreekWords =>
@@ -116,8 +119,23 @@ class ReaderChapterViewModel {
     }
   }
 
-  Future<ResourceLanguageTextDirection> _loadTextDirection(String bibleId) {
-    return _resourceService.getTextDirection(ResourceType.bible, bibleId);
+  Future<ResourceLanguageTextDirection> _loadTextDirection(
+    String bibleId,
+  ) async {
+    try {
+      final language = await _resourceQueryService.getLanguageForResource(
+        ResourceType.bible,
+        bibleId,
+      );
+      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+    } catch (e, stackTrace) {
+      error(
+        'Failed to load language for ${ResourceType.bible.name} $bibleId',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return ResourceLanguageTextDirection.ltr;
+    }
   }
 
   String getVerseText(int verse) {

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/components/download_progress_dialog.dart';
 import 'package:gbt/features/downloads/views/download_manager_page.dart';
@@ -14,13 +14,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_messenger_view_model.dart';
-import '../../../fixtures/fake_resource_repository.dart';
+import '../../../fixtures/fake_resource_query_service.dart';
 import '../../../fixtures/fake_resource_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeResourceRepository repository;
+  late FakeResourceQueryService repository;
   late FakeResourceService resourceService;
   late FakeMessengerViewModel messenger;
 
@@ -29,7 +29,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final settings = SettingsRepository();
     await settings.init();
-    repository = FakeResourceRepository(
+    repository = FakeResourceQueryService(
       resources: [
         Resource(
           id: 'spa',
@@ -57,7 +57,7 @@ void main() {
     resourceService = FakeResourceService();
     messenger = FakeMessengerViewModel();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<ResourceRepository>(repository);
+    getIt.registerSingleton<ResourceQueryService>(repository);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<MessengerViewModel>(messenger);
   });

@@ -10,7 +10,7 @@ import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/domains/bible_translation/bible_repository.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
@@ -26,7 +26,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   final _bibleRepository = getIt<BibleRepository>();
   final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
-  final _resourceRepository = getIt<ResourceRepository>();
+  final _resourceQueryService = getIt<ResourceQueryService>();
   final _commands = SerialQueue();
   final _pageCommands = SerialQueue();
   final Map<SearchType, Future<int>> _countFutures = {};
@@ -223,7 +223,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
 
   Future<void> _subscribeAvailableBibles() {
     return deriveStream(
-      _resourceRepository.watchResourcesByType(ResourceType.bible),
+      _resourceQueryService.watchResourcesByType(ResourceType.bible),
       (resources) {
         if (listEquals(_availableBibles, resources)) return;
         _setState(() {
@@ -361,7 +361,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
 
   Future<TextDirection> _loadTextDirection(String bibleId) async {
     try {
-      final language = await _resourceRepository.getLanguageForResource(
+      final language = await _resourceQueryService.getLanguageForResource(
         ResourceType.bible,
         bibleId,
       );

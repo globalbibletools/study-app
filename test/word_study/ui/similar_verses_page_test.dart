@@ -18,7 +18,7 @@ import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -36,7 +36,7 @@ import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_gloss_repository.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 
 class _GatedOriginalTextRepository extends FakeOriginalTextRepository {
   final loadGate = Completer<void>();
@@ -60,7 +60,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
+    getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
 
     final settings = SettingsRepository();
     await settings.init();

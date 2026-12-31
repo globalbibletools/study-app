@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serialized_commands_mixin.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/resources/cancel_token.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/resource_tree_node.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
@@ -16,7 +16,7 @@ import 'package:gbt/ui/messaging/messenger_view_model.dart';
 class DownloadManagerViewModel extends ChangeNotifier
     with SerializedCommandsMixin, SubscriptionMixin {
   final _settings = getIt<SettingsRepository>();
-  final _resourceRepository = getIt<ResourceRepository>();
+  final _resourceQueryService = getIt<ResourceQueryService>();
   final _resourceService = getIt<ResourceService>();
   final _messenger = getIt<MessengerViewModel>();
 
@@ -58,7 +58,7 @@ class DownloadManagerViewModel extends ChangeNotifier
       });
     });
 
-    final languageStream = _resourceRepository
+    final languageStream = _resourceQueryService
         .watchLanguages()
         .asBroadcastStream(
           onCancel: (subscription) => unawaited(subscription.cancel()),
@@ -106,7 +106,10 @@ class DownloadManagerViewModel extends ChangeNotifier
       languagesLoaded,
       for (final type in ResourceType.values)
         deriveStream(
-          _resourceRepository.watchResourcesByType(type, includeRemoved: false),
+          _resourceQueryService.watchResourcesByType(
+            type,
+            includeRemoved: false,
+          ),
           (resources) {
             setState(() {
               _resourcesByType[type] = List.unmodifiable(resources);

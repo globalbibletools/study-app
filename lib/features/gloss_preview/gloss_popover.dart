@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
+import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/features/gloss_preview/sparkle_icon.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -37,11 +39,11 @@ class GlossPopover extends StatefulWidget {
 
   static _PopoverBinding _sharedBinding() {
     final settings = getIt<SettingsRepository>();
-    final resourceService = getIt<ResourceService>();
+    final resourceQueryService = getIt<ResourceQueryService>();
     final existing = _binding;
     if (existing != null &&
         identical(existing.settings, settings) &&
-        identical(existing.resourceService, resourceService)) {
+        identical(existing.resourceQueryService, resourceQueryService)) {
       return existing;
     }
     existing?.dispose();
@@ -102,7 +104,7 @@ class _PopoverBinding with SubscriptionMixin {
   }
 
   final settings = getIt<SettingsRepository>();
-  final resourceService = getIt<ResourceService>();
+  final resourceQueryService = getIt<ResourceQueryService>();
   late String _langCode;
   ResourceLanguageTextDirection _direction = ResourceLanguageTextDirection.ltr;
   Future<ResourceLanguageTextDirection>? _directionFuture;
@@ -116,10 +118,7 @@ class _PopoverBinding with SubscriptionMixin {
 
   Future<ResourceLanguageTextDirection> _refreshDirection() async {
     final langCode = _langCode;
-    final direction = await resourceService.getTextDirection(
-      ResourceType.gloss,
-      langCode,
-    );
+    final direction = await _directionFor(langCode);
     if (_langCode == langCode) {
       _direction = direction;
     }
@@ -131,7 +130,24 @@ class _PopoverBinding with SubscriptionMixin {
       await (_directionFuture ??= _refreshDirection());
       return _direction;
     }
-    return resourceService.getTextDirection(ResourceType.gloss, langCode);
+    return _directionFor(langCode);
+  }
+
+  Future<ResourceLanguageTextDirection> _directionFor(String langCode) async {
+    try {
+      final language = await resourceQueryService.getLanguageForResource(
+        ResourceType.gloss,
+        langCode,
+      );
+      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
+    } catch (e, stackTrace) {
+      error(
+        'Failed to load language for ${ResourceType.gloss.name} $langCode',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return ResourceLanguageTextDirection.ltr;
+    }
   }
 
   void dispose() => disposeSubscriptions();

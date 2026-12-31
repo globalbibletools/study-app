@@ -20,7 +20,7 @@ import 'package:gbt/features/reading_session/components/reading_session_hud.dart
 import 'package:gbt/services/app_guide/global_rect.dart';
 import 'package:gbt/domains/bible_translation/bible_repository.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -34,7 +34,7 @@ import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_bible_repository.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 
 class _FakeOriginalTextRepository implements OriginalTextRepository {
   @override
@@ -93,13 +93,13 @@ Widget _wrap(Widget child) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeResourceRepository resourceRepository;
+  late FakeResourceQueryService resourceQueryService;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
-    resourceRepository = FakeResourceRepository();
-    getIt.registerSingleton<ResourceRepository>(resourceRepository);
+    resourceQueryService = FakeResourceQueryService();
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
 
     final userSettings = SettingsRepository();
     await userSettings.init();
@@ -354,13 +354,13 @@ void main() {
     final badgeFinder = find.byType(Badge);
     expect(tester.widget<Badge>(badgeFinder).isLabelVisible, isFalse);
 
-    resourceRepository.setOutdatedCounts(
+    resourceQueryService.setOutdatedCounts(
       const OutdatedResourceCounts(total: 1, byType: {ResourceType.bible: 1}),
     );
     await tester.pump();
 
     expect(tester.widget<Badge>(badgeFinder).isLabelVisible, isTrue);
-    expect(resourceRepository.outdatedWatchRequests, 1);
+    expect(resourceQueryService.outdatedWatchRequests, 1);
   });
 
   testWidgets('root app bar settings button opens the reader settings sheet', (

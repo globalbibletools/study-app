@@ -8,7 +8,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/original_text/word.dart';
 import 'package:gbt/domains/bible_translation/bible_repository.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -20,7 +20,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import '../fixtures/fake_resource_repository.dart';
+import '../fixtures/fake_resource_query_service.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../fixtures/recording_log_writer.dart';
 import 'fakes.dart';
@@ -95,7 +95,7 @@ void main() {
   late SettingsRepository settings;
   late FakeOriginalTextRepository originalTextRepository;
   late FakeResourceService resourceService;
-  late FakeResourceRepository resourceRepository;
+  late FakeResourceQueryService resourceQueryService;
 
   void useResourceService(FakeResourceService service) {
     resourceService = service;
@@ -103,10 +103,10 @@ void main() {
     getIt.registerSingleton<ResourceService>(service);
   }
 
-  void useResourceRepository(FakeResourceRepository repository) {
-    resourceRepository = repository;
-    getIt.unregister<ResourceRepository>();
-    getIt.registerSingleton<ResourceRepository>(repository);
+  void useResourceQueryService(FakeResourceQueryService repository) {
+    resourceQueryService = repository;
+    getIt.unregister<ResourceQueryService>();
+    getIt.registerSingleton<ResourceQueryService>(repository);
   }
 
   setUpAll(() {
@@ -122,11 +122,11 @@ void main() {
     await settings.init();
     originalTextRepository = FakeOriginalTextRepository();
     resourceService = FakeResourceService();
-    resourceRepository = FakeResourceRepository();
+    resourceQueryService = FakeResourceQueryService();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<ResourceRepository>(resourceRepository);
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
   });
 
@@ -176,8 +176,8 @@ void main() {
     getIt.registerSingleton<AppLogger>(
       AppLogger(clock: () => DateTime.utc(2026, 1, 1), writers: [logWriter]),
     );
-    useResourceRepository(
-      FakeResourceRepository(
+    useResourceQueryService(
+      FakeResourceQueryService(
         watchErrors: {ResourceType.bible: StateError('resource failure')},
       ),
     );
@@ -198,7 +198,7 @@ void main() {
     );
 
     final bible = _bible(id: 'eng_ult');
-    resourceRepository.setResources(ResourceType.bible, [bible]);
+    resourceQueryService.setResources(ResourceType.bible, [bible]);
     await pumpEventQueue();
 
     expect(viewModel.availableBibles, [bible]);
@@ -207,8 +207,8 @@ void main() {
   test('create waits for the initial available bibles emission', () async {
     final bible = _bible(id: 'eng_ult');
     final gate = Completer<void>();
-    useResourceRepository(
-      FakeResourceRepository(resources: [bible])..watchGate = gate,
+    useResourceQueryService(
+      FakeResourceQueryService(resources: [bible])..watchGate = gate,
     );
 
     var completed = false;
@@ -230,7 +230,7 @@ void main() {
   test('available bibles follow repository emissions', () async {
     final first = _bible(id: 'eng_ult');
     final second = _bible(id: 'eng_bsb');
-    useResourceRepository(FakeResourceRepository(resources: [first]));
+    useResourceQueryService(FakeResourceQueryService(resources: [first]));
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
@@ -242,7 +242,7 @@ void main() {
     var notifications = 0;
     viewModel.addListener(() => notifications++);
 
-    resourceRepository.setResources(ResourceType.bible, [second]);
+    resourceQueryService.setResources(ResourceType.bible, [second]);
     await pumpEventQueue();
 
     expect(viewModel.availableBibles, [second]);
@@ -255,7 +255,7 @@ void main() {
     getIt.registerSingleton<AppLogger>(
       AppLogger(clock: () => DateTime.utc(2026, 1, 1), writers: [logWriter]),
     );
-    useResourceRepository(FakeResourceRepository(resources: [bible]));
+    useResourceQueryService(FakeResourceQueryService(resources: [bible]));
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
@@ -264,7 +264,7 @@ void main() {
     addTearDown(viewModel.dispose);
     expect(viewModel.availableBibles, [bible]);
 
-    resourceRepository.emitResourceError(
+    resourceQueryService.emitResourceError(
       ResourceType.bible,
       StateError('stream failure'),
     );
@@ -284,19 +284,19 @@ void main() {
     );
 
     expect(
-      resourceRepository.resourceWatchRequests,
+      resourceQueryService.resourceWatchRequests,
       contains((
         type: ResourceType.bible,
         includeRemoved: true,
         langCode: null,
       )),
     );
-    expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 1);
+    expect(resourceQueryService.resourceWatcherCount(ResourceType.bible), 1);
 
     viewModel.dispose();
     await pumpEventQueue();
 
-    expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 0);
+    expect(resourceQueryService.resourceWatcherCount(ResourceType.bible), 0);
   });
 
   test('search switches between root and exact results', () async {
@@ -416,8 +416,8 @@ void main() {
     final bible = _bible(id: 'eng_ult', name: 'Unlocked Literal Translation');
     resourceService = FakeResourceService(existingIds: {'eng_ult'});
     useResourceService(resourceService);
-    useResourceRepository(
-      FakeResourceRepository(
+    useResourceQueryService(
+      FakeResourceQueryService(
         resources: [bible],
         language: ResourceLanguage(
           code: 'eng',
@@ -473,8 +473,8 @@ void main() {
       resourceService = FakeResourceService(existingIds: {'eng_ult'});
       resourceService.localPaths['eng_ult'] = dbPath;
       useResourceService(resourceService);
-      useResourceRepository(
-        FakeResourceRepository(
+      useResourceQueryService(
+        FakeResourceQueryService(
           resources: [bible],
           language: ResourceLanguage(
             code: 'eng',
@@ -516,7 +516,7 @@ void main() {
       final bible = _bible(id: 'eng_ult');
       resourceService = FakeResourceService(existingIds: {'eng_ult'});
       useResourceService(resourceService);
-      useResourceRepository(FakeResourceRepository(resources: [bible]));
+      useResourceQueryService(FakeResourceQueryService(resources: [bible]));
       getIt.unregister<BibleRepository>();
       getIt.registerSingleton<BibleRepository>(BibleRepository());
 
@@ -548,11 +548,11 @@ void main() {
     resourceService = FakeResourceService();
     resourceService.onAcquired = (type, id) {
       if (type == ResourceType.bible && id == 'eng_ult') {
-        resourceRepository.setResources(ResourceType.bible, [installed]);
+        resourceQueryService.setResources(ResourceType.bible, [installed]);
       }
     };
     useResourceService(resourceService);
-    useResourceRepository(FakeResourceRepository(resources: [bible]));
+    useResourceQueryService(FakeResourceQueryService(resources: [bible]));
     getIt.unregister<BibleRepository>();
     getIt.registerSingleton<BibleRepository>(BibleRepository());
 
@@ -597,7 +597,7 @@ void main() {
       ),
     );
     useResourceService(resourceService);
-    useResourceRepository(FakeResourceRepository(resources: [bible]));
+    useResourceQueryService(FakeResourceQueryService(resources: [bible]));
     getIt.unregister<BibleRepository>();
     getIt.registerSingleton<BibleRepository>(BibleRepository());
 
@@ -620,7 +620,7 @@ void main() {
   test('in-flight command after dispose does not notify', () async {
     final bible = _bible(id: 'eng_ult');
     useResourceService(FakeResourceService());
-    useResourceRepository(FakeResourceRepository(resources: [bible]));
+    useResourceQueryService(FakeResourceQueryService(resources: [bible]));
     getIt.unregister<BibleRepository>();
     getIt.registerSingleton<BibleRepository>(BibleRepository());
 

@@ -12,14 +12,13 @@ import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_acquisition.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
 export 'package:gbt/domains/resources/resource.dart';
 export 'package:gbt/domains/resources/resource_acquisition.dart';
 export 'package:gbt/domains/resources/resource_language.dart';
-export 'package:gbt/domains/resources/resource_database.dart' show PathMatcher;
 
 typedef ResourceTypeChangeListener =
     void Function(ResourceType type, String id);
@@ -103,7 +102,7 @@ class ResourceService {
   final _assetService = getIt<RemoteAssetService>();
   final ResourceAcquisitionUi _acquisitionUi;
 
-  final _resourceRepository = getIt<ResourceRepository>();
+  final _database = getIt<ResourceDatabase>();
 
   final _declinedAt = <String, DateTime>{};
   final _inFlightAcquisitions = <String, Future<void>>{};
@@ -138,26 +137,6 @@ class ResourceService {
     Duration fileHolderReleaseTimeout = _defaultFileHolderReleaseTimeout,
   }) : _acquisitionUi = acquisitionUi,
        _fileHolderReleaseTimeout = fileHolderReleaseTimeout;
-
-  Future<ResourceLanguageTextDirection> getTextDirection(
-    ResourceType resourceType,
-    String id,
-  ) async {
-    try {
-      final language = await _resourceRepository.getLanguageForResource(
-        resourceType,
-        id,
-      );
-      return language?.textDirection ?? ResourceLanguageTextDirection.ltr;
-    } catch (e, stackTrace) {
-      error(
-        'Failed to load language for ${resourceType.name} $id',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return ResourceLanguageTextDirection.ltr;
-    }
-  }
 
   Future<bool> resourceExists(ResourceType resourceType, String id) async {
     try {
@@ -200,7 +179,9 @@ class ResourceService {
     ResourceType resourceType,
     String id,
   ) async {
-    final installed = await _resourceRepository.isInstalled(resourceType, id);
+    final installed = await _database.unitOfWork(
+      (uow) => uow.resources.isInstalled(resourceType, id),
+    );
     if (!installed) {
       throw ResourceMissingException(resourceType, id);
     }
@@ -296,9 +277,12 @@ class ResourceService {
   Future<void> deleteResource(ResourceType resourceType, String id) async {
     await _serializeFileOperation(resourceType, id, () async {
       await _notifyHandles(resourceType, id);
-      await _resourceRepository.unitOfWork(
-        (uow) =>
-            uow.setInstallState(resourceType, id, InstallState.notInstalled),
+      await _database.unitOfWork(
+        (uow) => uow.resources.setInstallState(
+          resourceType,
+          id,
+          InstallState.notInstalled,
+        ),
       );
 
       final filePath = await _resolveLocalFilePath(resourceType, id);
@@ -348,7 +332,9 @@ class ResourceService {
       throw ResourceAcquisitionDeclinedException(type, id);
     }
 
-    final resource = await _resourceRepository.getResource(type, id);
+    final resource = await _database.unitOfWork(
+      (uow) => uow.resources.getResource(type, id),
+    );
     if (resource == null) {
       throw ResourceAcquisitionFailedException(
         type,
@@ -410,9 +396,8 @@ class ResourceService {
     final filePath = await _resolveLocalFilePath(resourceType, id);
 
     final remoteUrl = await _resolveUrl(resourceType, id);
-    final version = await _resourceRepository.getResourceVersion(
-      resourceType,
-      id,
+    final version = await _database.unitOfWork(
+      (uow) => uow.resources.getResourceVersion(resourceType, id),
     );
 
     var url = Uri.parse(remoteUrl);
@@ -440,8 +425,12 @@ class ResourceService {
 
       if (cancelToken.isCancelled) throw DownloadCanceledException();
 
-      await _resourceRepository.unitOfWork(
-        (uow) => uow.setInstallState(resourceType, id, InstallState.installed),
+      await _database.unitOfWork(
+        (uow) => uow.resources.setInstallState(
+          resourceType,
+          id,
+          InstallState.installed,
+        ),
       );
 
       info('Gloss download successful.');
@@ -492,8 +481,8 @@ class ResourceService {
 
         debugPrint('${type.name} manifest contained ${entries.length} entries');
 
-        await _resourceRepository.unitOfWork(
-          (uow) => uow.replaceResourcesFromManifest(type, entries),
+        await _database.unitOfWork(
+          (uow) => uow.resources.replaceResourcesFromManifest(type, entries),
         );
       } catch (error) {
         debugPrint('${type.name} manifest update error: $error');
@@ -515,8 +504,8 @@ class ResourceService {
 
       debugPrint('Language manifest contained ${languages.length} entries');
 
-      await _resourceRepository.unitOfWork(
-        (uow) => uow.replaceLanguagesFromManifest(languages),
+      await _database.unitOfWork(
+        (uow) => uow.languages.replaceLanguagesFromManifest(languages),
       );
     } catch (error) {
       debugPrint('Language manifest update error: $error');

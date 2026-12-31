@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 Widget _wrap() {
@@ -35,6 +37,7 @@ void main() {
   late SettingsRepository settings;
   late FakeGlossRepository glossRepository;
   late FakeResourceService resourceService;
+  late FakeResourceQueryService resourceQueryService;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -44,9 +47,11 @@ void main() {
     glossRepository = FakeGlossRepository()
       ..gloss = const Gloss(text: 'David', isAiGenerated: true);
     resourceService = FakeResourceService();
+    resourceQueryService = FakeResourceQueryService();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<GlossRepository>(glossRepository);
     getIt.registerSingleton<ResourceService>(resourceService);
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
   });
 
   tearDown(() async {
@@ -103,7 +108,7 @@ void main() {
   testWidgets('reuses the binding and refreshes direction on language change', (
     tester,
   ) async {
-    resourceService.textDirections.addAll({
+    resourceQueryService.textDirections.addAll({
       'eng': ResourceLanguageTextDirection.ltr,
       'spa': ResourceLanguageTextDirection.rtl,
     });
@@ -114,18 +119,18 @@ void main() {
       tester.widget<Text>(find.text('David')).textDirection,
       TextDirection.ltr,
     );
-    expect(resourceService.textDirectionIds, ['eng']);
+    expect(resourceQueryService.textDirectionIds, ['eng']);
 
     GlossPopover.dismissActive();
     await tester.pump();
     await _show(tester);
-    expect(resourceService.textDirectionIds, ['eng']);
+    expect(resourceQueryService.textDirectionIds, ['eng']);
 
     GlossPopover.dismissActive();
     await tester.pump();
     settings.glossLang.set('spa');
     await tester.pumpAndSettle();
-    expect(resourceService.textDirectionIds, ['eng', 'spa']);
+    expect(resourceQueryService.textDirectionIds, ['eng', 'spa']);
 
     await _show(tester);
     expect(

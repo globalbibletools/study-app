@@ -8,7 +8,7 @@ import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/domains/original_text/original_text_repository.dart';
 import 'package:gbt/domains/gloss/gloss_repository.dart';
-import 'package:gbt/domains/resources/resource_repository.dart';
+import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -18,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/fake_gloss_repository.dart';
-import '../../fixtures/fake_resource_repository.dart';
+import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
 
@@ -30,7 +30,7 @@ void main() {
 
   late SettingsRepository settings;
   late FakeResourceService resourceService;
-  late FakeResourceRepository resourceRepository;
+  late FakeResourceQueryService resourceQueryService;
 
   final testBibles = [
     Resource(
@@ -70,13 +70,13 @@ void main() {
     settings = SettingsRepository();
     await settings.init();
     resourceService = FakeResourceService();
-    resourceRepository = FakeResourceRepository(resources: testBibles);
+    resourceQueryService = FakeResourceQueryService(resources: testBibles);
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<OriginalTextRepository>(
       FakeOriginalTextRepository(),
     );
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<ResourceRepository>(resourceRepository);
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
     getIt.registerSingleton<BibleRepository>(BibleRepository());
     getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
   });
@@ -162,11 +162,11 @@ void main() {
         'eng_ult',
       ),
     );
-    resourceRepository = FakeResourceRepository(resources: [notInstalled]);
+    resourceQueryService = FakeResourceQueryService(resources: [notInstalled]);
     getIt.unregister<ResourceService>();
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.unregister<ResourceRepository>();
-    getIt.registerSingleton<ResourceRepository>(resourceRepository);
+    getIt.unregister<ResourceQueryService>();
+    getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
     getIt.unregister<BibleRepository>();
     getIt.registerSingleton<BibleRepository>(BibleRepository());
 
@@ -218,16 +218,18 @@ void main() {
         ),
       );
       resourceService = FakeResourceService();
-      resourceRepository = FakeResourceRepository(resources: [notInstalled]);
+      resourceQueryService = FakeResourceQueryService(
+        resources: [notInstalled],
+      );
       resourceService.onAcquired = (type, id) {
         if (type == ResourceType.bible && id == 'eng_ult') {
-          resourceRepository.setResources(ResourceType.bible, [installed]);
+          resourceQueryService.setResources(ResourceType.bible, [installed]);
         }
       };
       getIt.unregister<ResourceService>();
       getIt.registerSingleton<ResourceService>(resourceService);
-      getIt.unregister<ResourceRepository>();
-      getIt.registerSingleton<ResourceRepository>(resourceRepository);
+      getIt.unregister<ResourceQueryService>();
+      getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
       getIt.unregister<BibleRepository>();
       getIt.registerSingleton<BibleRepository>(BibleRepository());
 
@@ -239,7 +241,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(resourceRepository.resourceWatcherCount(ResourceType.bible), 1);
+      expect(resourceQueryService.resourceWatcherCount(ResourceType.bible), 1);
 
       await tester.tap(find.byIcon(Icons.download));
       await tester.pumpAndSettle();
