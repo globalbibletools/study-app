@@ -532,11 +532,21 @@ void main() {
       final gate = Completer<void>();
       final queryStarted = Completer<void>();
       final opener = _GatedDatabaseOpener(gate.future, queryStarted);
-      queryService = BibleQueryService(
-        registry: DatabaseRegistry(ResourceType.bible, opener.open),
-      );
+      final registry = DatabaseRegistry(ResourceType.bible, opener.open);
 
-      final first = queryService.getChapter('test_bible', 1, 1);
+      Future<String> readFirstChapter() {
+        return registry.query('test_bible', (database) async {
+          final table = database.bibleTextTable;
+          final rows =
+              await (database.select(table)
+                    ..where((row) => row.reference.equals(1001001))
+                    ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+                  .get();
+          return rows.first.verseText;
+        });
+      }
+
+      final first = readFirstChapter();
       await queryStarted.future;
 
       resourceService.paths['test_bible'] = updatedPath;
@@ -548,14 +558,14 @@ void main() {
       final firstHandle = opener.interceptors.single;
       expect(firstHandle.closed, isFalse);
 
-      final second = queryService.getChapter('test_bible', 1, 1);
+      final second = readFirstChapter();
       await pumpEventQueue();
       expect(opener.interceptors, hasLength(1));
 
       gate.complete();
       await released;
-      expect((await first).first.text, 'In the beginning');
-      expect((await second).first.text, 'Updated translation');
+      expect(await first, 'In the beginning');
+      expect(await second, 'Updated translation');
       expect(firstHandle.closed, isTrue);
       expect(opener.interceptors, hasLength(2));
     });

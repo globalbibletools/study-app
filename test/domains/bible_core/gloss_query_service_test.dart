@@ -346,12 +346,13 @@ void main() {
         final opener = _FailingQueryOpener(
           () async => throw StateError('query failed'),
         );
-        queryService = GlossQueryService(
-          registry: DatabaseRegistry(ResourceType.gloss, opener.open),
-        );
+        final registry = DatabaseRegistry(ResourceType.gloss, opener.open);
 
         await expectLater(
-          queryService.getGloss('eng', 'w1'),
+          registry.query(
+            'eng',
+            (database) => database.select(database.glossVersesTable).get(),
+          ),
           throwsA(isA<StateError>()),
         );
         await pumpEventQueue();
@@ -386,12 +387,13 @@ void main() {
         }
         throw StateError('query failed');
       });
-      queryService = GlossQueryService(
-        registry: DatabaseRegistry(ResourceType.gloss, opener.open),
-      );
+      final registry = DatabaseRegistry(ResourceType.gloss, opener.open);
 
       await expectLater(
-        queryService.getGloss('vanishing', 'w1'),
+        registry.query(
+          'vanishing',
+          (database) => database.select(database.glossVersesTable).get(),
+        ),
         throwsA(isA<ResourceMissingException>()),
       );
       await pumpEventQueue();

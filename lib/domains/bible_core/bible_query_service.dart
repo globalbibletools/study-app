@@ -7,12 +7,10 @@ import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 
 class BibleQueryService {
-  BibleQueryService({DatabaseRegistry<BibleDatabase>? registry})
-    : _registry =
-          registry ??
-          DatabaseRegistry(ResourceType.bible, BibleDatabase.openReadOnly);
-
-  final DatabaseRegistry<BibleDatabase> _registry;
+  final _registry = DatabaseRegistry(
+    ResourceType.bible,
+    BibleDatabase.openReadOnly,
+  );
 
   Future<Map<String, Map<Reference, String>>> getVerses(
     Set<String> bibleIds,

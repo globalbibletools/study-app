@@ -8,12 +8,10 @@ import 'package:gbt/services/logging/log.dart';
 export 'package:gbt/domains/bible_core/gloss.dart';
 
 class GlossQueryService {
-  GlossQueryService({DatabaseRegistry<GlossDatabase>? registry})
-    : _registry =
-          registry ??
-          DatabaseRegistry(ResourceType.gloss, GlossDatabase.openReadOnly);
-
-  final DatabaseRegistry<GlossDatabase> _registry;
+  final _registry = DatabaseRegistry(
+    ResourceType.gloss,
+    GlossDatabase.openReadOnly,
+  );
 
   Future<Gloss?> getGloss(String langCode, String wordId) {
     return _registry.query(langCode, (database) async {
