@@ -5,16 +5,16 @@ import 'package:gbt/domains/resources/resource_language.dart';
 class ResourceLanguageRepository {
   ResourceLanguageRepository(
     this._database, {
-    required void Function() ensureOpen,
-  }) : _ensureOpen = ensureOpen;
+    required void Function() ensureNotClosed,
+  }) : _ensureNotClosed = ensureNotClosed;
 
   final ResourceDatabase _database;
-  final void Function() _ensureOpen;
+  final void Function() _ensureNotClosed;
 
   Future<void> replaceLanguagesFromManifest(
     List<ResourceLanguage> languages,
   ) async {
-    _ensureOpen();
+    _ensureNotClosed();
     final table = _database.languageTable;
     await _database.batch((batch) {
       if (languages.isEmpty) {

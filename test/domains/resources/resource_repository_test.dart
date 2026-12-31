@@ -8,6 +8,7 @@ import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
+import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/resources/resource_unit_of_work.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -119,16 +120,20 @@ const _oldLanguagesTable = '''
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
+    await getIt.reset();
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+
+  tearDown(() async {
+    await getIt.reset();
   });
 
   group('writes and service reads', () {
     test(
       'replaces resources and preserves install state and timestamps',
       () async {
-        final database = ResourceDatabase.inMemory();
-        addTearDown(database.close);
+        final database = _registerDatabase(ResourceDatabase.inMemory());
         final queries = _queries(database);
 
         await _replaceResources(database, ResourceType.gloss, [
@@ -204,8 +209,7 @@ void main() {
     test(
       'reads single resources, versions, install state, and languages',
       () async {
-        final database = ResourceDatabase.inMemory();
-        addTearDown(database.close);
+        final database = _registerDatabase(ResourceDatabase.inMemory());
         final queries = _queries(database);
 
         await _replaceLanguages(database, [
@@ -301,8 +305,7 @@ void main() {
     );
 
     test('setInstallState filters by resource type', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = _queries(database);
       await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa'),
@@ -326,8 +329,7 @@ void main() {
     });
 
     test('replaces languages preserving existing rows until removed', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = _queries(database);
       await _replaceLanguages(database, [
         _language('spa', 'Spanish'),
@@ -354,8 +356,7 @@ void main() {
     });
 
     test('maps unexpected enum values to the existing fallbacks', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = _queries(database);
 
       await database.customStatement('''
@@ -390,8 +391,7 @@ void main() {
 
   group('unit of work', () {
     test('commits writes after the closure returns', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       await database.unitOfWork((uow) async {
         await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
           _resource(id: 'spa'),
@@ -416,8 +416,7 @@ void main() {
     });
 
     test('rolls back writes when the closure throws', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa'),
       ]);
@@ -452,8 +451,7 @@ void main() {
     });
 
     test('reads inside the closure see uncommitted writes', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
 
       await database.unitOfWork((uow) async {
         await uow.resources.replaceResourcesFromManifest(ResourceType.gloss, [
@@ -473,8 +471,7 @@ void main() {
     });
 
     test('rejects repository access after the closure returns', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa'),
       ]);
@@ -520,8 +517,7 @@ void main() {
     });
 
     test('rejects nested units of work', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
 
       await expectLater(
         database.unitOfWork((_) => database.unitOfWork((_) async {})),
@@ -555,8 +551,9 @@ void main() {
       old.execute('pragma user_version = 2;');
       old.close();
 
-      final database = ResourceDatabase(NativeDatabase(file));
-      addTearDown(database.close);
+      final database = _registerDatabase(
+        ResourceDatabase(NativeDatabase(file)),
+      );
       final queries = _queries(database);
 
       final resource = await queries.getResource(ResourceType.gloss, 'spa');
@@ -628,8 +625,9 @@ void main() {
       old.execute('pragma user_version = 1;');
       old.close();
 
-      final database = ResourceDatabase(NativeDatabase(file));
-      addTearDown(database.close);
+      final database = _registerDatabase(
+        ResourceDatabase(NativeDatabase(file)),
+      );
       final queries = _queries(database);
 
       final resource = await queries.getResource(ResourceType.gloss, 'spa');
@@ -680,8 +678,7 @@ void main() {
       old.execute('pragma user_version = 2;');
       old.close();
 
-      final database = ResourceDatabase.open();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.open());
       final queries = _queries(database);
       await Future<void>.delayed(Duration.zero);
       expect(pathProviderCalls, 0);
@@ -700,4 +697,10 @@ Future<ResourceUnitOfWork> _retainUnitOfWork(ResourceDatabase database) async {
     retained = uow;
   });
   return retained;
+}
+
+ResourceDatabase _registerDatabase(ResourceDatabase database) {
+  getIt.registerSingleton<ResourceDatabase>(database);
+  addTearDown(database.close);
+  return database;
 }

@@ -4,6 +4,7 @@ import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 import 'package:gbt/domains/resources/resource_language.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
+import 'package:gbt/services/service_locator.dart';
 
 Resource _resource({
   required String id,
@@ -91,14 +92,18 @@ Future<void> _waitFor(bool Function() condition) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
+    await getIt.reset();
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+
+  tearDown(() async {
+    await getIt.reset();
   });
 
   group('reads', () {
     test('queries resources by path with GLOB and depth', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       await _replaceResources(database, ResourceType.audio, [
         _resource(
@@ -139,8 +144,7 @@ void main() {
     });
 
     test('returns resource language directions and defaults to ltr', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       await _replaceLanguages(database, [
         _language(
@@ -167,8 +171,7 @@ void main() {
     });
 
     test('counts outdated resources by type', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       await _replaceResources(database, ResourceType.gloss, [
         _resource(id: 'spa', serverUpdatedAt: 'v1'),
@@ -216,8 +219,7 @@ void main() {
 
   group('watch streams', () {
     test('emits resource lists on writes', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       final emissions = <List<Resource>>[];
       final subscription = queries
@@ -239,8 +241,7 @@ void main() {
     });
 
     test('watches a single resource and ignores unrelated rows', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       await _replaceResources(database, ResourceType.audio, [
         _resource(
@@ -293,8 +294,7 @@ void main() {
     });
 
     test('emits path matches on writes', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       final emissions = <List<Resource>>[];
       final subscription = queries
@@ -345,8 +345,7 @@ void main() {
     });
 
     test('emits languages on writes', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       final emissions = <List<ResourceLanguage>>[];
       final subscription = queries.watchLanguages().listen(emissions.add);
@@ -364,8 +363,7 @@ void main() {
     });
 
     test('emits outdated counts on writes', () async {
-      final database = ResourceDatabase.inMemory();
-      addTearDown(database.close);
+      final database = _registerDatabase(ResourceDatabase.inMemory());
       final queries = ResourceQueryService(database);
       final emissions = <OutdatedResourceCounts>[];
       final subscription = queries.watchOutdatedResourceCounts().listen(
@@ -400,4 +398,10 @@ void main() {
       await _waitFor(() => emissions.last.total == 0);
     });
   });
+}
+
+ResourceDatabase _registerDatabase(ResourceDatabase database) {
+  getIt.registerSingleton<ResourceDatabase>(database);
+  addTearDown(database.close);
+  return database;
 }

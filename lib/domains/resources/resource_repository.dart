@@ -3,17 +3,17 @@ import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_database.dart';
 
 class ResourceRepository {
-  ResourceRepository(this._database, {required void Function() ensureOpen})
-    : _ensureOpen = ensureOpen;
+  ResourceRepository(this._database, {required void Function() ensureNotClosed})
+    : _ensureNotClosed = ensureNotClosed;
 
   final ResourceDatabase _database;
-  final void Function() _ensureOpen;
+  final void Function() _ensureNotClosed;
 
   Future<void> replaceResourcesFromManifest(
     ResourceType resourceType,
     List<Resource> resources,
   ) async {
-    _ensureOpen();
+    _ensureNotClosed();
     final table = _database.resourceTable;
     await _database.batch((batch) {
       batch.update(
@@ -70,29 +70,35 @@ class ResourceRepository {
     String id,
     InstallState installState,
   ) async {
-    _ensureOpen();
-    final state = installState.name;
-    await _database.customUpdate(
-      '''
-        update resource set
-          install_state = ?,
-          local_updated_at = case when ? = 'installed'
-            then server_updated_at else null end
-        where resource_type = ? and id = ?;
-      ''',
-      variables: [
-        Variable<String>(state),
-        Variable<String>(state),
-        Variable<String>(resourceType.name),
-        Variable<String>(id),
-      ],
-      updates: {_database.resourceTable},
-      updateKind: UpdateKind.update,
-    );
+    _ensureNotClosed();
+    final table = _database.resourceTable;
+    final row =
+        await (_database.select(table)
+              ..where(
+                (r) =>
+                    r.resourceType.equals(resourceType.name) & r.id.equals(id),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (row == null) return;
+
+    await (_database.update(table)..where(
+          (r) => r.resourceType.equals(resourceType.name) & r.id.equals(id),
+        ))
+        .write(
+          ResourceTableCompanion(
+            installState: Value(installState.name),
+            localUpdatedAt: Value(
+              installState == InstallState.installed
+                  ? row.serverUpdatedAt
+                  : null,
+            ),
+          ),
+        );
   }
 
   Future<bool> isInstalled(ResourceType resourceType, String id) async {
-    _ensureOpen();
+    _ensureNotClosed();
     final row =
         await (_database.select(_database.resourceTable)
               ..where(
@@ -106,7 +112,7 @@ class ResourceRepository {
   }
 
   Future<Resource?> getResource(ResourceType resourceType, String id) async {
-    _ensureOpen();
+    _ensureNotClosed();
     final row =
         await (_database.select(_database.resourceTable)
               ..where(
@@ -122,7 +128,7 @@ class ResourceRepository {
     ResourceType resourceType,
     String id,
   ) async {
-    _ensureOpen();
+    _ensureNotClosed();
     final row =
         await (_database.select(_database.resourceTable)
               ..where(

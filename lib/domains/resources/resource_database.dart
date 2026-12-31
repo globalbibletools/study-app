@@ -79,7 +79,12 @@ class ResourceDatabase extends _$ResourceDatabase {
     }
 
     return transaction(() async {
-      final unitOfWork = ResourceUnitOfWork(this);
+      final unitOfWork = await ResourceUnitOfWork.open();
+      if (!identical(unitOfWork.database, this)) {
+        throw StateError(
+          'Resource unit of work must use the registered ResourceDatabase',
+        );
+      }
       return runZoned<Future<T>>(() async {
         try {
           return await action(unitOfWork);
