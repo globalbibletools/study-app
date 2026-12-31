@@ -1,48 +1,53 @@
 import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
+import 'package:drift/drift.dart';
 import 'package:flutter/services.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/domains/bible_core/original_text_database.dart';
 import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:path/path.dart';
-import 'package:sqflite/sqflite.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 class OriginalTextQueryService {
   static const _databaseName = 'hebrew_greek.db';
   static const _databaseVersion = HebrewGreekSchema.databaseVersion;
-  Future<Database>? _database;
+  Future<OriginalTextDatabase>? _database;
 
-  Future<Database> _getDatabase() => _database ??= _openDatabase();
+  Future<OriginalTextDatabase> _getDatabase() => _database ??= _openDatabase();
 
-  Future<Database> _openDatabase() async {
-    var databasesPath = await getDatabasesPath();
-    var path = join(databasesPath, _databaseName);
-    var exists = await databaseExists(path);
+  Future<OriginalTextDatabase> _openDatabase() async {
+    final databasesPath = (await getApplicationSupportDirectory()).path;
+    final path = join(databasesPath, _databaseName);
+    final exists = await File(path).exists();
 
     if (!exists) {
       info('Creating new copy of $_databaseName from assets');
       await _copyDatabaseFromAssets(path);
     } else {
-      var currentVersion = await _getDatabaseVersion(path);
+      final currentVersion = _getDatabaseVersion(path);
       if (currentVersion != _databaseVersion) {
         info(
           'Updating Hebrew/Greek database from version $currentVersion to $_databaseVersion',
         );
-        await deleteDatabase(path);
+        await File(path).delete();
         await _copyDatabaseFromAssets(path);
       } else {
         info("Opening existing $_databaseName database");
       }
     }
-    return openDatabase(path, version: _databaseVersion);
+    return OriginalTextDatabase.open(path);
   }
 
-  Future<int> _getDatabaseVersion(String path) async {
-    var db = await openDatabase(path);
-    var version = await db.getVersion();
-    await db.close();
-    return version;
+  int _getDatabaseVersion(String path) {
+    final database = sqlite3.sqlite3.open(path);
+    try {
+      return database.userVersion;
+    } finally {
+      database.close();
+    }
   }
 
   Future<void> _copyDatabaseFromAssets(String path) async {
@@ -66,121 +71,136 @@ class OriginalTextQueryService {
 
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async {
     final database = await _getDatabase();
+    final words = database.originalWordsTable;
+    final verses = database.originalVersesTable;
+    final text = database.originalTextTable;
     final verseIdPrefix = _formatVerseId(bookId, chapter);
-    final List<Map<String, dynamic>> rows = await database.rawQuery(
-      'SELECT w.${HebrewGreekSchema.wordsColWordId}, '
-      'v.${HebrewGreekSchema.versesColBook}, '
-      'v.${HebrewGreekSchema.versesColChapter}, '
-      'v.${HebrewGreekSchema.versesColVerse}, '
-      't.${HebrewGreekSchema.textColText} '
-      'FROM ${HebrewGreekSchema.wordsTable} w '
-      'JOIN ${HebrewGreekSchema.versesTable} v '
-      'ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId} '
-      'JOIN ${HebrewGreekSchema.textTable} t '
-      'ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId} '
-      'WHERE w.${HebrewGreekSchema.wordsColVerseId} >= ? '
-      'AND w.${HebrewGreekSchema.wordsColVerseId} <= ? '
-      'ORDER BY w.${HebrewGreekSchema.wordsColWordId} ASC',
-      ['${verseIdPrefix}000', '${verseIdPrefix}999'],
-    );
 
-    return rows.map(_toHebrewGreekWord).toList();
+    final query =
+        database.select(words).join([
+            innerJoin(verses, words.verseId.equalsExp(verses.verseId)),
+            innerJoin(text, words.textId.equalsExp(text.id)),
+          ])
+          ..where(
+            words.verseId.isBiggerOrEqualValue('${verseIdPrefix}000') &
+                words.verseId.isSmallerOrEqualValue('${verseIdPrefix}999'),
+          )
+          ..orderBy([OrderingTerm.asc(words.wordId)]);
+
+    final rows = await query.get();
+    return rows.map((row) {
+      return _toHebrewGreekWord(
+        word: row.readTable(words),
+        verse: row.readTable(verses),
+        text: row.readTable(text),
+      );
+    }).toList();
   }
 
   Future<HebrewGreekWord?> getWordForId(String wordId) async {
     final database = await _getDatabase();
-    final List<Map<String, dynamic>> rows = await database.rawQuery(
-      'SELECT w.${HebrewGreekSchema.wordsColWordId}, '
-      'v.${HebrewGreekSchema.versesColBook}, '
-      'v.${HebrewGreekSchema.versesColChapter}, '
-      'v.${HebrewGreekSchema.versesColVerse}, '
-      't.${HebrewGreekSchema.textColText} '
-      'FROM ${HebrewGreekSchema.wordsTable} w '
-      'JOIN ${HebrewGreekSchema.versesTable} v '
-      'ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId} '
-      'JOIN ${HebrewGreekSchema.textTable} t '
-      'ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId} '
-      'WHERE w.${HebrewGreekSchema.wordsColWordId} = ?',
-      [wordId],
-    );
+    final words = database.originalWordsTable;
+    final verses = database.originalVersesTable;
+    final text = database.originalTextTable;
+
+    final query = database.select(words).join([
+      innerJoin(verses, words.verseId.equalsExp(verses.verseId)),
+      innerJoin(text, words.textId.equalsExp(text.id)),
+    ])..where(words.wordId.equals(wordId));
+
+    final rows = await query.get();
     if (rows.isEmpty) return null;
-    return _toHebrewGreekWord(rows.first);
+    final row = rows.first;
+    return _toHebrewGreekWord(
+      word: row.readTable(words),
+      verse: row.readTable(verses),
+      text: row.readTable(text),
+    );
   }
 
-  HebrewGreekWord _toHebrewGreekWord(Map<String, dynamic> row) {
+  HebrewGreekWord _toHebrewGreekWord({
+    required OriginalWordRow word,
+    required OriginalVerseRow verse,
+    required OriginalTextRow text,
+    String? strongsCode,
+  }) {
     return HebrewGreekWord(
-      id: row[HebrewGreekSchema.wordsColWordId] as String,
+      id: word.wordId,
       reference: Reference(
-        bookId: row[HebrewGreekSchema.versesColBook] as int,
-        chapter: row[HebrewGreekSchema.versesColChapter] as int,
-        verse: row[HebrewGreekSchema.versesColVerse] as int,
+        bookId: verse.book,
+        chapter: verse.chapter,
+        verse: verse.verse,
       ),
-      text: row[HebrewGreekSchema.textColText] as String,
-      strongsCode: row[HebrewGreekSchema.strongsColCode] as String?,
+      text: text.textValue,
+      strongsCode: strongsCode,
     );
   }
 
   Future<(String, String)?> getStrongsAndGrammar(String wordId) async {
     final database = await _getDatabase();
-    final List<Map<String, dynamic>> result = await database.rawQuery(
-      '''SELECT l.${HebrewGreekSchema.strongsColCode}, g.${HebrewGreekSchema.grammarColGrammar}
-      FROM ${HebrewGreekSchema.wordsTable} w
-      JOIN ${HebrewGreekSchema.strongsTable} l
-      ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId}
-      JOIN ${HebrewGreekSchema.grammarTable} g
-      ON w.${HebrewGreekSchema.wordsColGrammar} = g.${HebrewGreekSchema.grammarColId}
-      WHERE w.${HebrewGreekSchema.wordsColWordId} = ?''',
-      [wordId],
-    );
+    final words = database.originalWordsTable;
+    final strongs = database.originalStrongsTable;
+    final grammar = database.originalGrammarTable;
 
-    if (result.isEmpty) {
-      return null;
-    }
+    final query = database.select(words).join([
+      innerJoin(strongs, words.strongs.equalsExp(strongs.id)),
+      innerJoin(grammar, words.grammar.equalsExp(grammar.id)),
+    ])..where(words.wordId.equals(wordId));
+
+    final result = await query.get();
+    if (result.isEmpty) return null;
 
     final row = result.first;
-    final lemma = row[HebrewGreekSchema.strongsColCode] as String;
-    final grammar = row[HebrewGreekSchema.grammarColGrammar] as String;
-    return (lemma, grammar);
+    return (row.readTable(strongs).code, row.readTable(grammar).grammarText);
   }
 
   Future<List<Reference>> allVersesForStrongsCode(String strongsCode) async {
     final database = await _getDatabase();
-    final List<Map<String, dynamic>> maps = await database.rawQuery(
-      '''SELECT DISTINCT
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      FROM ${HebrewGreekSchema.wordsTable} AS w
-      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      INNER JOIN ${HebrewGreekSchema.strongsTable} AS l
-      ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId}
-      WHERE l.${HebrewGreekSchema.strongsColCode} = ?
-      ORDER BY
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      ''',
-      [strongsCode],
-    );
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final strongs = database.originalStrongsTable;
 
-    return maps.map(_toReference).toList();
+    final query =
+        database.select(verses, distinct: true).join([
+            innerJoin(
+              words,
+              words.verseId.equalsExp(verses.verseId),
+              useColumns: false,
+            ),
+            innerJoin(
+              strongs,
+              words.strongs.equalsExp(strongs.id),
+              useColumns: false,
+            ),
+          ])
+          ..where(strongs.code.equals(strongsCode))
+          ..orderBy([
+            OrderingTerm.asc(verses.book),
+            OrderingTerm.asc(verses.chapter),
+            OrderingTerm.asc(verses.verse),
+          ]);
+
+    final rows = await query.get();
+    return rows.map((row) => _toReference(row.readTable(verses))).toList();
   }
 
   Future<int> countVersesForStrongsCode(String strongsCode) async {
     final database = await _getDatabase();
-    final result = await database.rawQuery(
-      '''SELECT COUNT(DISTINCT v.${HebrewGreekSchema.versesColVerseId}) AS count
-      FROM ${HebrewGreekSchema.wordsTable} AS w
-      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      INNER JOIN ${HebrewGreekSchema.strongsTable} AS l
-      ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId}
-      WHERE l.${HebrewGreekSchema.strongsColCode} = ?
-      ''',
-      [strongsCode],
-    );
-    return result.first['count'] as int;
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final strongs = database.originalStrongsTable;
+    final count = verses.verseId.count(distinct: true);
+
+    final query = database.selectOnly(verses)
+      ..addColumns([count])
+      ..join([
+        innerJoin(words, words.verseId.equalsExp(verses.verseId)),
+        innerJoin(strongs, words.strongs.equalsExp(strongs.id)),
+      ])
+      ..where(strongs.code.equals(strongsCode));
+
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
   }
 
   Future<List<Reference>> versesForStrongsCodePage(
@@ -189,54 +209,54 @@ class OriginalTextQueryService {
     required int limit,
   }) async {
     final database = await _getDatabase();
-    final List<Map<String, dynamic>> maps = await database.rawQuery(
-      '''SELECT DISTINCT
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      FROM ${HebrewGreekSchema.wordsTable} AS w
-      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      INNER JOIN ${HebrewGreekSchema.strongsTable} AS l
-      ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId}
-      WHERE l.${HebrewGreekSchema.strongsColCode} = ?
-      ORDER BY
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      LIMIT ? OFFSET ?
-      ''',
-      [strongsCode, limit, offset],
-    );
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final strongs = database.originalStrongsTable;
 
-    return maps.map(_toReference).toList();
+    final query =
+        database.select(verses, distinct: true).join([
+            innerJoin(
+              words,
+              words.verseId.equalsExp(verses.verseId),
+              useColumns: false,
+            ),
+            innerJoin(
+              strongs,
+              words.strongs.equalsExp(strongs.id),
+              useColumns: false,
+            ),
+          ])
+          ..where(strongs.code.equals(strongsCode))
+          ..orderBy([
+            OrderingTerm.asc(verses.book),
+            OrderingTerm.asc(verses.chapter),
+            OrderingTerm.asc(verses.verse),
+          ])
+          ..limit(limit, offset: offset);
+
+    final rows = await query.get();
+    return rows.map((row) => _toReference(row.readTable(verses))).toList();
   }
 
-  Reference _toReference(Map<String, dynamic> map) {
+  Reference _toReference(OriginalVerseRow verse) {
     return Reference(
-      bookId: map[HebrewGreekSchema.versesColBook] as int,
-      chapter: map[HebrewGreekSchema.versesColChapter] as int,
-      verse: map[HebrewGreekSchema.versesColVerse] as int,
+      bookId: verse.book,
+      chapter: verse.chapter,
+      verse: verse.verse,
     );
   }
 
   Future<String?> strongsCodeRoot(String strongsCode) async {
     final database = await _getDatabase();
-    final String sql =
-        '''
-    SELECT ${HebrewGreekSchema.strongsColRoot}
-    FROM ${HebrewGreekSchema.strongsTable}
-    WHERE ${HebrewGreekSchema.strongsColCode} = ?
-    LIMIT 1
-    ''';
+    final strongs = database.originalStrongsTable;
 
-    final result = await database.rawQuery(sql, [strongsCode]);
+    final query = database.selectOnly(strongs)
+      ..addColumns([strongs.root])
+      ..where(strongs.code.equals(strongsCode))
+      ..limit(1);
 
-    if (result.isNotEmpty) {
-      return result.first[HebrewGreekSchema.strongsColRoot] as String?;
-    }
-
-    return null;
+    final row = await query.getSingleOrNull();
+    return row?.read(strongs.root);
   }
 
   Future<List<HebrewGreekWord>> wordsForVerse(
@@ -244,41 +264,34 @@ class OriginalTextQueryService {
     bool includeStrongs = false,
   }) async {
     final database = await _getDatabase();
-    final sql = StringBuffer();
-    sql.write(
-      'SELECT w.${HebrewGreekSchema.wordsColWordId}, '
-      'v.${HebrewGreekSchema.versesColBook}, '
-      'v.${HebrewGreekSchema.versesColChapter}, '
-      'v.${HebrewGreekSchema.versesColVerse}, '
-      't.${HebrewGreekSchema.textColText} ',
-    );
-    if (includeStrongs) {
-      sql.write(', l.${HebrewGreekSchema.strongsColCode} ');
-    }
-    sql.write(
-      'FROM ${HebrewGreekSchema.wordsTable} w '
-      'JOIN ${HebrewGreekSchema.versesTable} v '
-      'ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId} '
-      'JOIN ${HebrewGreekSchema.textTable} t '
-      'ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId} ',
-    );
-    if (includeStrongs) {
-      sql.write(
-        'JOIN ${HebrewGreekSchema.strongsTable} l '
-        'ON w.${HebrewGreekSchema.wordsColStrongs} = l.${HebrewGreekSchema.strongsColId} ',
+    final words = database.originalWordsTable;
+    final verses = database.originalVersesTable;
+    final text = database.originalTextTable;
+    final strongs = database.originalStrongsTable;
+
+    final joins = [
+      innerJoin(verses, words.verseId.equalsExp(verses.verseId)),
+      innerJoin(text, words.textId.equalsExp(text.id)),
+      if (includeStrongs)
+        innerJoin(strongs, words.strongs.equalsExp(strongs.id)),
+    ];
+    final query = database.select(words).join(joins)
+      ..where(
+        words.verseId.equals(
+          _formatVerseId(reference.bookId, reference.chapter, reference.verse),
+        ),
+      )
+      ..orderBy([OrderingTerm.asc(words.wordId)]);
+
+    final rows = await query.get();
+    return rows.map((row) {
+      return _toHebrewGreekWord(
+        word: row.readTable(words),
+        verse: row.readTable(verses),
+        text: row.readTable(text),
+        strongsCode: includeStrongs ? row.readTable(strongs).code : null,
       );
-    }
-    sql.write(
-      'WHERE w.${HebrewGreekSchema.wordsColVerseId} = ? '
-      'ORDER BY w.${HebrewGreekSchema.wordsColWordId} ASC',
-    );
-
-    final List<Map<String, dynamic>> words = await database.rawQuery(
-      sql.toString(),
-      [_formatVerseId(reference.bookId, reference.chapter, reference.verse)],
-    );
-
-    return words.map(_toHebrewGreekWord).toList();
+    }).toList();
   }
 
   /// Queries the database for unique normalized words starting with a given prefix,
@@ -297,28 +310,17 @@ class OriginalTextQueryService {
     }
 
     final database = await _getDatabase();
-    String sql =
-        'SELECT DISTINCT ${HebrewGreekSchema.textColNormalized} '
-        'FROM ${HebrewGreekSchema.textTable} '
-        'WHERE ${HebrewGreekSchema.textColNormalized} LIKE ? '
-        'ORDER BY ${HebrewGreekSchema.textColId} ASC';
-
-    final pattern = '$normalizedPrefix%';
-    final List<Object> arguments = [pattern];
+    final text = database.originalTextTable;
+    final query = database.selectOnly(text, distinct: true)
+      ..addColumns([text.normalized])
+      ..where(text.normalized.like('$normalizedPrefix%'))
+      ..orderBy([OrderingTerm.asc(text.id)]);
     if (limit != null && limit > 0) {
-      sql += ' LIMIT ?';
-      arguments.add(limit);
+      query.limit(limit);
     }
 
-    final maps = await database.rawQuery(sql, arguments);
-
-    if (maps.isNotEmpty) {
-      return maps
-          .map((map) => map[HebrewGreekSchema.textColNormalized] as String)
-          .toList();
-    }
-
-    return [];
+    final rows = await query.get();
+    return rows.map((row) => row.read(text.normalized)!).toList();
   }
 
   /// Searches for verses containing one or more normalized words.
@@ -329,55 +331,37 @@ class OriginalTextQueryService {
   Future<List<Reference>> searchVersesByNormalizedWords(
     List<String> normalizedWords,
   ) async {
-    // Return early for an empty search to avoid an invalid SQL query.
     if (normalizedWords.isEmpty) {
       return [];
     }
 
     final database = await _getDatabase();
-    // Using a Set handles duplicate search terms automatically.
     final uniqueWords = normalizedWords.toSet().toList();
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final text = database.originalTextTable;
 
-    final placeholders = List.filled(uniqueWords.length, '?').join(', ');
+    final query = database.selectOnly(verses)
+      ..addColumns([verses.book, verses.chapter, verses.verse])
+      ..join([
+        innerJoin(words, words.verseId.equalsExp(verses.verseId)),
+        innerJoin(text, words.textId.equalsExp(text.id)),
+      ])
+      ..where(text.normalized.isIn(uniqueWords))
+      ..groupBy(
+        [verses.verseId],
+        having: text.normalized
+            .count(distinct: true)
+            .equals(uniqueWords.length),
+      )
+      ..orderBy([
+        OrderingTerm.asc(verses.book),
+        OrderingTerm.asc(verses.chapter),
+        OrderingTerm.asc(verses.verse),
+      ]);
 
-    final sql =
-        '''
-    SELECT
-      v.${HebrewGreekSchema.versesColBook},
-      v.${HebrewGreekSchema.versesColChapter},
-      v.${HebrewGreekSchema.versesColVerse}
-    FROM
-      ${HebrewGreekSchema.wordsTable} w
-    INNER JOIN
-      ${HebrewGreekSchema.versesTable} v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-    INNER JOIN
-      ${HebrewGreekSchema.textTable} t
-      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
-    WHERE
-      t.${HebrewGreekSchema.textColNormalized} IN ($placeholders)
-    GROUP BY
-      v.${HebrewGreekSchema.versesColVerseId}
-    HAVING
-      COUNT(DISTINCT t.${HebrewGreekSchema.textColNormalized}) = ?
-    ORDER BY
-      v.${HebrewGreekSchema.versesColBook},
-      v.${HebrewGreekSchema.versesColChapter},
-      v.${HebrewGreekSchema.versesColVerse}
-    ''';
-
-    final List<dynamic> arguments = [...uniqueWords, uniqueWords.length];
-
-    final List<Map<String, dynamic>> maps = await database.rawQuery(
-      sql,
-      arguments,
-    );
-
-    if (maps.isEmpty) {
-      return [];
-    }
-
-    return maps.map(_toReference).toList();
+    final rows = await query.get();
+    return rows.map(_referenceFromRow(verses)).toList();
   }
 
   Future<int> countSearchVersesByNormalizedWords(
@@ -386,23 +370,26 @@ class OriginalTextQueryService {
     if (normalizedWords.isEmpty) return 0;
     final database = await _getDatabase();
     final uniqueWords = normalizedWords.toSet().toList();
-    final placeholders = List.filled(uniqueWords.length, '?').join(', ');
-    final result = await database.rawQuery(
-      '''SELECT COUNT(*) AS count FROM (
-      SELECT v.${HebrewGreekSchema.versesColVerseId}
-      FROM ${HebrewGreekSchema.wordsTable} w
-      INNER JOIN ${HebrewGreekSchema.versesTable} v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      INNER JOIN ${HebrewGreekSchema.textTable} t
-      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
-      WHERE t.${HebrewGreekSchema.textColNormalized} IN ($placeholders)
-      GROUP BY v.${HebrewGreekSchema.versesColVerseId}
-      HAVING COUNT(DISTINCT t.${HebrewGreekSchema.textColNormalized}) = ?
-      )
-      ''',
-      [...uniqueWords, uniqueWords.length],
-    );
-    return result.first['count'] as int;
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final text = database.originalTextTable;
+
+    final query = database.selectOnly(verses)
+      ..addColumns([verses.verseId])
+      ..join([
+        innerJoin(words, words.verseId.equalsExp(verses.verseId)),
+        innerJoin(text, words.textId.equalsExp(text.id)),
+      ])
+      ..where(text.normalized.isIn(uniqueWords))
+      ..groupBy(
+        [verses.verseId],
+        having: text.normalized
+            .count(distinct: true)
+            .equals(uniqueWords.length),
+      );
+
+    final rows = await query.get();
+    return rows.length;
   }
 
   Future<List<Reference>> searchVersesByNormalizedWordsPage(
@@ -413,40 +400,32 @@ class OriginalTextQueryService {
     if (normalizedWords.isEmpty) return [];
     final database = await _getDatabase();
     final uniqueWords = normalizedWords.toSet().toList();
-    final placeholders = List.filled(uniqueWords.length, '?').join(', ');
-    final sql =
-        '''
-    SELECT
-      v.${HebrewGreekSchema.versesColBook},
-      v.${HebrewGreekSchema.versesColChapter},
-      v.${HebrewGreekSchema.versesColVerse}
-    FROM
-      ${HebrewGreekSchema.wordsTable} w
-    INNER JOIN
-      ${HebrewGreekSchema.versesTable} v
-    ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-    INNER JOIN
-      ${HebrewGreekSchema.textTable} t
-    ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
-    WHERE
-      t.${HebrewGreekSchema.textColNormalized} IN ($placeholders)
-    GROUP BY
-      v.${HebrewGreekSchema.versesColVerseId}
-    HAVING
-      COUNT(DISTINCT t.${HebrewGreekSchema.textColNormalized}) = ?
-    ORDER BY
-      v.${HebrewGreekSchema.versesColBook},
-      v.${HebrewGreekSchema.versesColChapter},
-      v.${HebrewGreekSchema.versesColVerse}
-    LIMIT ? OFFSET ?
-    ''';
-    final maps = await database.rawQuery(sql, [
-      ...uniqueWords,
-      uniqueWords.length,
-      limit,
-      offset,
-    ]);
-    return maps.map(_toReference).toList();
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final text = database.originalTextTable;
+
+    final query = database.selectOnly(verses)
+      ..addColumns([verses.book, verses.chapter, verses.verse])
+      ..join([
+        innerJoin(words, words.verseId.equalsExp(verses.verseId)),
+        innerJoin(text, words.textId.equalsExp(text.id)),
+      ])
+      ..where(text.normalized.isIn(uniqueWords))
+      ..groupBy(
+        [verses.verseId],
+        having: text.normalized
+            .count(distinct: true)
+            .equals(uniqueWords.length),
+      )
+      ..orderBy([
+        OrderingTerm.asc(verses.book),
+        OrderingTerm.asc(verses.chapter),
+        OrderingTerm.asc(verses.verse),
+      ])
+      ..limit(limit, offset: offset);
+
+    final rows = await query.get();
+    return rows.map(_referenceFromRow(verses)).toList();
   }
 
   /// Searches for all instances of a word, ignoring punctuation and capitalization.
@@ -460,48 +439,53 @@ class OriginalTextQueryService {
     }
 
     final database = await _getDatabase();
-    // Join words -> text (for the match) -> verses (for the reference), so the
-    // result is a list of verse references rather than word ids that must be
-    // decoded.
-    const String sql =
-        '''
-      SELECT DISTINCT
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      FROM ${HebrewGreekSchema.wordsTable} AS w
-      INNER JOIN ${HebrewGreekSchema.textTable} AS t
-      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
-      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      WHERE t.${HebrewGreekSchema.textColNoPunctuation} = ?
-      ORDER BY
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-    ''';
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final text = database.originalTextTable;
 
-    final maps = await database.rawQuery(sql, [query]);
+    final rows =
+        await (database.select(verses, distinct: true).join([
+                innerJoin(
+                  words,
+                  words.verseId.equalsExp(verses.verseId),
+                  useColumns: false,
+                ),
+                innerJoin(
+                  text,
+                  words.textId.equalsExp(text.id),
+                  useColumns: false,
+                ),
+              ])
+              ..where(text.noPunctuation.equals(query))
+              ..orderBy([
+                OrderingTerm.asc(verses.book),
+                OrderingTerm.asc(verses.chapter),
+                OrderingTerm.asc(verses.verse),
+              ]))
+            .get();
 
-    return maps.map(_toReference).toList();
+    return rows.map((row) => _toReference(row.readTable(verses))).toList();
   }
 
   Future<int> countSearchExactMatchNoPunctuation(String query) async {
     query = removePunctuation(query);
     if (query.isEmpty) return 0;
     final database = await _getDatabase();
-    final result = await database.rawQuery(
-      '''SELECT COUNT(DISTINCT v.${HebrewGreekSchema.versesColVerseId}) AS count
-      FROM ${HebrewGreekSchema.wordsTable} AS w
-      INNER JOIN ${HebrewGreekSchema.textTable} AS t
-      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
-      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      WHERE t.${HebrewGreekSchema.textColNoPunctuation} = ?
-      ''',
-      [query],
-    );
-    return result.first['count'] as int;
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final text = database.originalTextTable;
+    final count = verses.verseId.count(distinct: true);
+
+    final queryBuilder = database.selectOnly(verses)
+      ..addColumns([count])
+      ..join([
+        innerJoin(words, words.verseId.equalsExp(verses.verseId)),
+        innerJoin(text, words.textId.equalsExp(text.id)),
+      ])
+      ..where(text.noPunctuation.equals(query));
+
+    final row = await queryBuilder.getSingle();
+    return row.read(count) ?? 0;
   }
 
   Future<List<Reference>> searchExactMatchNoPunctuationPage(
@@ -512,42 +496,48 @@ class OriginalTextQueryService {
     query = removePunctuation(query);
     if (query.isEmpty) return [];
     final database = await _getDatabase();
-    final maps = await database.rawQuery(
-      '''SELECT DISTINCT
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      FROM ${HebrewGreekSchema.wordsTable} AS w
-      INNER JOIN ${HebrewGreekSchema.textTable} AS t
-      ON w.${HebrewGreekSchema.wordsColText} = t.${HebrewGreekSchema.textColId}
-      INNER JOIN ${HebrewGreekSchema.versesTable} AS v
-      ON w.${HebrewGreekSchema.wordsColVerseId} = v.${HebrewGreekSchema.versesColVerseId}
-      WHERE t.${HebrewGreekSchema.textColNoPunctuation} = ?
-      ORDER BY
-        v.${HebrewGreekSchema.versesColBook},
-        v.${HebrewGreekSchema.versesColChapter},
-        v.${HebrewGreekSchema.versesColVerse}
-      LIMIT ? OFFSET ?
-      ''',
-      [query, limit, offset],
-    );
-    return maps.map(_toReference).toList();
+    final verses = database.originalVersesTable;
+    final words = database.originalWordsTable;
+    final text = database.originalTextTable;
+
+    final rows =
+        await (database.select(verses, distinct: true).join([
+                innerJoin(
+                  words,
+                  words.verseId.equalsExp(verses.verseId),
+                  useColumns: false,
+                ),
+                innerJoin(
+                  text,
+                  words.textId.equalsExp(text.id),
+                  useColumns: false,
+                ),
+              ])
+              ..where(text.noPunctuation.equals(query))
+              ..orderBy([
+                OrderingTerm.asc(verses.book),
+                OrderingTerm.asc(verses.chapter),
+                OrderingTerm.asc(verses.verse),
+              ])
+              ..limit(limit, offset: offset))
+            .get();
+
+    return rows.map((row) => _toReference(row.readTable(verses))).toList();
   }
 
   Future<Map<(int, int), int>> getVersification() async {
     final database = await _getDatabase();
-    final rows = await database.rawQuery(
-      'SELECT ${HebrewGreekSchema.versesColBook} AS book, '
-      '${HebrewGreekSchema.versesColChapter} AS chapter, '
-      'COUNT(*) AS verses '
-      'FROM ${HebrewGreekSchema.versesTable} '
-      'GROUP BY ${HebrewGreekSchema.versesColBook}, '
-      '${HebrewGreekSchema.versesColChapter}',
-    );
+    final verses = database.originalVersesTable;
+    final count = countAll();
 
+    final query = database.selectOnly(verses)
+      ..addColumns([verses.book, verses.chapter, count])
+      ..groupBy([verses.book, verses.chapter]);
+
+    final rows = await query.get();
     return {
       for (final row in rows)
-        (row['book'] as int, row['chapter'] as int): row['verses'] as int,
+        (row.read(verses.book)!, row.read(verses.chapter)!): row.read(count)!,
     };
   }
 
@@ -556,25 +546,33 @@ class OriginalTextQueryService {
   }) async {
     if (bookIds.isEmpty) return {};
     final database = await _getDatabase();
+    final verses = database.originalVersesTable;
 
-    final placeholders = List.filled(bookIds.length, '?').join(', ');
-    final rows = await database.rawQuery(
-      'SELECT ${HebrewGreekSchema.versesColBook} AS book, '
-      '${HebrewGreekSchema.versesColChapter} AS chapter, '
-      '${HebrewGreekSchema.versesColVerse} AS verse '
-      'FROM ${HebrewGreekSchema.versesTable} '
-      'WHERE ${HebrewGreekSchema.versesColBook} IN ($placeholders) '
-      'ORDER BY ${HebrewGreekSchema.versesColBook}, '
-      '${HebrewGreekSchema.versesColChapter}, '
-      '${HebrewGreekSchema.versesColVerse}',
-      bookIds.toList(),
-    );
+    final query = database.selectOnly(verses)
+      ..addColumns([verses.book, verses.chapter, verses.verse])
+      ..where(verses.book.isIn(bookIds))
+      ..orderBy([
+        OrderingTerm.asc(verses.book),
+        OrderingTerm.asc(verses.chapter),
+        OrderingTerm.asc(verses.verse),
+      ]);
 
+    final rows = await query.get();
     final inventory = <(int, int), List<int>>{};
     for (final row in rows) {
-      final key = (row['book'] as int, row['chapter'] as int);
-      (inventory[key] ??= <int>[]).add(row['verse'] as int);
+      final key = (row.read(verses.book)!, row.read(verses.chapter)!);
+      (inventory[key] ??= <int>[]).add(row.read(verses.verse)!);
     }
     return inventory;
+  }
+
+  Reference Function(TypedResult) _referenceFromRow(
+    OriginalVersesTable verses,
+  ) {
+    return (row) => Reference(
+      bookId: row.read(verses.book)!,
+      chapter: row.read(verses.chapter)!,
+      verse: row.read(verses.verse)!,
+    );
   }
 }

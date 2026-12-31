@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show TextDirection;
 
-import 'package:database_builder/database_builder.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
+import 'package:gbt/domains/bible_core/bible_database.dart';
 import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
@@ -18,7 +20,6 @@ import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../fixtures/fake_resource_repository.dart';
 import '../fixtures/fake_resource_service.dart';
@@ -58,30 +59,24 @@ Resource _bible({
 
 Future<String> _createBibleDatabase(Directory dir, String id) async {
   final path = p.join(dir.path, '$id.db');
-  final db = await openDatabase(
-    path,
-    version: 1,
-    onCreate: (db, version) async {
-      await db.execute('''
-        CREATE TABLE ${BibleSchema.bibleTextTable} (
-          ${BibleSchema.colId} INTEGER PRIMARY KEY AUTOINCREMENT,
-          ${BibleSchema.colReference} INTEGER NOT NULL,
-          ${BibleSchema.colText} TEXT NOT NULL,
-          ${BibleSchema.colFormat} TEXT NOT NULL
+  final db = BibleDatabase(NativeDatabase(File(path)));
+  try {
+    await db
+        .into(db.bibleTextTable)
+        .insert(
+          BibleTextTableCompanion.insert(
+            reference: const Reference(
+              bookId: 8,
+              chapter: 4,
+              verse: 17,
+            ).toPackedInt,
+            verseText: 'Parallel verse text',
+            format: 'p',
+          ),
         );
-      ''');
-      await db.insert(BibleSchema.bibleTextTable, {
-        BibleSchema.colReference: const Reference(
-          bookId: 8,
-          chapter: 4,
-          verse: 17,
-        ).toPackedInt,
-        BibleSchema.colText: 'Parallel verse text',
-        BibleSchema.colFormat: 'p',
-      });
-    },
-  );
-  await db.close();
+  } finally {
+    await db.close();
+  }
   return path;
 }
 
@@ -109,12 +104,8 @@ void main() {
     getIt.registerSingleton<ResourceRepository>(repository);
   }
 
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
-
   setUp(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
 

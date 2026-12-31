@@ -1,12 +1,18 @@
-import 'package:database_builder/database_builder.dart';
+import 'package:drift/drift.dart';
 import 'package:gbt/common/reference.dart';
+import 'package:gbt/domains/bible_core/bible_database.dart';
 import 'package:gbt/domains/resources/database_registry.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 
 class BibleQueryService {
-  final _registry = DatabaseRegistry(ResourceType.bible);
+  BibleQueryService({DatabaseRegistry<BibleDatabase>? registry})
+    : _registry =
+          registry ??
+          DatabaseRegistry(ResourceType.bible, BibleDatabase.openReadOnly);
+
+  final DatabaseRegistry<BibleDatabase> _registry;
 
   Future<Map<String, Map<Reference, String>>> getVerses(
     Set<String> bibleIds,
@@ -29,31 +35,25 @@ class BibleQueryService {
   ) {
     return _registry.query(bibleId, (database) async {
       const excludedFormats = ['s', 's1', 's2', 'ms', 'mr', 'r', 'd', 'rem'];
-      final formatPlaceholders = List.filled(
-        excludedFormats.length,
-        '?',
-      ).join(',');
       final chunks = _chunkList(references, 500);
       final results = <Reference, String>{};
 
       for (final chunk in chunks) {
-        final placeholders = List.filled(chunk.length, '?').join(',');
         final packedInts = chunk.map((r) => r.toPackedInt).toList();
-
-        final rows = await database.rawQuery(
-          'SELECT ${BibleSchema.colReference}, ${BibleSchema.colText}, ${BibleSchema.colFormat} '
-          'FROM ${BibleSchema.bibleTextTable} '
-          'WHERE ${BibleSchema.colReference} IN ($placeholders) '
-          'AND ${BibleSchema.colFormat} NOT IN ($formatPlaceholders) '
-          'ORDER BY ${BibleSchema.colId} ASC',
-          [...packedInts, ...excludedFormats],
-        );
+        final table = database.bibleTextTable;
+        final rows =
+            await (database.select(table)
+                  ..where(
+                    (row) =>
+                        row.reference.isIn(packedInts) &
+                        row.format.isNotIn(excludedFormats),
+                  )
+                  ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+                .get();
 
         for (final row in rows) {
-          final packed = row[BibleSchema.colReference] as int;
-          final ref = Reference.fromPackedInt(packed);
-          final rawText = row[BibleSchema.colText] as String;
-          final cleanText = stripParatext(rawText);
+          final ref = Reference.fromPackedInt(row.reference);
+          final cleanText = stripParatext(row.verseText);
           if (cleanText.isEmpty) continue;
           if (results.containsKey(ref)) {
             results[ref] = '${results[ref]} $cleanText';
@@ -91,26 +91,23 @@ class BibleQueryService {
   Future<List<UsfmLine>> getChapter(String bibleId, int bookId, int chapter) {
     return _registry.query(bibleId, (database) async {
       final (lowerBound, upperBound) = _chapterBounds(bookId, chapter);
+      final table = database.bibleTextTable;
 
-      final verses = await database.query(
-        BibleSchema.bibleTextTable,
-        columns: [
-          BibleSchema.colReference,
-          BibleSchema.colText,
-          BibleSchema.colFormat,
-        ],
-        where:
-            '${BibleSchema.colReference} >= ? AND ${BibleSchema.colReference} < ?',
-        whereArgs: [lowerBound, upperBound],
-        orderBy: '${BibleSchema.colId} ASC',
-      );
+      final verses =
+          await (database.select(table)
+                ..where(
+                  (row) =>
+                      row.reference.isBiggerOrEqualValue(lowerBound) &
+                      row.reference.isSmallerThanValue(upperBound),
+                )
+                ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+              .get();
 
       return verses.map((verse) {
-        final format = verse[BibleSchema.colFormat] as String;
         return UsfmLine(
-          bookChapterVerse: verse[BibleSchema.colReference] as int,
-          text: verse[BibleSchema.colText] as String,
-          format: ParagraphFormat.fromJson(format),
+          bookChapterVerse: verse.reference,
+          text: verse.verseText,
+          format: ParagraphFormat.fromJson(verse.format),
         );
       }).toList();
     });

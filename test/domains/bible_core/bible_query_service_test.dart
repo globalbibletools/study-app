@@ -9,10 +9,11 @@ import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
 import 'package:scripture/scripture_core.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-// ignore: implementation_imports
-import 'package:sqflite/src/sqflite_import.dart'
-    show SqfliteDatabaseFactoryBase;
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:gbt/domains/bible_core/bible_database.dart';
+import 'package:gbt/domains/resources/database_registry.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 class _FakeResourceService implements ResourceService {
   final Map<String, String> paths = {};
@@ -107,104 +108,73 @@ class _FakeResourceService implements ResourceService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _GatedDatabaseFactory extends SqfliteDatabaseFactoryBase {
-  _GatedDatabaseFactory(this._inner, this._gate, this._queryStarted);
+class _GatedDatabaseOpener {
+  _GatedDatabaseOpener(this._gate, this._queryStarted);
 
-  final DatabaseFactory _inner;
   final Future<void> _gate;
   final Completer<void> _queryStarted;
-  final List<_GatedDatabase> databases = [];
+  final List<_GatedInterceptor> interceptors = [];
 
-  @override
-  Future<Database> openDatabase(
-    String path, {
-    OpenDatabaseOptions? options,
-  }) async {
-    final database = await _inner.openDatabase(path, options: options);
-    final gated = _GatedDatabase(database, _gate, _queryStarted);
-    databases.add(gated);
-    return gated;
+  BibleDatabase open(String path) {
+    final raw = sqlite3.sqlite3.open(path, mode: sqlite3.OpenMode.readOnly);
+    final interceptor = _GatedInterceptor(_gate, _queryStarted);
+    interceptors.add(interceptor);
+    final executor = NativeDatabase.opened(
+      raw,
+      enableMigrations: false,
+    ).interceptWith(interceptor);
+    return BibleDatabase(executor);
   }
-
-  @override
-  Future<T> invokeMethod<T>(String method, [Object? arguments]) =>
-      throw UnimplementedError();
 }
 
-class _GatedDatabase implements Database {
-  _GatedDatabase(this._inner, this._gate, this._queryStarted);
+class _GatedInterceptor extends QueryInterceptor {
+  _GatedInterceptor(this._gate, this._queryStarted);
 
-  final Database _inner;
   final Future<void> _gate;
   final Completer<void> _queryStarted;
   bool closed = false;
 
   @override
-  String get path => _inner.path;
-
-  @override
-  Future<void> close() {
-    closed = true;
-    return _inner.close();
-  }
-
-  @override
-  Future<List<Map<String, Object?>>> query(
-    String table, {
-    bool? distinct,
-    List<String>? columns,
-    String? where,
-    List<Object?>? whereArgs,
-    String? groupBy,
-    String? having,
-    String? orderBy,
-    int? limit,
-    int? offset,
-  }) async {
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
     if (!_queryStarted.isCompleted) {
       _queryStarted.complete();
     }
     await _gate;
-    return _inner.query(
-      table,
-      distinct: distinct,
-      columns: columns,
-      where: where,
-      whereArgs: whereArgs,
-      groupBy: groupBy,
-      having: having,
-      orderBy: orderBy,
-      limit: limit,
-      offset: offset,
-    );
+    return executor.runSelect(statement, args);
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<void> close(QueryExecutor inner) {
+    closed = true;
+    return inner.close();
+  }
 }
 
 Future<void> _createBibleDatabase(
   String path, {
   required List<Map<String, Object?>> rows,
 }) async {
-  final db = await openDatabase(
-    path,
-    version: 1,
-    onCreate: (db, version) async {
-      await db.execute('''
-        CREATE TABLE ${BibleSchema.bibleTextTable} (
-          ${BibleSchema.colId} INTEGER PRIMARY KEY AUTOINCREMENT,
-          ${BibleSchema.colReference} INTEGER NOT NULL,
-          ${BibleSchema.colText} TEXT NOT NULL,
-          ${BibleSchema.colFormat} TEXT NOT NULL
-        );
-      ''');
-      for (final row in rows) {
-        await db.insert(BibleSchema.bibleTextTable, row);
-      }
-    },
-  );
-  await db.close();
+  final database = BibleDatabase(NativeDatabase(File(path)));
+  try {
+    await database.customSelect('SELECT 1').get();
+    for (final row in rows) {
+      await database
+          .into(database.bibleTextTable)
+          .insert(
+            BibleTextTableCompanion.insert(
+              reference: row[BibleSchema.colReference] as int,
+              verseText: row[BibleSchema.colText] as String,
+              format: row[BibleSchema.colFormat] as String,
+            ),
+          );
+    }
+  } finally {
+    await database.close();
+  }
 }
 
 void main() {
@@ -215,8 +185,7 @@ void main() {
   late BibleQueryService queryService;
 
   setUp(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     await getIt.reset();
     tempDir = await Directory.systemTemp.createTemp(
       'bible_query_service_test_',
@@ -562,13 +531,10 @@ void main() {
 
       final gate = Completer<void>();
       final queryStarted = Completer<void>();
-      final factory = _GatedDatabaseFactory(
-        databaseFactoryFfi,
-        gate.future,
-        queryStarted,
+      final opener = _GatedDatabaseOpener(gate.future, queryStarted);
+      queryService = BibleQueryService(
+        registry: DatabaseRegistry(ResourceType.bible, opener.open),
       );
-      databaseFactory = factory;
-      addTearDown(() => databaseFactory = databaseFactoryFfi);
 
       final first = queryService.getChapter('test_bible', 1, 1);
       await queryStarted.future;
@@ -579,19 +545,19 @@ void main() {
         'test_bible',
       );
       await pumpEventQueue();
-      final firstHandle = factory.databases.single;
+      final firstHandle = opener.interceptors.single;
       expect(firstHandle.closed, isFalse);
 
       final second = queryService.getChapter('test_bible', 1, 1);
       await pumpEventQueue();
-      expect(factory.databases, hasLength(1));
+      expect(opener.interceptors, hasLength(1));
 
       gate.complete();
       await released;
       expect((await first).first.text, 'In the beginning');
       expect((await second).first.text, 'Updated translation');
       expect(firstHandle.closed, isTrue);
-      expect(factory.databases, hasLength(2));
+      expect(opener.interceptors, hasLength(2));
     });
 
     test('reopens a handle after a resource change closes it', () async {

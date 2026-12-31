@@ -6,29 +6,28 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/bible_core/word.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:drift/drift.dart' hide isNull;
+import 'package:flutter/services.dart';
+import 'package:gbt/domains/bible_core/original_text_database.dart';
 
 Future<void> _createTestDatabase(
   String path, {
   int version = HebrewGreekSchema.databaseVersion,
   bool seed = true,
 }) async {
-  final db = await openDatabase(
-    path,
-    version: version,
-    onCreate: (db, version) async {
-      await db.execute(HebrewGreekSchema.createVersesTable);
-      await db.execute(HebrewGreekSchema.createWordsTable);
-      await db.execute(HebrewGreekSchema.createTextTable);
-      await db.execute(HebrewGreekSchema.createGrammarTable);
-      await db.execute(HebrewGreekSchema.createStrongsTable);
-      if (seed) await _seed(db);
-    },
-  );
-  await db.close();
+  final db = OriginalTextDatabase.open(path);
+  try {
+    await db.customSelect('SELECT 1').get();
+    if (seed) await _seed(db);
+    if (version != db.schemaVersion) {
+      await db.customStatement('PRAGMA user_version = $version');
+    }
+  } finally {
+    await db.close();
+  }
 }
 
-Future<void> _seed(Database db) async {
+Future<void> _seed(OriginalTextDatabase db) async {
   final verses = [
     ('01001001', 1, 1, 1),
     ('01001002', 1, 1, 2),
@@ -37,12 +36,16 @@ Future<void> _seed(Database db) async {
     ('43003016', 43, 3, 16),
   ];
   for (final (verseId, book, chapter, verse) in verses) {
-    await db.insert(HebrewGreekSchema.versesTable, {
-      HebrewGreekSchema.versesColVerseId: verseId,
-      HebrewGreekSchema.versesColBook: book,
-      HebrewGreekSchema.versesColChapter: chapter,
-      HebrewGreekSchema.versesColVerse: verse,
-    });
+    await db
+        .into(db.originalVersesTable)
+        .insert(
+          OriginalVersesTableCompanion.insert(
+            verseId: verseId,
+            book: book,
+            chapter: chapter,
+            verse: verse,
+          ),
+        );
   }
 
   final texts = [
@@ -56,20 +59,28 @@ Future<void> _seed(Database db) async {
   ];
   for (var i = 0; i < texts.length; i++) {
     final text = texts[i];
-    await db.insert(HebrewGreekSchema.textTable, {
-      HebrewGreekSchema.textColId: i + 1,
-      HebrewGreekSchema.textColText: text,
-      HebrewGreekSchema.textColNoPunctuation: removePunctuation(text),
-      HebrewGreekSchema.textColNormalized: normalizeHebrewGreek(text),
-    });
+    await db
+        .into(db.originalTextTable)
+        .insert(
+          OriginalTextTableCompanion.insert(
+            id: Value(i + 1),
+            textValue: text,
+            noPunctuation: removePunctuation(text),
+            normalized: normalizeHebrewGreek(text),
+          ),
+        );
   }
 
   final grammars = ['N-csc', 'N-mp', 'V-Qal-Perf-3ms'];
   for (var i = 0; i < grammars.length; i++) {
-    await db.insert(HebrewGreekSchema.grammarTable, {
-      HebrewGreekSchema.grammarColId: i + 1,
-      HebrewGreekSchema.grammarColGrammar: grammars[i],
-    });
+    await db
+        .into(db.originalGrammarTable)
+        .insert(
+          OriginalGrammarTableCompanion.insert(
+            id: Value(i + 1),
+            grammarText: grammars[i],
+          ),
+        );
   }
 
   final strongs = [
@@ -80,11 +91,15 @@ Future<void> _seed(Database db) async {
     (5, 'G3056', 'G3056root'),
   ];
   for (final (id, code, root) in strongs) {
-    await db.insert(HebrewGreekSchema.strongsTable, {
-      HebrewGreekSchema.strongsColId: id,
-      HebrewGreekSchema.strongsColCode: code,
-      HebrewGreekSchema.strongsColRoot: root,
-    });
+    await db
+        .into(db.originalStrongsTable)
+        .insert(
+          OriginalStrongsTableCompanion.insert(
+            id: Value(id),
+            code: code,
+            root: Value(root),
+          ),
+        );
   }
 
   final words = [
@@ -97,13 +112,17 @@ Future<void> _seed(Database db) async {
     ('w6', '43003016', 5, 3, 5),
   ];
   for (final (wordId, verseId, text, grammar, strongs) in words) {
-    await db.insert(HebrewGreekSchema.wordsTable, {
-      HebrewGreekSchema.wordsColWordId: wordId,
-      HebrewGreekSchema.wordsColVerseId: verseId,
-      HebrewGreekSchema.wordsColText: text,
-      HebrewGreekSchema.wordsColGrammar: grammar,
-      HebrewGreekSchema.wordsColStrongs: strongs,
-    });
+    await db
+        .into(db.originalWordsTable)
+        .insert(
+          OriginalWordsTableCompanion.insert(
+            wordId: wordId,
+            verseId: verseId,
+            textId: text,
+            grammar: grammar,
+            strongs: strongs,
+          ),
+        );
   }
 }
 
@@ -118,20 +137,30 @@ void main() {
   late Directory tempDir;
   late String dbPath;
 
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
-
   setUp(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     tempDir = await Directory.systemTemp.createTemp(
       'original_text_query_service_test_',
     );
-    await databaseFactory.setDatabasesPath(tempDir.path);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async {
+            if (call.method == 'getApplicationSupportDirectory') {
+              return tempDir.path;
+            }
+            return null;
+          },
+        );
     dbPath = p.join(tempDir.path, 'hebrew_greek.db');
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          null,
+        );
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
