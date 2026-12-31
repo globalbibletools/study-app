@@ -4,48 +4,54 @@ import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:drift/drift.dart' hide isNull;
+import 'package:flutter/services.dart';
+import 'package:gbt/domains/bible_core/lexicon_database.dart';
 
 Future<void> _createTestDatabase(
   String path, {
   int version = 2,
   String label = 'test',
 }) async {
-  final db = await openDatabase(
-    path,
-    version: version,
-    onCreate: (db, version) async {
-      await db.execute(LexiconSchema.createStrongsTable);
-      await db.execute(LexiconSchema.createGrammarTypesTable);
-      await db.execute(LexiconSchema.createMeaningsTable);
-      await db.execute(LexiconSchema.createStrongsCodeIndex);
-      await db.execute(LexiconSchema.createMeaningsLemmaIdIndex);
-      await _seed(db, label);
-    },
-  );
-  await db.close();
-}
+  final db = LexiconDatabase.open(path);
+  try {
+    await db
+        .into(db.lexiconGrammarTable)
+        .insert(
+          LexiconGrammarTableCompanion.insert(
+            id: const Value(1),
+            grammarText: 'noun',
+          ),
+        );
 
-Future<void> _seed(Database db, String label) async {
-  await db.insert(LexiconSchema.grammarTable, {
-    LexiconSchema.grammarColId: 1,
-    LexiconSchema.grammarColText: 'noun',
-  });
-
-  final entries = [('H0001', 1), ('G0002', 2)];
-  for (final (strongsCode, lemmaId) in entries) {
-    await db.insert(LexiconSchema.strongsTable, {
-      LexiconSchema.strongsColStrongs: strongsCode,
-      LexiconSchema.strongsColLemmaId: lemmaId,
-    });
-    await db.insert(LexiconSchema.meaningsTable, {
-      LexiconSchema.meaningsColLexId: lemmaId * LexiconSchema.lemmaIdOffset,
-      LexiconSchema.meaningsColGrammarId: 1,
-      LexiconSchema.meaningsColLemma: '$label $strongsCode',
-      LexiconSchema.meaningsColDefinitionShort: 'definition for $strongsCode',
-      LexiconSchema.meaningsColComments: 'comments for $strongsCode',
-      LexiconSchema.meaningsColGlosses: 'gloss for $strongsCode',
-    });
+    final entries = [('H0001', 1), ('G0002', 2)];
+    for (final (strongsCode, lemmaId) in entries) {
+      await db
+          .into(db.lexiconStrongsTable)
+          .insert(
+            LexiconStrongsTableCompanion.insert(
+              strongsCode: strongsCode,
+              lemmaId: lemmaId,
+            ),
+          );
+      await db
+          .into(db.lexiconMeaningsTable)
+          .insert(
+            LexiconMeaningsTableCompanion.insert(
+              lexId: Value(lemmaId * LexiconSchema.lemmaIdOffset),
+              grammarId: const Value(1),
+              lemma: '$label $strongsCode',
+              definitionShort: Value('definition for $strongsCode'),
+              comments: Value('comments for $strongsCode'),
+              glosses: 'gloss for $strongsCode',
+            ),
+          );
+    }
+    if (version != db.schemaVersion) {
+      await db.customStatement('PRAGMA user_version = $version');
+    }
+  } finally {
+    await db.close();
   }
 }
 
@@ -56,21 +62,31 @@ void main() {
   late String hebrewPath;
   late String greekPath;
 
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
-
   setUp(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     tempDir = await Directory.systemTemp.createTemp(
       'lexicon_query_service_test_',
     );
-    await databaseFactory.setDatabasesPath(tempDir.path);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async {
+            if (call.method == 'getApplicationSupportDirectory') {
+              return tempDir.path;
+            }
+            return null;
+          },
+        );
     hebrewPath = p.join(tempDir.path, 'sdbh.db');
     greekPath = p.join(tempDir.path, 'sdbg.db');
   });
 
   tearDown(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          null,
+        );
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }

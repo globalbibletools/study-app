@@ -7,10 +7,11 @@ import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-// ignore: implementation_imports
-import 'package:sqflite/src/sqflite_import.dart'
-    show SqfliteDatabaseFactoryBase;
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:gbt/domains/bible_core/gloss_database.dart';
+import 'package:gbt/domains/resources/database_registry.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 class _FakeResourceService implements ResourceService {
   final Map<String, String> paths = {};
@@ -106,75 +107,76 @@ Future<void> _createGlossDatabase(
   required List<Map<String, Object?>> textRows,
   required List<Map<String, Object?>> verseRows,
 }) async {
-  final db = await openDatabase(
-    path,
-    version: 1,
-    onCreate: (db, version) async {
-      await db.execute(GlossSchema.createTextTable);
-      await db.execute(GlossSchema.createVersesTable);
-      for (final row in textRows) {
-        await db.insert(GlossSchema.textTable, row);
-      }
-      for (final row in verseRows) {
-        await db.insert(GlossSchema.versesTable, row);
-      }
-    },
-  );
-  await db.close();
-}
-
-class _QueryFailingFactory extends SqfliteDatabaseFactoryBase {
-  _QueryFailingFactory(this._inner, this._onRawQuery, this._onOpen);
-
-  final DatabaseFactory _inner;
-  final Future<void> Function(Database database) _onRawQuery;
-  final void Function() _onOpen;
-  final List<_QueryFailingDatabase> databases = [];
-
-  @override
-  Future<Database> openDatabase(
-    String path, {
-    OpenDatabaseOptions? options,
-  }) async {
-    _onOpen();
-    final database = await _inner.openDatabase(path, options: options);
-    final wrapped = _QueryFailingDatabase(database, _onRawQuery);
-    databases.add(wrapped);
-    return wrapped;
+  final db = GlossDatabase(NativeDatabase(File(path)));
+  try {
+    await db.customSelect('SELECT 1').get();
+    for (final row in textRows) {
+      await db
+          .into(db.glossTextTable)
+          .insert(
+            GlossTextTableCompanion.insert(
+              id: Value(row[GlossSchema.textColId] as int),
+              glossText: row[GlossSchema.textColText] as String,
+            ),
+          );
+    }
+    for (final row in verseRows) {
+      await db
+          .into(db.glossVersesTable)
+          .insert(
+            GlossVersesTableCompanion.insert(
+              wordId: row[GlossSchema.versesColWordId] as String,
+              textId: Value(row[GlossSchema.versesColText] as int?),
+              isAi: Value(row[GlossSchema.versesColIsAi] as int),
+            ),
+          );
+    }
+  } finally {
+    await db.close();
   }
-
-  @override
-  Future<T> invokeMethod<T>(String method, [Object? arguments]) =>
-      throw UnimplementedError();
 }
 
-class _QueryFailingDatabase implements Database {
-  _QueryFailingDatabase(this._inner, this._onRawQuery);
+class _FailingQueryOpener {
+  _FailingQueryOpener(this._onSelect);
 
-  final Database _inner;
-  final Future<void> Function(Database database) _onRawQuery;
+  final Future<void> Function() _onSelect;
+  final List<_FailingInterceptor> interceptors = [];
+  int opens = 0;
+
+  GlossDatabase open(String path) {
+    opens++;
+    final raw = sqlite3.sqlite3.open(path, mode: sqlite3.OpenMode.readOnly);
+    final interceptor = _FailingInterceptor(_onSelect);
+    interceptors.add(interceptor);
+    final executor = NativeDatabase.opened(
+      raw,
+      enableMigrations: false,
+    ).interceptWith(interceptor);
+    return GlossDatabase(executor);
+  }
+}
+
+class _FailingInterceptor extends QueryInterceptor {
+  _FailingInterceptor(this._onSelect);
+
+  final Future<void> Function() _onSelect;
   bool closed = false;
 
   @override
-  String get path => _inner.path;
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    await _onSelect();
+    return executor.runSelect(statement, args);
+  }
 
   @override
-  Future<void> close() {
+  Future<void> close(QueryExecutor inner) {
     closed = true;
-    return _inner.close();
+    return inner.close();
   }
-
-  @override
-  Future<List<Map<String, Object?>>> rawQuery(
-    String sql, [
-    List<Object?>? arguments,
-  ]) async {
-    await _onRawQuery(_inner);
-    return _inner.rawQuery(sql, arguments);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -185,8 +187,7 @@ void main() {
   late GlossQueryService queryService;
 
   setUp(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     await getIt.reset();
     tempDir = await Directory.systemTemp.createTemp(
       'gloss_query_service_test_',
@@ -342,23 +343,22 @@ void main() {
     test(
       'retires the handle and rethrows non-missing query failures',
       () async {
-        var opens = 0;
-        final factory = _QueryFailingFactory(
-          databaseFactoryFfi,
-          (_) async => throw StateError('query failed'),
-          () => opens++,
+        final opener = _FailingQueryOpener(
+          () async => throw StateError('query failed'),
         );
-        databaseFactory = factory;
-        addTearDown(() => databaseFactory = databaseFactoryFfi);
+        final registry = DatabaseRegistry(ResourceType.gloss, opener.open);
 
         await expectLater(
-          queryService.getGloss('eng', 'w1'),
+          registry.query(
+            'eng',
+            (database) => database.select(database.glossVersesTable).get(),
+          ),
           throwsA(isA<StateError>()),
         );
         await pumpEventQueue();
-        expect(factory.databases.single.closed, isTrue);
+        expect(opener.interceptors.single.closed, isTrue);
         expect(resourceService.activeHandles(ResourceType.gloss, 'eng'), 0);
-        expect(opens, 1);
+        expect(opener.opens, 1);
       },
     );
 
@@ -381,21 +381,23 @@ void main() {
       await File(vanillaPath).copy(vanishingPath);
       resourceService.paths['vanishing'] = vanishingPath;
 
-      final factory = _QueryFailingFactory(databaseFactoryFfi, (_) async {
+      final opener = _FailingQueryOpener(() async {
         if (await File(vanishingPath).exists()) {
           await File(vanishingPath).delete();
         }
         throw StateError('query failed');
-      }, () {});
-      databaseFactory = factory;
-      addTearDown(() => databaseFactory = databaseFactoryFfi);
+      });
+      final registry = DatabaseRegistry(ResourceType.gloss, opener.open);
 
       await expectLater(
-        queryService.getGloss('vanishing', 'w1'),
+        registry.query(
+          'vanishing',
+          (database) => database.select(database.glossVersesTable).get(),
+        ),
         throwsA(isA<ResourceMissingException>()),
       );
       await pumpEventQueue();
-      expect(factory.databases.single.closed, isTrue);
+      expect(opener.interceptors.single.closed, isTrue);
       expect(resourceService.activeHandles(ResourceType.gloss, 'vanishing'), 0);
     });
 

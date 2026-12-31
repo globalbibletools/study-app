@@ -1,20 +1,22 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:sqflite/sqflite.dart';
 
-class DatabaseRegistry {
-  DatabaseRegistry(this.resourceType);
+typedef DatabaseOpener<T extends GeneratedDatabase> = T Function(String path);
+
+class DatabaseRegistry<T extends GeneratedDatabase> {
+  DatabaseRegistry(this.resourceType, this._open);
 
   final ResourceType resourceType;
+  final DatabaseOpener<T> _open;
   final _resourceService = getIt<ResourceService>();
-  final Map<String, Future<_DatabaseHandle?>> _entries = {};
+  final Map<String, Future<_DatabaseHandle<T>?>> _entries = {};
 
-  Future<({_DatabaseHandle handle, Future<_DatabaseHandle?> entry})> _checkout(
-    String id,
-  ) async {
+  Future<({_DatabaseHandle<T> handle, Future<_DatabaseHandle<T>?> entry})>
+  _checkout(String id) async {
     while (true) {
       final entry = _entries[id] ?? _startOpen(id);
       final handle = await entry;
@@ -25,9 +27,9 @@ class DatabaseRegistry {
     }
   }
 
-  Future<_DatabaseHandle?> _startOpen(String id) {
-    late final Future<_DatabaseHandle?> entry;
-    entry = _openHandle(id).then<_DatabaseHandle?>(
+  Future<_DatabaseHandle<T>?> _startOpen(String id) {
+    late final Future<_DatabaseHandle<T>?> entry;
+    entry = _openHandle(id).then<_DatabaseHandle<T>?>(
       (handle) => handle,
       onError: (Object error, StackTrace stackTrace) {
         if (identical(_entries[id], entry)) {
@@ -40,7 +42,7 @@ class DatabaseRegistry {
     return entry;
   }
 
-  Future<_DatabaseHandle> _openHandle(String id) async {
+  Future<_DatabaseHandle<T>> _openHandle(String id) async {
     final resourceHandle = await _resourceService.getResourceHandle(
       resourceType,
       id,
@@ -48,10 +50,7 @@ class DatabaseRegistry {
     );
 
     try {
-      return _DatabaseHandle(
-        await openDatabase(resourceHandle.path, readOnly: true),
-        resourceHandle,
-      );
+      return _DatabaseHandle(_open(resourceHandle.path), resourceHandle);
     } catch (_) {
       resourceHandle.close();
       if (!await File(resourceHandle.path).exists()) {
@@ -65,9 +64,9 @@ class DatabaseRegistry {
     final current = _entries[id];
     if (current == null) return Future.value();
 
-    late final Future<_DatabaseHandle?> closing;
+    late final Future<_DatabaseHandle<T>?> closing;
     closing = current
-        .then<_DatabaseHandle?>((handle) async {
+        .then<_DatabaseHandle<T>?>((handle) async {
           if (handle != null) {
             await handle.retire();
           }
@@ -82,15 +81,12 @@ class DatabaseRegistry {
     return closing.then((_) {});
   }
 
-  Future<T> query<T>(
-    String id,
-    Future<T> Function(Database database) query,
-  ) async {
+  Future<R> query<R>(String id, Future<R> Function(T database) query) async {
     final (:handle, :entry) = await _checkout(id);
     try {
       return await query(handle.database);
     } catch (_) {
-      final path = handle.database.path;
+      final path = handle.path;
       if (identical(_entries[id], entry)) {
         unawaited(_invalidate(id));
       }
@@ -104,15 +100,17 @@ class DatabaseRegistry {
   }
 }
 
-class _DatabaseHandle {
-  _DatabaseHandle(this.database, this._resourceHandle);
+class _DatabaseHandle<T extends GeneratedDatabase> {
+  _DatabaseHandle(this.database, this.resourceHandle);
 
-  final Database database;
-  final ResourceHandle _resourceHandle;
+  final T database;
+  final ResourceHandle resourceHandle;
   int _leases = 0;
   bool _retired = false;
   Completer<void>? _drained;
   Future<void>? _closeFuture;
+
+  String get path => resourceHandle.path;
 
   void checkout() {
     if (_retired) {
@@ -146,7 +144,7 @@ class _DatabaseHandle {
       await database.close();
     } catch (_) {
     } finally {
-      _resourceHandle.close();
+      resourceHandle.close();
     }
   }
 }
