@@ -9,7 +9,7 @@ import 'package:sqflite/sqflite.dart';
 
 export 'package:gbt/domains/bible_core/lexicon_meaning.dart';
 
-class LexiconRepository {
+class LexiconQueryService {
   static const _hebrewDatabaseName = 'sdbh.db';
   static const _greekDatabaseName = 'sdbg.db';
   static const _hebrewDbVersion = 2;

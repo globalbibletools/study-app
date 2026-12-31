@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 Widget _wrap() {
@@ -33,7 +33,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeGlossRepository glossRepository;
+  late FakeGlossQueryService glossQueryService;
   late FakeResourceService resourceService;
 
   setUp(() async {
@@ -41,11 +41,11 @@ void main() {
     await getIt.reset();
     settings = SettingsRepository();
     await settings.init();
-    glossRepository = FakeGlossRepository()
+    glossQueryService = FakeGlossQueryService()
       ..gloss = const Gloss(text: 'David', isAiGenerated: true);
     resourceService = FakeResourceService();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<GlossRepository>(glossRepository);
+    getIt.registerSingleton<GlossQueryService>(glossQueryService);
     getIt.registerSingleton<ResourceService>(resourceService);
   });
 
@@ -57,7 +57,7 @@ void main() {
   testWidgets('defaults to no acquisition when the gloss is missing', (
     tester,
   ) async {
-    glossRepository.missing = true;
+    glossQueryService.missing = true;
     await tester.pumpWidget(_wrap());
 
     await _show(tester);
@@ -69,11 +69,11 @@ void main() {
   testWidgets('acquires a missing gloss and retries once when opted in', (
     tester,
   ) async {
-    glossRepository.glosses['w1'] = const Gloss(
+    glossQueryService.glosses['w1'] = const Gloss(
       text: 'created',
       isAiGenerated: true,
     );
-    glossRepository.isMissing = (langCode) =>
+    glossQueryService.isMissing = (langCode) =>
         !resourceService.acquiredIds.contains(langCode);
     await tester.pumpWidget(_wrap());
 
@@ -81,12 +81,12 @@ void main() {
 
     expect(resourceService.acquireCalls, 1);
     expect(resourceService.acquiredIds, ['eng']);
-    expect(glossRepository.glossWordIds, ['w1', 'w1']);
+    expect(glossQueryService.glossWordIds, ['w1', 'w1']);
     expect(find.text('created'), findsOneWidget);
   });
 
   testWidgets('returns no popup when acquisition is declined', (tester) async {
-    glossRepository.missing = true;
+    glossQueryService.missing = true;
     resourceService.acquireError = const ResourceAcquisitionDeclinedException(
       ResourceType.gloss,
       'eng',
@@ -97,7 +97,7 @@ void main() {
 
     expect(find.text('David'), findsNothing);
     expect(resourceService.acquireCalls, 1);
-    expect(glossRepository.glossWordIds, ['w1']);
+    expect(glossQueryService.glossWordIds, ['w1']);
   });
 
   testWidgets('reuses the binding and refreshes direction on language change', (
@@ -132,6 +132,6 @@ void main() {
       tester.widget<Text>(find.text('David')).textDirection,
       TextDirection.rtl,
     );
-    expect(glossRepository.glossLangCodes, ['eng', 'eng', 'spa']);
+    expect(glossQueryService.glossLangCodes, ['eng', 'eng', 'spa']);
   });
 }

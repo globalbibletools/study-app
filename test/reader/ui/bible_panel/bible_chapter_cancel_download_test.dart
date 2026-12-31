@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
@@ -99,7 +99,7 @@ void main() {
 
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ResourceService>(resourceService);
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
     getIt.registerSingleton<MessengerViewModel>(messenger);
     getIt.registerSingleton<BibleNavigation>(
       BibleNavigation.withCounts({(1, 1): 31}),

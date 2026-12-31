@@ -9,8 +9,8 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/word_study/ui/keyboard.dart';
@@ -19,10 +19,10 @@ import 'package:gbt/word_study/ui/search.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../fakes.dart';
 
-class _GatedSearchDatabase extends FakeOriginalTextRepository {
+class _GatedSearchDatabase extends FakeOriginalTextQueryService {
   final countGate = Completer<void>();
 
   @override
@@ -51,7 +51,7 @@ Widget _wrap(Widget home) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeOriginalTextRepository originalTextRepository;
+  late FakeOriginalTextQueryService originalTextQueryService;
   late SettingsRepository settings;
 
   setUp(() async {
@@ -60,14 +60,14 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    originalTextRepository = FakeOriginalTextRepository()
+    originalTextQueryService = FakeOriginalTextQueryService()
       ..searchReferences = const [
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
       ];
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
-    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
+    getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
+    getIt.registerSingleton<GlossQueryService>(FakeGlossQueryService());
   });
 
   tearDown(() async {
@@ -99,8 +99,8 @@ void main() {
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
       ];
-    getIt.unregister<OriginalTextRepository>();
-    getIt.registerSingleton<OriginalTextRepository>(gated);
+    getIt.unregister<OriginalTextQueryService>();
+    getIt.registerSingleton<OriginalTextQueryService>(gated);
 
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
@@ -125,8 +125,8 @@ void main() {
     tester,
   ) async {
     final gated = _GatedSearchDatabase();
-    getIt.unregister<OriginalTextRepository>();
-    getIt.registerSingleton<OriginalTextRepository>(gated);
+    getIt.unregister<OriginalTextQueryService>();
+    getIt.registerSingleton<OriginalTextQueryService>(gated);
 
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
@@ -180,7 +180,7 @@ void main() {
     tester,
   ) async {
     await settings.shouldUseSystemKeyboard.set(false);
-    originalTextRepository.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
+    originalTextQueryService.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
     await tester.pumpWidget(_wrap(const SearchPage()));
     await tester.pumpAndSettle();
 

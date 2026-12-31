@@ -18,8 +18,8 @@ import 'package:gbt/features/reading_session/components/goal_reached_overlay.dar
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
 import 'package:gbt/services/app_guide/global_rect.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -31,12 +31,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
-import '../../fixtures/fake_bible_repository.dart';
+import '../../fixtures/fake_bible_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_resource_repository.dart';
 
-class _FakeOriginalTextRepository implements OriginalTextRepository {
+class _FakeOriginalTextQueryService implements OriginalTextQueryService {
   @override
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async =>
       const [];
@@ -106,12 +106,12 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(userSettings);
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<OriginalTextRepository>(
-      _FakeOriginalTextRepository(),
+    getIt.registerSingleton<OriginalTextQueryService>(
+      _FakeOriginalTextQueryService(),
     );
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
-    getIt.registerSingleton<BibleRepository>(FakeBibleRepository());
+    getIt.registerSingleton<BibleQueryService>(FakeBibleQueryService());
     getIt.registerSingleton<ReadingSessionViewModel>(
       _FakeReadingSessionViewModel(),
     );

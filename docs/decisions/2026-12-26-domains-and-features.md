@@ -167,6 +167,13 @@ This record reorganizes the tree around where ownership actually resides.
   survives from it — feature directories, composition rules, incremental
   migration — is restated here and in `ARCHITECTURE.md`.
 
+- Amended 2026-12-31: the corpus is one domain, `lib/domains/bible_core/`,
+  holding the immutable corpus query services (`BibleQueryService`,
+  `GlossQueryService`, `LexiconQueryService`, `OriginalTextQueryService`),
+  their models, and navigation; the earlier provisional split into separate
+  `original_text`, `gloss`, `bible_translation`, and `lexicon` domains is
+  superseded. See [Query Services](2026-12-31-query-services.md).
+
 # Alternatives
 
 - **Keep the flat layout (`lib/data/` + `lib/services/` + slices).** One

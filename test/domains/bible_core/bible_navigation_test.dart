@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
@@ -84,8 +84,8 @@ void main() {
   });
 
   test('BibleNavigation.create matches the hardcoded fixture', () async {
-    final repository = OriginalTextRepository();
-    final navigation = await BibleNavigation.create(repository);
+    final queryService = OriginalTextQueryService();
+    final navigation = await BibleNavigation.create(queryService);
     final fixture = createTestBibleNavigation();
 
     for (var bookId = 1; bookId <= navigation.getBooksCount(); bookId++) {

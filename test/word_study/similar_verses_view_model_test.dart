@@ -6,8 +6,8 @@ import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
@@ -93,7 +93,7 @@ void main() {
   const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
 
   late SettingsRepository settings;
-  late FakeOriginalTextRepository originalTextRepository;
+  late FakeOriginalTextQueryService originalTextQueryService;
   late FakeResourceService resourceService;
   late FakeResourceRepository resourceRepository;
 
@@ -120,14 +120,14 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    originalTextRepository = FakeOriginalTextRepository();
+    originalTextQueryService = FakeOriginalTextQueryService();
     resourceService = FakeResourceService();
     resourceRepository = FakeResourceRepository();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
+    getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceRepository>(resourceRepository);
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
   });
 
   tearDown(() async {
@@ -156,13 +156,13 @@ void main() {
   });
 
   test('create rethrows core root and result failures', () async {
-    originalTextRepository.throwOnRoot = true;
+    originalTextQueryService.throwOnRoot = true;
     await expectLater(
       SimilarVersesViewModel.create(testWord, testStrongsCode),
       throwsA(isA<StateError>()),
     );
 
-    originalTextRepository
+    originalTextQueryService
       ..throwOnRoot = false
       ..throwOnReferences = true;
     await expectLater(
@@ -311,7 +311,7 @@ void main() {
     var page = await _firstPage(viewModel);
     expect(
       page.items.map((result) => result.reference),
-      originalTextRepository.exactReferences,
+      originalTextQueryService.exactReferences,
     );
 
     await viewModel.search(SearchType.root);
@@ -319,12 +319,12 @@ void main() {
     page = await _firstPage(viewModel);
     expect(
       page.items.map((result) => result.reference),
-      originalTextRepository.references,
+      originalTextQueryService.references,
     );
   });
 
   test('loader pages forward and backward with cursors', () async {
-    originalTextRepository.references = [
+    originalTextQueryService.references = [
       for (var verse = 1; verse <= 7; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
@@ -426,8 +426,8 @@ void main() {
         ),
       ),
     );
-    getIt.unregister<BibleRepository>();
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.unregister<BibleQueryService>();
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
     resourceService.localPaths['eng_ult'] = dbPath;
 
     final viewModel = await SimilarVersesViewModel.create(
@@ -483,8 +483,8 @@ void main() {
           ),
         ),
       );
-      getIt.unregister<BibleRepository>();
-      getIt.registerSingleton<BibleRepository>(BibleRepository());
+      getIt.unregister<BibleQueryService>();
+      getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
       final viewModel = await SimilarVersesViewModel.create(
         testWord,
@@ -517,8 +517,8 @@ void main() {
       resourceService = FakeResourceService(existingIds: {'eng_ult'});
       useResourceService(resourceService);
       useResourceRepository(FakeResourceRepository(resources: [bible]));
-      getIt.unregister<BibleRepository>();
-      getIt.registerSingleton<BibleRepository>(BibleRepository());
+      getIt.unregister<BibleQueryService>();
+      getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
       final viewModel = await SimilarVersesViewModel.create(
         testWord,
@@ -553,8 +553,8 @@ void main() {
     };
     useResourceService(resourceService);
     useResourceRepository(FakeResourceRepository(resources: [bible]));
-    getIt.unregister<BibleRepository>();
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.unregister<BibleQueryService>();
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
@@ -598,8 +598,8 @@ void main() {
     );
     useResourceService(resourceService);
     useResourceRepository(FakeResourceRepository(resources: [bible]));
-    getIt.unregister<BibleRepository>();
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.unregister<BibleQueryService>();
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,
@@ -621,8 +621,8 @@ void main() {
     final bible = _bible(id: 'eng_ult');
     useResourceService(FakeResourceService());
     useResourceRepository(FakeResourceRepository(resources: [bible]));
-    getIt.unregister<BibleRepository>();
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.unregister<BibleQueryService>();
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
     final viewModel = await SimilarVersesViewModel.create(
       testWord,

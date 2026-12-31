@@ -10,7 +10,7 @@ import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
@@ -20,9 +20,9 @@ import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
-import 'package:gbt/domains/bible_core/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
@@ -37,11 +37,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_resource_repository.dart';
 
-class FakeOriginalTextRepository implements OriginalTextRepository {
+class FakeOriginalTextQueryService implements OriginalTextQueryService {
   @override
   Future<String?> strongsCodeRoot(String strongsCode) async =>
       strongsCode.startsWith('G') ? 'λεγω' : 'דּוֹד';
@@ -141,7 +141,7 @@ class FakeOriginalTextRepository implements OriginalTextRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeLexiconRepository implements LexiconRepository {
+class FakeLexiconQueryService implements LexiconQueryService {
   @override
   Future<List<LexiconMeaning>> getMeaningsForStrongs(String strongs) async =>
       [];
@@ -287,13 +287,13 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<OriginalTextRepository>(
-      FakeOriginalTextRepository(),
+    getIt.registerSingleton<OriginalTextQueryService>(
+      FakeOriginalTextQueryService(),
     );
-    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
-    getIt.registerSingleton<LexiconRepository>(FakeLexiconRepository());
+    getIt.registerSingleton<GlossQueryService>(FakeGlossQueryService());
+    getIt.registerSingleton<LexiconQueryService>(FakeLexiconQueryService());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );

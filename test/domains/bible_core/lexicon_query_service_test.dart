@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/bible_core/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -62,7 +62,9 @@ void main() {
   });
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('lexicon_repository_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'lexicon_query_service_test_',
+    );
     await databaseFactory.setDatabasesPath(tempDir.path);
     hebrewPath = p.join(tempDir.path, 'sdbh.db');
     greekPath = p.join(tempDir.path, 'sdbg.db');
@@ -76,18 +78,18 @@ void main() {
 
   group('bundled database initialization', () {
     test('opens lazily and copies bundled assets on first query', () async {
-      final repository = LexiconRepository();
+      final queryService = LexiconQueryService();
 
       await pumpEventQueue();
       expect(File(hebrewPath).existsSync(), isFalse);
       expect(File(greekPath).existsSync(), isFalse);
 
-      final hebrew = await repository.getMeaningsForStrongs('H0001');
+      final hebrew = await queryService.getMeaningsForStrongs('H0001');
       expect(File(hebrewPath).existsSync(), isTrue);
       expect(File(greekPath).existsSync(), isFalse);
       expect(hebrew, isNotEmpty);
 
-      final greek = await repository.getMeaningsForStrongs('G0002');
+      final greek = await queryService.getMeaningsForStrongs('G0002');
       expect(File(greekPath).existsSync(), isTrue);
       expect(greek, isNotEmpty);
     });
@@ -95,10 +97,10 @@ void main() {
     test('reuses existing databases with current versions', () async {
       await _createTestDatabase(hebrewPath, label: 'hebrew');
       await _createTestDatabase(greekPath, label: 'greek');
-      final repository = LexiconRepository();
+      final queryService = LexiconQueryService();
 
-      final hebrew = await repository.getMeaningsForStrongs('H0001');
-      final greek = await repository.getMeaningsForStrongs('G0002');
+      final hebrew = await queryService.getMeaningsForStrongs('H0001');
+      final greek = await queryService.getMeaningsForStrongs('G0002');
 
       expect(hebrew.single.lemma, 'hebrew H0001');
       expect(greek.single.lemma, 'greek G0002');
@@ -107,10 +109,10 @@ void main() {
     test('refreshes databases from assets on version mismatch', () async {
       await _createTestDatabase(hebrewPath, version: 12, label: 'stale-hebrew');
       await _createTestDatabase(greekPath, version: 13, label: 'stale-greek');
-      final repository = LexiconRepository();
+      final queryService = LexiconQueryService();
 
-      final hebrew = await repository.getMeaningsForStrongs('H0001');
-      final greek = await repository.getMeaningsForStrongs('G0002');
+      final hebrew = await queryService.getMeaningsForStrongs('H0001');
+      final greek = await queryService.getMeaningsForStrongs('G0002');
 
       expect(hebrew, isNotEmpty);
       expect(greek, isNotEmpty);
@@ -132,17 +134,17 @@ void main() {
     });
 
     test('routes Hebrew Strongs codes to the Hebrew database', () async {
-      final repository = LexiconRepository();
+      final queryService = LexiconQueryService();
 
-      final meanings = await repository.getMeaningsForStrongs('H0001');
+      final meanings = await queryService.getMeaningsForStrongs('H0001');
 
       expect(meanings.single.lemma, 'hebrew H0001');
     });
 
     test('routes Greek Strongs codes to the Greek database', () async {
-      final repository = LexiconRepository();
+      final queryService = LexiconQueryService();
 
-      final meanings = await repository.getMeaningsForStrongs('G0002');
+      final meanings = await queryService.getMeaningsForStrongs('G0002');
 
       expect(meanings.single.lemma, 'greek G0002');
     });

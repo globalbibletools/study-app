@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 
 @immutable
 class ChapterIdentifier {
@@ -29,9 +29,9 @@ class BibleNavigation {
   Map<int, int> _totalVerses = const {};
 
   static Future<BibleNavigation> create(
-    OriginalTextRepository repository,
+    OriginalTextQueryService queryService,
   ) async {
-    final counts = await repository.getVersification();
+    final counts = await queryService.getVersification();
     return BibleNavigation.withCounts(counts);
   }
 
