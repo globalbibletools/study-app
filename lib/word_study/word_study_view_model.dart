@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/original_text/hebrew_grammar.dart';
-import 'package:gbt/domains/original_text/srgnt_grammar.dart';
-import 'package:gbt/domains/lexicon/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/hebrew_grammar.dart';
+import 'package:gbt/domains/bible_core/srgnt_grammar.dart';
+import 'package:gbt/domains/bible_core/lexicon_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 

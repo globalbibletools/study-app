@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter/services.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';

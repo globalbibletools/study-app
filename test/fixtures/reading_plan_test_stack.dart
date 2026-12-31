@@ -1,4 +1,4 @@
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
 import 'package:gbt/domains/reading_plans/rs_database.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';

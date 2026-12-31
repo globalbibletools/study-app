@@ -194,8 +194,7 @@ lib/
                       coordination (messaging, app guide),
                       setupServiceLocator
   domains/             data + rules; shared; no feature knowledge
-    settings/  original_text/  gloss/  bible_translation/  resources/  lexicon/
-    reading_plans/  audio/
+    settings/  bible_core/  resources/  reading_plans/  audio/
   features/            presentation; interaction state only
     gloss_preview/  reader/  word_study/  reading_plans/  reading_session/
     audio_player/  home/  settings/  about/  downloads/  changelog/
@@ -228,9 +227,9 @@ The lower boundary is checkable from the import path alone:
   from `features/` or `app/`.
 - Nothing in `domains/` imports from `design/` — domains have no
   presentation.
-- `domains/` may import other domains sparingly (`gloss` and
-  `bible_translation` depend on `resources`); import cycles among shared
-  references remain prohibited.
+- `domains/` may import other domains sparingly (`bible_core`
+  depends on `resources`); import cycles among shared references remain
+  prohibited.
 
 Within `features/`, cross-feature imports are composition only: rendering
 another feature's widgets and using globally registered view models. A
@@ -309,9 +308,9 @@ follow [Reads, writes, and read models](#reads-writes-and-read-models):
 canonical queries move into the domain, consumer-shaped read models into the
 feature. The initial mapping:
 
-- `lib/data/` and `lib/services/bible/`, `gloss/`, `hebrew_greek/`, and
-  `settings/` become the `bible_translation`, `gloss`, `original_text`,
-  and `settings` domains.
+- `lib/data/` and `lib/services/bible/`, `gloss/`, and `hebrew_greek/`
+  become the `bible_core` domain; `lib/services/settings/` becomes the
+  `settings` domain.
 - `lib/resources/` splits: data and services become
   `lib/domains/resources/`; `ui/` becomes `lib/features/downloads/`.
 - `lib/reading_plan/` splits: `data_access/`, models, and services become
@@ -320,7 +319,7 @@ feature. The initial mapping:
   and components reached from it) and `lib/features/reading_session/`
   (the globally registered `ReadingSessionViewModel`, HUD, and overlays).
   `reading_plans` may import the session view model for composition.
-- `lib/word_study/data_access/` becomes `lib/domains/lexicon/`.
+- `lib/word_study/data_access/` becomes `lib/domains/bible_core/`.
 - `lib/audio/` splits: the timing database and playback service become
   `lib/domains/audio/`; the player UI and view model become
   `lib/features/audio_player/`.
@@ -332,7 +331,7 @@ feature. The initial mapping:
   moves under `common/`; `service_locator.dart` splits as described
   above.
 - `lib/common/bible_navigation.dart` and `word.dart` move to
-  `lib/domains/original_text/`; `book_name.dart` and `Reference` stay in
+  `lib/domains/bible_core/`; `book_name.dart` and `Reference` stay in
   `common/` for now.
 
 Tests mirror the path: `test/domains/<domain>/` and

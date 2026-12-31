@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/lexicon/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/lexicon_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

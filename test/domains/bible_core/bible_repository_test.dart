@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;

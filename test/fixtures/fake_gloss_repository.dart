@@ -1,4 +1,4 @@
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 
 class FakeGlossRepository implements GlossRepository {
