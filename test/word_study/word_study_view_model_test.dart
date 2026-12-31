@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
-import 'package:gbt/domains/bible_core/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/word_study/word_study_view_model.dart';
@@ -14,8 +14,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeOriginalTextRepository originalTextRepository;
-  late FakeLexiconRepository lexiconRepository;
+  late FakeOriginalTextQueryService originalTextQueryService;
+  late FakeLexiconQueryService lexiconQueryService;
 
   final word = HebrewGreekWord(
     id: 'w-ruth',
@@ -30,10 +30,10 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    originalTextRepository = FakeOriginalTextRepository()
+    originalTextQueryService = FakeOriginalTextQueryService()
       ..word = word
       ..strongsAndGrammar = ('H1732', 'Np-ms');
-    lexiconRepository = FakeLexiconRepository()
+    lexiconQueryService = FakeLexiconQueryService()
       ..meanings = [
         LexiconMeaning(
           lexId: 1000,
@@ -46,8 +46,8 @@ void main() {
       ];
 
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
-    getIt.registerSingleton<LexiconRepository>(lexiconRepository);
+    getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
+    getIt.registerSingleton<LexiconQueryService>(lexiconQueryService);
   });
 
   tearDown(() async {
@@ -65,11 +65,11 @@ void main() {
     expect(viewModel.isRtl, isTrue);
     expect(viewModel.lexiconMeanings, hasLength(1));
     expect(viewModel.lexiconMeanings.single.lemma, 'דָּוִד');
-    expect(lexiconRepository.requestedStrongs, 'H1732');
+    expect(lexiconQueryService.requestedStrongs, 'H1732');
   });
 
   test('create handles a missing word with empty default details', () async {
-    originalTextRepository
+    originalTextQueryService
       ..word = null
       ..strongsAndGrammar = ('H1732', 'Np-ms');
 
@@ -81,13 +81,13 @@ void main() {
     expect(viewModel.grammar, isEmpty);
     expect(viewModel.isRtl, isFalse);
     expect(viewModel.lexiconMeanings, isEmpty);
-    expect(lexiconRepository.requestedStrongs, isNull);
+    expect(lexiconQueryService.requestedStrongs, isNull);
   });
 
   test(
     'create keeps the sheet loadable when lexicon meanings are empty',
     () async {
-      lexiconRepository.meanings = [];
+      lexiconQueryService.meanings = [];
 
       final viewModel = await WordStudyViewModel.create('w-ruth');
       addTearDown(viewModel.dispose);
@@ -99,7 +99,7 @@ void main() {
   );
 
   test('create handles a word without a Strongs code', () async {
-    originalTextRepository.strongsAndGrammar = null;
+    originalTextQueryService.strongsAndGrammar = null;
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
@@ -107,11 +107,11 @@ void main() {
     expect(viewModel.word, 'דָּוִד');
     expect(viewModel.strongsCode, isEmpty);
     expect(viewModel.lexiconMeanings, isEmpty);
-    expect(lexiconRepository.requestedStrongs, isNull);
+    expect(lexiconQueryService.requestedStrongs, isNull);
   });
 
   test('create rethrows loading failures', () async {
-    originalTextRepository.throwOnGetWord = true;
+    originalTextQueryService.throwOnGetWord = true;
 
     await expectLater(
       WordStudyViewModel.create('w-ruth'),
@@ -153,7 +153,10 @@ void main() {
   });
 
   test('formattedGrammar expands tokens and preserves separators', () async {
-    originalTextRepository.strongsAndGrammar = ('H1732', 'Prep-b, Art | N-ms');
+    originalTextQueryService.strongsAndGrammar = (
+      'H1732',
+      'Prep-b, Art | N-ms',
+    );
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);
@@ -168,13 +171,13 @@ void main() {
   test(
     'formattedGrammar expands Greek and falls back for unknown tokens',
     () async {
-      originalTextRepository.strongsAndGrammar = ('G3056', 'N....NFS');
+      originalTextQueryService.strongsAndGrammar = ('G3056', 'N....NFS');
 
       final greek = await WordStudyViewModel.create('w-ruth');
       addTearDown(greek.dispose);
       expect(greek.formattedGrammar, 'noun: nominative feminine singular');
 
-      originalTextRepository.strongsAndGrammar = ('H1732', 'Np-ms');
+      originalTextQueryService.strongsAndGrammar = ('H1732', 'Np-ms');
       final unknown = await WordStudyViewModel.create('w-ruth');
       addTearDown(unknown.dispose);
       expect(unknown.formattedGrammar, 'Np-ms');
@@ -182,7 +185,7 @@ void main() {
   );
 
   test('formattedGrammar hides empty grammar', () async {
-    originalTextRepository.strongsAndGrammar = ('H1732', '   ');
+    originalTextQueryService.strongsAndGrammar = ('H1732', '   ');
 
     final viewModel = await WordStudyViewModel.create('w-ruth');
     addTearDown(viewModel.dispose);

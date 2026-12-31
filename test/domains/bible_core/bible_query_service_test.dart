@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
@@ -212,16 +212,18 @@ void main() {
 
   late Directory tempDir;
   late _FakeResourceService resourceService;
-  late BibleRepository repository;
+  late BibleQueryService queryService;
 
   setUp(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     await getIt.reset();
-    tempDir = await Directory.systemTemp.createTemp('bible_repository_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'bible_query_service_test_',
+    );
     resourceService = _FakeResourceService();
     getIt.registerSingleton<ResourceService>(resourceService);
-    repository = BibleRepository();
+    queryService = BibleQueryService();
   });
 
   tearDown(() async {
@@ -296,21 +298,21 @@ void main() {
     });
 
     test('empty reference list returns empty map', () async {
-      final verses = await repository.getVerses({'test_bible'}, []);
+      final verses = await queryService.getVerses({'test_bible'}, []);
       expect(verses, isEmpty);
       expect(resourceService.pathCalls, 0);
     });
 
     test('empty bible set returns empty map', () async {
       const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
-      final verses = await repository.getVerses({}, [ruth417]);
+      final verses = await queryService.getVerses({}, [ruth417]);
       expect(verses, isEmpty);
       expect(resourceService.pathCalls, 0);
     });
 
     test('queries single verse correctly', () async {
       const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
-      final verses = await repository.getVerses({'test_bible'}, [ruth417]);
+      final verses = await queryService.getVerses({'test_bible'}, [ruth417]);
       expect(verses['test_bible']!.length, 1);
       expect(
         verses['test_bible']![ruth417],
@@ -322,7 +324,7 @@ void main() {
       'joins multi-row poetic lines with space and excludes section headers',
       () async {
         const psalm231 = Reference(bookId: 19, chapter: 23, verse: 1);
-        final verses = await repository.getVerses({'test_bible'}, [psalm231]);
+        final verses = await queryService.getVerses({'test_bible'}, [psalm231]);
         expect(verses['test_bible']!.length, 1);
         expect(
           verses['test_bible']![psalm231],
@@ -338,7 +340,7 @@ void main() {
         const psalm231 = Reference(bookId: 19, chapter: 23, verse: 1);
         const missingRef = Reference(bookId: 1, chapter: 1, verse: 1);
 
-        final verses = await repository.getVerses(
+        final verses = await queryService.getVerses(
           {'test_bible'},
           [ruth417, psalm231, missingRef],
         );
@@ -362,7 +364,7 @@ void main() {
       );
       resourceService.paths['second_bible'] = secondPath;
 
-      final verses = await repository.getVerses(
+      final verses = await queryService.getVerses(
         {'test_bible', 'second_bible'},
         [ruth417],
       );
@@ -380,7 +382,7 @@ void main() {
       () async {
         const ruth417 = Reference(bookId: 8, chapter: 4, verse: 17);
         await expectLater(
-          repository.getVerses({'test_bible', 'missing_bible'}, [ruth417]),
+          queryService.getVerses({'test_bible', 'missing_bible'}, [ruth417]),
           throwsA(isA<ResourceMissingException>()),
         );
       },
@@ -391,14 +393,14 @@ void main() {
       for (var i = 1; i <= 550; i++) {
         refs.add(Reference(bookId: 19, chapter: 1, verse: i));
       }
-      final verses = await repository.getVerses({'test_bible'}, refs);
+      final verses = await queryService.getVerses({'test_bible'}, refs);
       expect(verses['test_bible'], isA<Map<Reference, String>>());
     });
 
     test('stripParatext removes footnotes and character markers cleanly', () {
       const raw =
           r'In the beginning \f + \ft Some footnote\f* God created \add the heavens\add* and the earth.';
-      final cleaned = BibleRepository.stripParatext(raw);
+      final cleaned = BibleQueryService.stripParatext(raw);
       expect(
         cleaned,
         'In the beginning God created the heavens and the earth.',
@@ -435,7 +437,7 @@ void main() {
     });
 
     test('returns the requested chapter lines from the bible', () async {
-      final lines = await repository.getChapter('test_bible', 1, 1);
+      final lines = await queryService.getChapter('test_bible', 1, 1);
 
       expect(lines, hasLength(2));
       expect(lines[0].bookChapterVerse, 1001001);
@@ -459,22 +461,22 @@ void main() {
       );
       resourceService.paths['second_bible'] = secondPath;
 
-      final first = await repository.getChapter('test_bible', 1, 1);
-      final second = await repository.getChapter('second_bible', 1, 1);
+      final first = await queryService.getChapter('test_bible', 1, 1);
+      final second = await queryService.getChapter('second_bible', 1, 1);
       expect(first.first.text, 'In the beginning');
       expect(second.single.text, 'Second translation');
       expect(resourceService.pathCalls, 2);
 
-      await repository.getChapter('test_bible', 1, 1);
-      await repository.getChapter('second_bible', 1, 1);
+      await queryService.getChapter('test_bible', 1, 1);
+      await queryService.getChapter('second_bible', 1, 1);
       expect(resourceService.pathCalls, 2);
     });
 
     test('coalesces concurrent opens for the same bible id', () async {
       resourceService.pathGate = Completer<void>();
 
-      final first = repository.getChapter('test_bible', 1, 1);
-      final second = repository.getChapter('test_bible', 1, 1);
+      final first = queryService.getChapter('test_bible', 1, 1);
+      final second = queryService.getChapter('test_bible', 1, 1);
       await pumpEventQueue();
       expect(resourceService.pathCalls, 1);
 
@@ -487,7 +489,7 @@ void main() {
 
     test('throws the missing error when the bible is not local', () async {
       await expectLater(
-        repository.getChapter('missing_bible', 1, 1),
+        queryService.getChapter('missing_bible', 1, 1),
         throwsA(isA<ResourceMissingException>()),
       );
     });
@@ -499,7 +501,7 @@ void main() {
         resourceService.paths['vanished'] = vanishedPath;
 
         await expectLater(
-          repository.getChapter('vanished', 1, 1),
+          queryService.getChapter('vanished', 1, 1),
           throwsA(isA<ResourceMissingException>()),
         );
       },
@@ -511,7 +513,7 @@ void main() {
       resourceService.paths['corrupt'] = corruptPath;
 
       await expectLater(
-        repository.getChapter('corrupt', 1, 1),
+        queryService.getChapter('corrupt', 1, 1),
         throwsA(isNot(isA<ResourceMissingException>())),
       );
     });
@@ -530,7 +532,7 @@ void main() {
       );
 
       resourceService.pathGate = Completer<void>();
-      final pending = repository.getChapter('test_bible', 1, 1);
+      final pending = queryService.getChapter('test_bible', 1, 1);
       await pumpEventQueue();
 
       resourceService.paths['test_bible'] = updatedPath;
@@ -568,7 +570,7 @@ void main() {
       databaseFactory = factory;
       addTearDown(() => databaseFactory = databaseFactoryFfi);
 
-      final first = repository.getChapter('test_bible', 1, 1);
+      final first = queryService.getChapter('test_bible', 1, 1);
       await queryStarted.future;
 
       resourceService.paths['test_bible'] = updatedPath;
@@ -580,7 +582,7 @@ void main() {
       final firstHandle = factory.databases.single;
       expect(firstHandle.closed, isFalse);
 
-      final second = repository.getChapter('test_bible', 1, 1);
+      final second = queryService.getChapter('test_bible', 1, 1);
       await pumpEventQueue();
       expect(factory.databases, hasLength(1));
 
@@ -594,7 +596,7 @@ void main() {
 
     test('reopens a handle after a resource change closes it', () async {
       expect(
-        (await repository.getChapter('test_bible', 1, 1)).first.text,
+        (await queryService.getChapter('test_bible', 1, 1)).first.text,
         'In the beginning',
       );
 
@@ -613,7 +615,7 @@ void main() {
 
       await resourceService.releaseHandles(ResourceType.bible, 'test_bible');
 
-      final lines = await repository.getChapter('test_bible', 1, 1);
+      final lines = await queryService.getChapter('test_bible', 1, 1);
       expect(lines.first.text, 'Updated translation');
       expect(resourceService.pathCalls, 2);
     });
@@ -626,7 +628,7 @@ void main() {
           0,
         );
 
-        await repository.getChapter('test_bible', 1, 1);
+        await queryService.getChapter('test_bible', 1, 1);
         expect(
           resourceService.activeHandles(ResourceType.bible, 'test_bible'),
           1,
@@ -647,7 +649,7 @@ void main() {
       resourceService.paths['vanished_open'] = vanishedPath;
       resourceService.pathGate = Completer<void>();
 
-      final pending = repository.getChapter('vanished_open', 1, 1);
+      final pending = queryService.getChapter('vanished_open', 1, 1);
       await pumpEventQueue();
       await File(vanishedPath).delete();
       resourceService.pathGate!.complete();

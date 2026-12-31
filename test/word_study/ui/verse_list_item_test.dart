@@ -7,7 +7,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -16,7 +16,7 @@ import 'package:gbt/word_study/ui/verse_results_list.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
 Widget _wrap(Widget child) {
@@ -52,7 +52,7 @@ void main() {
     ),
   ];
 
-  late FakeGlossRepository glossRepository;
+  late FakeGlossQueryService glossQueryService;
   late FakeResourceService resourceService;
   late SettingsRepository settings;
 
@@ -62,7 +62,7 @@ void main() {
     settings = SettingsRepository();
     await settings.init();
     getIt.registerSingleton<SettingsRepository>(settings);
-    glossRepository = FakeGlossRepository(
+    glossQueryService = FakeGlossQueryService(
       glosses: {
         'w1': const Gloss(text: 'in the beginning', isAiGenerated: false),
       },
@@ -70,7 +70,7 @@ void main() {
     resourceService = FakeResourceService(
       textDirection: ResourceLanguageTextDirection.rtl,
     );
-    getIt.registerSingleton<GlossRepository>(glossRepository);
+    getIt.registerSingleton<GlossQueryService>(glossQueryService);
     getIt.registerSingleton<ResourceService>(resourceService);
   });
 
@@ -173,7 +173,7 @@ void main() {
 
       final popup = tester.widget<Text>(find.text('in the beginning'));
       expect(popup.textDirection, TextDirection.rtl);
-      expect(glossRepository.glossLangCodes, ['eng']);
+      expect(glossQueryService.glossLangCodes, ['eng']);
       GlossPopover.dismissActive();
       await tester.pump();
     },
@@ -182,7 +182,7 @@ void main() {
   testWidgets('gloss lookup and direction follow the gloss language setting', (
     tester,
   ) async {
-    glossRepository.glosses['w1'] = const Gloss(
+    glossQueryService.glosses['w1'] = const Gloss(
       text: 'in the beginning',
       isAiGenerated: false,
     );
@@ -240,7 +240,7 @@ void main() {
       tester.widget<Text>(find.text('in the beginning')).textDirection,
       TextDirection.rtl,
     );
-    expect(glossRepository.glossLangCodes, ['eng', 'spa']);
+    expect(glossQueryService.glossLangCodes, ['eng', 'spa']);
     expect(resourceService.textDirectionIds, ['eng', 'spa']);
     GlossPopover.dismissActive();
     await tester.pump();
@@ -249,7 +249,7 @@ void main() {
   testWidgets('tapping a word with a missing gloss shows no popup', (
     tester,
   ) async {
-    glossRepository.missing = true;
+    glossQueryService.missing = true;
     await tester.pumpWidget(
       _wrap(
         VerseListItem(
@@ -283,6 +283,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('in the beginning'), findsNothing);
-    expect(glossRepository.glossLangCodes, ['eng']);
+    expect(glossQueryService.glossLangCodes, ['eng']);
   });
 }

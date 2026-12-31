@@ -5,7 +5,7 @@ import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -13,7 +13,7 @@ import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/fake_audio_service.dart';
-import '../fixtures/fake_bible_repository.dart';
+import '../fixtures/fake_bible_query_service.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../ui/home/common/fake_user_settings.dart';
 import '../fixtures/fake_resource_repository.dart';
@@ -43,7 +43,7 @@ class _FakeReadingSessionViewModel extends Fake
 
 void main() {
   late FakeUserSettings settings;
-  late FakeBibleRepository repository;
+  late FakeBibleQueryService queryService;
   late FakeResourceService resourceService;
   late _FakeReadingSessionViewModel session;
   late ReaderViewModel viewModel;
@@ -54,9 +54,9 @@ void main() {
     getIt.registerSingleton<ResourceRepository>(FakeResourceRepository());
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    repository = FakeBibleRepository();
+    queryService = FakeBibleQueryService();
     resourceService = FakeResourceService();
-    getIt.registerSingleton<BibleRepository>(repository);
+    getIt.registerSingleton<BibleQueryService>(queryService);
     getIt.registerSingleton<ResourceService>(resourceService);
     settings = FakeUserSettings();
     await settings.init();
@@ -160,7 +160,7 @@ void main() {
         expect(viewModel.currentBible, 'spa_blm');
         expect(requested.translationNeedsReload, isTrue);
         expect(unrequested.translationNeedsReload, isFalse);
-        expect(repository.requestedBibleIds, ['eng_bsb']);
+        expect(queryService.requestedBibleIds, ['eng_bsb']);
       },
     );
 

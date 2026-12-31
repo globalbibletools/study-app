@@ -8,7 +8,7 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -16,8 +16,8 @@ import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -33,12 +33,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
 import '../../fixtures/fake_resource_repository.dart';
 
-class _GatedOriginalTextRepository extends FakeOriginalTextRepository {
+class _GatedOriginalTextQueryService extends FakeOriginalTextQueryService {
   final loadGate = Completer<void>();
 
   @override
@@ -51,7 +51,7 @@ class _GatedOriginalTextRepository extends FakeOriginalTextRepository {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeOriginalTextRepository originalTextRepository;
+  late FakeOriginalTextQueryService originalTextQueryService;
   late FakeMessengerViewModel messenger;
 
   const testWord = 'דָּוִד';
@@ -64,15 +64,15 @@ void main() {
 
     final settings = SettingsRepository();
     await settings.init();
-    originalTextRepository = FakeOriginalTextRepository();
+    originalTextQueryService = FakeOriginalTextQueryService();
     messenger = FakeMessengerViewModel();
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
-    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
+    getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
+    getIt.registerSingleton<GlossQueryService>(FakeGlossQueryService());
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );
@@ -179,7 +179,7 @@ void main() {
   });
 
   testWidgets('back from preview preserves list scroll state', (tester) async {
-    originalTextRepository.references = [
+    originalTextQueryService.references = [
       for (var verse = 1; verse <= 30; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
@@ -240,7 +240,7 @@ void main() {
   testWidgets('search selection switches between root and exact results', (
     tester,
   ) async {
-    originalTextRepository
+    originalTextQueryService
       ..references = const [
         Reference(bookId: 8, chapter: 4, verse: 17),
         Reference(bookId: 8, chapter: 4, verse: 22),
@@ -274,7 +274,7 @@ void main() {
       for (var verse = 1; verse <= 60; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
-    originalTextRepository
+    originalTextQueryService
       ..references = references
       ..exactReferences = references;
     final viewModel = await createViewModel();
@@ -313,7 +313,7 @@ void main() {
   testWidgets('failed navigation shows error without opening page', (
     tester,
   ) async {
-    originalTextRepository.throwOnReferences = true;
+    originalTextQueryService.throwOnReferences = true;
 
     await tester.pumpWidget(
       wrap(
@@ -380,9 +380,9 @@ void main() {
   testWidgets('navigateTo disposes view model when context unmounts', (
     tester,
   ) async {
-    final gated = _GatedOriginalTextRepository();
-    getIt.unregister<OriginalTextRepository>();
-    getIt.registerSingleton<OriginalTextRepository>(gated);
+    final gated = _GatedOriginalTextQueryService();
+    getIt.unregister<OriginalTextQueryService>();
+    getIt.registerSingleton<OriginalTextQueryService>(gated);
 
     await tester.pumpWidget(
       wrap(

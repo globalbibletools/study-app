@@ -8,7 +8,7 @@ import 'package:gbt/services/logging/log.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
-class OriginalTextRepository {
+class OriginalTextQueryService {
   static const _databaseName = 'hebrew_greek.db';
   static const _databaseVersion = HebrewGreekSchema.databaseVersion;
   Future<Database>? _database;

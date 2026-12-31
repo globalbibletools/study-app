@@ -3,8 +3,8 @@ import 'package:gbt/app_state.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/changelog/changelog_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
@@ -16,8 +16,8 @@ import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/resources/file_service.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
-import 'package:gbt/domains/bible_core/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
@@ -34,12 +34,12 @@ void setupServiceLocator() {
     await settings.init();
     return settings;
   });
-  getIt.registerLazySingleton<OriginalTextRepository>(
-    () => OriginalTextRepository(),
+  getIt.registerLazySingleton<OriginalTextQueryService>(
+    () => OriginalTextQueryService(),
   );
-  getIt.registerLazySingleton<LexiconRepository>(() => LexiconRepository());
+  getIt.registerLazySingleton<LexiconQueryService>(() => LexiconQueryService());
   getIt.registerSingletonAsync<BibleNavigation>(
-    () async => BibleNavigation.create(getIt<OriginalTextRepository>()),
+    () async => BibleNavigation.create(getIt<OriginalTextQueryService>()),
   );
   getIt.registerSingletonAsync<ReadingSessionDatabase>(() async {
     final settings = await getIt.getAsync<SettingsRepository>();
@@ -56,8 +56,8 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<RemoteAssetService>(() => RemoteAssetService());
   getIt.registerLazySingleton<AppState>(() => AppState());
   getIt.registerLazySingleton<DownloadService>(() => DownloadService());
-  getIt.registerLazySingleton<BibleRepository>(() => BibleRepository());
-  getIt.registerLazySingleton<GlossRepository>(() => GlossRepository());
+  getIt.registerLazySingleton<BibleQueryService>(() => BibleQueryService());
+  getIt.registerLazySingleton<GlossQueryService>(() => GlossQueryService());
   getIt.registerLazySingleton<ResourceRepository>(() => ResourceRepository());
   getIt.registerLazySingleton<ResourceService>(
     () => ResourceService(acquisitionUi: showResourceAcquisitionUi),

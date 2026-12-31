@@ -7,13 +7,13 @@ import 'package:flutter/painting.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/common/resource_language_text_direction.dart';
@@ -22,8 +22,8 @@ import 'package:gbt/word_study/ui/verse_results_list.dart';
 enum SearchType { root, exact }
 
 class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
-  final _originalTextRepository = getIt<OriginalTextRepository>();
-  final _bibleRepository = getIt<BibleRepository>();
+  final _originalTextQueryService = getIt<OriginalTextQueryService>();
+  final _bibleQueryService = getIt<BibleQueryService>();
   final _settings = getIt<SettingsRepository>();
   final _resourceService = getIt<ResourceService>();
   final _resourceRepository = getIt<ResourceRepository>();
@@ -74,8 +74,8 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
 
   Future<int> _countReferences(SearchType searchType) {
     return searchType == SearchType.root
-        ? _originalTextRepository.countVersesForStrongsCode(_strongsCode)
-        : _originalTextRepository.countSearchExactMatchNoPunctuation(_word);
+        ? _originalTextQueryService.countVersesForStrongsCode(_strongsCode)
+        : _originalTextQueryService.countSearchExactMatchNoPunctuation(_word);
   }
 
   Future<int> _totalCount(SearchType searchType) async {
@@ -109,12 +109,12 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
     required int limit,
   }) {
     return searchType == SearchType.root
-        ? _originalTextRepository.versesForStrongsCodePage(
+        ? _originalTextQueryService.versesForStrongsCodePage(
             _strongsCode,
             offset: offset,
             limit: limit,
           )
-        : _originalTextRepository.searchExactMatchNoPunctuationPage(
+        : _originalTextQueryService.searchExactMatchNoPunctuationPage(
             _word,
             offset: offset,
             limit: limit,
@@ -213,7 +213,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   Future<void> _load() async {
-    _root = await _originalTextRepository.strongsCodeRoot(_strongsCode);
+    _root = await _originalTextQueryService.strongsCodeRoot(_strongsCode);
     _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
     await _subscribeAvailableBibles();
 
@@ -335,7 +335,9 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
     final results = <String, Map<Reference, String>>{};
     while (remaining.isNotEmpty) {
       try {
-        results.addAll(await _bibleRepository.getVerses(remaining, references));
+        results.addAll(
+          await _bibleQueryService.getVerses(remaining, references),
+        );
         return results;
       } on ResourceMissingException catch (e) {
         if (!remaining.remove(e.id)) {
@@ -393,7 +395,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   Future<List<HebrewGreekWord>> getVerseWords(Reference reference) {
-    return _originalTextRepository.wordsForVerse(
+    return _originalTextQueryService.wordsForVerse(
       reference,
       includeStrongs: true,
     );

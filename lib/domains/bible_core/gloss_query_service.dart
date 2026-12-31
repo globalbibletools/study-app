@@ -6,7 +6,7 @@ import 'package:gbt/services/logging/log.dart';
 
 export 'package:gbt/domains/bible_core/gloss.dart';
 
-class GlossRepository {
+class GlossQueryService {
   final _registry = DatabaseRegistry(ResourceType.gloss);
 
   Future<Gloss?> getGloss(String langCode, String wordId) {

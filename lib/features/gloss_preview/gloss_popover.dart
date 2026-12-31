@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/gloss_preview/sparkle_icon.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
@@ -138,7 +138,7 @@ class _PopoverBinding with SubscriptionMixin {
 }
 
 class _GlossPopoverState extends State<GlossPopover> {
-  final _glossRepository = getIt<GlossRepository>();
+  final _glossQueryService = getIt<GlossQueryService>();
   late final _PopoverBinding _binding;
   late String _langCode;
   Gloss? _gloss;
@@ -163,7 +163,7 @@ class _GlossPopoverState extends State<GlossPopover> {
     final langCode = _langCode;
     Gloss? gloss;
     try {
-      gloss = await _glossRepository.getGloss(langCode, widget.wordId);
+      gloss = await _glossQueryService.getGloss(langCode, widget.wordId);
     } on ResourceMissingException {
       if (!widget.acquire) {
         _dismiss();
@@ -179,7 +179,7 @@ class _GlossPopoverState extends State<GlossPopover> {
         return;
       }
       try {
-        gloss = await _glossRepository.getGloss(langCode, widget.wordId);
+        gloss = await _glossQueryService.getGloss(langCode, widget.wordId);
       } on ResourceMissingException {
         _dismiss();
         return;

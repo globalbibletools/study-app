@@ -10,7 +10,7 @@ import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
-import 'package:gbt/domains/bible_core/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -20,9 +20,9 @@ import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/domains/bible_core/gloss_repository.dart';
-import 'package:gbt/domains/bible_core/original_text_repository.dart';
-import 'package:gbt/domains/bible_core/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/domains/resources/resource_repository.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -38,7 +38,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fixtures/bible_navigation_fixture.dart';
 import '../fixtures/fake_audio_service.dart';
 import '../fixtures/fake_messenger_view_model.dart';
-import '../fixtures/fake_gloss_repository.dart';
+import '../fixtures/fake_gloss_query_service.dart';
 import '../fixtures/fake_resource_service.dart';
 import 'fakes.dart';
 import '../fixtures/fake_resource_repository.dart';
@@ -104,9 +104,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeOriginalTextRepository originalTextRepository;
-  late FakeGlossRepository glossRepository;
-  late FakeLexiconRepository lexiconRepository;
+  late FakeOriginalTextQueryService originalTextQueryService;
+  late FakeGlossQueryService glossQueryService;
+  late FakeLexiconQueryService lexiconQueryService;
   late FakeMessengerViewModel messenger;
 
   final hebrewWord = HebrewGreekWord(
@@ -129,12 +129,12 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    originalTextRepository = FakeOriginalTextRepository()
+    originalTextQueryService = FakeOriginalTextQueryService()
       ..word = hebrewWord
       ..strongsAndGrammar = ('H1732', 'N-mp');
-    glossRepository = FakeGlossRepository()
+    glossQueryService = FakeGlossQueryService()
       ..gloss = const Gloss(text: 'David', isAiGenerated: true);
-    lexiconRepository = FakeLexiconRepository()
+    lexiconQueryService = FakeLexiconQueryService()
       ..meanings = [
         LexiconMeaning(
           lexId: 1000000000,
@@ -150,11 +150,11 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
-    getIt.registerSingleton<GlossRepository>(glossRepository);
-    getIt.registerSingleton<LexiconRepository>(lexiconRepository);
+    getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
+    getIt.registerSingleton<GlossQueryService>(glossQueryService);
+    getIt.registerSingleton<LexiconQueryService>(lexiconQueryService);
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );
@@ -295,7 +295,7 @@ void main() {
   });
 
   testWidgets('non-AI gloss uses the translate icon', (tester) async {
-    glossRepository.gloss = const Gloss(text: 'David', isAiGenerated: false);
+    glossQueryService.gloss = const Gloss(text: 'David', isAiGenerated: false);
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
     await tester.tap(find.text('open sheet'));
@@ -308,7 +308,7 @@ void main() {
   });
 
   testWidgets('lemmas are separated more than meanings', (tester) async {
-    lexiconRepository.meanings = [
+    lexiconQueryService.meanings = [
       LexiconMeaning(
         lexId: 1000000000,
         grammar: 'noun',
@@ -346,7 +346,7 @@ void main() {
   });
 
   testWidgets('Greek word title includes the original word', (tester) async {
-    originalTextRepository
+    originalTextQueryService
       ..word = greekWord
       ..strongsAndGrammar = ('G3056', 'N....NFS');
 
@@ -403,7 +403,7 @@ void main() {
   testWidgets('missing word still opens the sheet with inactive copy', (
     tester,
   ) async {
-    originalTextRepository
+    originalTextQueryService
       ..word = null
       ..strongsAndGrammar = ('H1732', 'Np-ms');
     var copyRequests = 0;
@@ -443,7 +443,7 @@ void main() {
   testWidgets('loading failure shows the error message without opening sheet', (
     tester,
   ) async {
-    originalTextRepository.throwOnGetWord = true;
+    originalTextQueryService.throwOnGetWord = true;
 
     await tester.pumpWidget(_wrap(const _SheetHost(wordId: 'w-ruth')));
     await tester.tap(find.text('open sheet'));
