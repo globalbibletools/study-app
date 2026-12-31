@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:gbt/common/book_name.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/l10n/app_localizations.dart';

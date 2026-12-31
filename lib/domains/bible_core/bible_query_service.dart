@@ -5,7 +5,7 @@ import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:scripture/scripture.dart';
 import 'package:scripture/scripture_core.dart';
 
-class BibleRepository {
+class BibleQueryService {
   final _registry = DatabaseRegistry(ResourceType.bible);
 
   Future<Map<String, Map<Reference, String>>> getVerses(

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/reader/ui/hebrew_greek_panel/text.dart';

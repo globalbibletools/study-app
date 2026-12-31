@@ -127,6 +127,15 @@ which this decision references rather than supersedes.
   `ResourceDatabase.unitOfWork`; see [Resource Query Service and Write
   Repositories](2026-12-30-resource-query-service.md).
 
+- Amended 2026-12-31: read-only queries over immutable corpus data move
+  to the QueryService role, distinct from mutable repositories. The four
+  `bible_core` classes formerly named `BibleRepository`, `GlossRepository`,
+  `LexiconRepository`, and `OriginalTextRepository` are now
+  `BibleQueryService`, `GlossQueryService`, `LexiconQueryService`, and
+  `OriginalTextQueryService`; the repository rules in this record otherwise
+  apply to mutable repositories. See [Query
+  Services](2026-12-31-query-services.md).
+
 # Alternatives
 
 - **Reuse the old per-bible database wrapper from consumers.** Leaves open and

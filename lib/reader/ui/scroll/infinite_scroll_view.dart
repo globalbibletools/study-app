@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/services/service_locator.dart';

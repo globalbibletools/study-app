@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/original_text/hebrew_grammar.dart';
-import 'package:gbt/domains/original_text/srgnt_grammar.dart';
-import 'package:gbt/domains/lexicon/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/hebrew_grammar.dart';
+import 'package:gbt/domains/bible_core/srgnt_grammar.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 
 class WordStudyViewModel extends ChangeNotifier {
-  final _originalTextRepository = getIt<OriginalTextRepository>();
-  final _lexiconRepository = getIt<LexiconRepository>();
+  final _originalTextQueryService = getIt<OriginalTextQueryService>();
+  final _lexiconQueryService = getIt<LexiconQueryService>();
   final _settings = getIt<SettingsRepository>();
 
   WordStudyViewModel._();
@@ -47,20 +47,20 @@ class WordStudyViewModel extends ChangeNotifier {
 
   Future<void> _load(String wordId) async {
     _wordId = wordId;
-    final word = await _originalTextRepository.getWordForId(wordId);
+    final word = await _originalTextQueryService.getWordForId(wordId);
     if (word == null) {
       if (_disposed) return;
       _reset();
       return;
     }
 
-    final strongsAndGrammar = await _originalTextRepository
+    final strongsAndGrammar = await _originalTextQueryService
         .getStrongsAndGrammar(wordId);
     final strongsCode = strongsAndGrammar?.$1 ?? '';
     final grammar = strongsAndGrammar?.$2 ?? '';
     final meanings = strongsCode.isEmpty
         ? const <LexiconMeaning>[]
-        : await _lexiconRepository.getMeaningsForStrongs(strongsCode);
+        : await _lexiconQueryService.getMeaningsForStrongs(strongsCode);
     if (_disposed) return;
 
     _word = word.text;

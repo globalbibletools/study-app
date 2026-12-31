@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/elements/Spinner.dart';
 import 'package:gbt/design/theme.dart';
@@ -9,7 +9,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -21,7 +21,7 @@ import 'package:scripture/scripture_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fixtures/fake_audio_service.dart';
-import '../../../fixtures/fake_bible_repository.dart';
+import '../../../fixtures/fake_bible_query_service.dart';
 import '../../../fixtures/fake_resource_service.dart';
 import '../../../fixtures/fake_resource_query_service.dart';
 
@@ -58,8 +58,8 @@ void main() {
     await settings.init();
     await settings.currentBible.set('test_bible');
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<BibleRepository>(
-      FakeBibleRepository(linesByChapter: {(1, 1): _lines()}),
+    getIt.registerSingleton<BibleQueryService>(
+      FakeBibleQueryService(linesByChapter: {(1, 1): _lines()}),
     );
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleNavigation>(
@@ -156,7 +156,7 @@ void main() {
   testWidgets('remounting the same chapter reuses cached translation', (
     tester,
   ) async {
-    final repository = getIt<BibleRepository>() as FakeBibleRepository;
+    final queryService = getIt<BibleQueryService>() as FakeBibleQueryService;
     final reader = ReaderViewModel.ephemeral(
       initialReference: const Reference(bookId: 1, chapter: 1, verse: 1),
     );
@@ -182,14 +182,14 @@ void main() {
 
     await tester.pumpWidget(chapterWidget());
     await tester.pumpAndSettle();
-    expect(repository.loadCounts[(1, 1)], 1);
+    expect(queryService.loadCounts[(1, 1)], 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
 
     await tester.pumpWidget(chapterWidget());
     await tester.pumpAndSettle();
-    expect(repository.loadCounts[(1, 1)], 1);
+    expect(queryService.loadCounts[(1, 1)], 1);
     expect(find.byType(Spinner), findsNothing);
   });
 }

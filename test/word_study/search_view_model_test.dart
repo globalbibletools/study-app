@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/design/components/windowed_list.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/word_study/search_view_model.dart';
@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
 
-class _GatedSearchDatabase extends FakeOriginalTextRepository {
+class _GatedSearchDatabase extends FakeOriginalTextQueryService {
   final _countGates = <Completer<void>>[];
   final _prefixGates = <Completer<void>>[];
   Map<String, List<String>>? prefixResults;
@@ -67,7 +67,7 @@ class _GatedSearchDatabase extends FakeOriginalTextRepository {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late FakeOriginalTextRepository originalTextRepository;
+  late FakeOriginalTextQueryService originalTextQueryService;
   late SettingsRepository settings;
   late SearchViewModel viewModel;
 
@@ -76,10 +76,10 @@ void main() {
     viewModel = SearchViewModel();
   }
 
-  void useDatabase(FakeOriginalTextRepository database) {
-    originalTextRepository = database;
-    getIt.unregister<OriginalTextRepository>();
-    getIt.registerSingleton<OriginalTextRepository>(database);
+  void useDatabase(FakeOriginalTextQueryService database) {
+    originalTextQueryService = database;
+    getIt.unregister<OriginalTextQueryService>();
+    getIt.registerSingleton<OriginalTextQueryService>(database);
     rebuildViewModel();
   }
 
@@ -89,9 +89,9 @@ void main() {
 
     settings = SettingsRepository();
     await settings.init();
-    originalTextRepository = FakeOriginalTextRepository();
+    originalTextQueryService = FakeOriginalTextQueryService();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<OriginalTextRepository>(originalTextRepository);
+    getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
     viewModel = SearchViewModel();
   });
 
@@ -178,7 +178,7 @@ void main() {
       final gated = _GatedSearchDatabase();
       final gate = gated.gateNextCount();
       useDatabase(gated);
-      originalTextRepository.wordPrefixes = ['דָּוִד', 'דָּבָר'];
+      originalTextQueryService.wordPrefixes = ['דָּוִד', 'דָּבָר'];
 
       await viewModel.updateCandidates(
         const TextEditingValue(
@@ -223,7 +223,7 @@ void main() {
   });
 
   test('updateCandidates uses the word at the cursor', () async {
-    originalTextRepository.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
+    originalTextQueryService.wordPrefixes = ['דָּוִד', 'דָּבָר', 'דֶּרֶךְ'];
 
     await viewModel.updateCandidates(
       const TextEditingValue(
@@ -232,8 +232,8 @@ void main() {
       ),
     );
 
-    expect(originalTextRepository.lastPrefix, 'ד');
-    expect(viewModel.candidates.value, originalTextRepository.wordPrefixes);
+    expect(originalTextQueryService.lastPrefix, 'ד');
+    expect(viewModel.candidates.value, originalTextQueryService.wordPrefixes);
   });
 
   test('replaceWordAtCursor replaces the word and fixes final forms', () {
@@ -254,7 +254,7 @@ void main() {
   });
 
   test('submitSearch starts a search and clears candidates', () async {
-    originalTextRepository.wordPrefixes = ['דָּוִד'];
+    originalTextQueryService.wordPrefixes = ['דָּוִד'];
     await viewModel.updateCandidates(
       const TextEditingValue(
         text: 'ד',
@@ -307,7 +307,7 @@ void main() {
   });
 
   test('loader pages forward and backward with cursors', () async {
-    originalTextRepository.searchReferences = [
+    originalTextQueryService.searchReferences = [
       for (var verse = 1; verse <= 7; verse++)
         Reference(bookId: 8, chapter: 4, verse: verse),
     ];
@@ -377,7 +377,7 @@ void main() {
 
   test('loader propagates search failures', () async {
     await viewModel.searchVerses('דָּוִד');
-    originalTextRepository.throwOnSearch = true;
+    originalTextQueryService.throwOnSearch = true;
 
     final loader = (viewModel.state as VerseSearchResults).loader;
     await expectLater(

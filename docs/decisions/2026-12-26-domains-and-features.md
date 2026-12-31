@@ -75,7 +75,8 @@ This record reorganizes the tree around where ownership actually resides.
 7. **Reads are open, writes are owned.** Restated from [Data
    Repositories](2026-12-25-data-repositories.md) as the boundary between
    the groups: any view model may query any repository or read-only query
-   service, and widgets may read the read surface for simple presentation. Writes go through the
+   service, and widgets may read the read surface for simple presentation.
+   Writes go through the
    owning domain's service — or, when the data carries no rules beyond
    storage, through the data object itself (`Setting.set`).
 
@@ -166,6 +167,13 @@ This record reorganizes the tree around where ownership actually resides.
   [Vertical Slices](2026-11-19-vertical-slices.md) wholesale. What
   survives from it — feature directories, composition rules, incremental
   migration — is restated here and in `ARCHITECTURE.md`.
+
+- Amended 2026-12-31: the corpus is one domain, `lib/domains/bible_core/`,
+  holding the immutable corpus query services (`BibleQueryService`,
+  `GlossQueryService`, `LexiconQueryService`, `OriginalTextQueryService`),
+  their models, and navigation; the earlier provisional split into separate
+  `original_text`, `gloss`, `bible_translation`, and `lexicon` domains is
+  superseded. See [Query Services](2026-12-31-query-services.md).
 
 # Alternatives
 

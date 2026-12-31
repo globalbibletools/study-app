@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -125,7 +125,7 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp(
-      'original_text_repository_test_',
+      'original_text_query_service_test_',
     );
     await databaseFactory.setDatabasesPath(tempDir.path);
     dbPath = p.join(tempDir.path, 'hebrew_greek.db');
@@ -139,12 +139,12 @@ void main() {
 
   group('bundled database initialization', () {
     test('opens lazily and copies the bundled asset on first query', () async {
-      final repository = OriginalTextRepository();
+      final queryService = OriginalTextQueryService();
 
       await pumpEventQueue();
       expect(File(dbPath).existsSync(), isFalse);
 
-      final versification = await repository.getVersification();
+      final versification = await queryService.getVersification();
 
       expect(File(dbPath).existsSync(), isTrue);
       expect(versification[(1, 1)], 31);
@@ -152,18 +152,18 @@ void main() {
 
     test('reuses an existing database with the current version', () async {
       await _createTestDatabase(dbPath);
-      final repository = OriginalTextRepository();
+      final queryService = OriginalTextQueryService();
 
-      final versification = await repository.getVersification();
+      final versification = await queryService.getVersification();
 
       expect(versification, {(1, 1): 2, (8, 4): 2, (43, 3): 1});
     });
 
     test('refreshes the database from assets on version mismatch', () async {
       await _createTestDatabase(dbPath, version: 12);
-      final repository = OriginalTextRepository();
+      final queryService = OriginalTextQueryService();
 
-      final versification = await repository.getVersification();
+      final versification = await queryService.getVersification();
 
       expect(versification[(1, 1)], 31);
       expect(versification.length, greaterThan(100));
@@ -171,15 +171,15 @@ void main() {
   });
 
   group('queries', () {
-    late OriginalTextRepository repository;
+    late OriginalTextQueryService queryService;
 
     setUp(() async {
       await _createTestDatabase(dbPath);
-      repository = OriginalTextRepository();
+      queryService = OriginalTextQueryService();
     });
 
     test('getChapter returns chapter words ordered by word id', () async {
-      final words = await repository.getChapter(8, 4);
+      final words = await queryService.getChapter(8, 4);
 
       expect(words.map((word) => word.id), ['w4', 'w4b', 'w5']);
       expect(words.map((word) => word.reference), [ruth417, ruth417, ruth422]);
@@ -187,56 +187,68 @@ void main() {
     });
 
     test('getWordForId returns the word or null when missing', () async {
-      final word = await repository.getWordForId('w1');
+      final word = await queryService.getWordForId('w1');
 
       expect(word?.id, 'w1');
       expect(word?.reference, genesis11);
       expect(word?.text, 'בְּרֵאשִׁית');
-      expect(await repository.getWordForId('missing'), isNull);
+      expect(await queryService.getWordForId('missing'), isNull);
     });
 
     test('getStrongsAndGrammar returns the code and grammar', () async {
-      expect(await repository.getStrongsAndGrammar('w1'), ('H7225', 'N-csc'));
-      expect(await repository.getStrongsAndGrammar('missing'), isNull);
+      expect(await queryService.getStrongsAndGrammar('w1'), ('H7225', 'N-csc'));
+      expect(await queryService.getStrongsAndGrammar('missing'), isNull);
     });
 
     test('strongs queries return ordered distinct references', () async {
-      expect(await repository.allVersesForStrongsCode('H1732'), [
+      expect(await queryService.allVersesForStrongsCode('H1732'), [
         ruth417,
         ruth422,
       ]);
-      expect(await repository.allVersesForStrongsCode('missing'), isEmpty);
-      expect(await repository.countVersesForStrongsCode('H1732'), 2);
-      expect(await repository.countVersesForStrongsCode('missing'), 0);
+      expect(await queryService.allVersesForStrongsCode('missing'), isEmpty);
+      expect(await queryService.countVersesForStrongsCode('H1732'), 2);
+      expect(await queryService.countVersesForStrongsCode('missing'), 0);
     });
 
     test('versesForStrongsCodePage pages through references', () async {
       expect(
-        await repository.versesForStrongsCodePage('H1732', offset: 0, limit: 1),
+        await queryService.versesForStrongsCodePage(
+          'H1732',
+          offset: 0,
+          limit: 1,
+        ),
         [ruth417],
       );
       expect(
-        await repository.versesForStrongsCodePage('H1732', offset: 1, limit: 1),
+        await queryService.versesForStrongsCodePage(
+          'H1732',
+          offset: 1,
+          limit: 1,
+        ),
         [ruth422],
       );
       expect(
-        await repository.versesForStrongsCodePage('H1732', offset: 2, limit: 1),
+        await queryService.versesForStrongsCodePage(
+          'H1732',
+          offset: 2,
+          limit: 1,
+        ),
         isEmpty,
       );
     });
 
     test('strongsCodeRoot returns the root or null', () async {
-      expect(await repository.strongsCodeRoot('H1732'), 'H1732root');
-      expect(await repository.strongsCodeRoot('H430'), isNull);
-      expect(await repository.strongsCodeRoot('missing'), isNull);
+      expect(await queryService.strongsCodeRoot('H1732'), 'H1732root');
+      expect(await queryService.strongsCodeRoot('H430'), isNull);
+      expect(await queryService.strongsCodeRoot('missing'), isNull);
     });
 
     test('wordsForVerse optionally includes strongs codes', () async {
-      final withoutStrongs = await repository.wordsForVerse(ruth417);
+      final withoutStrongs = await queryService.wordsForVerse(ruth417);
       expect(withoutStrongs.map((word) => word.id), ['w4', 'w4b']);
       expect(withoutStrongs.map((word) => word.strongsCode), [null, null]);
 
-      final withStrongs = await repository.wordsForVerse(
+      final withStrongs = await queryService.wordsForVerse(
         ruth417,
         includeStrongs: true,
       );
@@ -253,16 +265,16 @@ void main() {
           normalizeHebrewGreek('דֶּרֶךְ'),
         ];
 
-        expect(await repository.getWordsStartingWith('ד'), daledWords);
+        expect(await queryService.getWordsStartingWith('ד'), daledWords);
         expect(
-          await repository.getWordsStartingWith('ד', limit: 2),
+          await queryService.getWordsStartingWith('ד', limit: 2),
           daledWords.take(2).toList(),
         );
-        expect(await repository.getWordsStartingWith('ΛΟ'), [
+        expect(await queryService.getWordsStartingWith('ΛΟ'), [
           normalizeHebrewGreek('λόγος'),
         ]);
-        expect(await repository.getWordsStartingWith(''), isEmpty);
-        expect(await repository.getWordsStartingWith('!!!'), isEmpty);
+        expect(await queryService.getWordsStartingWith(''), isEmpty);
+        expect(await queryService.getWordsStartingWith('!!!'), isEmpty);
       },
     );
 
@@ -271,22 +283,23 @@ void main() {
       final bereshit = normalizeHebrewGreek('בְּרֵאשִׁית');
       final bara = normalizeHebrewGreek('בָּרָא');
 
-      expect(await repository.searchVersesByNormalizedWords([david]), [
+      expect(await queryService.searchVersesByNormalizedWords([david]), [
         ruth417,
         ruth422,
       ]);
-      expect(await repository.searchVersesByNormalizedWords([david, david]), [
+      expect(await queryService.searchVersesByNormalizedWords([david, david]), [
         ruth417,
         ruth422,
-      ]);
-      expect(await repository.searchVersesByNormalizedWords([bereshit, bara]), [
-        genesis11,
       ]);
       expect(
-        await repository.searchVersesByNormalizedWords([david, bereshit]),
+        await queryService.searchVersesByNormalizedWords([bereshit, bara]),
+        [genesis11],
+      );
+      expect(
+        await queryService.searchVersesByNormalizedWords([david, bereshit]),
         isEmpty,
       );
-      expect(await repository.searchVersesByNormalizedWords([]), isEmpty);
+      expect(await queryService.searchVersesByNormalizedWords([]), isEmpty);
     });
 
     test('countSearchVersesByNormalizedWords counts matching verses', () async {
@@ -294,23 +307,26 @@ void main() {
       final bereshit = normalizeHebrewGreek('בְּרֵאשִׁית');
       final bara = normalizeHebrewGreek('בָּרָא');
 
-      expect(await repository.countSearchVersesByNormalizedWords([david]), 2);
+      expect(await queryService.countSearchVersesByNormalizedWords([david]), 2);
       expect(
-        await repository.countSearchVersesByNormalizedWords([bereshit, bara]),
+        await queryService.countSearchVersesByNormalizedWords([bereshit, bara]),
         1,
       );
       expect(
-        await repository.countSearchVersesByNormalizedWords([david, bereshit]),
+        await queryService.countSearchVersesByNormalizedWords([
+          david,
+          bereshit,
+        ]),
         0,
       );
-      expect(await repository.countSearchVersesByNormalizedWords([]), 0);
+      expect(await queryService.countSearchVersesByNormalizedWords([]), 0);
     });
 
     test('searchVersesByNormalizedWordsPage pages through results', () async {
       final david = normalizeHebrewGreek('דָּוִד');
 
       expect(
-        await repository.searchVersesByNormalizedWordsPage(
+        await queryService.searchVersesByNormalizedWordsPage(
           [david],
           offset: 0,
           limit: 1,
@@ -318,7 +334,7 @@ void main() {
         [ruth417],
       );
       expect(
-        await repository.searchVersesByNormalizedWordsPage(
+        await queryService.searchVersesByNormalizedWordsPage(
           [david],
           offset: 1,
           limit: 1,
@@ -326,7 +342,7 @@ void main() {
         [ruth422],
       );
       expect(
-        await repository.searchVersesByNormalizedWordsPage(
+        await queryService.searchVersesByNormalizedWordsPage(
           [david],
           offset: 2,
           limit: 1,
@@ -334,7 +350,7 @@ void main() {
         isEmpty,
       );
       expect(
-        await repository.searchVersesByNormalizedWordsPage(
+        await queryService.searchVersesByNormalizedWordsPage(
           [],
           offset: 0,
           limit: 1,
@@ -344,18 +360,21 @@ void main() {
     });
 
     test('searchExactMatchNoPunctuation strips punctuation', () async {
-      expect(await repository.searchExactMatchNoPunctuation('דָּוִד!'), [
+      expect(await queryService.searchExactMatchNoPunctuation('דָּוִד!'), [
         ruth417,
         ruth422,
       ]);
-      expect(await repository.searchExactMatchNoPunctuation('!!!'), isEmpty);
-      expect(await repository.countSearchExactMatchNoPunctuation('דָּוִד!'), 2);
-      expect(await repository.countSearchExactMatchNoPunctuation('!!!'), 0);
+      expect(await queryService.searchExactMatchNoPunctuation('!!!'), isEmpty);
+      expect(
+        await queryService.countSearchExactMatchNoPunctuation('דָּוִד!'),
+        2,
+      );
+      expect(await queryService.countSearchExactMatchNoPunctuation('!!!'), 0);
     });
 
     test('searchExactMatchNoPunctuationPage pages through results', () async {
       expect(
-        await repository.searchExactMatchNoPunctuationPage(
+        await queryService.searchExactMatchNoPunctuationPage(
           'דָּוִד!',
           offset: 0,
           limit: 1,
@@ -363,7 +382,7 @@ void main() {
         [ruth417],
       );
       expect(
-        await repository.searchExactMatchNoPunctuationPage(
+        await queryService.searchExactMatchNoPunctuationPage(
           'דָּוִד!',
           offset: 1,
           limit: 1,
@@ -371,7 +390,7 @@ void main() {
         [ruth422],
       );
       expect(
-        await repository.searchExactMatchNoPunctuationPage(
+        await queryService.searchExactMatchNoPunctuationPage(
           'דָּוִד!',
           offset: 2,
           limit: 1,
@@ -379,7 +398,7 @@ void main() {
         isEmpty,
       );
       expect(
-        await repository.searchExactMatchNoPunctuationPage(
+        await queryService.searchExactMatchNoPunctuationPage(
           '!!!',
           offset: 0,
           limit: 1,
@@ -389,7 +408,7 @@ void main() {
     });
 
     test('getVersification counts verses per book and chapter', () async {
-      expect(await repository.getVersification(), {
+      expect(await queryService.getVersification(), {
         (1, 1): 2,
         (8, 4): 2,
         (43, 3): 1,
@@ -397,22 +416,22 @@ void main() {
     });
 
     test('getVerseInventory lists ordered verse numbers per chapter', () async {
-      expect(await repository.getVerseInventory(bookIds: {8, 43}), {
+      expect(await queryService.getVerseInventory(bookIds: {8, 43}), {
         (8, 4): [17, 22],
         (43, 3): [16],
       });
-      expect(await repository.getVerseInventory(bookIds: {43}), {
+      expect(await queryService.getVerseInventory(bookIds: {43}), {
         (43, 3): [16],
       });
-      expect(await repository.getVerseInventory(bookIds: {}), isEmpty);
+      expect(await queryService.getVerseInventory(bookIds: {}), isEmpty);
     });
   });
 
   test('getChapter and getWordForId preserve basic word parsing', () async {
     await _createTestDatabase(dbPath);
-    final repository = OriginalTextRepository();
+    final queryService = OriginalTextQueryService();
 
-    final word = await repository.getWordForId('w6');
+    final word = await queryService.getWordForId('w6');
     expect(word, isA<HebrewGreekWord>());
     expect(word?.reference, john316);
     expect(word?.text, 'λόγος');

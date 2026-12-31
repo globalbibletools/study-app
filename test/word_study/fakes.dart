@@ -1,12 +1,12 @@
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/domains/resources/download_service.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/lexicon/lexicon_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 
-class FakeOriginalTextRepository implements OriginalTextRepository {
+class FakeOriginalTextQueryService implements OriginalTextQueryService {
   HebrewGreekWord? word;
   (String, String)? strongsAndGrammar;
   bool throwOnGetWord = false;
@@ -148,7 +148,7 @@ class FakeOriginalTextRepository implements OriginalTextRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeLexiconRepository implements LexiconRepository {
+class FakeLexiconQueryService implements LexiconQueryService {
   List<LexiconMeaning> meanings = [];
   bool throwOnMeanings = false;
   String? requestedStrongs;

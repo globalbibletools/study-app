@@ -7,34 +7,39 @@ a rule here conflicts with reality, flag it and fix the doc or the code.
 
 ## Layers
 
-The app is built around shared repositories at the bottom. Services and view
+The app is built around shared data access at the bottom: repositories for
+mutable data and query services for immutable corpus data. Services and view
 models are optional layers above them:
 
 ```
 Widget ──┬──▶ ViewModel (optional) ──┬──▶ Service (optional) ──▶ Repository
-         └────────────────────────────┴──────────────────────────▶
-   ▲                                                             │
-   └────────── listenables / streams / return values ────────────┘
+         │                            ├──────────────────────────▶ QueryService
+         └────────────────────────────┴──▶ Repository / QueryService
+   ▲                                                                 │
+   └────────────── listenables / streams / return values ────────────┘
 ```
 
 A layer may call any layer below it; optional layers are skipped when a
 feature does not need them. Calls flow one way, down. Reactivity flows back
-up: repositories and services announce changes, upper layers subscribe.
-Nothing ever calls up the stack.
+up: repositories and services announce changes, upper layers subscribe. Query
+services are read-only and expose no reactive surface. Nothing ever calls up
+the stack.
 
 Each layer has a distinct *reason to change*, which is the practical test
 for whether code belongs in it:
 
-- **Repository** changes when the shape of the data changes.
+- **Repository** changes when the shape of mutable data changes.
+- **QueryService** changes when the shape of immutable corpus data or its
+  queries change.
 - **Service** changes when business rules for how data changes change.
 - **ViewModel** changes when the interaction or state separation changes.
 - **Widget** changes when the visuals change.
 
 If a change to a business rule forces edits in a widget file, or a visual
-change forces edits in a repository, a boundary is wrong. A view model is
-warranted only when separating state from the UI adds value; a service only
-to encapsulate business logic for how data changes. A pass-through layer is
-not warranted.
+change forces edits in a repository or query service, a boundary is wrong. A
+view model is warranted only when separating state from the UI adds value; a
+service only to encapsulate business logic for how data changes. A pass-through
+layer is not warranted.
 
 ### Repository
 
@@ -56,9 +61,8 @@ full decision is [Data Repositories](decisions/2026-12-25-data-repositories.md).
   or widget may depend on the read surface.
 - The read surface defines how data is observed; services define how data is
   mutated. Repositories and query services are the home for state several views
-  depend on. Immutable data (such as bible text) may stay query-only with no
-  reactive surface; mutable stores add streams or listenables when they need
-  them.
+  depend on. Immutable corpus data belongs in a QueryService instead; mutable
+  stores add streams or listenables when they need them.
 - Never acquires downloads or prompts. A resource-backed repository asks the
   resource subsystem where available data lives and throws a typed missing
   error when it is absent. Callers that need a missing resource acquire
@@ -86,37 +90,70 @@ registered with the resource subsystem so deletion or replacement waits for
 the handles to close before touching the file; see [Resource Handles and
 File-change Callbacks](decisions/2026-12-27-resource-file-holder-callbacks.md).
 
+### QueryService
+
+Read-only query role over immutable corpus data in `bible_core`: bible
+translations, glosses, lexicon entries, and the original-language text. It
+owns its backing database handles, ships query code, translates rows into
+domain models, and exposes read methods keyed by data ids or parameters — but
+it has no writes, no `unitOfWork`, and no reactive surface. It is distinct
+from `Repository` (mutable storage, unit-of-work transactions, shared reactive
+state) and from `Service` (mutation business rules). The full decision is
+[Query Services](decisions/2026-12-31-query-services.md).
+
+- Knows: its own storage and schema, its own domain models, and shared
+  foundations it depends on (for example `DatabaseRegistry` and
+  `ResourceService`).
+- Does not know: business rules, services, view models, widgets, navigation,
+  or *why* anyone wants the data.
+- Is a process singleton registered in the service locator. Query services are
+  shared, not feature-owned, and anything — widgets, view models, or services
+  — may depend on them.
+- Never acquires downloads or prompts. A resource-backed query service asks
+  the resource subsystem where available data lives and throws a typed missing
+  error when it is absent. Callers that need a missing resource acquire
+  through `ResourceService` and retry, per [Centralized Resource
+  Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
+- Is never disposed. Like a registry-style repository, it owns the lifetime of
+  its backing handles: it opens them on demand, shares pending opens, and
+  closes them when the data source changes, waiting for in-flight queries to
+  release before closing. Long-lived handles are registered with the resource
+  subsystem per [Resource Handles and File-change
+  Callbacks](decisions/2026-12-27-resource-file-holder-callbacks.md).
+
 ### Service
 
 Optional layer that encapsulates business rules for how data changes: what
 counts as a book being complete, whether a gloss exists yet and what should
 happen when it does not.
 
-- Knows: repositories, shared foundations, and other services (few).
+- Knows: repositories, query services, shared foundations, and other services
+  (few).
 - Does not know: widgets, view models, navigation, `BuildContext`,
   `GlobalKey` — anything from the UI world.
 - Exists only when there is mutation or coordination logic to encapsulate.
-  Without such rules, callers use the repository directly.
+  Without such rules, callers use the repository or query service directly.
 
-Services define mutation and orchestration on top of repositories. When a
-service exposes resource-backed data, it may catch the repository's typed
-missing error, acquire through the resource subsystem, and retry once, per
-[Centralized Resource
+Services define mutation and orchestration on top of repositories and query
+services. When a service exposes resource-backed data, it may catch the
+repository's or query service's typed missing error, acquire through the
+resource subsystem, and retry once, per [Centralized Resource
 Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
-Without such business rules, view models query the repository directly and
-acquire missing resources themselves. Services may cache data when it improves
-performance, but repositories remain the owner of shared data state. Services
-talk to view models only through return values and streams; a service never
-receives a view model.
+Without such business rules, view models query the repository or query service
+directly and acquire missing resources themselves. Services may cache data
+when it improves performance, but repositories remain the owner of shared data
+state. Services talk to view models only through return values and streams; a
+service never receives a view model.
 
 ### ViewModel
 
 Optional layer that holds local application and UI state, translates user
-intent into service or repository calls, and exposes the results in a form
-widgets can subscribe to cheaply and precisely.
+intent into service, repository, or query service calls, and exposes the
+results in a form widgets can subscribe to cheaply and precisely.
 
-- Knows: repositories, services, references, domain models, and Flutter's
-  *foundation* reactivity types (`ChangeNotifier`, `ValueNotifier`, `Stream`).
+- Knows: repositories, query services, services, references, domain models,
+  and Flutter's *foundation* reactivity types (`ChangeNotifier`,
+  `ValueNotifier`, `Stream`).
 - Does not know: the widget tree. No `BuildContext`, no `GlobalKey`, no
   widgets. It exposes state; it does not decide where or how it is drawn.
 - Owns local view state. State that other views or features depend on
@@ -141,10 +178,11 @@ subscriptions and disposal is safe even with async work in flight.
 
 ### Widget
 
-Renders what a view model or repository exposes and forwards user gestures.
+Renders what a view model, repository, or query service exposes and forwards
+user gestures.
 
-- Knows: repositories, services, its view model when it has one, theming,
-  l10n, layout, animations.
+- Knows: repositories, query services, services, its view model when it has
+  one, theming, l10n, layout, animations.
 - Does not know: databases, storage details, or any decision logic beyond
   "if this flag, show that".
 - Never owns data. A `StatefulWidget`'s mutable fields hold transient
@@ -153,7 +191,7 @@ Renders what a view model or repository exposes and forwards user gestures.
 
 When a widget owns a local view model, it also constructs and disposes it;
 a widget disposing something it did not construct is a layering violation.
-Widgets may read repositories or query services directly for simple
+Widgets may read repositories and query services directly for simple
 presentation without a view model. They subscribe with `ListenableBuilder` /
 `ValueListenableBuilder`, scoped as narrowly as possible, and never use
 `setState` to propagate data changes upward or sideways.
@@ -164,17 +202,21 @@ Layers answer "what kind of code is this?"; the tree answers "where does
 ownership live?" Ownership splits in two, and each kind gets a top-level
 group:
 
-- A **domain** owns a subject area of the app's data: its repository,
-  service, and models together in `lib/domains/<domain>/`. Domains are
-  shared, hold all persisted state and business rules, and never know
-  about features.
+- A **domain** owns a subject area of the app's data: its repository or query
+  service, its service, and its models together in `lib/domains/<domain>/`.
+  Domains are shared, hold all persisted state and business rules, and never
+  know about features.
 - A **feature** owns a capability's presentation: views, components,
   templates, and view models in `lib/features/<feature>/`. A feature owns
   interaction state — selection, scroll, pending work, panel state — and
   nothing else.
 
 The rules are recorded in [Domains and
-Features](decisions/2026-12-26-domains-and-features.md).
+Features](decisions/2026-12-26-domains-and-features.md). The `bible_core`
+domain holds the immutable corpus query services — `BibleQueryService`,
+`GlossQueryService`, `LexiconQueryService`, and `OriginalTextQueryService` —
+and their models and navigation; see [Query
+Services](decisions/2026-12-31-query-services.md).
 
 Data needed by two features is domain data by definition. When a second
 feature starts reading a feature's state, the state moves down into a
@@ -197,8 +239,8 @@ lib/
                       coordination (messaging, app guide),
                       setupServiceLocator
   domains/             data + rules; shared; no feature knowledge
-    settings/  original_text/  gloss/  bible_translation/  resources/  lexicon/
-    reading_plans/  audio/
+    bible_core/        corpus query services and models
+    settings/  resources/  reading_plans/  audio/
   features/            presentation; interaction state only
     gloss_preview/  reader/  word_study/  reading_plans/  reading_session/
     audio_player/  home/  settings/  about/  downloads/  changelog/
@@ -207,12 +249,12 @@ lib/
   logging/  asyncutils/  rxutils/  l10n/
 ```
 
-A domain directory holds its repository (or database, until it is
-repository-ized), its service, and its models. A feature directory holds
+A domain directory holds its repository or query service (or database, until
+it is repository-ized), its service, and its models. A feature directory holds
 its presentation. Imports use `package:gbt/...` so files do not depend on
 their physical depth. Widget files are named after their primary class
 without a `_widget` suffix; non-widget roles keep their `_repository`,
-`_service`, and `_view_model` suffixes.
+`_query_service`, `_service`, and `_view_model` suffixes.
 
 The service locator splits: the `getIt` instance is shared infrastructure
 in `common/`, while `setupServiceLocator` — which imports everything to
@@ -231,9 +273,9 @@ The lower boundary is checkable from the import path alone:
   from `features/` or `app/`.
 - Nothing in `domains/` imports from `design/` — domains have no
   presentation.
-- `domains/` may import other domains sparingly (`gloss` and
-  `bible_translation` depend on `resources`); import cycles among shared
-  references remain prohibited.
+- `domains/` may import other domains sparingly (`bible_core`
+  query services depend on `resources`); import cycles among shared references
+  remain prohibited.
 
 Within `features/`, cross-feature imports are composition only: rendering
 another feature's widgets and using globally registered view models. A
@@ -258,20 +300,22 @@ their methods, per [Who writes](#who-writes).
 
 ### Reads, writes, and read models
 
-The read surface is a repository or a read-only query service: any view model
-may query it, and widgets may read it directly for simple presentation. In a
-write-split domain such as resources, `ResourceQueryService` owns all
-view-facing reads and watches while the repositories are write models reached
-only through `ResourceDatabase.unitOfWork`. Writes go through the owning
-domain's service — or, when the data carries no rules beyond storage, through
-the data object itself (`Setting.set`). `SettingsRepository` is the canonical case: each setting
+Repositories and query services are the read surface: any view model may query
+any repository or query service, and widgets may read repositories and query
+services directly for simple presentation. In a write-split domain such as
+resources, `ResourceQueryService` owns all view-facing reads and watches while
+the repositories are write models reached only through
+`ResourceDatabase.unitOfWork`. Writes go through the owning domain's service —
+or, when the data carries no rules beyond storage, through the data object
+itself (`Setting.set`). `SettingsRepository` is the canonical case: each setting
 is a public `Setting<T>` listenable whose `set`/`clear` persist optimistically
 through the repository; see [Per-Field Reactive Settings
 Repository](decisions/2026-12-26-settings-repository.md).
 
 Repositories and query services answer questions about their own data in
 canonical shapes; `VerseReadState` is the reading-plans domain's answer to
-"is this verse read" and stays in the domain. Consumer-shaped projections — joins across
+"is this verse read" and stays in the domain. Consumer-shaped projections —
+joins across
 domains, shapes that exist to feed one feature's views — live in the
 consuming feature. This is the rule for former slice-local `data_access/`
 directories: canonical queries and models move into the domain;
@@ -303,8 +347,8 @@ Keep the surface area of a domain and a feature small. This is a design
 goal, not an enforcement rule yet. The first phase is organization and
 ownership; narrowing public interfaces so coupling can be controlled
 comes later. When in doubt, expose intent through a domain's service
-methods, a repository, or a global view model rather than widening what
-may cross a boundary.
+methods, a repository, a query service, or a global view model rather than
+widening what may cross a boundary.
 
 ### Migration
 
@@ -314,9 +358,9 @@ follow [Reads, writes, and read models](#reads-writes-and-read-models):
 canonical queries move into the domain, consumer-shaped read models into the
 feature. The initial mapping:
 
-- `lib/data/` and `lib/services/bible/`, `gloss/`, `hebrew_greek/`, and
-  `settings/` become the `bible_translation`, `gloss`, `original_text`,
-  and `settings` domains.
+- `lib/data/` and `lib/services/bible/`, `gloss/`, and `hebrew_greek/`
+  become the `bible_core` domain; `lib/services/settings/` becomes the
+  `settings` domain.
 - `lib/resources/` splits: data and services become
   `lib/domains/resources/`; `ui/` becomes `lib/features/downloads/`.
 - `lib/reading_plan/` splits: `data_access/`, models, and services become
@@ -325,7 +369,7 @@ feature. The initial mapping:
   and components reached from it) and `lib/features/reading_session/`
   (the globally registered `ReadingSessionViewModel`, HUD, and overlays).
   `reading_plans` may import the session view model for composition.
-- `lib/word_study/data_access/` becomes `lib/domains/lexicon/`.
+- `lib/word_study/data_access/` becomes `lib/domains/bible_core/`.
 - `lib/audio/` splits: the timing database and playback service become
   `lib/domains/audio/`; the player UI and view model become
   `lib/features/audio_player/`.
@@ -337,8 +381,11 @@ feature. The initial mapping:
   moves under `common/`; `service_locator.dart` splits as described
   above.
 - `lib/common/bible_navigation.dart` and `word.dart` move to
-  `lib/domains/original_text/`; `book_name.dart` and `Reference` stay in
+  `lib/domains/bible_core/`; `book_name.dart` and `Reference` stay in
   `common/` for now.
+- `bible_core` is one domain holding the bible translation, gloss, lexicon,
+  and original-text query services and models; see [Query
+  Services](decisions/2026-12-31-query-services.md).
 
 Tests mirror the path: `test/domains/<domain>/` and
 `test/features/<feature>/`; `test/data/` moves with its repositories.
@@ -346,13 +393,13 @@ Tests mirror the path: `test/domains/<domain>/` and
 ## Dependency injection
 
 - Dependency injection exists for **shared references**: repositories,
-  services, and global view models.
+  query services, services, and global view models.
 - These are things whose lifetime is the process and which several parts of the
   app need. These objects should not be disposed.
 - Register shared references in the service locator.
 - Global view models are eagerly initialized because they are global app state.
-- Other non-critical references like services and repositories can be lazy
-  initialized for faster startup.
+- Other non-critical references like services, repositories, and query
+  services can be lazy initialized for faster startup.
 - Widgets are never registered as shared references.
 - Import cycles among shared references are prohibited.
 - Declare shared references at the top of the class or static function,
@@ -431,10 +478,11 @@ widgets, since their state changes only through methods.
 ### Streams across layers
 
 Repositories and services announce changes through streams or listenables
-rather than callback registries. Repositories define how their data is
-observed; immutable data may expose no reactive surface at all. Upper layers
-may consume a repository stream and republish it as notifier state, or map
-it into a new stream.
+rather than callback registries. Repositories define how their mutable data is
+observed; immutable query services expose no reactive surface, while
+`ResourceQueryService` watches the mutable resource catalog. Upper layers may
+consume a read surface stream and republish it as notifier state, or map it
+into a new stream.
 
 A widget may subscribe directly to a repository listenable or stream when
 no view model state is needed. It does not subscribe to a service stream

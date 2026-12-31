@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:path/path.dart' as p;
@@ -182,16 +182,18 @@ void main() {
 
   late Directory tempDir;
   late _FakeResourceService resourceService;
-  late GlossRepository repository;
+  late GlossQueryService queryService;
 
   setUp(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     await getIt.reset();
-    tempDir = await Directory.systemTemp.createTemp('gloss_repository_test_');
+    tempDir = await Directory.systemTemp.createTemp(
+      'gloss_query_service_test_',
+    );
     resourceService = _FakeResourceService();
     getIt.registerSingleton<ResourceService>(resourceService);
-    repository = GlossRepository();
+    queryService = GlossQueryService();
   });
 
   tearDown(() async {
@@ -239,7 +241,7 @@ void main() {
     test(
       'returns gloss text and AI flag without querying acquisition',
       () async {
-        final gloss = await repository.getGloss('eng', 'w1');
+        final gloss = await queryService.getGloss('eng', 'w1');
 
         expect(gloss?.text, 'in the beginning');
         expect(gloss?.isAiGenerated, isTrue);
@@ -248,17 +250,17 @@ void main() {
     );
 
     test('returns null when the word has no gloss row', () async {
-      expect(await repository.getGloss('eng', 'missing'), isNull);
+      expect(await queryService.getGloss('eng', 'missing'), isNull);
     });
 
     test('returns null when the joined gloss is null or empty', () async {
-      expect(await repository.getGloss('eng', 'w-null'), isNull);
-      expect(await repository.getGloss('eng', 'w-empty'), isNull);
+      expect(await queryService.getGloss('eng', 'w-null'), isNull);
+      expect(await queryService.getGloss('eng', 'w-empty'), isNull);
     });
 
     test('opens each language database on demand and reuses handles', () async {
-      await repository.getGloss('eng', 'w1');
-      await repository.getGloss('eng', 'w1');
+      await queryService.getGloss('eng', 'w1');
+      await queryService.getGloss('eng', 'w1');
       expect(resourceService.pathCalls, 1);
 
       final secondPath = p.join(tempDir.path, 'spa.db');
@@ -280,15 +282,18 @@ void main() {
       );
       resourceService.paths['spa'] = secondPath;
 
-      expect((await repository.getGloss('spa', 'w1'))?.text, 'en el principio');
+      expect(
+        (await queryService.getGloss('spa', 'w1'))?.text,
+        'en el principio',
+      );
       expect(resourceService.pathCalls, 2);
     });
 
     test('coalesces concurrent opens for the same language', () async {
       resourceService.pathGate = Completer<void>();
 
-      final first = repository.getGloss('eng', 'w1');
-      final second = repository.getGloss('eng', 'w1');
+      final first = queryService.getGloss('eng', 'w1');
+      final second = queryService.getGloss('eng', 'w1');
       await pumpEventQueue();
       expect(resourceService.pathCalls, 1);
 
@@ -301,7 +306,7 @@ void main() {
 
     test('throws the missing error when the language is not local', () async {
       await expectLater(
-        repository.getGloss('missing', 'w1'),
+        queryService.getGloss('missing', 'w1'),
         throwsA(isA<ResourceMissingException>()),
       );
     });
@@ -313,7 +318,7 @@ void main() {
         resourceService.paths['vanished'] = vanishedPath;
 
         await expectLater(
-          repository.getGloss('vanished', 'w1'),
+          queryService.getGloss('vanished', 'w1'),
           throwsA(isA<ResourceMissingException>()),
         );
         expect(
@@ -329,7 +334,7 @@ void main() {
       resourceService.paths['corrupt'] = corruptPath;
 
       await expectLater(
-        repository.getGloss('corrupt', 'w1'),
+        queryService.getGloss('corrupt', 'w1'),
         throwsA(isNot(isA<ResourceMissingException>())),
       );
     });
@@ -347,7 +352,7 @@ void main() {
         addTearDown(() => databaseFactory = databaseFactoryFfi);
 
         await expectLater(
-          repository.getGloss('eng', 'w1'),
+          queryService.getGloss('eng', 'w1'),
           throwsA(isA<StateError>()),
         );
         await pumpEventQueue();
@@ -386,7 +391,7 @@ void main() {
       addTearDown(() => databaseFactory = databaseFactoryFfi);
 
       await expectLater(
-        repository.getGloss('vanishing', 'w1'),
+        queryService.getGloss('vanishing', 'w1'),
         throwsA(isA<ResourceMissingException>()),
       );
       await pumpEventQueue();
@@ -396,7 +401,7 @@ void main() {
 
     test('reopens a handle after a resource change closes it', () async {
       expect(
-        (await repository.getGloss('eng', 'w1'))?.text,
+        (await queryService.getGloss('eng', 'w1'))?.text,
         'in the beginning',
       );
 
@@ -418,7 +423,7 @@ void main() {
 
       await resourceService.releaseHandles(ResourceType.gloss, 'eng');
 
-      expect((await repository.getGloss('eng', 'w1'))?.text, 'updated gloss');
+      expect((await queryService.getGloss('eng', 'w1'))?.text, 'updated gloss');
       expect(resourceService.pathCalls, 2);
     });
 
@@ -427,7 +432,7 @@ void main() {
       () async {
         expect(resourceService.activeHandles(ResourceType.gloss, 'eng'), 0);
 
-        await repository.getGloss('eng', 'w1');
+        await queryService.getGloss('eng', 'w1');
         expect(resourceService.activeHandles(ResourceType.gloss, 'eng'), 1);
         expect(resourceService.listenerCalls, 0);
 
@@ -446,7 +451,7 @@ void main() {
       resourceService.paths['vanished_open'] = vanishedPath;
       resourceService.pathGate = Completer<void>();
 
-      final pending = repository.getGloss('vanished_open', 'w1');
+      final pending = queryService.getGloss('vanished_open', 'w1');
       await pumpEventQueue();
       await File(vanishedPath).delete();
       resourceService.pathGate!.complete();

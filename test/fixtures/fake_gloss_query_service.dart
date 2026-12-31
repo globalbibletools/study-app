@@ -1,9 +1,12 @@
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 
-class FakeGlossRepository implements GlossRepository {
-  FakeGlossRepository({this.gloss, Map<String, Gloss>? glosses, this.isMissing})
-    : glosses = glosses ?? {};
+class FakeGlossQueryService implements GlossQueryService {
+  FakeGlossQueryService({
+    this.gloss,
+    Map<String, Gloss>? glosses,
+    this.isMissing,
+  }) : glosses = glosses ?? {};
 
   Gloss? gloss;
   final Map<String, Gloss> glosses;

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/gloss_preview/gloss_preview.dart';
@@ -9,7 +9,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 
@@ -21,7 +21,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SettingsRepository settings;
-  late FakeGlossRepository glossRepository;
+  late FakeGlossQueryService glossQueryService;
   late FakeResourceService resourceService;
   late FakeResourceQueryService resourceQueryService;
 
@@ -30,12 +30,12 @@ void main() {
     await getIt.reset();
     settings = SettingsRepository();
     await settings.init();
-    glossRepository = FakeGlossRepository()
+    glossQueryService = FakeGlossQueryService()
       ..gloss = const Gloss(text: 'David', isAiGenerated: true);
     resourceService = FakeResourceService();
     resourceQueryService = FakeResourceQueryService();
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<GlossRepository>(glossRepository);
+    getIt.registerSingleton<GlossQueryService>(glossQueryService);
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
   });
@@ -65,7 +65,7 @@ void main() {
   testWidgets('renders non-AI selectable gloss with translate icon', (
     tester,
   ) async {
-    glossRepository.gloss = const Gloss(text: 'David', isAiGenerated: false);
+    glossQueryService.gloss = const Gloss(text: 'David', isAiGenerated: false);
 
     await tester.pumpWidget(
       _wrap(
@@ -111,7 +111,7 @@ void main() {
   testWidgets('shows no gloss and does not acquire when missing', (
     tester,
   ) async {
-    glossRepository.missing = true;
+    glossQueryService.missing = true;
 
     await tester.pumpWidget(_wrap(const GlossPreview(wordId: 'w1')));
     await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
   testWidgets('caches direction and refreshes when gloss language changes', (
     tester,
   ) async {
-    glossRepository.glosses['w1'] = const Gloss(
+    glossQueryService.glosses['w1'] = const Gloss(
       text: 'David',
       isAiGenerated: false,
     );
@@ -139,7 +139,7 @@ void main() {
     settings.glossLang.set('spa');
     await tester.pumpAndSettle();
 
-    expect(glossRepository.glossLangCodes, ['eng', 'spa']);
+    expect(glossQueryService.glossLangCodes, ['eng', 'spa']);
     expect(resourceQueryService.textDirectionIds, ['eng', 'spa']);
     expect(
       tester.widget<Text>(find.text('David')).textDirection,

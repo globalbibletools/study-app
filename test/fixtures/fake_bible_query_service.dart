@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:scripture/scripture.dart';
 
-class FakeBibleRepository implements BibleRepository {
-  FakeBibleRepository({
+class FakeBibleQueryService implements BibleQueryService {
+  FakeBibleQueryService({
     Map<(int, int), List<UsfmLine>>? linesByChapter,
     Map<String, List<UsfmLine>>? linesByBible,
     this.isMissing,

@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/design/components/windowed_list.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -45,7 +45,7 @@ class VerseSearchResults extends SearchState {
 }
 
 class SearchViewModel extends ChangeNotifier {
-  final _originalTextRepository = getIt<OriginalTextRepository>();
+  final _originalTextQueryService = getIt<OriginalTextQueryService>();
   final _settings = getIt<SettingsRepository>();
   final _commands = SerialQueue();
   final _candidates = ValueNotifier<List<String>>(const []);
@@ -84,7 +84,7 @@ class SearchViewModel extends ChangeNotifier {
     final generation = ++_candidateGeneration;
     return _commands.run(() async {
       if (_disposed || generation != _candidateGeneration) return;
-      final results = await _originalTextRepository.getWordsStartingWith(
+      final results = await _originalTextQueryService.getWordsStartingWith(
         prefix,
         limit: 3,
       );
@@ -183,9 +183,8 @@ class SearchViewModel extends ChangeNotifier {
 
     final int count;
     try {
-      count = await _originalTextRepository.countSearchVersesByNormalizedWords(
-        searchWords,
-      );
+      count = await _originalTextQueryService
+          .countSearchVersesByNormalizedWords(searchWords);
     } catch (error, stackTrace) {
       log.error(
         'Error searching verses for $searchPhrase',
@@ -261,7 +260,7 @@ class SearchViewModel extends ChangeNotifier {
       );
     }
 
-    final references = await _originalTextRepository
+    final references = await _originalTextQueryService
         .searchVersesByNormalizedWordsPage(
           searchWords,
           offset: start,
@@ -269,7 +268,7 @@ class SearchViewModel extends ChangeNotifier {
         );
     final wordsByReference = await Future.wait(
       references.map(
-        (reference) => _originalTextRepository.wordsForVerse(reference),
+        (reference) => _originalTextQueryService.wordsForVerse(reference),
       ),
     );
     final highlightedWords = searchWords.toSet();

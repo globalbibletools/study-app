@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:database_builder/database_builder.dart';
 import 'package:flutter/services.dart';
-import 'package:gbt/domains/lexicon/lexicon_meaning.dart';
+import 'package:gbt/domains/bible_core/lexicon_meaning.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
-export 'package:gbt/domains/lexicon/lexicon_meaning.dart';
+export 'package:gbt/domains/bible_core/lexicon_meaning.dart';
 
-class LexiconRepository {
+class LexiconQueryService {
   static const _hebrewDatabaseName = 'sdbh.db';
   static const _greekDatabaseName = 'sdbg.db';
   static const _hebrewDbVersion = 2;

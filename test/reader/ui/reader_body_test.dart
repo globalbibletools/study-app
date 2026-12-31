@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/features/audio_player/bottom_audio_player.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
-import 'package:gbt/domains/original_text/bible_navigation.dart';
+import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/original_text/word.dart';
+import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -13,10 +13,10 @@ import 'package:gbt/reader/ui/reader_body.dart';
 import 'package:gbt/features/reading_session/components/book_completed_overlay.dart';
 import 'package:gbt/features/reading_session/components/goal_reached_overlay.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -25,12 +25,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/fake_audio_service.dart';
-import '../../fixtures/fake_bible_repository.dart';
+import '../../fixtures/fake_bible_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../../fixtures/fake_messenger_view_model.dart';
 import '../../fixtures/fake_resource_query_service.dart';
 
-class _FakeOriginalTextRepository implements OriginalTextRepository {
+class _FakeOriginalTextQueryService implements OriginalTextQueryService {
   @override
   Future<List<HebrewGreekWord>> getChapter(int bookId, int chapter) async =>
       const [];
@@ -77,10 +77,10 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(userSettings);
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AudioService>(FakeAudioService());
-    getIt.registerSingleton<OriginalTextRepository>(
-      _FakeOriginalTextRepository(),
+    getIt.registerSingleton<OriginalTextQueryService>(
+      _FakeOriginalTextQueryService(),
     );
-    getIt.registerSingleton<BibleRepository>(FakeBibleRepository());
+    getIt.registerSingleton<BibleQueryService>(FakeBibleQueryService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<MessengerViewModel>(FakeMessengerViewModel());
 

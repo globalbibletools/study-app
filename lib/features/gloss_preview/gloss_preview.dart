@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart';
@@ -30,7 +30,7 @@ class GlossPreview extends StatefulWidget {
 class _GlossPreviewState extends State<GlossPreview> with SubscriptionMixin {
   final _settings = getIt<SettingsRepository>();
   final _resourceQueryService = getIt<ResourceQueryService>();
-  final _glossRepository = getIt<GlossRepository>();
+  final _glossQueryService = getIt<GlossQueryService>();
 
   late String _langCode;
   Gloss? _gloss;
@@ -63,7 +63,7 @@ class _GlossPreviewState extends State<GlossPreview> with SubscriptionMixin {
     final langCode = _langCode;
     Gloss? gloss;
     try {
-      gloss = await _glossRepository.getGloss(langCode, widget.wordId);
+      gloss = await _glossQueryService.getGloss(langCode, widget.wordId);
     } on ResourceMissingException {
       gloss = null;
     }

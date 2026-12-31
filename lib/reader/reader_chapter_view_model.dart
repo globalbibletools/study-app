@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:scripture/scripture.dart';
-import 'package:gbt/domains/original_text/word.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/word.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/log.dart';
@@ -14,8 +14,8 @@ class ReaderChapterViewModel {
 
   final VoidCallback? _onTranslationUnavailable;
 
-  late final _originalTextRepository = getIt<OriginalTextRepository>();
-  late final _bibleRepository = getIt<BibleRepository>();
+  late final _originalTextQueryService = getIt<OriginalTextQueryService>();
+  late final _bibleQueryService = getIt<BibleQueryService>();
   late final _resourceService = getIt<ResourceService>();
   late final _resourceQueryService = getIt<ResourceQueryService>();
 
@@ -57,7 +57,7 @@ class ReaderChapterViewModel {
     _hebrewGreekLoading = true;
     final token = ++_chapterLoadToken;
     _hebrewGreekWordsNotifier.value = [];
-    final words = await _originalTextRepository.getChapter(bookId, chapter);
+    final words = await _originalTextQueryService.getChapter(bookId, chapter);
     _hebrewGreekLoading = false;
     if (_disposed || token != _chapterLoadToken) return;
     _hebrewGreekWordsNotifier.value = words;
@@ -99,7 +99,7 @@ class ReaderChapterViewModel {
     String bibleId,
   ) async {
     try {
-      return await _bibleRepository.getChapter(bibleId, bookId, chapter);
+      return await _bibleQueryService.getChapter(bibleId, bookId, chapter);
     } on ResourceMissingException {
       await _resourceService.acquireResource(
         ResourceType.bible,
@@ -109,7 +109,7 @@ class ReaderChapterViewModel {
     }
 
     try {
-      return await _bibleRepository.getChapter(bibleId, bookId, chapter);
+      return await _bibleQueryService.getChapter(bibleId, bookId, chapter);
     } on ResourceMissingException catch (e) {
       throw ResourceAcquisitionFailedException(
         ResourceType.bible,

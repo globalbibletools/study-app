@@ -3,11 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/design/components/bottom_sheet_header.dart';
-import 'package:gbt/domains/bible_translation/bible_repository.dart';
+import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/domains/original_text/original_text_repository.dart';
-import 'package:gbt/domains/gloss/gloss_repository.dart';
+import 'package:gbt/domains/bible_core/original_text_query_service.dart';
+import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -17,7 +17,7 @@ import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_repository.dart';
+import '../../fixtures/fake_gloss_query_service.dart';
 import '../../fixtures/fake_resource_query_service.dart';
 import '../../fixtures/fake_resource_service.dart';
 import '../fakes.dart';
@@ -72,13 +72,13 @@ void main() {
     resourceService = FakeResourceService();
     resourceQueryService = FakeResourceQueryService(resources: testBibles);
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<OriginalTextRepository>(
-      FakeOriginalTextRepository(),
+    getIt.registerSingleton<OriginalTextQueryService>(
+      FakeOriginalTextQueryService(),
     );
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
-    getIt.registerSingleton<GlossRepository>(FakeGlossRepository());
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
+    getIt.registerSingleton<GlossQueryService>(FakeGlossQueryService());
   });
 
   tearDown(() async {
@@ -167,8 +167,8 @@ void main() {
     getIt.registerSingleton<ResourceService>(resourceService);
     getIt.unregister<ResourceQueryService>();
     getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
-    getIt.unregister<BibleRepository>();
-    getIt.registerSingleton<BibleRepository>(BibleRepository());
+    getIt.unregister<BibleQueryService>();
+    getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
     final viewModel = await createViewModel();
     addTearDown(viewModel.dispose);
@@ -230,8 +230,8 @@ void main() {
       getIt.registerSingleton<ResourceService>(resourceService);
       getIt.unregister<ResourceQueryService>();
       getIt.registerSingleton<ResourceQueryService>(resourceQueryService);
-      getIt.unregister<BibleRepository>();
-      getIt.registerSingleton<BibleRepository>(BibleRepository());
+      getIt.unregister<BibleQueryService>();
+      getIt.registerSingleton<BibleQueryService>(BibleQueryService());
 
       final viewModel = await createViewModel();
       addTearDown(viewModel.dispose);
