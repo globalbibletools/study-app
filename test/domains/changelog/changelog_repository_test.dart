@@ -37,7 +37,7 @@ void main() {
   }
 
   ChangelogRepository createRepository() {
-    return ChangelogRepository(settings, assetLoader: loadAsset);
+    return ChangelogRepository(assetLoader: loadAsset);
   }
 
   Map<String, dynamic> entry(
@@ -370,7 +370,6 @@ void main() {
       await createSettings();
       final completer = Completer<String>();
       final repository = ChangelogRepository(
-        settings,
         assetLoader: (path) {
           requestedPaths.add(path);
           return completer.future;
@@ -421,7 +420,6 @@ void main() {
       final englishCompleter = Completer<String>();
       final spanishCompleter = Completer<String>();
       final repository = ChangelogRepository(
-        settings,
         assetLoader: (path) {
           requestedPaths.add(path);
           return path.endsWith('changelog_es.json')

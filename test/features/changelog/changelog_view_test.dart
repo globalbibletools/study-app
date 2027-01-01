@@ -43,7 +43,6 @@ void main() {
     getIt.registerSingleton<SettingsRepository>(settings);
     getIt.registerSingleton<ChangelogRepository>(
       ChangelogRepository(
-        settings,
         assetLoader: (path) async {
           if (path == 'assets/l10n/changelog_en.json') {
             return jsonEncode(entries);
@@ -155,7 +154,6 @@ void main() {
     final messenger = FakeMessengerViewModel();
     addTearDown(messenger.dispose);
     final failingRepository = ChangelogRepository(
-      settings,
       assetLoader: (path) async => throw Exception('Missing asset: $path'),
     );
     getIt.unregister<ChangelogRepository>();

@@ -51,7 +51,6 @@ void main() {
     List<Map<String, dynamic>> entries,
   ) async {
     final repository = ChangelogRepository(
-      settings,
       assetLoader: (path) async {
         if (path == 'assets/l10n/changelog_en.json') {
           return jsonEncode(entries);
@@ -65,7 +64,6 @@ void main() {
 
   Future<ChangelogRepository> createFailingRepository() async {
     final repository = ChangelogRepository(
-      settings,
       assetLoader: (path) async => throw Exception('Missing asset: $path'),
     );
     await repository.init();

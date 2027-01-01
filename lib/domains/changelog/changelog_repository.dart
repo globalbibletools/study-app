@@ -2,16 +2,18 @@ import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:gbt/domains/changelog/changelog_entry.dart';
-import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/services/logging/log.dart';
+import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 
 typedef ChangelogAssetLoader = Future<String> Function(String path);
 
 class ChangelogRepository {
-  ChangelogRepository(this._settings, {ChangelogAssetLoader? assetLoader})
+  final _settings = getIt<SettingsRepository>();
+
+  ChangelogRepository({ChangelogAssetLoader? assetLoader})
     : _loadAsset = assetLoader ?? rootBundle.loadString;
 
-  final SettingsRepository _settings;
   final ChangelogAssetLoader _loadAsset;
 
   String? _cachedLanguageCode;
@@ -23,7 +25,7 @@ class ChangelogRepository {
     try {
       final entries = await loadEntries(const Locale('en'));
       if (entries.isEmpty) return;
-      await _persistLatestSeen(entries);
+      await markLatestSeen();
     } catch (err, stack) {
       error(
         'Failed to initialize changelog seen version',
@@ -47,9 +49,9 @@ class ChangelogRepository {
   }
 
   Future<ChangelogEntry?> latestUnseenMajor(Locale locale) async {
+    final entries = await loadEntries(locale);
     if (_settings.lastSeenChangelogVersion.value == null) return null;
 
-    final entries = await loadEntries(locale);
     ChangelogEntry? latest;
     for (final entry in unseenEntries(entries)) {
       if (entry.type == ChangelogEntryType.major) {
@@ -75,15 +77,9 @@ class ChangelogRepository {
     final entries = await _cachedEntries;
     if (entries == null || entries.isEmpty) return;
 
-    if (_settings.lastSeenChangelogVersion.value == entries.last.version) {
-      return;
-    }
-
-    await _persistLatestSeen(entries);
-  }
-
-  Future<void> _persistLatestSeen(List<ChangelogEntry> entries) async {
     final latestVersion = entries.last.version;
+    if (_settings.lastSeenChangelogVersion.value == latestVersion) return;
+
     await _settings.lastSeenChangelogVersion.set(latestVersion);
     info('Set latest changelog version to $latestVersion');
   }

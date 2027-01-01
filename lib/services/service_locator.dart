@@ -79,8 +79,8 @@ void setupServiceLocator() {
   );
   getIt.registerLazySingleton<AppGuideManager>(() => AppGuideManager());
   getIt.registerSingletonAsync<ChangelogRepository>(() async {
-    final settings = await getIt.getAsync<SettingsRepository>();
-    final repository = ChangelogRepository(settings);
+    await getIt.getAsync<SettingsRepository>();
+    final repository = ChangelogRepository();
     await repository.init();
     return repository;
   });
