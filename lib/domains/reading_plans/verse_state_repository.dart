@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 
@@ -27,13 +26,10 @@ VerseInventoryProvider verseInventoryProviderFor(BibleNavigation navigation) {
 class VerseStateRepository {
   VerseStateRepository(
     this._database, {
-    required void Function() ensureNotClosed,
     required VerseInventoryProvider verseInventoryProvider,
-  }) : _ensureNotClosed = ensureNotClosed,
-       _verseInventoryProvider = verseInventoryProvider;
+  }) : _verseInventoryProvider = verseInventoryProvider;
 
   final ReadingPlanDatabase _database;
-  final void Function() _ensureNotClosed;
   final VerseInventoryProvider _verseInventoryProvider;
 
   Future<void> markRead(
@@ -43,20 +39,16 @@ class VerseStateRepository {
     int verse, {
     DateTime? timestamp,
   }) async {
-    _ensureNotClosed();
-    await _database.customUpdate(
-      'UPDATE rs_verse_state '
-      'SET read_count = read_count + 1, last_read = ? '
-      'WHERE reading_plan_id = ? AND book_id = ? AND chapter = ? AND verse = ?',
-      variables: [
-        Variable<String>((timestamp ?? DateTime.now()).toIso8601String()),
-        Variable<int>(readingPlanId),
-        Variable<int>(bookId),
-        Variable<int>(chapter),
-        Variable<int>(verse),
-      ],
-      updates: {_database.verseStateTable},
-      updateKind: UpdateKind.update,
+    final row = await _rowFor(readingPlanId, bookId, chapter, verse);
+    if (row == null) return;
+
+    await (_database.update(
+      _database.verseStateTable,
+    )..where(_matches(readingPlanId, bookId, chapter, verse))).write(
+      VerseStateTableCompanion(
+        readCount: Value(row.readCount + 1),
+        lastRead: Value((timestamp ?? DateTime.now()).toIso8601String()),
+      ),
     );
   }
 
@@ -66,37 +58,30 @@ class VerseStateRepository {
     int chapter,
     int verse,
   ) async {
-    _ensureNotClosed();
-    await _database.customUpdate(
-      'UPDATE rs_verse_state '
-      'SET read_count = MAX(read_count - 1, 0), '
-      '    last_read = CASE WHEN read_count <= 1 THEN NULL ELSE last_read END '
-      'WHERE reading_plan_id = ? AND book_id = ? AND chapter = ? AND verse = ?',
-      variables: [
-        Variable<int>(readingPlanId),
-        Variable<int>(bookId),
-        Variable<int>(chapter),
-        Variable<int>(verse),
-      ],
-      updates: {_database.verseStateTable},
-      updateKind: UpdateKind.update,
+    final row = await _rowFor(readingPlanId, bookId, chapter, verse);
+    if (row == null) return;
+
+    await (_database.update(
+      _database.verseStateTable,
+    )..where(_matches(readingPlanId, bookId, chapter, verse))).write(
+      VerseStateTableCompanion(
+        readCount: Value(row.readCount > 1 ? row.readCount - 1 : 0),
+        lastRead: Value(row.readCount <= 1 ? null : row.lastRead),
+      ),
     );
   }
 
   Future<int> deleteForPlanId(int readingPlanId) async {
-    _ensureNotClosed();
     return (_database.delete(
       _database.verseStateTable,
     )..where((t) => t.readingPlanId.equals(readingPlanId))).go();
   }
 
   Future<int> deleteAll() async {
-    _ensureNotClosed();
     return _database.delete(_database.verseStateTable).go();
   }
 
   Future<void> backfillFromLog() async {
-    _ensureNotClosed();
     await _database.customInsert(
       'INSERT OR REPLACE INTO rs_verse_state '
       '(reading_plan_id, book_id, chapter, verse, read_count, last_read) '
@@ -109,7 +94,6 @@ class VerseStateRepository {
   }
 
   Future<void> materializeAll() async {
-    _ensureNotClosed();
     final plans = await _database
         .select(_database.readingPlanTable)
         .map((row) => row.id)
@@ -120,7 +104,6 @@ class VerseStateRepository {
   }
 
   Future<void> materialize(int planId, {Set<int>? bookIds}) async {
-    _ensureNotClosed();
     final planBookIds =
         await (_database.select(_database.readingPlanBookTable)
               ..where((t) => t.readingPlanId.equals(planId)))
@@ -161,110 +144,50 @@ class VerseStateRepository {
     int chapter,
     int verse,
   ) async {
-    _ensureNotClosed();
-    final row =
-        await (_database.select(_database.verseStateTable)
-              ..where(
-                (t) =>
-                    t.readingPlanId.equals(readingPlanId) &
-                    t.bookId.equals(bookId) &
-                    t.chapter.equals(chapter) &
-                    t.verse.equals(verse),
-              )
-              ..limit(1))
-            .getSingleOrNull();
+    final row = await _rowFor(readingPlanId, bookId, chapter, verse);
     return row?.readCount;
   }
 
-  Future<Map<int, BookStats>> getBookStats(int readingPlanId) async {
-    _ensureNotClosed();
-    final rows = await _database
-        .customSelect(
-          'SELECT v.book_id AS book_id, '
-          '       COUNT(*) AS total_verses, '
-          '       SUM(CASE WHEN v.read_count > 0 THEN 1 ELSE 0 END) AS verses_read, '
-          '       MAX(v.last_read) AS last_read, '
-          '       (SELECT v2.chapter '
-          '        FROM rs_verse_state v2 '
-          '        WHERE v2.reading_plan_id = v.reading_plan_id '
-          '          AND v2.book_id = v.book_id '
-          '          AND v2.read_count = 0 '
-          '        ORDER BY v2.chapter, v2.verse '
-          '        LIMIT 1) AS resume_chapter, '
-          '       (SELECT v2.verse '
-          '        FROM rs_verse_state v2 '
-          '        WHERE v2.reading_plan_id = v.reading_plan_id '
-          '          AND v2.book_id = v.book_id '
-          '          AND v2.read_count = 0 '
-          '        ORDER BY v2.chapter, v2.verse '
-          '        LIMIT 1) AS resume_verse '
-          'FROM rs_verse_state v '
-          'JOIN reading_plan_book b '
-          '  ON b.reading_plan_id = v.reading_plan_id '
-          ' AND b.book_id = v.book_id '
-          'WHERE v.reading_plan_id = ? '
-          'GROUP BY v.book_id',
-          variables: [Variable<int>(readingPlanId)],
-          readsFrom: {
-            _database.verseStateTable,
-            _database.readingPlanBookTable,
-          },
-        )
-        .get();
-
-    return {
-      for (final row in rows)
-        row.read<int>('book_id'): BookStats(
-          bookId: row.read<int>('book_id'),
-          totalVerses: row.read<int>('total_verses'),
-          versesRead: row.read<int?>('verses_read') ?? 0,
-          lastRead: row.read<String?>('last_read') != null
-              ? DateTime.parse(row.read<String>('last_read'))
-              : null,
-          resumePosition: row.read<int?>('resume_chapter') == null
-              ? null
-              : Reference(
-                  bookId: row.read<int>('book_id'),
-                  chapter: row.read<int>('resume_chapter'),
-                  verse: row.read<int>('resume_verse'),
-                ),
-        ),
-    };
-  }
-
   Future<bool> isBookComplete(int readingPlanId, int bookId) async {
-    _ensureNotClosed();
-    final row = await _database
-        .customSelect(
-          'SELECT COUNT(*) AS total_verses, '
-          '       SUM(CASE WHEN read_count > 0 THEN 1 ELSE 0 END) AS read_verses '
-          'FROM rs_verse_state v '
-          'WHERE v.reading_plan_id = ? AND v.book_id = ?',
-          variables: [Variable<int>(readingPlanId), Variable<int>(bookId)],
-          readsFrom: {_database.verseStateTable},
-        )
-        .getSingle();
+    final table = _database.verseStateTable;
+    final total = countAll();
+    final read = countAll(filter: table.readCount.isBiggerThanValue(0));
+    final row =
+        await (_database.selectOnly(table)
+              ..addColumns([total, read])
+              ..where(
+                table.readingPlanId.equals(readingPlanId) &
+                    table.bookId.equals(bookId),
+              ))
+            .getSingle();
 
-    final total = row.read<int?>('total_verses') ?? 0;
-    final read = row.read<int?>('read_verses') ?? 0;
-    return total > 0 && read == total;
+    final totalVerses = row.read(total) ?? 0;
+    final readVerses = row.read(read) ?? 0;
+    return totalVerses > 0 && readVerses == totalVerses;
   }
-}
 
-class BookStats {
-  const BookStats({
-    required this.bookId,
-    required this.totalVerses,
-    required this.versesRead,
-    required this.lastRead,
-    this.resumePosition,
-  });
+  Future<VerseStateRow?> _rowFor(
+    int readingPlanId,
+    int bookId,
+    int chapter,
+    int verse,
+  ) {
+    return (_database.select(_database.verseStateTable)
+          ..where(_matches(readingPlanId, bookId, chapter, verse))
+          ..limit(1))
+        .getSingleOrNull();
+  }
 
-  final int bookId;
-  final int totalVerses;
-  final int versesRead;
-  final DateTime? lastRead;
-  final Reference? resumePosition;
-
-  bool get isComplete => totalVerses > 0 && versesRead == totalVerses;
+  Expression<bool> Function($VerseStateTableTable) _matches(
+    int readingPlanId,
+    int bookId,
+    int chapter,
+    int verse,
+  ) {
+    return (table) =>
+        table.readingPlanId.equals(readingPlanId) &
+        table.bookId.equals(bookId) &
+        table.chapter.equals(chapter) &
+        table.verse.equals(verse);
+  }
 }

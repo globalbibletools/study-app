@@ -5,36 +5,21 @@ import 'package:gbt/domains/reading_plans/model.dart' as model show dayString;
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 
 class DaySummaryRepository {
-  DaySummaryRepository(
-    this._database, {
-    required void Function() ensureNotClosed,
-  }) : _ensureNotClosed = ensureNotClosed;
+  DaySummaryRepository(this._database);
 
   final ReadingPlanDatabase _database;
-  final void Function() _ensureNotClosed;
 
   Future<void> upsert(
     int readingPlanId,
     DateTime date, {
     bool preserveStoredGoalSnapshot = false,
   }) async {
-    _ensureNotClosed();
-    final totals = await _database
-        .customSelect(
-          'SELECT coalesce(sum(read_seconds), 0) AS rs_seconds, '
-          'coalesce(sum(verses), 0) AS rs_verses '
-          'FROM rs_session '
-          'WHERE reading_plan_id = ? AND date(rs_date) = date(?)',
-          variables: [
-            Variable<int>(readingPlanId),
-            Variable<String>(date.toIso8601String()),
-          ],
-          readsFrom: {_database.readingSessionTable},
-        )
-        .getSingle();
-
-    final rsSeconds = totals.read<int?>('rs_seconds') ?? 0;
-    final rsVerses = totals.read<int?>('rs_verses') ?? 0;
+    final sessions = await _database.sessionsForDay(readingPlanId, date);
+    final rsSeconds = sessions.fold(
+      0,
+      (sum, session) => sum + session.readSeconds,
+    );
+    final rsVerses = sessions.fold(0, (sum, session) => sum + session.verses);
 
     String? storedGoalType;
     int? storedGoalValue;
@@ -85,44 +70,7 @@ class DaySummaryRepository {
         );
   }
 
-  Future<DaySummary?> get(int readingPlanId, DateTime date) async {
-    _ensureNotClosed();
-    final row =
-        await (_database.select(_database.daySummaryTable)
-              ..where(
-                (t) =>
-                    t.readingPlanId.equals(readingPlanId) &
-                    t.rsDate.equals(DaySummary.dayString(date)),
-              )
-              ..limit(1))
-            .getSingleOrNull();
-    return row == null ? null : _mapSummary(row);
-  }
-
-  Future<List<DaySummary>> listBetween(
-    int readingPlanId,
-    DateTime start,
-    DateTime end,
-  ) async {
-    _ensureNotClosed();
-    final rows =
-        await (_database.select(_database.daySummaryTable)
-              ..where(
-                (t) =>
-                    t.readingPlanId.equals(readingPlanId) &
-                    t.rsDate.isBetweenValues(
-                      DaySummary.dayString(start),
-                      DaySummary.dayString(end),
-                    ),
-              )
-              ..orderBy([(t) => OrderingTerm.asc(t.rsDate)]))
-            .get();
-
-    return [for (final row in rows) _mapSummary(row)];
-  }
-
   Future<List<Map<String, Object?>>> exportAll() async {
-    _ensureNotClosed();
     final rows =
         await (_database.select(_database.daySummaryTable)..orderBy([
               (t) => OrderingTerm.asc(t.readingPlanId),
@@ -154,7 +102,6 @@ class DaySummaryRepository {
   ];
 
   Future<void> importAll(Object? rows) async {
-    _ensureNotClosed();
     final summaryRows = parseBackupRows(rows, 'rs_day_summary');
 
     await _database.delete(_database.daySummaryTable).go();
@@ -165,13 +112,13 @@ class DaySummaryRepository {
         batch.insert(
           _database.daySummaryTable,
           DaySummaryTableCompanion(
-            readingPlanId: _requiredInt(picked, 'reading_plan_id'),
-            rsDate: _requiredText(picked, 'rs_date'),
-            rsSeconds: _requiredInt(picked, 'rs_seconds'),
-            rsVerses: _requiredInt(picked, 'rs_verses'),
-            goalType: _optionalText(picked, 'goal_type'),
-            goalValue: _optionalInt(picked, 'goal_value'),
-            goalReached: _optionalInt(picked, 'goal_reached'),
+            readingPlanId: backupRequiredInt(picked, 'reading_plan_id'),
+            rsDate: backupRequiredText(picked, 'rs_date'),
+            rsSeconds: backupRequiredInt(picked, 'rs_seconds'),
+            rsVerses: backupRequiredInt(picked, 'rs_verses'),
+            goalType: backupOptionalText(picked, 'goal_type'),
+            goalValue: backupOptionalInt(picked, 'goal_value'),
+            goalReached: backupOptionalInt(picked, 'goal_reached'),
           ),
         );
       }
@@ -179,7 +126,6 @@ class DaySummaryRepository {
   }
 
   Future<int> deleteForDay(int readingPlanId, DateTime date) async {
-    _ensureNotClosed();
     return (_database.delete(_database.daySummaryTable)..where(
           (t) =>
               t.readingPlanId.equals(readingPlanId) &
@@ -189,22 +135,9 @@ class DaySummaryRepository {
   }
 
   Future<int> deleteForPlanId(int readingPlanId) async {
-    _ensureNotClosed();
     return (_database.delete(
       _database.daySummaryTable,
     )..where((t) => t.readingPlanId.equals(readingPlanId))).go();
-  }
-
-  DaySummary _mapSummary(DaySummaryRow row) {
-    return DaySummary(
-      readingPlanId: row.readingPlanId,
-      rsDate: DateTime.parse(row.rsDate),
-      rsSeconds: row.rsSeconds,
-      rsVerses: row.rsVerses,
-      goalType: GoalType.fromStorage(row.goalType),
-      goalValue: row.goalValue ?? 0,
-      goalReached: row.goalReached == 1,
-    );
   }
 }
 
@@ -278,22 +211,4 @@ class DaySummary {
 
   /// Formats a local date as the `YYYY-MM-DD` string stored in `rs_date`.
   static String dayString(DateTime date) => model.dayString(date);
-}
-
-Value<int> _optionalInt(Map<String, Object?> row, String key) {
-  if (!row.containsKey(key) || row[key] == null) return const Value.absent();
-  return Value((row[key] as num).toInt());
-}
-
-Value<int> _requiredInt(Map<String, Object?> row, String key) {
-  return Value((row[key] as num).toInt());
-}
-
-Value<String> _requiredText(Map<String, Object?> row, String key) {
-  return Value(row[key] as String);
-}
-
-Value<String?> _optionalText(Map<String, Object?> row, String key) {
-  if (!row.containsKey(key)) return const Value.absent();
-  return Value(row[key] as String?);
 }

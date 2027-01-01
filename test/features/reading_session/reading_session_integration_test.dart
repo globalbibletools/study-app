@@ -1,8 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
-import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
-import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -34,12 +33,10 @@ void main() {
     await stack.dispose();
   });
 
-  Future<DaySummary> summaryFor(int planId, DateTime date) async {
-    final summaries = await rsDb.unitOfWork(
-      (uow) => uow.daySummary.listBetween(planId, date, date),
-    );
-    expect(summaries, hasLength(1));
-    return summaries.single;
+  Future<DailyProgress> summaryFor(int planId, DateTime date) async {
+    final summary = await stack.queries.getDayProgress(planId, date);
+    expect(summary.hasSummary, isTrue);
+    return summary;
   }
 
   group('kill-resilient persistence', () {
@@ -57,15 +54,16 @@ void main() {
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final sessions = await rsDb.unitOfWork(
-        (uow) => uow.session.listForDate(today, planId),
-      );
+      final sessions = (await stack.queries.getDayActivity(
+        planId,
+        today,
+      )).sessions;
       expect(sessions, hasLength(1));
       expect(sessions.single.verses, 0);
       expect(sessions.single.endTime, isNotNull);
 
       final summary = await summaryFor(planId, today);
-      expect(summary.rsVerses, 0);
+      expect(summary.verses, 0);
     });
 
     test(
@@ -106,9 +104,10 @@ void main() {
 
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        final killedSessions = await rsDb.unitOfWork(
-          (uow) => uow.session.listForDate(today, planId),
-        );
+        final killedSessions = (await stack.queries.getDayActivity(
+          planId,
+          today,
+        )).sessions;
         expect(killedSessions, hasLength(1));
         expect(killedSessions.single.verses, 3);
         expect(killedSessions.single.endTime, isNotNull);
@@ -120,8 +119,8 @@ void main() {
         );
 
         final summary = await summaryFor(planId, today);
-        expect(summary.rsVerses, 3);
-        expect(summary.rsSeconds, greaterThanOrEqualTo(1));
+        expect(summary.verses, 3);
+        expect(summary.seconds, greaterThanOrEqualTo(1));
 
         expect(
           killedSessions.fold<int>(0, (sum, session) => sum + session.verses),
@@ -195,13 +194,13 @@ void main() {
 
         final todaysSummary = await summaryFor(planId, today);
         expect(todaysSummary.goalReached, isFalse);
-        expect(todaysSummary.goalValue, 10);
-        expect(todaysSummary.rsVerses, 4);
+        expect(todaysSummary.goal!.value, 10);
+        expect(todaysSummary.verses, 4);
 
         final pastSummary = await summaryFor(planId, yesterday);
         expect(pastSummary.goalReached, isTrue);
-        expect(pastSummary.goalValue, 3);
-        expect(pastSummary.rsVerses, 5);
+        expect(pastSummary.goal!.value, 3);
+        expect(pastSummary.verses, 5);
       },
     );
 
@@ -231,17 +230,19 @@ void main() {
 
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        final endBefore = (await rsDb.unitOfWork(
-          (uow) => uow.session.listForDate(today, planId),
-        )).single.endTime;
-        final secondsBefore = (await summaryFor(planId, today)).rsSeconds;
+        final endBefore = (await stack.queries.getDayActivity(
+          planId,
+          today,
+        )).sessions.single.endTime;
+        final secondsBefore = (await summaryFor(planId, today)).seconds;
 
         await Future<void>.delayed(const Duration(milliseconds: 2500));
 
-        final endAfter = (await rsDb.unitOfWork(
-          (uow) => uow.session.listForDate(today, planId),
-        )).single.endTime;
-        final secondsAfter = (await summaryFor(planId, today)).rsSeconds;
+        final endAfter = (await stack.queries.getDayActivity(
+          planId,
+          today,
+        )).sessions.single.endTime;
+        final secondsAfter = (await summaryFor(planId, today)).seconds;
 
         expect(endAfter!.isAfter(endBefore!), isTrue);
         expect(secondsAfter, greaterThan(secondsBefore));
@@ -267,9 +268,10 @@ void main() {
 
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        final pausedSession = (await rsDb.unitOfWork(
-          (uow) => uow.session.listForDate(today, planId),
-        )).single;
+        final pausedSession = (await stack.queries.getDayActivity(
+          planId,
+          today,
+        )).sessions.single;
         expect(pausedSession.readSeconds, greaterThanOrEqualTo(1));
 
         // No time is accumulated while the app is backgrounded.
@@ -280,9 +282,10 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 2));
         await viewModel.endSession();
 
-        final endedSession = (await rsDb.unitOfWork(
-          (uow) => uow.session.listForDate(today, planId),
-        )).single;
+        final endedSession = (await stack.queries.getDayActivity(
+          planId,
+          today,
+        )).sessions.single;
         expect(
           endedSession.readSeconds,
           inInclusiveRange(pausedSeconds + 1, pausedSeconds + 3),

@@ -126,8 +126,8 @@ void main() {
     required bool goalReached,
   }) async {
     await database.unitOfWork((uow) async {
-      await uow.database
-          .into(uow.database.daySummaryTable)
+      await database
+          .into(database.daySummaryTable)
           .insert(
             DaySummaryTableCompanion(
               readingPlanId: Value(planId),
@@ -551,9 +551,7 @@ void main() {
       expect(sessionViewModel.hasActiveSession, isTrue);
 
       final sessions = await tester.runAsync(
-        () => database.unitOfWork(
-          (uow) => uow.session.listForDate(today, planId),
-        ),
+        () => database.sessionsForDay(planId, today),
       );
       expect(sessions, hasLength(1));
       expect(sessions!.single.verses, 0);

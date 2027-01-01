@@ -65,22 +65,12 @@ class ReadingPlanQueryService {
 
   Future<DayActivity> getDayActivity(int planId, DateTime day) async {
     final date = _dayOnly(day);
-    final sessionRows = await _database
-        .customSelect(
-          'SELECT * FROM rs_session '
-          'WHERE date(rs_date) = date(?) AND reading_plan_id = ? '
-          'ORDER BY start_time, id',
-          variables: [
-            Variable<String>(date.toIso8601String()),
-            Variable<int>(planId),
-          ],
-        )
-        .get();
+    final sessionRows = await _database.sessionsForDay(planId, date);
     if (sessionRows.isEmpty) {
       return DayActivity(day: date, sessions: const []);
     }
 
-    final sessionIds = [for (final row in sessionRows) row.read<int>('id')];
+    final sessionIds = [for (final row in sessionRows) row.id];
     final logRows =
         await (_database.select(_database.sessionLogTable)
               ..where((t) => t.rsSessionId.isIn(sessionIds))
@@ -106,12 +96,13 @@ class ReadingPlanQueryService {
       sessions: [
         for (final row in sessionRows)
           SessionActivity(
-            sessionId: row.read<int>('id'),
-            startTime: DateTime.parse(row.read<String>('start_time')),
-            readSeconds: row.read<int?>('read_seconds') ?? 0,
-            verses: row.read<int?>('verses') ?? 0,
-            isManual: row.read<int>('is_manual') == 1,
-            ranges: _foldRanges(logsBySession[row.read<int>('id')] ?? const []),
+            sessionId: row.id,
+            startTime: DateTime.parse(row.startTime),
+            endTime: row.endTime == null ? null : DateTime.parse(row.endTime!),
+            readSeconds: row.readSeconds,
+            verses: row.verses,
+            isManual: row.isManual == 1,
+            ranges: _foldRanges(logsBySession[row.id] ?? const []),
           ),
       ],
     );
@@ -142,35 +133,38 @@ class ReadingPlanQueryService {
     int bookId,
     int chapter,
   ) async {
-    final rows = await _database
-        .customSelect(
-          'SELECT v.verse AS verse, MAX(0, v.read_count) AS read_count, '
-          '       CASE WHEN l.id IS NULL THEN 0 ELSE 1 END AS read_this_session '
-          'FROM rs_session s '
-          'JOIN rs_verse_state v '
-          '  ON v.reading_plan_id = s.reading_plan_id '
-          ' AND v.book_id = ? '
-          ' AND v.chapter = ? '
-          'LEFT JOIN rs_log l '
-          '  ON l.reading_plan_id = v.reading_plan_id '
-          ' AND l.book_id = v.book_id '
-          ' AND l.chapter = v.chapter '
-          ' AND l.verse = v.verse '
-          ' AND l.rs_session_id = s.id '
-          'WHERE s.id = ?',
-          variables: [
-            Variable<int>(bookId),
-            Variable<int>(chapter),
-            Variable<int>(sessionId),
-          ],
-        )
-        .get();
+    final session = _database.readingSessionTable;
+    final verseState = _database.verseStateTable;
+    final log = _database.sessionLogTable;
+    final rows =
+        await (_database.selectOnly(verseState)
+              ..addColumns([verseState.verse, verseState.readCount, log.id])
+              ..join([
+                innerJoin(
+                  session,
+                  session.readingPlanId.equalsExp(verseState.readingPlanId) &
+                      session.id.equals(sessionId),
+                ),
+                leftOuterJoin(
+                  log,
+                  log.readingPlanId.equalsExp(verseState.readingPlanId) &
+                      log.bookId.equalsExp(verseState.bookId) &
+                      log.chapter.equalsExp(verseState.chapter) &
+                      log.verse.equalsExp(verseState.verse) &
+                      log.rsSessionId.equals(sessionId),
+                ),
+              ])
+              ..where(
+                verseState.bookId.equals(bookId) &
+                    verseState.chapter.equals(chapter),
+              ))
+            .get();
 
     return {
       for (final row in rows)
-        row.read<int>('verse'): VerseReadState(
-          readCount: row.read<int>('read_count'),
-          readThisSession: row.read<int>('read_this_session') == 1,
+        (row.read(verseState.verse) ?? 0): VerseReadState(
+          readCount: row.read(verseState.readCount) ?? 0,
+          readThisSession: row.read(log.id) != null,
         ),
     };
   }
@@ -284,22 +278,28 @@ class ReadingPlanQueryService {
     }
 
     final planIds = [for (final config in configs) config.planId];
-    final placeholders = List.filled(planIds.length, '?').join(', ');
-    final readRows = await _database
-        .customSelect(
-          'SELECT reading_plan_id, book_id, '
-          '       SUM(CASE WHEN read_count > 0 THEN 1 ELSE 0 END) AS verses_read '
-          'FROM rs_verse_state '
-          'WHERE reading_plan_id IN ($placeholders) '
-          'GROUP BY reading_plan_id, book_id',
-          variables: [for (final id in planIds) Variable<int>(id)],
-        )
-        .get();
+    final verseState = _database.verseStateTable;
+    final versesRead = countAll(
+      filter: verseState.readCount.isBiggerThanValue(0),
+    );
+    final readRows =
+        await (_database.selectOnly(verseState)
+              ..addColumns([
+                verseState.readingPlanId,
+                verseState.bookId,
+                versesRead,
+              ])
+              ..where(verseState.readingPlanId.isIn(planIds))
+              ..groupBy([verseState.readingPlanId, verseState.bookId]))
+            .get();
 
     final readCounts = <(int, int), int>{};
     for (final row in readRows) {
-      readCounts[(row.read<int>('reading_plan_id'), row.read<int>('book_id'))] =
-          row.read<int?>('verses_read') ?? 0;
+      readCounts[(
+            row.read(verseState.readingPlanId) ?? 0,
+            row.read(verseState.bookId) ?? 0,
+          )] =
+          row.read(versesRead) ?? 0;
     }
 
     return {
@@ -371,6 +371,11 @@ class ReadingPlanQueryService {
             for (final id in planIds) Variable<int>(id),
             for (final id in planIds) Variable<int>(id),
           ],
+          readsFrom: {
+            _database.sessionLogTable,
+            _database.readingPlanBookTable,
+            _database.verseStateTable,
+          },
         )
         .get();
 

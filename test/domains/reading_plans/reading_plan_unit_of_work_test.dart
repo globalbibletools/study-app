@@ -50,9 +50,11 @@ void main() {
   test('commits writes when the callback succeeds', () async {
     final planId = await createPlan('Committed');
 
-    final plans = await database.unitOfWork((uow) => uow.readingPlans.list());
-    expect(plans.map((plan) => plan.id), contains(planId));
-    expect(plans.map((plan) => plan.planName), contains('Committed'));
+    final plan = await database.unitOfWork(
+      (uow) => uow.readingPlans.getById(planId),
+    );
+    expect(plan!.id, planId);
+    expect(plan.planName, 'Committed');
   });
 
   test('rolls back writes when the callback throws', () async {
@@ -74,14 +76,16 @@ void main() {
       throwsA(isA<StateError>()),
     );
 
-    final plans = await database.unitOfWork((uow) => uow.readingPlans.list());
-    expect(plans.map((plan) => plan.planName), isNot(contains('Rolled Back')));
+    final plan = await database.unitOfWork(
+      (uow) => uow.readingPlans.getById(1),
+    );
+    expect(plan!.planName, isNot('Rolled Back'));
   });
 
   test('rejects nested units of work', () async {
     await expectLater(
       database.unitOfWork(
-        (uow) => database.unitOfWork((inner) => inner.readingPlans.list()),
+        (uow) => database.unitOfWork((inner) => inner.readingPlans.getById(1)),
       ),
       throwsA(
         isA<StateError>().having(
@@ -99,10 +103,10 @@ void main() {
       captured = uow;
     });
 
-    await expectLater(captured.readingPlans.list(), throwsA(_closedError()));
-    await expectLater(captured.session.exportAll(), throwsA(_closedError()));
-    await expectLater(captured.sessionLog.exportAll(), throwsA(_closedError()));
-    await expectLater(captured.verseState.deleteAll(), throwsA(_closedError()));
-    await expectLater(captured.daySummary.exportAll(), throwsA(_closedError()));
+    expect(() => captured.readingPlans, throwsA(_closedError()));
+    expect(() => captured.session, throwsA(_closedError()));
+    expect(() => captured.sessionLog, throwsA(_closedError()));
+    expect(() => captured.verseState, throwsA(_closedError()));
+    expect(() => captured.daySummary, throwsA(_closedError()));
   });
 }

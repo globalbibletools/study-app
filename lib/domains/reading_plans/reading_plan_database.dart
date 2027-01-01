@@ -16,8 +16,6 @@ part 'reading_plan_database.g.dart';
 
 typedef LegacyDailyGoalProvider = String? Function();
 
-final Object _unitOfWorkZoneKey = Object();
-
 @DataClassName('ReadingPlanRow')
 class ReadingPlanTable extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -177,6 +175,8 @@ class ReadingPlanDatabase extends _$ReadingPlanDatabase {
 
   Future<void>? _initFuture;
 
+  VerseInventoryProvider get verseInventoryProvider => _verseInventoryProvider;
+
   Future<void> init() async {
     if (_initFuture != null) {
       return _initFuture;
@@ -204,23 +204,38 @@ class ReadingPlanDatabase extends _$ReadingPlanDatabase {
   Future<T> unitOfWork<T>(
     Future<T> Function(ReadingPlanUnitOfWork uow) action,
   ) {
-    if (identical(Zone.current[_unitOfWorkZoneKey], this)) {
-      throw StateError('Reading plan units of work cannot be nested');
-    }
+    return ReadingPlanUnitOfWork.run(this, action);
+  }
 
-    return transaction(() async {
-      final uow = ReadingPlanUnitOfWork(
-        this,
-        verseInventoryProvider: _verseInventoryProvider,
+  /// Sessions for a plan on a local day, ordered by start time then id. The
+  /// `date(rs_date)` predicate stays raw SQL because legacy rows may carry
+  /// time-of-day components, and every repository and query needing the
+  /// day's sessions goes through this one helper.
+  Future<List<ReadingSessionRow>> sessionsForDay(
+    int readingPlanId,
+    DateTime day,
+  ) {
+    return customSelect(
+      'SELECT * FROM rs_session '
+      'WHERE date(rs_date) = date(?) AND reading_plan_id = ? '
+      'ORDER BY start_time, id',
+      variables: [
+        Variable<String>(day.toIso8601String()),
+        Variable<int>(readingPlanId),
+      ],
+      readsFrom: {readingSessionTable},
+    ).map((row) {
+      return ReadingSessionRow(
+        id: row.read<int>('id'),
+        rsDate: row.read<String>('rs_date'),
+        startTime: row.read<String>('start_time'),
+        endTime: row.readNullable<String>('end_time'),
+        readSeconds: row.read<int>('read_seconds'),
+        verses: row.read<int>('verses'),
+        readingPlanId: row.read<int>('reading_plan_id'),
+        isManual: row.read<int>('is_manual'),
       );
-      return runZoned<Future<T>>(() async {
-        try {
-          return await action(uow);
-        } finally {
-          uow.close();
-        }
-      }, zoneValues: {_unitOfWorkZoneKey: this});
-    });
+    }).get();
   }
 
   @override
@@ -259,7 +274,6 @@ class ReadingPlanDatabase extends _$ReadingPlanDatabase {
   VerseStateRepository _migrationVerseStateRepository() {
     return VerseStateRepository(
       this,
-      ensureNotClosed: () {},
       verseInventoryProvider: _verseInventoryProvider,
     );
   }

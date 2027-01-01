@@ -3,16 +3,11 @@ import 'package:gbt/domains/reading_plans/backup_rows.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 
 class SessionLogRepository {
-  SessionLogRepository(
-    this._database, {
-    required void Function() ensureNotClosed,
-  }) : _ensureNotClosed = ensureNotClosed;
+  SessionLogRepository(this._database);
 
   final ReadingPlanDatabase _database;
-  final void Function() _ensureNotClosed;
 
   Future<int> append(SessionLogEntry entry) async {
-    _ensureNotClosed();
     return _database
         .into(_database.sessionLogTable)
         .insert(
@@ -28,7 +23,6 @@ class SessionLogRepository {
   }
 
   Future<List<Map<String, Object?>>> exportAll() async {
-    _ensureNotClosed();
     final rows = await (_database.select(
       _database.sessionLogTable,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
@@ -57,7 +51,6 @@ class SessionLogRepository {
   ];
 
   Future<void> importAll(Object? rows) async {
-    _ensureNotClosed();
     final logRows = parseBackupRows(rows, 'rs_log');
 
     await _database.delete(_database.sessionLogTable).go();
@@ -68,13 +61,13 @@ class SessionLogRepository {
         batch.insert(
           _database.sessionLogTable,
           SessionLogTableCompanion(
-            id: _optionalInt(picked, 'id'),
-            rsSessionId: _requiredInt(picked, 'rs_session_id'),
-            readingPlanId: _requiredInt(picked, 'reading_plan_id'),
-            bookId: _requiredInt(picked, 'book_id'),
-            chapter: _requiredInt(picked, 'chapter'),
-            verse: _requiredInt(picked, 'verse'),
-            timestamp: _requiredText(picked, 'date_time'),
+            id: backupOptionalInt(picked, 'id'),
+            rsSessionId: backupRequiredInt(picked, 'rs_session_id'),
+            readingPlanId: backupRequiredInt(picked, 'reading_plan_id'),
+            bookId: backupRequiredInt(picked, 'book_id'),
+            chapter: backupRequiredInt(picked, 'chapter'),
+            verse: backupRequiredInt(picked, 'verse'),
+            timestamp: backupRequiredText(picked, 'date_time'),
           ),
         );
       }
@@ -82,31 +75,15 @@ class SessionLogRepository {
   }
 
   Future<int> remove(int id) async {
-    _ensureNotClosed();
     return (_database.delete(
       _database.sessionLogTable,
     )..where((t) => t.id.equals(id))).go();
   }
 
   Future<int> deleteForPlanId(int readingPlanId) async {
-    _ensureNotClosed();
     return (_database.delete(
       _database.sessionLogTable,
     )..where((t) => t.readingPlanId.equals(readingPlanId))).go();
-  }
-
-  Future<List<SessionLogEntry>> listForSession(int sessionId) async {
-    _ensureNotClosed();
-    final rows =
-        await (_database.select(_database.sessionLogTable)
-              ..where((t) => t.rsSessionId.equals(sessionId))
-              ..orderBy([
-                (t) => OrderingTerm.asc(t.bookId),
-                (t) => OrderingTerm.asc(t.chapter),
-                (t) => OrderingTerm.asc(t.verse),
-              ]))
-            .get();
-    return [for (final row in rows) _mapLog(row)];
   }
 
   Future<SessionLogEntry?> getVerseLogForSession(
@@ -115,7 +92,6 @@ class SessionLogRepository {
     int chapter,
     int verse,
   ) async {
-    _ensureNotClosed();
     final row =
         await (_database.select(_database.sessionLogTable)
               ..where(
@@ -211,17 +187,4 @@ class SessionLogEntry {
     verse,
     dateTime,
   );
-}
-
-Value<int> _optionalInt(Map<String, Object?> row, String key) {
-  if (!row.containsKey(key) || row[key] == null) return const Value.absent();
-  return Value((row[key] as num).toInt());
-}
-
-Value<int> _requiredInt(Map<String, Object?> row, String key) {
-  return Value((row[key] as num).toInt());
-}
-
-Value<String> _requiredText(Map<String, Object?> row, String key) {
-  return Value(row[key] as String);
 }

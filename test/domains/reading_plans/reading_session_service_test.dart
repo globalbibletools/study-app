@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
-import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
@@ -14,19 +14,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/settings_repository_fixture.dart';
 
-typedef _BookStatsSnapshot = ({
-  int totalVerses,
-  int versesRead,
-  DateTime? lastRead,
-  Reference? resumePosition,
-});
-
-_BookStatsSnapshot _snapshotOf(BookStats stats) => (
-  totalVerses: stats.totalVerses,
-  versesRead: stats.versesRead,
-  lastRead: stats.lastRead,
-  resumePosition: stats.resumePosition,
-);
+typedef _BookStatsSnapshot = ({int totalVerses, int versesRead});
 
 Matcher _notFoundError(String message) =>
     isA<StateError>().having((error) => error.message, 'message', message);
@@ -41,6 +29,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanDatabase database;
+  late ReadingPlanQueryService queries;
   late ReadingPlanService planService;
   late ReadingSessionService sessionService;
 
@@ -59,6 +48,10 @@ void main() {
     );
     await database.init();
     getIt.registerSingleton<ReadingPlanDatabase>(database);
+    queries = ReadingPlanQueryService(
+      database,
+      verseInventoryProvider: verseInventoryProviderFor(navigation),
+    );
     planService = ReadingPlanService();
     sessionService = ReadingSessionService();
   });
@@ -106,7 +99,7 @@ void main() {
     );
   }
 
-  Future<SessionLogEntry> insertLog(
+  Future<Map<String, Object?>> insertLog(
     Session session, {
     int bookId = 63,
     int chapter = 1,
@@ -125,17 +118,33 @@ void main() {
         ),
       ),
     );
-    return (await database.unitOfWork(
-      (uow) => uow.sessionLog.listForSession(session.id!),
-    )).singleWhere((entry) => entry.id == id);
+    return {
+      'id': id,
+      'rs_session_id': session.id!,
+      'reading_plan_id': session.readingPlanId,
+      'book_id': bookId,
+      'chapter': chapter,
+      'verse': verse,
+      'date_time': (at ?? session.startTime).toIso8601String(),
+    };
+  }
+
+  Future<List<Map<String, Object?>>> logsForSession(int sessionId) async {
+    final rows = await database.unitOfWork((uow) => uow.sessionLog.exportAll());
+    return [
+      for (final row in rows)
+        if (row['rs_session_id'] == sessionId) row,
+    ];
   }
 
   Future<Map<int, _BookStatsSnapshot>> bookStats(int planId) async {
-    final stats = await database.unitOfWork(
-      (uow) => uow.verseState.getBookStats(planId),
-    );
+    final summary = await queries.getPlanSummary(planId);
     return {
-      for (final entry in stats.entries) entry.key: _snapshotOf(entry.value),
+      for (final entry in summary!.bookProgress.entries)
+        entry.key: (
+          totalVerses: entry.value.totalVerses,
+          versesRead: entry.value.versesRead,
+        ),
     };
   }
 
@@ -169,16 +178,8 @@ void main() {
         ),
       );
 
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(sessionId),
-        ),
-        isEmpty,
-      );
-      expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        isNull,
-      );
+      expect(await logsForSession(sessionId), isEmpty);
+      expect((await queries.getDayProgress(planId, day)).hasSummary, isFalse);
       expect(await bookStats(planId), statsBefore);
     });
 
@@ -227,23 +228,16 @@ void main() {
         before.copyWith(endTime: at, readSeconds: 300),
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: day,
-          rsSeconds: 300,
-          rsVerses: 0,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, day),
+        DailyProgress(
+          day: day,
+          seconds: 300,
+          verses: 0,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        ),
-        isEmpty,
-      );
+      expect(await logsForSession(session.id!), isEmpty);
       expect(await bookStats(planId), statsBefore);
     });
 
@@ -281,14 +275,12 @@ void main() {
         secondBefore,
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: day,
-          rsSeconds: 360,
-          rsVerses: 3,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, day),
+        DailyProgress(
+          day: day,
+          seconds: 360,
+          verses: 3,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
@@ -344,10 +336,8 @@ void main() {
         before,
       );
       expect(
-        await database.unitOfWork(
-          (uow) => uow.daySummary.get(planId, yesterday),
-        ),
-        isNull,
+        (await queries.getDayProgress(planId, yesterday)).hasSummary,
+        isFalse,
       );
     });
   });
@@ -382,35 +372,26 @@ void main() {
           before.copyWith(verses: 1),
         );
 
-        final logs = await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        );
+        final logs = await logsForSession(session.id!);
         expect(logs, [
-          SessionLogEntry(
-            id: logs.single.id,
-            sessionId: session.id!,
-            readingPlanId: planId,
-            bookId: 63,
-            chapter: 1,
-            verse: 1,
-            dateTime: at,
-          ),
+          {
+            'id': logs.single['id'],
+            'rs_session_id': session.id!,
+            'reading_plan_id': planId,
+            'book_id': 63,
+            'chapter': 1,
+            'verse': 1,
+            'date_time': at.toIso8601String(),
+          },
         ]);
-        expect((await bookStats(planId))[63], (
-          totalVerses: 13,
-          versesRead: 1,
-          lastRead: at,
-          resumePosition: const Reference(bookId: 63, chapter: 1, verse: 2),
-        ));
+        expect((await bookStats(planId))[63], (totalVerses: 13, versesRead: 1));
         expect(
-          await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-          DaySummary(
-            readingPlanId: planId,
-            rsDate: day,
-            rsSeconds: 0,
-            rsVerses: 1,
-            goalType: GoalType.verses,
-            goalValue: 5,
+          await queries.getDayProgress(planId, day),
+          DailyProgress(
+            day: day,
+            seconds: 0,
+            verses: 1,
+            goal: DailyGoal(GoalType.verses, 5),
             goalReached: false,
           ),
         );
@@ -438,13 +419,9 @@ void main() {
       final sessionAfterFirst = (await database.unitOfWork(
         (uow) => uow.session.getById(session.id!),
       ))!;
-      final logsAfterFirst = await database.unitOfWork(
-        (uow) => uow.sessionLog.listForSession(session.id!),
-      );
+      final logsAfterFirst = await logsForSession(session.id!);
       final statsAfterFirst = await bookStats(planId);
-      final summaryAfterFirst = await database.unitOfWork(
-        (uow) => uow.daySummary.get(planId, day),
-      );
+      final summaryAfterFirst = await queries.getDayProgress(planId, day);
 
       // A later timestamp must not update session timing; extendSession/
       // endSession own that.
@@ -462,17 +439,9 @@ void main() {
         await database.unitOfWork((uow) => uow.session.getById(session.id!)),
         sessionAfterFirst,
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        ),
-        logsAfterFirst,
-      );
+      expect(await logsForSession(session.id!), logsAfterFirst);
       expect(await bookStats(planId), statsAfterFirst);
-      expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        summaryAfterFirst,
-      );
+      expect(await queries.getDayProgress(planId, day), summaryAfterFirst);
     });
 
     test('unmarks a verse only for the current session', () async {
@@ -509,9 +478,7 @@ void main() {
       final secondBeforeUnmark = (await database.unitOfWork(
         (uow) => uow.session.getById(second.id!),
       ))!;
-      final firstLogs = await database.unitOfWork(
-        (uow) => uow.sessionLog.listForSession(first.id!),
-      );
+      final firstLogs = await logsForSession(first.id!);
 
       final result = await sessionService.setVerseRead(
         second.id!,
@@ -527,39 +494,22 @@ void main() {
         await database.unitOfWork((uow) => uow.session.getById(second.id!)),
         secondBeforeUnmark.copyWith(verses: 0),
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(first.id!),
-        ),
-        firstLogs,
-      );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(second.id!),
-        ),
-        isEmpty,
-      );
+      expect(await logsForSession(first.id!), firstLogs);
+      expect(await logsForSession(second.id!), isEmpty);
       expect(
         await database.unitOfWork(
           (uow) => uow.verseState.getReadCount(planId, 63, 1, 1),
         ),
         1,
       );
-      expect((await bookStats(planId))[63], (
-        totalVerses: 13,
-        versesRead: 1,
-        lastRead: secondAt,
-        resumePosition: const Reference(bookId: 63, chapter: 1, verse: 2),
-      ));
+      expect((await bookStats(planId))[63], (totalVerses: 13, versesRead: 1));
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: day,
-          rsSeconds: 0,
-          rsVerses: 1,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, day),
+        DailyProgress(
+          day: day,
+          seconds: 0,
+          verses: 1,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
@@ -591,13 +541,9 @@ void main() {
       final secondBefore = (await database.unitOfWork(
         (uow) => uow.session.getById(second.id!),
       ))!;
-      final logsBefore = await database.unitOfWork(
-        (uow) => uow.sessionLog.listForSession(second.id!),
-      );
+      final logsBefore = await logsForSession(second.id!);
       final statsBefore = await bookStats(planId);
-      final summaryBefore = await database.unitOfWork(
-        (uow) => uow.daySummary.get(planId, day),
-      );
+      final summaryBefore = await queries.getDayProgress(planId, day);
 
       final result = await sessionService.setVerseRead(
         second.id!,
@@ -613,17 +559,9 @@ void main() {
         await database.unitOfWork((uow) => uow.session.getById(second.id!)),
         secondBefore,
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(second.id!),
-        ),
-        logsBefore,
-      );
+      expect(await logsForSession(second.id!), logsBefore);
       expect(await bookStats(planId), statsBefore);
-      expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        summaryBefore,
-      );
+      expect(await queries.getDayProgress(planId, day), summaryBefore);
     });
 
     test('ignores a book that is not part of the plan', () async {
@@ -652,12 +590,7 @@ void main() {
         await database.unitOfWork((uow) => uow.session.getById(session.id!)),
         before,
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        ),
-        isEmpty,
-      );
+      expect(await logsForSession(session.id!), isEmpty);
       expect(
         await database.unitOfWork(
           (uow) => uow.verseState.getReadCount(planId, 64, 1, 1),
@@ -665,10 +598,7 @@ void main() {
         isNull,
       );
       expect(await bookStats(planId), statsBefore);
-      expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        isNull,
-      );
+      expect((await queries.getDayProgress(planId, day)).hasSummary, isFalse);
     });
 
     test(
@@ -709,43 +639,29 @@ void main() {
           await database.unitOfWork((uow) => uow.session.getById(session.id!)),
           before.copyWith(verses: 13),
         );
-        final logs = await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        );
+        final logs = await logsForSession(session.id!);
         expect(logs, [
           for (var i = 0; i < logs.length; i++)
-            SessionLogEntry(
-              id: logs[i].id,
-              sessionId: session.id!,
-              readingPlanId: planId,
-              bookId: 63,
-              chapter: 1,
-              verse: i + 1,
-              dateTime: at,
-            ),
+            {
+              'id': logs[i]['id'],
+              'rs_session_id': session.id!,
+              'reading_plan_id': planId,
+              'book_id': 63,
+              'chapter': 1,
+              'verse': i + 1,
+              'date_time': at.toIso8601String(),
+            },
         ]);
         final stats = await bookStats(planId);
-        expect(stats[63], (
-          totalVerses: 13,
-          versesRead: 13,
-          lastRead: at,
-          resumePosition: null,
-        ));
-        expect(stats[64], (
-          totalVerses: 15,
-          versesRead: 0,
-          lastRead: null,
-          resumePosition: const Reference(bookId: 64, chapter: 1, verse: 1),
-        ));
+        expect(stats[63], (totalVerses: 13, versesRead: 13));
+        expect(stats[64], (totalVerses: 15, versesRead: 0));
         expect(
-          await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-          DaySummary(
-            readingPlanId: planId,
-            rsDate: day,
-            rsSeconds: 0,
-            rsVerses: 13,
-            goalType: GoalType.verses,
-            goalValue: 5,
+          await queries.getDayProgress(planId, day),
+          DailyProgress(
+            day: day,
+            seconds: 0,
+            verses: 13,
+            goal: DailyGoal(GoalType.verses, 5),
             goalReached: true,
           ),
         );
@@ -832,12 +748,7 @@ void main() {
         await database.unitOfWork((uow) => uow.session.getById(session.id!)),
         before,
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        ),
-        isEmpty,
-      );
+      expect(await logsForSession(session.id!), isEmpty);
     });
   });
 
@@ -869,14 +780,12 @@ void main() {
         before.copyWith(endTime: firstAt, readSeconds: 300),
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: day,
-          rsSeconds: 300,
-          rsVerses: 2,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, day),
+        DailyProgress(
+          day: day,
+          seconds: 300,
+          verses: 2,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
@@ -892,23 +801,16 @@ void main() {
         before.copyWith(endTime: secondAt, readSeconds: 300),
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: day,
-          rsSeconds: 300,
-          rsVerses: 2,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, day),
+        DailyProgress(
+          day: day,
+          seconds: 300,
+          verses: 2,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(session.id!),
-        ),
-        isEmpty,
-      );
+      expect(await logsForSession(session.id!), isEmpty);
       expect(await bookStats(planId), statsBefore);
     });
 
@@ -955,10 +857,8 @@ void main() {
         before,
       );
       expect(
-        await database.unitOfWork(
-          (uow) => uow.daySummary.get(planId, yesterday),
-        ),
-        isNull,
+        (await queries.getDayProgress(planId, yesterday)).hasSummary,
+        isFalse,
       );
     });
   });
@@ -984,9 +884,7 @@ void main() {
       final oldBefore = (await database.unitOfWork(
         (uow) => uow.session.getById(old.id!),
       ))!;
-      final oldLogs = await database.unitOfWork(
-        (uow) => uow.sessionLog.listForSession(old.id!),
-      );
+      final oldLogs = await logsForSession(old.id!);
       final statsBefore = await bookStats(planId);
       final at = today.add(const Duration(hours: 8));
 
@@ -1016,42 +914,28 @@ void main() {
         ),
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, oldDay)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: oldDay,
-          rsSeconds: 600,
-          rsVerses: 2,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, oldDay),
+        DailyProgress(
+          day: oldDay,
+          seconds: 600,
+          verses: 2,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, today)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: today,
-          rsSeconds: 120,
-          rsVerses: 0,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, today),
+        DailyProgress(
+          day: today,
+          seconds: 120,
+          verses: 0,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(old.id!),
-        ),
-        oldLogs,
-      );
+      expect(await logsForSession(old.id!), oldLogs);
       expect(oldLogs, [oldLog]);
-      expect(
-        await database.unitOfWork(
-          (uow) => uow.sessionLog.listForSession(newSessionId),
-        ),
-        isEmpty,
-      );
+      expect(await logsForSession(newSessionId), isEmpty);
       expect(await bookStats(planId), statsBefore);
     });
 
@@ -1104,26 +988,22 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, oldDay)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: oldDay,
-          rsSeconds: 600,
-          rsVerses: 2,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, oldDay),
+        DailyProgress(
+          day: oldDay,
+          seconds: 600,
+          verses: 2,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, today)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: today,
-          rsSeconds: 120,
-          rsVerses: 0,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, today),
+        DailyProgress(
+          day: today,
+          seconds: 120,
+          verses: 0,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
@@ -1134,16 +1014,12 @@ void main() {
         oldDay.add(const Duration(days: 2)),
       ]) {
         expect(
-          await database.unitOfWork(
-            (uow) => uow.session.listForDate(skippedDay, planId),
-          ),
+          (await queries.getDayActivity(planId, skippedDay)).sessions,
           isEmpty,
         );
         expect(
-          await database.unitOfWork(
-            (uow) => uow.daySummary.get(planId, skippedDay),
-          ),
-          isNull,
+          (await queries.getDayProgress(planId, skippedDay)).hasSummary,
+          isFalse,
         );
       }
     });
@@ -1180,28 +1056,22 @@ void main() {
         ))!;
 
         expect(
-          await database.unitOfWork(
-            (uow) => uow.daySummary.get(planId, oldDay),
-          ),
-          DaySummary(
-            readingPlanId: planId,
-            rsDate: oldDay,
-            rsSeconds: 600,
-            rsVerses: 2,
-            goalType: GoalType.verses,
-            goalValue: 5,
+          await queries.getDayProgress(planId, oldDay),
+          DailyProgress(
+            day: oldDay,
+            seconds: 600,
+            verses: 2,
+            goal: DailyGoal(GoalType.verses, 5),
             goalReached: false,
           ),
         );
         expect(
-          await database.unitOfWork((uow) => uow.daySummary.get(planId, today)),
-          DaySummary(
-            readingPlanId: planId,
-            rsDate: today,
-            rsSeconds: 120,
-            rsVerses: 0,
-            goalType: GoalType.minutes,
-            goalValue: 20,
+          await queries.getDayProgress(planId, today),
+          DailyProgress(
+            day: today,
+            seconds: 120,
+            verses: 0,
+            goal: DailyGoal(GoalType.minutes, 20),
             goalReached: false,
           ),
         );
@@ -1247,19 +1117,14 @@ void main() {
         ))!.readSeconds,
         0,
       );
+      expect((await queries.getDayProgress(planId, today)).hasSummary, isFalse);
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, today)),
-        isNull,
-      );
-      expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, oldDay)),
-        DaySummary(
-          readingPlanId: planId,
-          rsDate: oldDay,
-          rsSeconds: 300,
-          rsVerses: 2,
-          goalType: GoalType.verses,
-          goalValue: 5,
+        await queries.getDayProgress(planId, oldDay),
+        DailyProgress(
+          day: oldDay,
+          seconds: 300,
+          verses: 2,
+          goal: DailyGoal(GoalType.verses, 5),
           goalReached: false,
         ),
       );
@@ -1296,10 +1161,7 @@ void main() {
         await database.unitOfWork((uow) => uow.session.getById(session.id!)),
         before,
       );
-      expect(
-        await database.unitOfWork((uow) => uow.daySummary.get(planId, day)),
-        isNull,
-      );
+      expect((await queries.getDayProgress(planId, day)).hasSummary, isFalse);
     });
 
     test('rejects rolling back to an earlier day', () async {

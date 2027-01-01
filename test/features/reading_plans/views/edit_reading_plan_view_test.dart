@@ -181,8 +181,10 @@ void main() {
   }
 
   Future<List<int>> savedBookIds(String planName) async {
-    final plans = await database.unitOfWork((uow) => uow.readingPlans.list());
-    return plans.singleWhere((plan) => plan.planName == planName).bookIds;
+    final summaries = await stack.queries.getPlanSummaries();
+    return summaries
+        .singleWhere((summary) => summary.planName == planName)
+        .bookIds;
   }
 
   group('editor', () {
@@ -502,7 +504,7 @@ void main() {
       expect(await duplicate, isFalse);
       expect(notifications, 0);
 
-      final plans = await database.unitOfWork((uow) => uow.readingPlans.list());
+      final plans = await stack.queries.getPlanSummaries();
       expect(
         plans.where((plan) => plan.planName == 'Daily Bread'),
         hasLength(1),
@@ -522,7 +524,7 @@ void main() {
       await delete;
 
       expect(await submit, isFalse);
-      final plans = await database.unitOfWork((uow) => uow.readingPlans.list());
+      final plans = await stack.queries.getPlanSummaries();
       expect(plans.where((plan) => plan.planName == 'Plan'), isEmpty);
     });
 
@@ -535,9 +537,9 @@ void main() {
       expect(await noBooks.submit(), isFalse);
 
       expect(
-        (await database.unitOfWork(
-          (uow) => uow.readingPlans.list(),
-        )).any((plan) => plan.planName == 'No Books'),
+        (await stack.queries.getPlanSummaries()).any(
+          (summary) => summary.planName == 'No Books',
+        ),
         isFalse,
       );
     });
@@ -548,7 +550,7 @@ void main() {
 
       expect(await viewModel.submit(), isTrue);
 
-      final plans = await database.unitOfWork((uow) => uow.readingPlans.list());
+      final plans = await stack.queries.getPlanSummaries();
       expect(plans.any((plan) => plan.planName == '  Padded  '), isTrue);
     });
 
@@ -621,16 +623,11 @@ void main() {
 
     test('is a no-op for an unsaved plan', () async {
       final viewModel = await newDirectViewModel();
-      final before = (await database.unitOfWork(
-        (uow) => uow.readingPlans.list(),
-      )).length;
+      final before = (await stack.queries.getPlanSummaries()).length;
 
       await viewModel.delete();
 
-      expect(
-        (await database.unitOfWork((uow) => uow.readingPlans.list())).length,
-        before,
-      );
+      expect((await stack.queries.getPlanSummaries()).length, before);
     });
 
     test('propagates delete errors', () async {

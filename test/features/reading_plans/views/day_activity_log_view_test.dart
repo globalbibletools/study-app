@@ -262,23 +262,20 @@ void main() {
       expect(find.text('5.5 min • 2 verses'), findsNWidgets(2));
 
       final sessions = await tester.runAsync(
-        () =>
-            database.unitOfWork((uow) => uow.session.listForDate(date, planId)),
+        () async => (await stack.queries.getDayActivity(planId, date)).sessions,
       );
       expect(sessions, hasLength(1));
       final session = sessions!.single;
-      expect(session.rsDate, date);
       expect(session.readSeconds, 330);
       expect(session.verses, 2);
-      expect(session.readingPlanId, planId);
       expect(session.isManual, isTrue);
 
-      final summary = await tester.runAsync(
-        () => database.unitOfWork((uow) => uow.daySummary.get(planId, date)),
-      );
-      expect(summary, isNotNull);
-      expect(summary!.rsSeconds, 330);
-      expect(summary.rsVerses, 2);
+      final summary = (await tester.runAsync(
+        () async => await stack.queries.getDayProgress(planId, date),
+      ))!;
+      expect(summary.hasSummary, isTrue);
+      expect(summary.seconds, 330);
+      expect(summary.verses, 2);
     });
 
     testWidgets('cancel closes the dialog without writing a session', (
@@ -296,8 +293,7 @@ void main() {
       expect(viewModel.sessions, isEmpty);
 
       final sessions = await tester.runAsync(
-        () =>
-            database.unitOfWork((uow) => uow.session.listForDate(date, planId)),
+        () async => (await stack.queries.getDayActivity(planId, date)).sessions,
       );
       expect(sessions, isEmpty);
     });
@@ -321,8 +317,7 @@ void main() {
       expect(viewModel.sessions, isEmpty);
 
       final sessions = await tester.runAsync(
-        () =>
-            database.unitOfWork((uow) => uow.session.listForDate(date, planId)),
+        () async => (await stack.queries.getDayActivity(planId, date)).sessions,
       );
       expect(sessions, isEmpty);
     });
@@ -363,12 +358,12 @@ void main() {
       );
       expect(deleted, isNull);
 
-      final summary = await tester.runAsync(
-        () => database.unitOfWork((uow) => uow.daySummary.get(planId, date)),
-      );
-      expect(summary, isNotNull);
-      expect(summary!.rsSeconds, 300);
-      expect(summary.rsVerses, 3);
+      final summary = (await tester.runAsync(
+        () async => await stack.queries.getDayProgress(planId, date),
+      ))!;
+      expect(summary.hasSummary, isTrue);
+      expect(summary.seconds, 300);
+      expect(summary.verses, 3);
     });
 
     testWidgets('shows an error when adding a manual session fails', (
@@ -489,9 +484,7 @@ void main() {
         expect(viewModel.totalMinutes, minutesBefore);
         expect(viewModel.totalVerses, versesBefore);
         expect(
-          await database.unitOfWork(
-            (uow) => uow.session.listForDate(date, planId),
-          ),
+          (await stack.queries.getDayActivity(planId, date)).sessions,
           hasLength(1),
         );
 
@@ -503,9 +496,7 @@ void main() {
         expect(viewModel.totalMinutes, minutesBefore + 5.5);
         expect(viewModel.totalVerses, versesBefore + 2);
         expect(
-          await database.unitOfWork(
-            (uow) => uow.session.listForDate(date, planId),
-          ),
+          (await stack.queries.getDayActivity(planId, date)).sessions,
           hasLength(2),
         );
       },
@@ -542,8 +533,8 @@ void main() {
           isNull,
         );
         expect(
-          await database.unitOfWork((uow) => uow.daySummary.get(planId, date)),
-          isNull,
+          (await stack.queries.getDayProgress(planId, date)).hasSummary,
+          isFalse,
         );
 
         await expectLater(

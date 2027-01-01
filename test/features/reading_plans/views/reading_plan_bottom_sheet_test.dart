@@ -61,10 +61,8 @@ void main() {
     );
     getIt.registerSingleton<ReadingPlanBackupService>(backupService);
 
-    for (final plan in await database.unitOfWork(
-      (uow) => uow.readingPlans.list(),
-    )) {
-      await planService.deleteReadingPlan(plan.id);
+    for (final summary in await stack.queries.getPlanSummaries()) {
+      await planService.deleteReadingPlan(summary.planId);
     }
   });
 
@@ -181,10 +179,8 @@ void main() {
 
   Future<List<String>> planNames() async {
     return [
-      for (final plan in await database.unitOfWork(
-        (uow) => uow.readingPlans.list(),
-      ))
-        plan.planName,
+      for (final summary in await stack.queries.getPlanSummaries())
+        summary.planName,
     ];
   }
 
@@ -665,12 +661,13 @@ void main() {
       expect(find.byType(ReadingPlanDetailView), findsOneWidget);
 
       await tester.runAsync(() async {
-        final plan = (await database.unitOfWork(
-          (uow) => uow.readingPlans.list(),
-        )).single;
-        await database.unitOfWork(
-          (uow) =>
-              uow.readingPlans.commit(plan.copyWith(planName: 'Renamed Ruth')),
+        final config = (await stack.queries.getPlanSummaries()).single.config;
+        await planService.saveReadingPlan(
+          planId: config.planId,
+          planName: 'Renamed Ruth',
+          goalType: config.dailyGoal.type,
+          goalValue: config.dailyGoal.value,
+          bookIds: config.bookIds,
         );
       });
       await tester.tap(
@@ -722,9 +719,10 @@ void main() {
       expect(sessionViewModel.hasActiveSession, isTrue);
 
       final sessions = await tester.runAsync(
-        () => database.unitOfWork(
-          (uow) => uow.session.listForDate(dateOnly(today), planId),
-        ),
+        () async => (await stack.queries.getDayActivity(
+          planId,
+          dateOnly(today),
+        )).sessions,
       );
       expect(sessions, hasLength(1));
 
@@ -756,9 +754,10 @@ void main() {
       expect(find.text('Open plans'), findsOneWidget);
       expect(sessionViewModel.hasActiveSession, isTrue);
       final sessions = await tester.runAsync(
-        () => database.unitOfWork(
-          (uow) => uow.session.listForDate(dateOnly(today), planId),
-        ),
+        () async => (await stack.queries.getDayActivity(
+          planId,
+          dateOnly(today),
+        )).sessions,
       );
       expect(sessions, hasLength(1));
 

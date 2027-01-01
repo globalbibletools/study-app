@@ -78,17 +78,11 @@ because databases have no nested transactions. Keep long-running external I/O
 — manifest fetches, downloads, file operations, handle callbacks — outside the
 transaction, and notify listeners only after it commits. A database may keep
 writes behind the unit of work and expose a separate read-only query service
-for view-facing reads and watches (resources is the current example); the
-query service reads the shared database directly and never depends on the
-repositories or the domain service.
-
-Some domains share one Drift database that owns the schema, migrations, and
-`unitOfWork` (`ReadingPlanDatabase`), with no repository accessors on the
-database itself. The transaction-scoped unit of work (`ReadingPlanUnitOfWork`)
-owns the repositories, rejects nesting, and closes repository access after its
-callback returns. Read-only view-facing queries live in a separate
-`QueryService` over the same database (`ReadingPlanQueryService`), while writes
-stay on the unit-of-work repositories.
+for view-facing reads and watches (resources and reading plans are the current
+examples); the query service reads the shared database directly and never
+depends on the repositories or the domain service. Reading plans follows the
+entry-point shape above; resources currently fronts the same mechanism with a
+static `ResourceUnitOfWork.run` that resolves the registered database.
 
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending

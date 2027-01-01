@@ -3,14 +3,11 @@ import 'package:gbt/domains/reading_plans/backup_rows.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 
 class SessionRepository {
-  SessionRepository(this._database, {required void Function() ensureNotClosed})
-    : _ensureNotClosed = ensureNotClosed;
+  SessionRepository(this._database);
 
   final ReadingPlanDatabase _database;
-  final void Function() _ensureNotClosed;
 
   Future<Session> commit(Session session) async {
-    _ensureNotClosed();
     final table = _database.readingSessionTable;
     final companion = ReadingSessionTableCompanion(
       rsDate: Value(session.rsDate.toIso8601String()),
@@ -33,7 +30,6 @@ class SessionRepository {
   }
 
   Future<List<Map<String, Object?>>> exportAll() async {
-    _ensureNotClosed();
     final rows = await (_database.select(
       _database.readingSessionTable,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
@@ -64,7 +60,6 @@ class SessionRepository {
   ];
 
   Future<void> importAll(Object? rows) async {
-    _ensureNotClosed();
     final sessionRows = parseBackupRows(rows, 'rs_session');
 
     await _database.delete(_database.readingSessionTable).go();
@@ -75,14 +70,14 @@ class SessionRepository {
         batch.insert(
           _database.readingSessionTable,
           ReadingSessionTableCompanion(
-            id: _optionalInt(picked, 'id'),
-            rsDate: _requiredText(picked, 'rs_date'),
-            startTime: _requiredText(picked, 'start_time'),
-            endTime: _optionalText(picked, 'end_time'),
+            id: backupOptionalInt(picked, 'id'),
+            rsDate: backupRequiredText(picked, 'rs_date'),
+            startTime: backupRequiredText(picked, 'start_time'),
+            endTime: backupOptionalText(picked, 'end_time'),
             readSeconds: Value(_readSecondsFor(picked)),
-            verses: _requiredInt(picked, 'verses'),
-            readingPlanId: _requiredInt(picked, 'reading_plan_id'),
-            isManual: Value(_intValue(picked['is_manual']) ?? 0),
+            verses: backupRequiredInt(picked, 'verses'),
+            readingPlanId: backupRequiredInt(picked, 'reading_plan_id'),
+            isManual: Value(backupIntOf(picked['is_manual']) ?? 0),
           ),
         );
       }
@@ -90,21 +85,18 @@ class SessionRepository {
   }
 
   Future<int> delete(int id) async {
-    _ensureNotClosed();
     return (_database.delete(
       _database.readingSessionTable,
     )..where((t) => t.id.equals(id))).go();
   }
 
   Future<int> deleteForPlanId(int readingPlanId) async {
-    _ensureNotClosed();
     return (_database.delete(
       _database.readingSessionTable,
     )..where((t) => t.readingPlanId.equals(readingPlanId))).go();
   }
 
   Future<Session?> getById(int id) async {
-    _ensureNotClosed();
     final row =
         await (_database.select(_database.readingSessionTable)
               ..where((t) => t.id.equals(id))
@@ -113,42 +105,9 @@ class SessionRepository {
     return row == null ? null : _mapSession(row);
   }
 
-  Future<List<Session>> listForDate(DateTime date, int readingPlanId) async {
-    _ensureNotClosed();
-    final rows = await _database
-        .customSelect(
-          'SELECT * FROM rs_session '
-          'WHERE date(rs_date) = date(?) AND reading_plan_id = ? '
-          'ORDER BY start_time, id',
-          variables: [
-            Variable<String>(date.toIso8601String()),
-            Variable<int>(readingPlanId),
-          ],
-          readsFrom: {_database.readingSessionTable},
-        )
-        .get();
-
-    return [
-      for (final row in rows)
-        Session.fromMap(Map<String, Object?>.from(row.data)),
-    ];
-  }
-
   Future<int> countForDate(DateTime date, int readingPlanId) async {
-    _ensureNotClosed();
-    final row = await _database
-        .customSelect(
-          'SELECT COUNT(*) AS session_count FROM rs_session '
-          'WHERE date(rs_date) = date(?) AND reading_plan_id = ?',
-          variables: [
-            Variable<String>(date.toIso8601String()),
-            Variable<int>(readingPlanId),
-          ],
-          readsFrom: {_database.readingSessionTable},
-        )
-        .getSingle();
-
-    return row.read<int>('session_count');
+    final sessions = await _database.sessionsForDay(readingPlanId, date);
+    return sessions.length;
   }
 
   Session _mapSession(ReadingSessionRow row) {
@@ -267,7 +226,7 @@ class Session {
 }
 
 int _readSecondsFor(Map<String, Object?> row) {
-  final stored = _intValue(row['read_seconds']);
+  final stored = backupIntOf(row['read_seconds']);
   if (stored != null) return stored;
 
   final start = _parseTimestamp(row['start_time']);
@@ -278,32 +237,7 @@ int _readSecondsFor(Map<String, Object?> row) {
   return seconds < 0 ? 0 : seconds;
 }
 
-int? _intValue(Object? value) {
-  if (value == null) return null;
-  if (value is num) return value.toInt();
-  return int.tryParse(value.toString());
-}
-
 DateTime? _parseTimestamp(Object? value) {
-  if (value == null) return null;
   if (value is DateTime) return value;
-  return DateTime.tryParse(value.toString());
-}
-
-Value<int> _optionalInt(Map<String, Object?> row, String key) {
-  if (!row.containsKey(key) || row[key] == null) return const Value.absent();
-  return Value(_intValue(row[key])!);
-}
-
-Value<int> _requiredInt(Map<String, Object?> row, String key) {
-  return Value(_intValue(row[key])!);
-}
-
-Value<String> _requiredText(Map<String, Object?> row, String key) {
-  return Value(row[key] as String);
-}
-
-Value<String?> _optionalText(Map<String, Object?> row, String key) {
-  if (!row.containsKey(key)) return const Value.absent();
-  return Value(row[key] as String?);
+  return DateTime.tryParse(value?.toString() ?? '');
 }

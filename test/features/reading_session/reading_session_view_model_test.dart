@@ -259,12 +259,15 @@ void main() {
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final sessions = await database.unitOfWork(
-        (uow) => uow.session.listForDate(today, planId),
-      );
+      final sessions = (await stack.queries.getDayActivity(
+        planId,
+        today,
+      )).sessions;
       expect(sessions, hasLength(2));
       expect(
-        sessions.firstWhere((session) => session.id == firstSessionId).endTime,
+        sessions
+            .firstWhere((session) => session.sessionId == firstSessionId)
+            .endTime,
         isNotNull,
       );
 
@@ -674,9 +677,9 @@ void main() {
         expect(bookCompletedCount, 0);
         expect(lastCompletion, isNull);
 
-        final stats = await database.unitOfWork(
-          (uow) => uow.verseState.getBookStats(planId),
-        );
+        final stats = (await stack.queries.getPlanSummary(
+          planId,
+        ))!.bookProgress;
         expect(stats[19]!.versesRead, 6);
         final resume = (await stack.queries.getPlanSummary(
           planId,
@@ -718,9 +721,9 @@ void main() {
 
         expect(bookCompletedCount, 0);
 
-        final stats = await database.unitOfWork(
-          (uow) => uow.verseState.getBookStats(planId),
-        );
+        final stats = (await stack.queries.getPlanSummary(
+          planId,
+        ))!.bookProgress;
         expect(stats[19]!.versesRead, 1);
 
         viewModel.dispose();
@@ -756,9 +759,7 @@ void main() {
         }
         expect(completionReceived, isNull);
 
-        var stats = await database.unitOfWork(
-          (uow) => uow.verseState.getBookStats(planId),
-        );
+        var stats = (await stack.queries.getPlanSummary(planId))!.bookProgress;
         expect(stats[63]!.versesRead, 12);
 
         await viewModel.setVerseRead(
@@ -775,9 +776,7 @@ void main() {
         expect(viewModel.nextResumePosition!.bookId, 64);
         expect(viewModel.nextResumePosition!.chapter, 1);
         expect(viewModel.nextResumePosition!.verse, 1);
-        stats = await database.unitOfWork(
-          (uow) => uow.verseState.getBookStats(planId),
-        );
+        stats = (await stack.queries.getPlanSummary(planId))!.bookProgress;
         expect(stats[63]!.versesRead, 13);
 
         viewModel.dispose();
@@ -856,9 +855,7 @@ void main() {
         (uow) => uow.session.getById(viewModel.sessionId!),
       );
       expect(session!.verses, 2);
-      final stats = await database.unitOfWork(
-        (uow) => uow.verseState.getBookStats(planId),
-      );
+      final stats = (await stack.queries.getPlanSummary(planId))!.bookProgress;
       expect(stats[63]!.versesRead, 2);
 
       viewModel.dispose();
@@ -890,9 +887,10 @@ void main() {
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final sessions = await database.unitOfWork(
-        (uow) => uow.session.listForDate(today, planId),
-      );
+      final sessions = (await stack.queries.getDayActivity(
+        planId,
+        today,
+      )).sessions;
       expect(sessions, hasLength(1));
       expect(sessions.single.verses, 1);
       expect(sessions.single.endTime, isNotNull);
@@ -962,12 +960,13 @@ void main() {
       expect(viewModel.hasActiveSession, isTrue);
       expect(navigatedReferences, hasLength(2));
 
-      final sessions = await database.unitOfWork(
-        (uow) => uow.session.listForDate(today(), planId),
-      );
+      final sessions = (await stack.queries.getDayActivity(
+        planId,
+        today(),
+      )).sessions;
       expect(sessions, hasLength(2));
       expect(
-        sessions.map((session) => session.id),
+        sessions.map((session) => session.sessionId),
         contains(viewModel.sessionId),
       );
 

@@ -173,10 +173,10 @@ void main() {
       final planId = await createPlan('Legacy');
 
       await database.unitOfWork(
-        (uow) => uow.database.customUpdate(
+        (uow) => database.customUpdate(
           "UPDATE reading_plan SET goal_type = 'M' WHERE id = ?",
           variables: [Variable<int>(planId)],
-          updates: {uow.database.readingPlanTable},
+          updates: {database.readingPlanTable},
         ),
       );
 
@@ -692,7 +692,7 @@ void main() {
 
 Future<void> _deleteAllPlans(ReadingPlanDatabase database) async {
   await database.unitOfWork((uow) async {
-    final rows = await uow.database
+    final rows = await database
         .customSelect('SELECT id FROM reading_plan')
         .get();
     for (final row in rows) {
