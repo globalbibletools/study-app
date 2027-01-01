@@ -13,14 +13,14 @@ import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/word_study/ui/keyboard.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
-import 'package:gbt/word_study/ui/search.dart';
+import 'package:gbt/features/search/components/hebrew_greek_keyboard.dart';
+import 'package:gbt/features/search/components/verse_results_list.dart';
+import 'package:gbt/features/search/views/search_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_query_service.dart';
-import '../fakes.dart';
+import '../../../fixtures/fake_gloss_query_service.dart';
+import '../../../fixtures/fakes.dart';
 
 class _GatedSearchDatabase extends FakeOriginalTextQueryService {
   final countGate = Completer<void>();

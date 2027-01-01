@@ -30,16 +30,16 @@ import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/design/components/modal_bottom_sheet.dart';
-import 'package:gbt/word_study/ui/similar_verses_page.dart';
-import 'package:gbt/word_study/ui/word_study_bottom_sheet.dart';
+import 'package:gbt/features/search/views/similar_verses_page.dart';
+import 'package:gbt/features/word_details/views/word_study_bottom_sheet.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/bible_navigation_fixture.dart';
-import '../../fixtures/fake_audio_service.dart';
-import '../../fixtures/fake_gloss_query_service.dart';
-import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_resource_query_service.dart';
+import '../../../fixtures/bible_navigation_fixture.dart';
+import '../../../fixtures/fake_audio_service.dart';
+import '../../../fixtures/fake_gloss_query_service.dart';
+import '../../../fixtures/fake_messenger_view_model.dart';
+import '../../../fixtures/fake_resource_query_service.dart';
 
 class FakeOriginalTextQueryService implements OriginalTextQueryService {
   @override

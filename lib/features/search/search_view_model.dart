@@ -10,7 +10,7 @@ import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
+import 'package:gbt/features/search/verse_result.dart';
 
 sealed class SearchState {
   const SearchState();

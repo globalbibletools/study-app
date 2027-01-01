@@ -8,10 +8,10 @@ import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/word_study/search_view_model.dart';
+import 'package:gbt/features/search/search_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fakes.dart';
+import '../../fixtures/fakes.dart';
 
 class _GatedSearchDatabase extends FakeOriginalTextQueryService {
   final _countGates = <Completer<void>>[];

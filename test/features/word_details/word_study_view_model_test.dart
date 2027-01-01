@@ -5,10 +5,10 @@ import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/word_study/word_study_view_model.dart';
+import 'package:gbt/features/word_details/word_study_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fakes.dart';
+import '../../fixtures/fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

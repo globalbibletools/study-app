@@ -46,9 +46,10 @@ the sheet own a navigation stack it did not need.
    superseded record: dismissing the sheet flashes the long-pressed word on the
    reader that opened it, preview flashes its initial verse, and there is no
    session or original-reference restore behavior.
-5. **Word study owns its slice and state.** `WordStudyBottomSheet`,
-   `WordStudyViewModel`, `SimilarVersesPage`, `SimilarVersesViewModel`, and
-   `ParallelTranslationsSheet` live under `lib/word_study/`. `ZoomWrapper`
+5. **Word study owns its slice and state.** `WordStudyBottomSheet` and
+   `WordStudyViewModel` live under `lib/features/word_details/`.
+   `SimilarVersesPage`, `SimilarVersesViewModel`, and
+   `ParallelTranslationsSheet` live under `lib/features/search/`. `ZoomWrapper`
    lives in the shared design components. `ModalBottomSheet` does not override
    the ambient theme; sheet content has no scaffold/app bar components to
    recolor.
@@ -89,6 +90,7 @@ the sheet own a navigation stack it did not need.
 
 - [Word Study and Preview on the Root Navigator](2026-12-21-word-study-and-preview-on-root-navigator.md)
 - [Shared Design Foundation](2026-11-27-shared-design-foundation.md)
-- `lib/word_study/`
+- `lib/features/word_details/`
+- `lib/features/search/`
 - `lib/design/components/modal_bottom_sheet.dart`
 - `lib/design/components/bottom_sheet_header.dart`

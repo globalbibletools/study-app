@@ -242,8 +242,9 @@ lib/
     bible_core/        corpus query services and models
     settings/  resources/  reading_plans/  audio/
   features/            presentation; interaction state only
-    gloss_preview/  reader/  word_study/  reading_plans/  reading_session/
-    audio_player/  home/  settings/  about/  downloads/  changelog/
+    gloss_preview/  reader/  word_details/  search/  reading_plans/
+    reading_session/  audio_player/  home/  settings/  about/  downloads/
+    changelog/
   design/              shared presentation foundation
   common/              Reference, cross-cutting models, getIt
   logging/  asyncutils/  rxutils/  l10n/
