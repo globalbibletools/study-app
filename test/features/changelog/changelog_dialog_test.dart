@@ -1,21 +1,21 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/changelog/changelog_dialog.dart';
-import 'package:gbt/changelog/changelog_service.dart';
-import 'package:gbt/changelog/changelog_view.dart';
+import 'package:gbt/domains/changelog/changelog_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
+import 'package:gbt/features/changelog/views/changelog_dialog.dart';
+import 'package:gbt/features/changelog/views/changelog_view.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log_statement.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../fixtures/fake_messenger_view_model.dart';
-import '../fixtures/recording_log_writer.dart';
+import '../../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/recording_log_writer.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,8 +47,11 @@ void main() {
     };
   }
 
-  ChangelogService createService(List<Map<String, dynamic>> entries) {
-    return ChangelogService(
+  Future<ChangelogRepository> createRepository(
+    List<Map<String, dynamic>> entries,
+  ) async {
+    final repository = ChangelogRepository(
+      settings,
       assetLoader: (path) async {
         if (path == 'assets/l10n/changelog_en.json') {
           return jsonEncode(entries);
@@ -56,16 +59,24 @@ void main() {
         throw Exception('Missing asset: $path');
       },
     );
+    await repository.init();
+    return repository;
   }
 
-  ChangelogService createFailingService() {
-    return ChangelogService(
+  Future<ChangelogRepository> createFailingRepository() async {
+    final repository = ChangelogRepository(
+      settings,
       assetLoader: (path) async => throw Exception('Missing asset: $path'),
     );
+    await repository.init();
+    return repository;
   }
 
-  Widget buildApp(ChangelogService service, {MessengerViewModel? messenger}) {
-    getIt.registerSingleton<ChangelogService>(service);
+  Widget buildApp(
+    ChangelogRepository repository, {
+    MessengerViewModel? messenger,
+  }) {
+    getIt.registerSingleton<ChangelogRepository>(repository);
     if (messenger != null) {
       getIt.registerSingleton<MessengerViewModel>(messenger);
     }
@@ -94,12 +105,12 @@ void main() {
     tester,
   ) async {
     await createSettings();
-    final service = createService([
+    final repository = await createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
     ]);
 
-    await tester.pumpWidget(buildApp(service));
+    await tester.pumpWidget(buildApp(repository));
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsNothing);
@@ -108,13 +119,13 @@ void main() {
 
   testWidgets('unseen major entries show the dialog', (tester) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final service = createService([
+    final repository = await createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
       entry('2.0.0', '2026-03-01', 'major', ['Third.']),
     ]);
 
-    await tester.pumpWidget(buildApp(service));
+    await tester.pumpWidget(buildApp(repository));
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsOneWidget);
@@ -130,12 +141,12 @@ void main() {
     tester,
   ) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final service = createService([
+    final repository = await createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('2.0.0', '2026-03-01', 'major', ['Third.']),
     ]);
 
-    await tester.pumpWidget(buildApp(service));
+    await tester.pumpWidget(buildApp(repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Dismiss'));
@@ -152,12 +163,12 @@ void main() {
     final messenger = FakeMessengerViewModel();
     addTearDown(messenger.dispose);
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final service = createService([
+    final repository = await createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('2.0.0', '2026-03-01', 'major', ['Third.']),
     ]);
 
-    await tester.pumpWidget(buildApp(service, messenger: messenger));
+    await tester.pumpWidget(buildApp(repository, messenger: messenger));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Read changelog'));
@@ -174,12 +185,12 @@ void main() {
     tester,
   ) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final service = createService([
+    final repository = await createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
     ]);
 
-    await tester.pumpWidget(buildApp(service));
+    await tester.pumpWidget(buildApp(repository));
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsNothing);
@@ -190,12 +201,12 @@ void main() {
     tester,
   ) async {
     await createSettings({'lastSeenChangelogVersion': '99.0.0'});
-    final service = createService([
+    final repository = await createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('2.0.0', '2026-03-01', 'major', ['Second.']),
     ]);
 
-    await tester.pumpWidget(buildApp(service));
+    await tester.pumpWidget(buildApp(repository));
     await tester.pumpAndSettle();
 
     expect(find.byType(ChangelogDialog), findsNothing);
@@ -207,7 +218,7 @@ void main() {
   ) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
 
-    await tester.pumpWidget(buildApp(createFailingService()));
+    await tester.pumpWidget(buildApp(await createFailingRepository()));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

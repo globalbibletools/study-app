@@ -1,7 +1,7 @@
 import 'package:get_it/get_it.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
-import 'package:gbt/changelog/changelog_service.dart';
+import 'package:gbt/domains/changelog/changelog_repository.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
@@ -78,7 +78,12 @@ void setupServiceLocator() {
     () => ReadingSessionViewModel(),
   );
   getIt.registerLazySingleton<AppGuideManager>(() => AppGuideManager());
-  getIt.registerLazySingleton<ChangelogService>(() => ChangelogService());
+  getIt.registerSingletonAsync<ChangelogRepository>(() async {
+    final settings = await getIt.getAsync<SettingsRepository>();
+    final repository = ChangelogRepository(settings);
+    await repository.init();
+    return repository;
+  });
   getIt.registerLazySingleton<ReaderSettingsViewModel>(
     () => ReaderSettingsViewModel(),
   );

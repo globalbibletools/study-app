@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
-import 'package:gbt/changelog/changelog_entry.dart';
-import 'package:gbt/changelog/changelog_service.dart';
+import 'package:gbt/domains/changelog/changelog_entry.dart';
+import 'package:gbt/domains/changelog/changelog_repository.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -10,19 +10,18 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ChangelogView extends StatefulWidget {
-  ChangelogView({super.key, required this.entries});
+  const ChangelogView({super.key, required this.entries});
 
   final List<ChangelogEntry> entries;
-  final _service = getIt<ChangelogService>();
 
   static Future<void> navigateTo(BuildContext context) async {
-    final changelogService = getIt<ChangelogService>();
+    final changelogRepository = getIt<ChangelogRepository>();
     final messengerViewModel = getIt<MessengerViewModel>();
     final locale = Localizations.localeOf(context);
 
     List<ChangelogEntry> entries;
     try {
-      entries = await changelogService.loadEntries(locale);
+      entries = await changelogRepository.loadEntries(locale);
     } catch (_) {
       if (!context.mounted) return;
 
@@ -43,6 +42,7 @@ class ChangelogView extends StatefulWidget {
 }
 
 class _ChangelogViewState extends State<ChangelogView> {
+  final _changelogRepository = getIt<ChangelogRepository>();
   late final List<ChangelogEntry> _entries = List.unmodifiable(
     widget.entries.reversed,
   );
@@ -52,7 +52,7 @@ class _ChangelogViewState extends State<ChangelogView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(widget._service.markLatestSeen());
+      unawaited(_changelogRepository.markLatestSeen());
     });
   }
 

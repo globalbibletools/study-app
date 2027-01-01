@@ -21,19 +21,19 @@ the localized-asset convention of `LocalizedMarkdownViewer`
 derived or copied from these files, not the other way around, so the five
 locales do not drift between the store listings and the in-app list. A
 missing locale file falls back to English, per file — never per entry. The
-service caches only the active locale; when the locale changes it loads the
+repository caches only the active locale; when the locale changes it loads the
 new locale and replaces the cache. Those assets cannot change until the app
 is updated.
 
 **Entries are an ordered array, oldest first, and new releases are appended
 at the end.** "Last seen" is the version string stored in user settings
-(`lastSeenChangelogVersion`), not an array offset. The service locates that
+(`lastSeenChangelogVersion`), not an array offset. The repository locates that
 version in the current file, and everything after it is new. This keeps
 persisted state independent of array length and layout, so the file can gain
 structure or earlier entries without invalidating what the user has seen.
 Entries are still never reordered or removed from the middle, because a
 stored version that no longer appears in the file cannot be located; if that
-happens, the service reports nothing unseen rather than announcing history.
+happens, the repository reports nothing unseen rather than announcing history.
 No `PackageInfo` / semver comparison is needed for update detection: an
 entry in the shipped file is by definition at or below the running version.
 
@@ -45,13 +45,17 @@ this consistency. Release notes are optional for public releases and are
 appended by the release tool; see
 [Release Versioning](2026-11-27-release-versioning.md).
 
-**Absence of the stored version means fresh install.** First run after this
-feature ships (or any fresh install) writes the latest version silently and
-notifies nothing, so existing users are not greeted by a modal announcing a
-feature they can go find. A stored version that is not the latest version
-means an update arrived. Loading entries never advances the marker: the
-changelog page writes it after the page has loaded and been shown, so a mere
-service read cannot mark unseen entries as seen.
+**Absence of the stored version means fresh install.** Repository
+initialization detects the missing marker, loads the English changelog asset
+(all locale files share the version sequence), and writes the last entry's
+version silently, notifying nothing, so existing users are not greeted by a
+modal announcing a feature they can go find. If the asset fails to load,
+initialization logs the error and leaves the marker null so startup is not
+blocked. A stored version that is not the latest version means an update
+arrived. Loading entries never advances the marker: the changelog page writes
+it after the page has loaded and been shown, and dismissing the dialog writes
+it as well, so a mere repository read cannot mark unseen entries as seen. The
+unseen-major query is a pure read and never writes the marker.
 
 **Each entry has a type: `major` or `minor`.** Unseen major entries trigger
 a what's-new dialog; unseen minor entries only appear in the changelog
@@ -75,18 +79,20 @@ what's-new notice needs actions ("read the changelog" / dismiss), and
 ephemeral messages are text plus severity only by decision; the messenger
 slice is explicitly not the vehicle for interactive flows.
 
-**Slice layout: `lib/changelog/`.** `ChangelogService` (registered lazily)
-loads, parses, and caches the active locale and exposes the seen-version
-queries. `ChangelogView.navigateTo` loads the entries from the service before
-navigation and hands them to the page together with the service, so the page
-only opens with entries and has no loading or error state. The page state
-holds those entries, renders them newest first, and marks the latest version
-seen after it is shown. There is no view model: the page is a fixed,
-already-loaded list with one command. The page never switches locales:
+**Domain and feature layout: `lib/domains/changelog/` and
+`lib/features/changelog/`.** The domain owns `ChangelogEntry` and
+`ChangelogRepository`. The repository is registered as an async singleton and
+initialized before startup; it loads, parses, and caches the active locale,
+falls back to English per file, owns the seen-version queries and marker
+writes, and initializes the fresh-install marker. There is no service layer.
+The feature owns `ChangelogView` and `ChangelogDialog` in `views/`, with no
+view model. `ChangelogView.navigateTo` loads the entries from the repository
+before navigation and hands them to the page, so the page only opens with
+entries and has no loading or error state. The page state resolves the
+repository, holds those entries, renders them newest first, and marks the
+latest version seen after it is shown. The page never switches locales:
 `MaterialApp.locale` comes from settings, which can only change on the
-settings page, and that page cannot be open while the changelog is. Widgets
-are `ChangelogView` (the page and card list) and, for the update notice,
-`ChangelogDialog`.
+settings page, and that page cannot be open while the changelog is.
 
 # Alternatives
 

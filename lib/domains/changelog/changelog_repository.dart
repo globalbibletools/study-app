@@ -1,23 +1,37 @@
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
-import 'package:gbt/changelog/changelog_entry.dart';
-import 'package:gbt/services/logging/log.dart';
-import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/changelog/changelog_entry.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
+import 'package:gbt/services/logging/log.dart';
 
 typedef ChangelogAssetLoader = Future<String> Function(String path);
 
-class ChangelogService {
-  final _settings = getIt<SettingsRepository>();
-
-  ChangelogService({ChangelogAssetLoader? assetLoader})
+class ChangelogRepository {
+  ChangelogRepository(this._settings, {ChangelogAssetLoader? assetLoader})
     : _loadAsset = assetLoader ?? rootBundle.loadString;
 
+  final SettingsRepository _settings;
   final ChangelogAssetLoader _loadAsset;
 
   String? _cachedLanguageCode;
   Future<List<ChangelogEntry>>? _cachedEntries;
+
+  Future<void> init() async {
+    if (_settings.lastSeenChangelogVersion.value != null) return;
+
+    try {
+      final entries = await loadEntries(const Locale('en'));
+      if (entries.isEmpty) return;
+      await _persistLatestSeen(entries);
+    } catch (err, stack) {
+      error(
+        'Failed to initialize changelog seen version',
+        error: err,
+        stackTrace: stack,
+      );
+    }
+  }
 
   Future<List<ChangelogEntry>> loadEntries(Locale locale) {
     final languageCode = locale.languageCode;
@@ -33,12 +47,9 @@ class ChangelogService {
   }
 
   Future<ChangelogEntry?> latestUnseenMajor(Locale locale) async {
-    final entries = await loadEntries(locale);
-    if (_settings.lastSeenChangelogVersion.value == null) {
-      await markLatestSeen();
-      return null;
-    }
+    if (_settings.lastSeenChangelogVersion.value == null) return null;
 
+    final entries = await loadEntries(locale);
     ChangelogEntry? latest;
     for (final entry in unseenEntries(entries)) {
       if (entry.type == ChangelogEntryType.major) {
@@ -60,19 +71,19 @@ class ChangelogService {
     return entries.sublist(lastSeenIndex + 1);
   }
 
-  bool hasUnseenMajor(List<ChangelogEntry> entries) {
-    return unseenEntries(
-      entries,
-    ).any((entry) => entry.type == ChangelogEntryType.major);
-  }
-
   Future<void> markLatestSeen() async {
     final entries = await _cachedEntries;
     if (entries == null || entries.isEmpty) return;
 
-    final latestVersion = entries.last.version;
-    if (_settings.lastSeenChangelogVersion.value == latestVersion) return;
+    if (_settings.lastSeenChangelogVersion.value == entries.last.version) {
+      return;
+    }
 
+    await _persistLatestSeen(entries);
+  }
+
+  Future<void> _persistLatestSeen(List<ChangelogEntry> entries) async {
+    final latestVersion = entries.last.version;
     await _settings.lastSeenChangelogVersion.set(latestVersion);
     info('Set latest changelog version to $latestVersion');
   }

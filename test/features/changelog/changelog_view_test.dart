@@ -2,17 +2,17 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/changelog/changelog_service.dart';
-import 'package:gbt/changelog/changelog_view.dart';
+import 'package:gbt/domains/changelog/changelog_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
+import 'package:gbt/features/changelog/views/changelog_view.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../fixtures/fake_messenger_view_model.dart';
+import '../../fixtures/fake_messenger_view_model.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,8 +41,9 @@ void main() {
     ];
 
     getIt.registerSingleton<SettingsRepository>(settings);
-    getIt.registerSingleton<ChangelogService>(
-      ChangelogService(
+    getIt.registerSingleton<ChangelogRepository>(
+      ChangelogRepository(
+        settings,
         assetLoader: (path) async {
           if (path == 'assets/l10n/changelog_en.json') {
             return jsonEncode(entries);
@@ -68,8 +69,8 @@ void main() {
 
   testWidgets('renders newest first with accessible semantics', (tester) async {
     final handle = tester.ensureSemantics();
-    final service = getIt<ChangelogService>();
-    final entries = await service.loadEntries(const Locale('en'));
+    final repository = getIt<ChangelogRepository>();
+    final entries = await repository.loadEntries(const Locale('en'));
     expect(settings.lastSeenChangelogVersion.value, isNull);
 
     await tester.pumpWidget(buildApp(ChangelogView(entries: entries)));
@@ -153,11 +154,12 @@ void main() {
   ) async {
     final messenger = FakeMessengerViewModel();
     addTearDown(messenger.dispose);
-    final failingService = ChangelogService(
+    final failingRepository = ChangelogRepository(
+      settings,
       assetLoader: (path) async => throw Exception('Missing asset: $path'),
     );
-    getIt.unregister<ChangelogService>();
-    getIt.registerSingleton<ChangelogService>(failingService);
+    getIt.unregister<ChangelogRepository>();
+    getIt.registerSingleton<ChangelogRepository>(failingRepository);
     getIt.registerSingleton<MessengerViewModel>(messenger);
 
     await tester.pumpWidget(
