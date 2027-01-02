@@ -485,7 +485,10 @@ void main() {
         database,
         (uow) => uow.readingPlans.getById(planB),
       ))!;
-      final bSessionsBefore = await database.sessionsForDay(planB, firstDay);
+      final bSessionsBefore = (await queries.getDayActivity(
+        planB,
+        firstDay,
+      )).sessions;
       final bSummaryBefore = await queries.getDayProgress(planB, firstDay);
       final bStatsBefore = await bookStats(planB);
       final bLogBefore = await logsForSession(bSession.id!);
@@ -499,8 +502,11 @@ void main() {
         ),
         isNull,
       );
-      expect(await database.sessionsForDay(planA, firstDay), isEmpty);
-      expect(await database.sessionsForDay(planA, secondDay), isEmpty);
+      expect((await queries.getDayActivity(planA, firstDay)).sessions, isEmpty);
+      expect(
+        (await queries.getDayActivity(planA, secondDay)).sessions,
+        isEmpty,
+      );
       expect(
         await ReadingPlanUnitOfWork.run(
           database,
@@ -541,7 +547,10 @@ void main() {
         ),
         planBBefore,
       );
-      expect(await database.sessionsForDay(planB, firstDay), bSessionsBefore);
+      expect(
+        (await queries.getDayActivity(planB, firstDay)).sessions,
+        bSessionsBefore,
+      );
       expect(await queries.getDayProgress(planB, firstDay), bSummaryBefore);
       expect(await bookStats(planB), bStatsBefore);
       expect(await logsForSession(bSession.id!), bLogBefore);
@@ -588,23 +597,19 @@ void main() {
       );
       final after = DateTime.now();
 
-      final saved = (await database.sessionsForDay(planId, day)).single;
-      final startTime = DateTime.parse(saved.startTime);
-      expect(startTime.isBefore(before), isFalse);
-      expect(startTime.isAfter(after), isFalse);
+      final saved = (await queries.getDayActivity(planId, day)).sessions.single;
+      expect(saved.startTime.isBefore(before), isFalse);
+      expect(saved.startTime.isAfter(after), isFalse);
       expect(
         saved,
-        ReadingSessionRow(
-          id: saved.id,
-          rsDate: saved.rsDate,
+        SessionActivity(
+          sessionId: saved.sessionId,
           startTime: saved.startTime,
-          endTime: startTime
-              .add(const Duration(seconds: 750))
-              .toIso8601String(),
+          endTime: saved.startTime.add(const Duration(seconds: 750)),
           readSeconds: 750,
           verses: 8,
-          readingPlanId: planId,
-          isManual: 1,
+          isManual: true,
+          ranges: const [],
         ),
       );
 
@@ -619,7 +624,7 @@ void main() {
         ),
       );
 
-      expect(await logsForSession(saved.id), isEmpty);
+      expect(await logsForSession(saved.sessionId), isEmpty);
       await expectMaterializedWithNoReads(planId, [63]);
     });
 
@@ -688,7 +693,10 @@ void main() {
           goalReached: true,
         ),
       );
-      expect(await database.sessionsForDay(planId, pastDay), hasLength(2));
+      expect(
+        (await queries.getDayActivity(planId, pastDay)).sessions,
+        hasLength(2),
+      );
     });
 
     test('rejects invalid input without writing anything', () async {
@@ -720,7 +728,7 @@ void main() {
         );
       }
 
-      expect(await database.sessionsForDay(planId, day), isEmpty);
+      expect((await queries.getDayActivity(planId, day)).sessions, isEmpty);
       expect((await queries.getDayProgress(planId, day)).hasSummary, isFalse);
     });
 
@@ -739,7 +747,7 @@ void main() {
           throwsA(_notFoundError('Reading plan not found: 99999')),
         );
 
-        expect(await database.sessionsForDay(99999, day), isEmpty);
+        expect((await queries.getDayActivity(99999, day)).sessions, isEmpty);
         expect((await queries.getDayProgress(99999, day)).hasSummary, isFalse);
       },
     );
@@ -761,24 +769,25 @@ void main() {
         minutes: 6,
         verses: 4,
       );
-      final first = (await database.sessionsForDay(planId, today)).single;
+      final first = ((await queries.getDayActivity(
+        planId,
+        today,
+      )).sessions).single;
       await planService.addManualSession(
         readingPlanId: planId,
         date: today,
         minutes: 5,
         verses: 2,
       );
-      final second = (await database.sessionsForDay(
-        planId,
-        today,
-      )).singleWhere((session) => session.id != first.id);
+      final second = (await queries.getDayActivity(planId, today)).sessions
+          .singleWhere((session) => session.sessionId != first.sessionId);
       final firstBefore = (await ReadingPlanUnitOfWork.run(
         database,
-        (uow) => uow.session.getById(first.id),
+        (uow) => uow.session.getById(first.sessionId),
       ))!;
       final secondBefore = (await ReadingPlanUnitOfWork.run(
         database,
-        (uow) => uow.session.getById(second.id),
+        (uow) => uow.session.getById(second.sessionId),
       ))!;
 
       await planService.deleteManualSession(firstBefore.id!);
@@ -818,7 +827,7 @@ void main() {
         isNull,
       );
       expect((await queries.getDayProgress(planId, today)).hasSummary, isFalse);
-      expect(await database.sessionsForDay(planId, today), isEmpty);
+      expect((await queries.getDayActivity(planId, today)).sessions, isEmpty);
 
       final pastDay = dayOnly(
         DateTime.now().subtract(const Duration(days: 30)),
@@ -835,7 +844,10 @@ void main() {
         minutes: 2,
         verses: 1,
       );
-      final pastSessions = await database.sessionsForDay(planId, pastDay);
+      final pastSessions = (await queries.getDayActivity(
+        planId,
+        pastDay,
+      )).sessions;
       expect(pastSessions, hasLength(2));
 
       final plan = (await ReadingPlanUnitOfWork.run(
@@ -853,14 +865,14 @@ void main() {
       final deleted = pastSessions.first;
       final remaining = (await ReadingPlanUnitOfWork.run(
         database,
-        (uow) => uow.session.getById(pastSessions.last.id),
+        (uow) => uow.session.getById(pastSessions.last.sessionId),
       ))!;
-      await planService.deleteManualSession(deleted.id);
+      await planService.deleteManualSession(deleted.sessionId);
 
       expect(
         await ReadingPlanUnitOfWork.run(
           database,
-          (uow) => uow.session.getById(deleted.id),
+          (uow) => uow.session.getById(deleted.sessionId),
         ),
         isNull,
       );
@@ -893,7 +905,10 @@ void main() {
           minutes: 5,
           verses: 2,
         );
-        final session = (await database.sessionsForDay(planId, day)).single;
+        final session = (await queries.getDayActivity(
+          planId,
+          day,
+        )).sessions.single;
         expect(
           await queries.getDayProgress(planId, day),
           DailyProgress(
@@ -905,16 +920,16 @@ void main() {
           ),
         );
 
-        await planService.deleteManualSession(session.id);
+        await planService.deleteManualSession(session.sessionId);
 
         expect(
           await ReadingPlanUnitOfWork.run(
             database,
-            (uow) => uow.session.getById(session.id),
+            (uow) => uow.session.getById(session.sessionId),
           ),
           isNull,
         );
-        expect(await database.sessionsForDay(planId, day), isEmpty);
+        expect((await queries.getDayActivity(planId, day)).sessions, isEmpty);
         expect((await queries.getDayProgress(planId, day)).hasSummary, isFalse);
       },
     );
@@ -965,7 +980,10 @@ void main() {
         verses: 2,
       );
 
-      final sessionsBefore = await database.sessionsForDay(planId, pastDay);
+      final sessionsBefore = (await queries.getDayActivity(
+        planId,
+        pastDay,
+      )).sessions;
       final summaryBefore = await queries.getDayProgress(planId, pastDay);
 
       await expectLater(
@@ -973,7 +991,10 @@ void main() {
         throwsA(_notFoundError('Session not found: 999999')),
       );
 
-      expect(await database.sessionsForDay(planId, pastDay), sessionsBefore);
+      expect(
+        (await queries.getDayActivity(planId, pastDay)).sessions,
+        sessionsBefore,
+      );
       expect(await queries.getDayProgress(planId, pastDay), summaryBefore);
     });
   });

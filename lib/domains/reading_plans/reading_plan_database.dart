@@ -200,37 +200,6 @@ class ReadingPlanDatabase extends _$ReadingPlanDatabase {
     await executor.ensureOpen(this);
   }
 
-  /// Sessions for a plan on a local day, ordered by start time then id. The
-  /// `date(rs_date)` predicate stays raw SQL because legacy rows may carry
-  /// time-of-day components, and every repository and query needing the
-  /// day's sessions goes through this one helper.
-  Future<List<ReadingSessionRow>> sessionsForDay(
-    int readingPlanId,
-    DateTime day,
-  ) {
-    return customSelect(
-      'SELECT * FROM rs_session '
-      'WHERE date(rs_date) = date(?) AND reading_plan_id = ? '
-      'ORDER BY start_time, id',
-      variables: [
-        Variable<String>(day.toIso8601String()),
-        Variable<int>(readingPlanId),
-      ],
-      readsFrom: {readingSessionTable},
-    ).map((row) {
-      return ReadingSessionRow(
-        id: row.read<int>('id'),
-        rsDate: row.read<String>('rs_date'),
-        startTime: row.read<String>('start_time'),
-        endTime: row.readNullable<String>('end_time'),
-        readSeconds: row.read<int>('read_seconds'),
-        verses: row.read<int>('verses'),
-        readingPlanId: row.read<int>('reading_plan_id'),
-        isManual: row.read<int>('is_manual'),
-      );
-    }).get();
-  }
-
   @override
   int get schemaVersion => 9;
 

@@ -568,7 +568,8 @@ void main() {
       expect(sessionViewModel.hasActiveSession, isTrue);
 
       final sessions = await tester.runAsync(
-        () => database.sessionsForDay(planId, today),
+        () async =>
+            (await stack.queries.getDayActivity(planId, today)).sessions,
       );
       expect(sessions, hasLength(1));
       expect(sessions!.single.verses, 0);

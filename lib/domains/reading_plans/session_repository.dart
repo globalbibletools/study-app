@@ -106,8 +106,18 @@ class SessionRepository {
   }
 
   Future<int> countForDate(DateTime date, int readingPlanId) async {
-    final sessions = await _database.sessionsForDay(readingPlanId, date);
-    return sessions.length;
+    final row = await _database
+        .customSelect(
+          'SELECT COUNT(*) AS session_count FROM rs_session '
+          'WHERE date(rs_date) = date(?) AND reading_plan_id = ?',
+          variables: [
+            Variable<String>(date.toIso8601String()),
+            Variable<int>(readingPlanId),
+          ],
+          readsFrom: {_database.readingSessionTable},
+        )
+        .getSingle();
+    return row.read<int>('session_count');
   }
 
   Session _mapSession(ReadingSessionRow row) {

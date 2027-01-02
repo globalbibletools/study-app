@@ -494,11 +494,14 @@ VALUES
       expect(plan.goalType, GoalType.minutes);
       expect(plan.goalValue, 10);
 
-      final sessions = await database!.sessionsForDay(1, DateTime(2026, 6, 1));
+      final sessions = (await queries!.getDayActivity(
+        1,
+        DateTime(2026, 6, 1),
+      )).sessions;
       expect(sessions, hasLength(2));
-      expect(sessions[0].id, 1);
+      expect(sessions[0].sessionId, 1);
       expect(sessions[0].readSeconds, 600);
-      expect(sessions[1].id, 2);
+      expect(sessions[1].sessionId, 2);
       expect(sessions[1].readSeconds, 330);
 
       expect(

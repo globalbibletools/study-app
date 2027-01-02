@@ -504,7 +504,7 @@ void main() {
         ),
         isNull,
       );
-      expect(await database.sessionsForDay(extraPlan, day), isEmpty);
+      expect((await queries.getDayActivity(extraPlan, day)).sessions, isEmpty);
       expect(await logsForSession(extraSession.id!), isEmpty);
       expect(
         (await queries.getDayProgress(extraPlan, day)).hasSummary,

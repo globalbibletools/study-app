@@ -65,12 +65,24 @@ class ReadingPlanQueryService {
 
   Future<DayActivity> getDayActivity(int planId, DateTime day) async {
     final date = _dayOnly(day);
-    final sessionRows = await _database.sessionsForDay(planId, date);
+    final sessionRows = await _database
+        .customSelect(
+          'SELECT id, start_time, end_time, read_seconds, verses, is_manual '
+          'FROM rs_session '
+          'WHERE date(rs_date) = date(?) AND reading_plan_id = ? '
+          'ORDER BY start_time, id',
+          variables: [
+            Variable<String>(date.toIso8601String()),
+            Variable<int>(planId),
+          ],
+          readsFrom: {_database.readingSessionTable},
+        )
+        .get();
     if (sessionRows.isEmpty) {
       return DayActivity(day: date, sessions: const []);
     }
 
-    final sessionIds = [for (final row in sessionRows) row.id];
+    final sessionIds = [for (final row in sessionRows) row.read<int>('id')];
     final logRows =
         await (_database.select(_database.sessionLogTable)
               ..where((t) => t.rsSessionId.isIn(sessionIds))
@@ -96,13 +108,15 @@ class ReadingPlanQueryService {
       sessions: [
         for (final row in sessionRows)
           SessionActivity(
-            sessionId: row.id,
-            startTime: DateTime.parse(row.startTime),
-            endTime: row.endTime == null ? null : DateTime.parse(row.endTime!),
-            readSeconds: row.readSeconds,
-            verses: row.verses,
-            isManual: row.isManual == 1,
-            ranges: _foldRanges(logsBySession[row.id] ?? const []),
+            sessionId: row.read<int>('id'),
+            startTime: DateTime.parse(row.read<String>('start_time')),
+            endTime: row.readNullable<String>('end_time') == null
+                ? null
+                : DateTime.parse(row.read<String>('end_time')),
+            readSeconds: row.read<int?>('read_seconds') ?? 0,
+            verses: row.read<int?>('verses') ?? 0,
+            isManual: row.read<int>('is_manual') == 1,
+            ranges: _foldRanges(logsBySession[row.read<int>('id')] ?? const []),
           ),
       ],
     );

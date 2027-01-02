@@ -57,9 +57,12 @@ transaction can write.
 **Prefer Drift's typed query builders over raw SQL.** Typed selects, updates,
 batches, and `selectOnly` aggregations give compile-time guarantees on
 columns. Raw SQL survives only where SQLite needs expressions Drift cannot
-express — the `date(rs_date)` day filter and the window-function resume CTE —
-and those live as helpers on the database file so every repository and the
-query service shares one copy. Every `customSelect`/`customUpdate` declares
+express: the `date(rs_date)` day filter (legacy rows may carry time-of-day
+components) and the window-function resume CTE. Each call site carries its
+own query tailored to what it needs — the session count, the day's
+`read_seconds`/`verses` totals, the day's session rows — rather than sharing
+a helper through the database, keeping the database pure schema and
+migration infrastructure. Every `customSelect`/`customUpdate` declares
 `readsFrom`/`updates` so Drift query invalidation stays correct.
 
 **Backup row mapping is shared.** The `Value<int>`/`Value<String>` helpers

@@ -14,12 +14,22 @@ class DaySummaryRepository {
     DateTime date, {
     bool preserveStoredGoalSnapshot = false,
   }) async {
-    final sessions = await _database.sessionsForDay(readingPlanId, date);
-    final rsSeconds = sessions.fold(
-      0,
-      (sum, session) => sum + session.readSeconds,
-    );
-    final rsVerses = sessions.fold(0, (sum, session) => sum + session.verses);
+    final totals = await _database
+        .customSelect(
+          'SELECT coalesce(sum(read_seconds), 0) AS rs_seconds, '
+          'coalesce(sum(verses), 0) AS rs_verses '
+          'FROM rs_session '
+          'WHERE reading_plan_id = ? AND date(rs_date) = date(?)',
+          variables: [
+            Variable<int>(readingPlanId),
+            Variable<String>(date.toIso8601String()),
+          ],
+          readsFrom: {_database.readingSessionTable},
+        )
+        .getSingle();
+
+    final rsSeconds = totals.read<int?>('rs_seconds') ?? 0;
+    final rsVerses = totals.read<int?>('rs_verses') ?? 0;
 
     String? storedGoalType;
     int? storedGoalValue;
