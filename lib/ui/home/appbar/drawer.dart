@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/changelog/changelog_view.dart';
+import 'package:gbt/features/changelog/views/changelog_view.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/services/service_locator.dart';

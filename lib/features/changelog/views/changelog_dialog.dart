@@ -1,6 +1,6 @@
-import 'package:gbt/changelog/changelog_entry.dart';
-import 'package:gbt/changelog/changelog_service.dart';
-import 'package:gbt/changelog/changelog_view.dart';
+import 'package:gbt/domains/changelog/changelog_entry.dart';
+import 'package:gbt/domains/changelog/changelog_repository.dart';
+import 'package:gbt/features/changelog/views/changelog_view.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart';
@@ -13,12 +13,12 @@ class ChangelogDialog extends StatelessWidget {
   final ChangelogEntry entry;
 
   static Future<void> showOnStartup(BuildContext context) async {
-    final changelogService = getIt<ChangelogService>();
+    final changelogRepository = getIt<ChangelogRepository>();
     final locale = Localizations.localeOf(context);
 
     ChangelogEntry? entry;
     try {
-      entry = await changelogService.latestUnseenMajor(locale);
+      entry = await changelogRepository.latestUnseenMajor(locale);
     } catch (err, stack) {
       error(
         'Failed to load changelog on startup',
@@ -40,7 +40,7 @@ class ChangelogDialog extends StatelessWidget {
       if (!context.mounted) return;
       await ChangelogView.navigateTo(context);
     } else {
-      await changelogService.markLatestSeen();
+      await changelogRepository.markLatestSeen();
     }
   }
 

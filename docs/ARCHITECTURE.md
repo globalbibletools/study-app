@@ -243,7 +243,7 @@ lib/
                       setupServiceLocator
   domains/             data + rules; shared; no feature knowledge
     bible_core/        corpus query services and models
-    settings/  resources/  reading_plans/  audio/
+    settings/  resources/  reading_plans/  audio/  changelog/
   features/            presentation; interaction state only
     gloss_preview/  reader/  word_study/  reading_plans/  reading_session/
     audio_player/  home/  settings/  about/  downloads/  changelog/

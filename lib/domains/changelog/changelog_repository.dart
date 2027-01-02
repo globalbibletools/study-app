@@ -1,17 +1,17 @@
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
-import 'package:gbt/changelog/changelog_entry.dart';
+import 'package:gbt/domains/changelog/changelog_entry.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 
 typedef ChangelogAssetLoader = Future<String> Function(String path);
 
-class ChangelogService {
+class ChangelogRepository {
   final _settings = getIt<SettingsRepository>();
 
-  ChangelogService({ChangelogAssetLoader? assetLoader})
+  ChangelogRepository({ChangelogAssetLoader? assetLoader})
     : _loadAsset = assetLoader ?? rootBundle.loadString;
 
   final ChangelogAssetLoader _loadAsset;
@@ -58,12 +58,6 @@ class ChangelogService {
     if (lastSeenIndex == -1) return const [];
 
     return entries.sublist(lastSeenIndex + 1);
-  }
-
-  bool hasUnseenMajor(List<ChangelogEntry> entries) {
-    return unseenEntries(
-      entries,
-    ).any((entry) => entry.type == ChangelogEntryType.major);
   }
 
   Future<void> markLatestSeen() async {

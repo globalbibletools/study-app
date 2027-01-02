@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/changelog/changelog_entry.dart';
-import 'package:gbt/changelog/changelog_service.dart';
+import 'package:gbt/domains/changelog/changelog_entry.dart';
+import 'package:gbt/domains/changelog/changelog_repository.dart';
+import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/logging/log_statement.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../fixtures/recording_log_writer.dart';
+import '../../fixtures/recording_log_writer.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,8 +36,8 @@ void main() {
     logs.clear();
   }
 
-  ChangelogService createService() {
-    return ChangelogService(assetLoader: loadAsset);
+  ChangelogRepository createRepository() {
+    return ChangelogRepository(assetLoader: loadAsset);
   }
 
   Map<String, dynamic> entry(
@@ -83,13 +83,12 @@ void main() {
         entry('1.2.0', '2026-03-01', 'minor', ['Third.']),
       ]);
 
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('en'));
+      final repository = createRepository();
+      final entries = await repository.loadEntries(const Locale('en'));
 
       expect(entries, hasLength(3));
       expect(settings.lastSeenChangelogVersion.value, isNull);
-      expect(service.unseenEntries(entries), isEmpty);
-      expect(service.hasUnseenMajor(entries), isFalse);
+      expect(repository.unseenEntries(entries), isEmpty);
     });
 
     test('entries after the stored version are unseen', () async {
@@ -100,29 +99,14 @@ void main() {
         entry('1.2.0', '2026-03-01', 'minor', ['Third.']),
       ]);
 
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('en'));
+      final repository = createRepository();
+      final entries = await repository.loadEntries(const Locale('en'));
 
-      expect(service.unseenEntries(entries).map((e) => e.version), [
+      expect(repository.unseenEntries(entries).map((e) => e.version), [
         '1.1.0',
         '1.2.0',
       ]);
-      expect(service.hasUnseenMajor(entries), isFalse);
       expect(settings.lastSeenChangelogVersion.value, '1.0.0');
-    });
-
-    test('an unseen major entry is reported', () async {
-      await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-      assets['assets/l10n/changelog_en.json'] = assetFor([
-        entry('1.0.0', '2026-01-01', 'major', ['First.']),
-        entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
-        entry('2.0.0', '2026-03-01', 'major', ['Third.']),
-      ]);
-
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('en'));
-
-      expect(service.hasUnseenMajor(entries), isTrue);
     });
 
     test(
@@ -135,12 +119,12 @@ void main() {
           entry('1.2.0', '2026-03-01', 'minor', ['Third.']),
         ]);
 
-        final service = createService();
-        final entries = await service.loadEntries(const Locale('en'));
-        await service.markLatestSeen();
+        final repository = createRepository();
+        final entries = await repository.loadEntries(const Locale('en'));
+        await repository.markLatestSeen();
 
         expect(settings.lastSeenChangelogVersion.value, '1.2.0');
-        expect(service.unseenEntries(entries), isEmpty);
+        expect(repository.unseenEntries(entries), isEmpty);
         expect(logs, hasLength(1));
         expect(logs.single.level, LogLevel.info);
         expect(logs.single.message, 'Set latest changelog version to 1.2.0');
@@ -155,11 +139,21 @@ void main() {
         entry('1.2.0', '2026-03-01', 'minor', ['Third.']),
       ]);
 
-      final service = createService();
-      await service.loadEntries(const Locale('en'));
-      await service.markLatestSeen();
+      final repository = createRepository();
+      await repository.loadEntries(const Locale('en'));
+      await repository.markLatestSeen();
 
       expect(settings.lastSeenChangelogVersion.value, '1.2.0');
+      expect(logs, isEmpty);
+    });
+
+    test('markLatestSeen no-ops when no entries are cached', () async {
+      await createSettings();
+      final repository = createRepository();
+
+      await repository.markLatestSeen();
+
+      expect(settings.lastSeenChangelogVersion.value, isNull);
       expect(logs, isEmpty);
     });
 
@@ -170,11 +164,10 @@ void main() {
         entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
       ]);
 
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('en'));
+      final repository = createRepository();
+      final entries = await repository.loadEntries(const Locale('en'));
 
-      expect(service.unseenEntries(entries), isEmpty);
-      expect(service.hasUnseenMajor(entries), isFalse);
+      expect(repository.unseenEntries(entries), isEmpty);
     });
   });
 
@@ -186,9 +179,9 @@ void main() {
         entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
       ]);
 
-      final service = createService();
+      final repository = createRepository();
 
-      expect(await service.latestUnseenMajor(const Locale('en')), isNull);
+      expect(await repository.latestUnseenMajor(const Locale('en')), isNull);
       expect(settings.lastSeenChangelogVersion.value, '1.1.0');
     });
 
@@ -200,9 +193,9 @@ void main() {
         entry('1.2.0', '2026-03-01', 'minor', ['Third.']),
       ]);
 
-      final service = createService();
+      final repository = createRepository();
 
-      expect(await service.latestUnseenMajor(const Locale('en')), isNull);
+      expect(await repository.latestUnseenMajor(const Locale('en')), isNull);
       expect(settings.lastSeenChangelogVersion.value, '1.0.0');
     });
 
@@ -216,8 +209,8 @@ void main() {
         entry('3.1.0', '2026-05-01', 'minor', ['Fifth.']),
       ]);
 
-      final service = createService();
-      final latest = await service.latestUnseenMajor(const Locale('en'));
+      final repository = createRepository();
+      final latest = await repository.latestUnseenMajor(const Locale('en'));
 
       expect(latest?.version, '3.0.0');
       expect(latest?.summary, 'Summary for 3.0.0.');
@@ -235,8 +228,8 @@ void main() {
         entry('1.0.0', '2026-01-01', 'major', ['Español.']),
       ]);
 
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('es'));
+      final repository = createRepository();
+      final entries = await repository.loadEntries(const Locale('es'));
 
       expect(entries.single.changes, ['Español.']);
       expect(requestedPaths, ['assets/l10n/changelog_es.json']);
@@ -248,8 +241,8 @@ void main() {
         entry('1.0.0', '2026-01-01', 'major', ['English.']),
       ]);
 
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('es'));
+      final repository = createRepository();
+      final entries = await repository.loadEntries(const Locale('es'));
 
       expect(entries.single.changes, ['English.']);
       expect(requestedPaths, [
@@ -266,10 +259,10 @@ void main() {
 
     test('reports when the English fallback is also missing', () async {
       await createSettings();
-      final service = createService();
+      final repository = createRepository();
 
       await expectLater(
-        service.loadEntries(const Locale('es')),
+        repository.loadEntries(const Locale('es')),
         throwsStateError,
       );
 
@@ -286,8 +279,8 @@ void main() {
         entry('1.2.3', '2026-05-06', 'major', ['One.', 'Two.']),
       ]);
 
-      final service = createService();
-      final entries = await service.loadEntries(const Locale('en'));
+      final repository = createRepository();
+      final entries = await repository.loadEntries(const Locale('en'));
       final parsed = entries.single;
 
       expect(parsed.version, '1.2.3');
@@ -305,9 +298,9 @@ void main() {
         entry('1.0.0', '2026-01-01', 'major', ['English.']),
       ]);
 
-      final service = createService();
-      final first = await service.loadEntries(const Locale('en'));
-      final second = await service.loadEntries(const Locale('en'));
+      final repository = createRepository();
+      final first = await repository.loadEntries(const Locale('en'));
+      final second = await repository.loadEntries(const Locale('en'));
 
       expect(identical(first, second), isTrue);
       expect(requestedPaths, ['assets/l10n/changelog_en.json']);
@@ -316,15 +309,15 @@ void main() {
     test('caches an in-flight load', () async {
       await createSettings();
       final completer = Completer<String>();
-      final service = ChangelogService(
+      final repository = ChangelogRepository(
         assetLoader: (path) {
           requestedPaths.add(path);
           return completer.future;
         },
       );
 
-      final first = service.loadEntries(const Locale('en'));
-      final second = service.loadEntries(const Locale('en'));
+      final first = repository.loadEntries(const Locale('en'));
+      final second = repository.loadEntries(const Locale('en'));
 
       expect(identical(first, second), isTrue);
 
@@ -346,10 +339,10 @@ void main() {
         entry('1.0.0', '2026-01-01', 'major', ['Español.']),
       ]);
 
-      final service = createService();
-      final firstEnglish = await service.loadEntries(const Locale('en'));
-      final spanish = await service.loadEntries(const Locale('es'));
-      final secondEnglish = await service.loadEntries(const Locale('en'));
+      final repository = createRepository();
+      final firstEnglish = await repository.loadEntries(const Locale('en'));
+      final spanish = await repository.loadEntries(const Locale('es'));
+      final secondEnglish = await repository.loadEntries(const Locale('en'));
 
       expect(firstEnglish.single.changes, ['English.']);
       expect(spanish.single.changes, ['Español.']);
@@ -366,7 +359,7 @@ void main() {
       await createSettings();
       final englishCompleter = Completer<String>();
       final spanishCompleter = Completer<String>();
-      final service = ChangelogService(
+      final repository = ChangelogRepository(
         assetLoader: (path) {
           requestedPaths.add(path);
           return path.endsWith('changelog_es.json')
@@ -375,9 +368,9 @@ void main() {
         },
       );
 
-      final english = service.loadEntries(const Locale('en'));
+      final english = repository.loadEntries(const Locale('en'));
       final englishExpectation = expectLater(english, throwsStateError);
-      final spanish = service.loadEntries(const Locale('es'));
+      final spanish = repository.loadEntries(const Locale('es'));
 
       spanishCompleter.complete(
         assetFor([
@@ -389,7 +382,7 @@ void main() {
       englishCompleter.completeError(Exception('English failed'));
       await englishExpectation;
 
-      final cachedSpanish = await service.loadEntries(const Locale('es'));
+      final cachedSpanish = await repository.loadEntries(const Locale('es'));
 
       expect(cachedSpanish.single.changes, ['Español.']);
       expect(requestedPaths, [
@@ -402,17 +395,17 @@ void main() {
     test('does not cache failed loads', () async {
       await createSettings();
       assets['assets/l10n/changelog_en.json'] = 'not json';
-      final service = createService();
+      final repository = createRepository();
 
       await expectLater(
-        service.loadEntries(const Locale('en')),
+        repository.loadEntries(const Locale('en')),
         throwsFormatException,
       );
 
       assets['assets/l10n/changelog_en.json'] = assetFor([
         entry('1.0.0', '2026-01-01', 'major', ['English.']),
       ]);
-      final entries = await service.loadEntries(const Locale('en'));
+      final entries = await repository.loadEntries(const Locale('en'));
 
       expect(entries.single.changes, ['English.']);
       expect(requestedPaths, [
@@ -430,7 +423,7 @@ void main() {
   group('invalid data', () {
     test('rejects non-array files and non-object entries', () async {
       await createSettings();
-      final service = createService();
+      final repository = createRepository();
 
       for (final payload in <Object>[
         {'version': '1.0.0'},
@@ -438,7 +431,7 @@ void main() {
       ]) {
         assets['assets/l10n/changelog_en.json'] = jsonEncode(payload);
         await expectLater(
-          service.loadEntries(const Locale('en')),
+          repository.loadEntries(const Locale('en')),
           throwsFormatException,
           reason: 'Expected $payload to be rejected',
         );
@@ -454,7 +447,7 @@ void main() {
 
     test('rejects entries whose fields have the wrong types', () async {
       await createSettings();
-      final service = createService();
+      final repository = createRepository();
       final valid = entry('1.0.0', '2026-01-01', 'major', ['Change.']);
 
       final invalidEntries = <Map<String, dynamic>>[
@@ -479,7 +472,7 @@ void main() {
       for (final invalidEntry in invalidEntries) {
         assets['assets/l10n/changelog_en.json'] = jsonEncode([invalidEntry]);
         await expectLater(
-          service.loadEntries(const Locale('en')),
+          repository.loadEntries(const Locale('en')),
           throwsFormatException,
           reason: 'Expected $invalidEntry to be rejected',
         );
@@ -502,10 +495,10 @@ void main() {
         ]);
         assets['assets/l10n/changelog_es.json'] = 'not json';
 
-        final service = createService();
+        final repository = createRepository();
 
         await expectLater(
-          service.loadEntries(const Locale('es')),
+          repository.loadEntries(const Locale('es')),
           throwsFormatException,
         );
         expect(requestedPaths, ['assets/l10n/changelog_es.json']);
