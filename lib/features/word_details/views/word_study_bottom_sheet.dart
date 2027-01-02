@@ -11,9 +11,9 @@ import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/features/gloss_preview/gloss_preview.dart';
-import 'package:gbt/word_study/ui/similar_verses_page.dart';
+import 'package:gbt/features/search/views/similar_verses_page.dart';
+import 'package:gbt/features/word_details/word_study_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_study/word_study_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 class WordStudyBottomSheet extends StatefulWidget {

@@ -6,7 +6,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/about/about.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/features/downloads/views/download_manager_page.dart';
-import 'package:gbt/word_study/ui/search.dart';
+import 'package:gbt/features/search/views/search_page.dart';
 import 'package:gbt/ui/settings/settings_page.dart';
 
 class AppDrawer extends StatefulWidget {

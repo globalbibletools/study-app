@@ -117,7 +117,7 @@ This record reorganizes the tree around where ownership actually resides.
       reading_plans/     plan and session repositories, queries, services
       audio/             timing database, playback service
     features/            presentation; interaction state only
-      reader/  word_study/  reading_plans/  reading_session/
+      reader/  word_details/  search/  reading_plans/  reading_session/
       audio_player/  home/  settings/  about/  downloads/  changelog/
     design/              shared presentation foundation
     common/              Reference, cross-cutting models, getIt, utilities
@@ -143,6 +143,14 @@ This record reorganizes the tree around where ownership actually resides.
 - `lib/word_study/data_access/lexicon_database.dart` becomes
   `domains/lexicon/`: it is registered, resource-backed data and follows
   the bible and gloss pattern even with a single feature consumer.
+- Word-study presentation splits by capability into two features:
+  `lib/features/word_details/` owns the tapped-word lookup
+  (`WordStudyViewModel` and `WordStudyBottomSheet`);
+  `lib/features/search/` owns text search and occurrence search
+  ("similar verses") — their view models, views, components, and
+  `VerseResult`. The only cross-feature seam is
+  `SimilarVersesPage.navigateTo`: `word_details` may import and call it;
+  `search` must not import `word_details`.
 - `lib/audio/` splits by the same rule: the timing database and playback
   service to `domains/audio/`; the player UI and view model to
   `features/audio_player/` (the player view model is globally registered

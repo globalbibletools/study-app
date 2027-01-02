@@ -5,42 +5,12 @@ import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:gbt/design/scripture_typography.dart';
 import 'package:gbt/design/typography.dart';
+import 'package:gbt/features/search/verse_result.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:material_ui/material_ui.dart';
-
-class ParallelVerseData {
-  final String bibleId;
-  final String badge;
-  final String text;
-  final TextDirection textDirection;
-
-  const ParallelVerseData({
-    required this.bibleId,
-    required this.badge,
-    required this.text,
-    this.textDirection = TextDirection.ltr,
-  });
-}
-
-class VerseResult {
-  const VerseResult({
-    required this.reference,
-    required this.words,
-    required this.highlightedWordIds,
-    this.parallelVerses = const [],
-  });
-
-  final Reference reference;
-  final List<HebrewGreekWord> words;
-  final Set<String> highlightedWordIds;
-  final List<ParallelVerseData> parallelVerses;
-
-  bool isWordHighlighted(HebrewGreekWord word) =>
-      highlightedWordIds.contains(word.id);
-}
 
 class VerseResultsList extends StatefulWidget {
   const VerseResultsList({

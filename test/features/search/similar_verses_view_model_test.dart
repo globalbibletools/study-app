@@ -15,16 +15,16 @@ import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/logging/app_logger.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/word_study/similar_verses_view_model.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
+import 'package:gbt/features/search/similar_verses_view_model.dart';
+import 'package:gbt/features/search/verse_result.dart';
 import 'package:gbt/design/components/windowed_list.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../fixtures/fake_resource_query_service.dart';
-import '../fixtures/fake_resource_service.dart';
-import '../fixtures/recording_log_writer.dart';
-import 'fakes.dart';
+import '../../fixtures/fake_resource_query_service.dart';
+import '../../fixtures/fake_resource_service.dart';
+import '../../fixtures/fakes.dart';
+import '../../fixtures/recording_log_writer.dart';
 
 Future<WindowedListPage<VerseResult>> _firstPage(
   SimilarVersesViewModel viewModel,

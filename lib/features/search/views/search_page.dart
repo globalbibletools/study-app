@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/elements/TextInput.dart';
 import 'package:gbt/design/scripture_typography.dart';
+import 'package:gbt/features/search/components/hebrew_greek_keyboard.dart';
+import 'package:gbt/features/search/components/verse_results_list.dart';
+import 'package:gbt/features/search/search_view_model.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/word_study/search_view_model.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
-import 'package:gbt/word_study/ui/keyboard.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});

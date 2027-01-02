@@ -8,13 +8,14 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
+import 'package:gbt/features/search/components/verse_results_list.dart';
+import 'package:gbt/features/search/similar_verses_view_model.dart';
+import 'package:gbt/features/search/views/parallel_translations_sheet.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_study/similar_verses_view_model.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
-import 'package:gbt/word_study/ui/parallel_translations_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
-export 'package:gbt/word_study/similar_verses_view_model.dart' show SearchType;
+export 'package:gbt/features/search/similar_verses_view_model.dart'
+    show SearchType;
 
 class SimilarVersesPage extends StatefulWidget {
   const SimilarVersesPage({super.key, required this.viewModel});

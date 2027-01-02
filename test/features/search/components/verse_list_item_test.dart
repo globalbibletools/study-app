@@ -13,13 +13,14 @@ import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/features/gloss_preview/gloss_popover.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
+import 'package:gbt/features/search/components/verse_results_list.dart';
+import 'package:gbt/features/search/verse_result.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/fake_gloss_query_service.dart';
-import '../../fixtures/fake_resource_query_service.dart';
-import '../../fixtures/fake_resource_service.dart';
+import '../../../fixtures/fake_gloss_query_service.dart';
+import '../../../fixtures/fake_resource_query_service.dart';
+import '../../../fixtures/fake_resource_service.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(

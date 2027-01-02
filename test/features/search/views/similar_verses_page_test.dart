@@ -22,21 +22,21 @@ import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
-import 'package:gbt/word_study/ui/verse_results_list.dart';
+import 'package:gbt/features/search/components/verse_results_list.dart';
+import 'package:gbt/features/search/similar_verses_view_model.dart';
+import 'package:gbt/features/search/views/similar_verses_page.dart';
 import 'package:gbt/ui/messaging/ephemeral_message.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
-import 'package:gbt/word_study/similar_verses_view_model.dart';
-import 'package:gbt/word_study/ui/similar_verses_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../fixtures/bible_navigation_fixture.dart';
-import '../../fixtures/fake_audio_service.dart';
-import '../../fixtures/fake_messenger_view_model.dart';
-import '../../fixtures/fake_gloss_query_service.dart';
-import '../../fixtures/fake_resource_service.dart';
-import '../fakes.dart';
-import '../../fixtures/fake_resource_query_service.dart';
+import '../../../fixtures/bible_navigation_fixture.dart';
+import '../../../fixtures/fake_audio_service.dart';
+import '../../../fixtures/fake_messenger_view_model.dart';
+import '../../../fixtures/fake_gloss_query_service.dart';
+import '../../../fixtures/fake_resource_service.dart';
+import '../../../fixtures/fakes.dart';
+import '../../../fixtures/fake_resource_query_service.dart';
 
 class _GatedOriginalTextQueryService extends FakeOriginalTextQueryService {
   final loadGate = Completer<void>();
