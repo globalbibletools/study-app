@@ -5,7 +5,7 @@ import 'package:gbt/domains/changelog/changelog_repository.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
-import 'package:gbt/services/app_guide/app_guide_manager.dart';
+import 'package:gbt/features/app_guides/app_guides_view_model.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
@@ -86,7 +86,7 @@ void setupServiceLocator() {
   getIt.registerLazySingleton<ReadingSessionViewModel>(
     () => ReadingSessionViewModel(),
   );
-  getIt.registerLazySingleton<AppGuideManager>(() => AppGuideManager());
+  getIt.registerLazySingleton<AppGuidesViewModel>(() => AppGuidesViewModel());
   getIt.registerLazySingleton<ChangelogRepository>(() => ChangelogRepository());
   getIt.registerLazySingleton<ReaderSettingsViewModel>(
     () => ReaderSettingsViewModel(),

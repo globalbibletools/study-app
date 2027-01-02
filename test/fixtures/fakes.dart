@@ -1,7 +1,7 @@
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
-import 'package:gbt/services/app_guide/app_guide_manager.dart';
+import 'package:gbt/features/app_guides/app_guides_view_model.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/bible_core/lexicon_query_service.dart';
@@ -182,7 +182,7 @@ class FakeReadingSessionViewModel implements ReadingSessionViewModel {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeAppGuideManager implements AppGuideManager {
+class FakeAppGuidesViewModel implements AppGuidesViewModel {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

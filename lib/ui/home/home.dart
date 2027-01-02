@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gbt/features/app_guides/app_guides_overlay.dart';
+import 'package:gbt/features/app_guides/app_guides_view_model.dart';
 import 'package:gbt/features/changelog/views/changelog_dialog.dart';
-import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/ui/home/appbar/drawer.dart';
-import 'package:gbt/ui/home/common/cutout_view.dart';
-import 'package:gbt/ui/home/common/guide_bubble.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -23,6 +22,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final manager = HomeManager();
   final _readingSession = getIt<ReadingSessionViewModel>();
+  final _appGuides = getIt<AppGuidesViewModel>();
   final _guideOverlayKey = GlobalKey();
 
   @override
@@ -47,8 +47,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListenableBuilder(
       listenable: Listenable.merge([
         _readingSession,
-        manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
-        manager.appGuideManager.readingSessionGuideDismissedNotifier,
+        _appGuides.readingCheckboxGuideDismissedNotifier,
+        _appGuides.readingSessionGuideDismissedNotifier,
       ]),
       builder: (context, _) {
         return Stack(
@@ -57,94 +57,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ReaderView.root(
               drawer: AppDrawer(),
               onReadingSessionButtonRectChanged: (rect) {
-                manager
-                        .appGuideManager
-                        .readingSessionButtonSpotlightRect
-                        .value =
-                    rect;
+                _appGuides.readingSessionButtonSpotlightRect.value = rect;
               },
               showReadingCheckboxGuide:
-                  manager.appGuideManager.shouldShowReadingCheckboxGuide,
-              scrollingEnabled: !manager.appGuideManager.anyGuideShown(),
+                  _appGuides.shouldShowReadingCheckboxGuide,
+              scrollingEnabled: !_appGuides.anyGuideShown(),
               onReadingCheckboxGuideRectChanged: (rect) {
-                manager.appGuideManager.checkBoxSpotlightRect.value = rect;
+                _appGuides.checkBoxSpotlightRect.value = rect;
               },
               onReadingCheckboxGuideCompleted:
-                  manager.appGuideManager.dismissReadingCheckboxGuide,
+                  _appGuides.dismissReadingCheckboxGuide,
               routeObserver: widget.routeObserver,
             ),
-            _buildGuideOverlay(),
+            AppGuidesOverlay(
+              viewModel: _appGuides,
+              panelAreaKey: _guideOverlayKey,
+              readingSession: _readingSession,
+            ),
           ],
-        );
-      },
-    );
-  }
-
-  Widget _buildGuideOverlay() {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        manager.appGuideManager.checkBoxSpotlightRect,
-        _readingSession,
-        manager.appGuideManager.readingSessionButtonSpotlightRect,
-        manager.appGuideManager.readingCheckboxGuideDismissedNotifier,
-        manager.appGuideManager.readingSessionGuideDismissedNotifier,
-      ]),
-      builder: (context, _) {
-        final shouldShowReadingCheckboxGuide =
-            manager.appGuideManager.shouldShowReadingCheckboxGuide;
-        final shouldShowReadingSessionGuide =
-            manager.appGuideManager.shouldShowReadingSessionGuide;
-
-        final checkboxRect = shouldShowReadingCheckboxGuide
-            ? manager.appGuideManager.checkBoxSpotlightRect.value
-            : null;
-        final readingSessionButtonRect = shouldShowReadingSessionGuide
-            ? manager.appGuideManager.readingSessionButtonSpotlightRect.value
-            : null;
-
-        final objects = <SpotlightObject>[];
-        if (checkboxRect != null) {
-          objects.add(SpotlightObject.fromGlobalRect(rect: checkboxRect));
-        } else if (readingSessionButtonRect != null) {
-          objects.add(
-            SpotlightObject.fromGlobalRect(rect: readingSessionButtonRect),
-          );
-        }
-
-        if (objects.isEmpty) return const SizedBox.shrink();
-
-        final l10n = AppLocalizations.of(context)!;
-
-        return Positioned.fill(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: CutoutView(
-                  content: const SizedBox.expand(),
-                  objects: objects,
-                  enabled: true,
-                  touchState: TouchState.disableAll,
-                ),
-              ),
-              if (checkboxRect != null)
-                GuideBubble(
-                  targetGlobalRect: checkboxRect,
-                  panelAreaKey: _guideOverlayKey,
-                  onDismiss:
-                      manager.appGuideManager.dismissReadingCheckboxGuide,
-                  text: l10n.readingCheckboxGuideMessage,
-                  dismissText: l10n.gotIt,
-                ),
-              if (readingSessionButtonRect != null)
-                GuideBubble(
-                  targetGlobalRect: readingSessionButtonRect,
-                  panelAreaKey: _guideOverlayKey,
-                  onDismiss: manager.appGuideManager.dismissReadingSessionGuide,
-                  text: l10n.readingSessionGuideMessage,
-                  dismissText: l10n.gotIt,
-                ),
-            ],
-          ),
         );
       },
     );

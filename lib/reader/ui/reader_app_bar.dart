@@ -1,6 +1,6 @@
 import 'package:gbt/design/elements/Button.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gbt/services/app_guide/global_rect.dart';
+import 'package:gbt/features/app_guides/global_rect_reporter.dart';
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/services/service_locator.dart';

@@ -18,7 +18,7 @@ import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/reader/reader_view_model.dart';
 import 'package:gbt/reader/ui/reader_view.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
-import 'package:gbt/services/app_guide/app_guide_manager.dart';
+import 'package:gbt/features/app_guides/app_guides_view_model.dart';
 import 'package:gbt/domains/resources/download_service.dart';
 import 'package:gbt/domains/bible_core/gloss_query_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
@@ -158,7 +158,7 @@ void main() {
     getIt.registerSingleton<ReadingSessionViewModel>(
       FakeReadingSessionViewModel(),
     );
-    getIt.registerSingleton<AppGuideManager>(FakeAppGuideManager());
+    getIt.registerSingleton<AppGuidesViewModel>(FakeAppGuidesViewModel());
     getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
     getIt.registerSingleton<AppState>(AppState());
     getIt.registerSingleton<MessengerViewModel>(messenger);

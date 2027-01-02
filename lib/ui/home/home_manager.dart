@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/l10n/app_languages.dart';
-import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 
 class HomeManager {
   final _settings = getIt<SettingsRepository>();
-  final appGuideManager = getIt<AppGuideManager>();
   final _appState = getIt<AppState>();
 
   Future<void> checkOnboarding(BuildContext context) async {

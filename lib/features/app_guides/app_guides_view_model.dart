@@ -3,7 +3,7 @@ import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 
-class AppGuideManager {
+class AppGuidesViewModel {
   final _settings = getIt<SettingsRepository>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 
