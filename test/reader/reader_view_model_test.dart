@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/audio/audio_service.dart';
+import 'package:gbt/domains/bible_core/audio_query_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
@@ -12,7 +12,7 @@ import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../fixtures/fake_audio_service.dart';
+import '../fixtures/fake_audio_query_service.dart';
 import '../fixtures/fake_bible_query_service.dart';
 import '../fixtures/fake_resource_service.dart';
 import '../ui/home/common/fake_user_settings.dart';
@@ -53,7 +53,7 @@ void main() {
     await getIt.reset();
     getIt.registerSingleton<ResourceQueryService>(FakeResourceQueryService());
     getIt.registerSingleton<BibleNavigation>(BibleNavigation.withCounts({}));
-    getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<AudioQueryService>(FakeAudioQueryService());
     queryService = FakeBibleQueryService();
     resourceService = FakeResourceService();
     getIt.registerSingleton<BibleQueryService>(queryService);

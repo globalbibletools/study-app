@@ -374,7 +374,7 @@ feature. The initial mapping:
   `reading_plans` may import the session view model for composition.
 - `lib/word_study/data_access/` becomes `lib/domains/bible_core/`.
 - `lib/audio/` splits: the timing database and playback service become
-  `lib/domains/audio/`; the player UI and view model become
+  `lib/domains/bible_core/`; the player UI and view model become
   `lib/features/audio_player/`.
 - `lib/ui/` becomes the `home`, `settings`, and `about` features; its
   strays land by ownership — `GlossPopover`, `GlossPreview`, and

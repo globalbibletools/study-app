@@ -49,4 +49,5 @@ already in the dependency graph.
 # References
 
 - [View Model Subscriptions](2026-12-28-view-model-subscriptions.md)
+- [Audio Query Service](2026-12-29-audio-query-service.md)
 - `lib/rxutils/subscription_mixin.dart`

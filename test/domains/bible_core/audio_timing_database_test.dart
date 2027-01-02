@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/audio/audio_timing.dart';
-import 'package:gbt/domains/audio/audio_timing_database.dart';
+import 'package:gbt/domains/bible_core/audio_timing.dart';
+import 'package:gbt/domains/bible_core/audio_timing_database.dart';
 
 void main() {
   group('AudioTiming', () {
@@ -25,9 +25,9 @@ void main() {
     test('groups records by chapter and converts hundredths to seconds', () {
       final db = AudioTimingDatabase(
         _records([
-          _Record(book: 1, chapter: 1, verse: 1, start: 0, end: 150),
-          _Record(book: 1, chapter: 1, verse: 2, start: 150, end: 42),
-          _Record(book: 1, chapter: 2, verse: 1, start: 0, end: 100),
+          const _Record(book: 1, chapter: 1, verse: 1, start: 0, end: 150),
+          const _Record(book: 1, chapter: 1, verse: 2, start: 150, end: 42),
+          const _Record(book: 1, chapter: 2, verse: 1, start: 0, end: 100),
         ]),
       );
 
@@ -51,7 +51,13 @@ void main() {
     test('treats the end sentinel as infinity', () {
       final db = AudioTimingDatabase(
         _records([
-          _Record(book: 1, chapter: 1, verse: 1, start: 0, end: 0xFFFFFFFF),
+          const _Record(
+            book: 1,
+            chapter: 1,
+            verse: 1,
+            start: 0,
+            end: 0xFFFFFFFF,
+          ),
         ]),
       );
 
@@ -61,8 +67,8 @@ void main() {
     test('leaves empty chapters between recorded chapters', () {
       final db = AudioTimingDatabase(
         _records([
-          _Record(book: 1, chapter: 1, verse: 1, start: 0, end: 100),
-          _Record(book: 1, chapter: 3, verse: 1, start: 0, end: 100),
+          const _Record(book: 1, chapter: 1, verse: 1, start: 0, end: 100),
+          const _Record(book: 1, chapter: 3, verse: 1, start: 0, end: 100),
         ]),
       );
 

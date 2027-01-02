@@ -5,7 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/app_state.dart';
-import 'package:gbt/domains/audio/audio_service.dart';
+import 'package:gbt/domains/bible_core/audio_query_service.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/bible_core/word.dart';
@@ -36,7 +36,7 @@ import 'package:gbt/word_study/ui/word_study_bottom_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fixtures/bible_navigation_fixture.dart';
-import '../fixtures/fake_audio_service.dart';
+import '../fixtures/fake_audio_query_service.dart';
 import '../fixtures/fake_messenger_view_model.dart';
 import '../fixtures/fake_gloss_query_service.dart';
 import '../fixtures/fake_resource_service.dart';
@@ -151,7 +151,7 @@ void main() {
     getIt.registerSingleton<DownloadService>(FakeDownloadService());
     getIt.registerSingleton<ResourceService>(FakeResourceService());
     getIt.registerSingleton<BibleQueryService>(BibleQueryService());
-    getIt.registerSingleton<AudioService>(FakeAudioService());
+    getIt.registerSingleton<AudioQueryService>(FakeAudioQueryService());
     getIt.registerSingleton<OriginalTextQueryService>(originalTextQueryService);
     getIt.registerSingleton<GlossQueryService>(glossQueryService);
     getIt.registerSingleton<LexiconQueryService>(lexiconQueryService);

@@ -6,9 +6,9 @@ import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
-import 'package:gbt/domains/audio/audio_service.dart';
-import 'package:gbt/domains/audio/audio_timing.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
+import 'package:gbt/domains/bible_core/audio_query_service.dart';
+import 'package:gbt/domains/bible_core/audio_timing.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -94,14 +94,10 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   Testament? get testament {
     final ref = reference.value;
     if (ref == null) return null;
-    return AudioService.testamentForBookId(ref.bookId);
+    return AudioQueryService.testamentForBookId(ref.bookId);
   }
 
-  List<Resource> speakers = const [];
-  void setSpeakers(List<Resource> value) {
-    speakers = value;
-    notifyListeners();
-  }
+  Map<Testament, List<Resource>> speakers = const {};
 
   AudioPlaybackError? error;
   void setError(AudioPlaybackError? error) {
@@ -151,9 +147,26 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   final player = AudioPlayer();
 
   final _bibleNavigation = getIt<BibleNavigation>();
-  final _audioService = getIt<AudioService>();
+  final _audioQueryService = getIt<AudioQueryService>();
   Reference? _chapterReference;
   List<AudioTiming> _timings = [];
+
+  Future<void> _loadSpeakers() async {
+    try {
+      final loaded = await _audioQueryService.getSpeakers();
+      speakers = Map<Testament, List<Resource>>.unmodifiable({
+        for (final entry in loaded.entries)
+          entry.key: List<Resource>.unmodifiable(entry.value),
+      });
+      notifyListeners();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load audio speakers',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 
   AppLocalizations? _localizations;
   void setLocalizations(AppLocalizations localizations) {
@@ -172,19 +185,7 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
     subscribeStream(player.positionStream, _positionStreamHandler);
     subscribeStream(player.playerStateStream, _playerStateStreamHandler);
     subscribeStream(player.errorStream, _errorStreamHandler);
-
-    _audioService.addResourceChangeListener(_onAudioResourceChanged);
-  }
-
-  void _onAudioResourceChanged(String source, int bookId) {
-    final ref = reference.value ?? _chapterReference;
-    if (ref == null || ref.bookId != bookId) return;
-
-    final testament = AudioService.testamentForBookId(ref.bookId);
-    final activeSource = audioSource.forTestament(testament);
-    if (activeSource == source) {
-      _reload(source: audioSource, newReference: ref, force: true);
-    }
+    unawaited(_loadSpeakers());
   }
 
   Future<void> changeRepeatMode(AudioRepeatModeType mode) async {
@@ -224,6 +225,7 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
 
   Future<void> close() async {
     setVisibility(false);
+    _reloadScope.cancelAll();
     await _reset();
   }
 
@@ -457,60 +459,14 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
 
       if (newReference == null) {
         setAudioSource(source);
-        return await guard(_reset());
+        await guard(_reset());
+        return;
       }
 
-      final nextTestament = AudioService.testamentForBookId(
+      final nextTestament = AudioQueryService.testamentForBookId(
         newReference.bookId,
       );
       final prevReference = reference.value;
-      final prevTestament = prevReference == null
-          ? null
-          : AudioService.testamentForBookId(prevReference.bookId);
-
-      if (nextTestament != prevTestament) {
-        try {
-          speakers = await guard(_audioService.getSpeakers(nextTestament));
-        } on CancelledError {
-          rethrow;
-        } catch (e, stackTrace) {
-          log.error(
-            'Failed to load audio speakers for ${nextTestament.key}',
-            error: e,
-            stackTrace: stackTrace,
-          );
-          await guard(
-            _reset(
-              reference: newReference,
-              error: AudioUnknownError(newReference),
-            ),
-          );
-          return;
-        }
-
-        if (speakers.isEmpty) {
-          log.warn('No audio speakers available for ${nextTestament.key}');
-          await guard(
-            _reset(
-              reference: newReference,
-              error: AudioFileMissingError(newReference),
-            ),
-          );
-          return;
-        }
-
-        String speakerKey(String speakerId) =>
-            speakerId.substring(speakerId.indexOf('/') + 1);
-        final sourceAvailable = speakers.any(
-          (s) => speakerKey(s.id) == source.forTestament(nextTestament),
-        );
-        if (!sourceAvailable) {
-          source = source.withTestament(
-            nextTestament,
-            speakerKey(speakers.first.id),
-          );
-        }
-      }
 
       final oldSource = audioSource;
       setAudioSource(source);
@@ -522,15 +478,13 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
           activeSource != oldSource.forTestament(nextTestament);
       if (!needsReload && !force) {
         await guard(_seekToReference(newReference));
-
         return;
       }
 
-      String audioUrl;
-      List<AudioTiming> timings;
+      final AudioChapter chapter;
       try {
-        (:audioUrl, :timings) = await guard(
-          _audioService.getChapterData(
+        chapter = await guard(
+          _audioQueryService.getChapter(
             activeSource,
             newReference.bookId,
             newReference.chapter,
@@ -546,12 +500,12 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
         return;
       } on CancelledError {
         rethrow;
-      } catch (e, stackTrace) {
+      } catch (error, stackTrace) {
         log.error(
           'Failed to load audio chapter data for '
           'source $activeSource, book ${newReference.bookId}, '
           'chapter ${newReference.chapter}',
-          error: e,
+          error: error,
           stackTrace: stackTrace,
         );
         await guard(
@@ -563,8 +517,9 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
         return;
       }
 
+      final audioUrl = chapter.audioUrl;
       setError(null);
-      _timings = timings;
+      _timings = chapter.timings;
       _chapterReference = Reference(
         bookId: newReference.bookId,
         chapter: newReference.chapter,
@@ -578,7 +533,6 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
 
       final wasPlaying = player.playing;
       try {
-        // This cancels any existing audio files that are being loaded.
         await guard(player.stop());
         await guard(
           player.setAudioSource(
@@ -591,7 +545,6 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
       } on CancelledError {
         rethrow;
       } on PlayerInterruptedException {
-        // A newer load superseded this one; it owns the player now.
         return;
       } catch (error, stackTrace) {
         log.error(
@@ -727,7 +680,6 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
 
   @override
   Future<void> dispose() async {
-    _audioService.removeResourceChangeListener(_onAudioResourceChanged);
     _reloadScope.cancelAll();
     disposeSubscriptions();
 

@@ -50,7 +50,7 @@ after the database closes or an open fails, and do not subscribe to post-hoc
 resource-change listeners for invalidation. On a replace callback they retire
 the old database and the next query opens the new file silently without
 prompting the user. Audio timing data is loaded fully into memory and audio
-files are read by the platform player, so `AudioService` has no long-lived
+files are read by the platform player, so the audio repository has no long-lived
 resource-file handle to register.
 
 # Implementation Notes
