@@ -6,7 +6,6 @@ import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
-import 'package:gbt/rxutils/combine_streams.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/audio/audio_timing.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -14,6 +13,7 @@ import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:rxdart/rxdart.dart';
 
 sealed class AudioPlaybackError {
   const AudioPlaybackError(this.reference);
@@ -164,7 +164,7 @@ class AudioPlayerViewModel extends ChangeNotifier {
   late final StreamSubscription errorSubscription;
 
   AudioPlayerViewModel() {
-    playback = combineStreams3(
+    playback = Rx.combineLatest3(
       player.durationStream,
       player.bufferedPositionStream,
       player.positionStream,

@@ -495,7 +495,10 @@ is disposed with the view model, and streams used for events are broadcast.
 View models track and cancel subscriptions through `SubscriptionMixin`
 (`lib/rxutils/subscription_mixin.dart`), calling `disposeSubscriptions()`
 from their own disposal path; see [View Model
-Subscriptions](decisions/2026-12-28-view-model-subscriptions.md).
+Subscriptions](decisions/2026-12-28-view-model-subscriptions.md). Compose
+streams with `rxdart` operators rather than hand-rolled stream controllers and
+use `switchMap` for watches whose key changes; see [rxDart Stream
+Composition](decisions/2026-12-29-rxdart-stream-composition.md).
 
 ## Asynchrony in view models
 
