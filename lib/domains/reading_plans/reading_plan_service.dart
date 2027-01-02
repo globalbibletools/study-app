@@ -4,6 +4,7 @@ import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 
 class ReadingPlanService {
   final _database = getIt<ReadingPlanDatabase>();
@@ -26,7 +27,7 @@ class ReadingPlanService {
       throw ArgumentError('Minutes and verses cannot both be zero.');
     }
 
-    await _database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(_database, (uow) async {
       await _requireReadingPlan(uow.readingPlans, readingPlanId);
 
       final day = _dayOnly(date);
@@ -59,7 +60,7 @@ class ReadingPlanService {
   }
 
   Future<void> deleteManualSession(int sessionId) async {
-    await _database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(_database, (uow) async {
       final session = await uow.session.getById(sessionId);
       if (session == null) {
         throw StateError('Session not found: $sessionId');
@@ -116,7 +117,9 @@ class ReadingPlanService {
     required int goalValue,
     required List<int> bookIds,
   }) async {
-    final committedPlanId = await _database.unitOfWork((uow) async {
+    final committedPlanId = await ReadingPlanUnitOfWork.run(_database, (
+      uow,
+    ) async {
       final existingPlan = planId == null
           ? null
           : await _requireReadingPlan(uow.readingPlans, planId);
@@ -158,7 +161,7 @@ class ReadingPlanService {
   }
 
   Future<void> setReadingPlanBookmark(int planId, bool isBookmarked) async {
-    await _database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(_database, (uow) async {
       final savedPlan = await _requireReadingPlan(uow.readingPlans, planId);
 
       await uow.readingPlans.commit(
@@ -170,7 +173,7 @@ class ReadingPlanService {
   }
 
   Future<void> deleteReadingPlan(int planId) async {
-    await _database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(_database, (uow) async {
       await _requireReadingPlan(uow.readingPlans, planId);
 
       await uow.sessionLog.deleteForPlanId(planId);

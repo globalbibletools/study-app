@@ -10,6 +10,7 @@ import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/settings_repository_fixture.dart';
@@ -63,7 +64,8 @@ void main() {
     bool materialize = true,
     DateTime? createdAt,
   }) async {
-    var planId = await database.unitOfWork(
+    var planId = await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.readingPlans.commit(
         repo.ReadingPlan(
           id: 0,
@@ -77,7 +79,10 @@ void main() {
       ),
     );
     if (materialize) {
-      await database.unitOfWork((uow) => uow.verseState.materialize(planId));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.verseState.materialize(planId),
+      );
     }
     return planId;
   }
@@ -89,7 +94,8 @@ void main() {
     int verses = 0,
     bool isManual = false,
   }) {
-    return database.unitOfWork(
+    return ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.session.commit(
         Session(
           rsDate: DateTime(dateTime.year, dateTime.month, dateTime.day),
@@ -111,7 +117,8 @@ void main() {
     int verse,
     DateTime dateTime,
   ) async {
-    await database.unitOfWork(
+    await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.sessionLog.append(
         SessionLogEntry(
           sessionId: session.id!,
@@ -123,7 +130,8 @@ void main() {
         ),
       ),
     );
-    await database.unitOfWork(
+    await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.verseState.markRead(
         session.readingPlanId,
         bookId,
@@ -172,7 +180,8 @@ void main() {
     test('normalizes legacy stored goal type strings', () async {
       final planId = await createPlan('Legacy');
 
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => database.customUpdate(
           "UPDATE reading_plan SET goal_type = 'M' WHERE id = ?",
           variables: [Variable<int>(planId)],
@@ -199,13 +208,16 @@ void main() {
           books: [63, 64],
           materialize: false,
         );
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.materialize(planId, bookIds: {63}),
         );
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(planId, 63, 1, 1),
         );
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(planId, 63, 1, 2),
         );
 
@@ -224,7 +236,8 @@ void main() {
     test('reports book and whole-plan completion', () async {
       final single = await createPlan('Single', books: [63]);
       for (int verse = 1; verse <= 13; verse++) {
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(single, 63, 1, verse),
         );
       }
@@ -235,9 +248,13 @@ void main() {
       expect(progress.bookProgress[63]!.isComplete, isTrue);
 
       final multi = await createPlan('Multi', books: [63, 64]);
-      await database.unitOfWork((uow) => uow.verseState.materialize(multi));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.verseState.materialize(multi),
+      );
       for (int verse = 1; verse <= 13; verse++) {
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(multi, 63, 1, verse),
         );
       }
@@ -281,7 +298,8 @@ void main() {
         final planId = await createPlan('Reread', books: [63, 64]);
         final session = await addSession(planId, DateTime(2026, 5, 1, 9));
         await addLog(session, 63, 1, 5, DateTime(2026, 5, 1, 9));
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(planId, 63, 1, 6),
         );
 
@@ -337,7 +355,10 @@ void main() {
       expect(progress.hasSummary, isFalse);
       expect(progress.hasActivity, isFalse);
 
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, day),
+      );
       progress = (await queries.getPlanSummary(planId, today: day))!.today;
       expect(progress.hasSummary, isTrue);
       expect(progress.seconds, 0);
@@ -356,7 +377,10 @@ void main() {
         readSeconds: 750,
         verses: 7,
       );
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, day),
+      );
 
       final progress = (await queries.getPlanSummary(
         planId,
@@ -369,10 +393,12 @@ void main() {
       expect(progress.goal!.value, 5);
       expect(progress.minutes, 12.5);
 
-      final plan = (await database.unitOfWork(
+      final plan = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.readingPlans.getById(planId),
       ))!;
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.readingPlans.commit(plan.copyWith(goalValue: 20)),
       );
 
@@ -394,13 +420,16 @@ void main() {
         readSeconds: 750,
         verses: 7,
       );
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.upsert(planId, DateTime(2026, 11, 5)),
       );
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.upsert(planId, DateTime(2026, 11, 20)),
       );
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.upsert(planId, DateTime(2026, 12, 1)),
       );
 
@@ -421,7 +450,8 @@ void main() {
 
     test('includes leap days', () async {
       final planId = await createPlan('Leap');
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.upsert(planId, DateTime(2028, 2, 29)),
       );
 
@@ -445,7 +475,10 @@ void main() {
         readSeconds: 750,
         verses: 7,
       );
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, day),
+      );
 
       final month = await queries.getMonthDayProgress(
         planId,
@@ -561,7 +594,10 @@ void main() {
           readSeconds: 600,
           verses: 3,
         );
-        await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.upsert(planId, day),
+        );
 
         final runtime = (await queries.getSessionRuntime(session.id!))!;
         expect(runtime.sessionId, session.id);
@@ -642,14 +678,20 @@ void main() {
         verses: 2,
       );
       await addLog(firstSession, 63, 1, 2, DateTime(2026, 11, 23, 8));
-      await database.unitOfWork((uow) => uow.daySummary.upsert(first, today));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(first, today),
+      );
       await addSession(
         second,
         DateTime(2026, 11, 23, 9),
         readSeconds: 600,
         verses: 7,
       );
-      await database.unitOfWork((uow) => uow.daySummary.upsert(second, today));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(second, today),
+      );
 
       final summaries = await queries.getPlanSummaries(today: today);
       expect(summaries, hasLength(2));
@@ -691,7 +733,7 @@ void main() {
 }
 
 Future<void> _deleteAllPlans(ReadingPlanDatabase database) async {
-  await database.unitOfWork((uow) async {
+  await ReadingPlanUnitOfWork.run(database, (uow) async {
     final rows = await database
         .customSelect('SELECT id FROM reading_plan')
         .get();

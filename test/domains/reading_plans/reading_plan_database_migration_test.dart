@@ -7,6 +7,7 @@ import 'package:gbt/domains/reading_plans/reading_plan_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
@@ -65,7 +66,8 @@ void main() {
   }
 
   Future<List<Map<String, Object?>>> logsForSession(int sessionId) async {
-    final rows = await database!.unitOfWork(
+    final rows = await ReadingPlanUnitOfWork.run(
+      database!,
       (uow) => uow.sessionLog.exportAll(),
     );
     return [
@@ -213,7 +215,8 @@ $progressColumns);
 
     await expectV9Schema();
 
-    final plan = (await database!.unitOfWork(
+    final plan = (await ReadingPlanUnitOfWork.run(
+      database!,
       (uow) => uow.readingPlans.getById(1),
     ))!;
     expect(
@@ -230,15 +233,24 @@ $progressColumns);
     );
 
     expect(
-      await database!.unitOfWork((uow) => uow.session.exportAll()),
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.session.exportAll(),
+      ),
       isEmpty,
     );
     expect(
-      await database!.unitOfWork((uow) => uow.sessionLog.exportAll()),
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.sessionLog.exportAll(),
+      ),
       isEmpty,
     );
     expect(
-      await database!.unitOfWork((uow) => uow.daySummary.exportAll()),
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.daySummary.exportAll(),
+      ),
       isEmpty,
     );
 
@@ -283,7 +295,8 @@ VALUES
 
     await expectV9Schema();
 
-    final plan = (await database!.unitOfWork(
+    final plan = (await ReadingPlanUnitOfWork.run(
+      database!,
       (uow) => uow.readingPlans.getById(1),
     ))!;
     expect(
@@ -300,7 +313,10 @@ VALUES
     );
 
     expect(
-      await database!.unitOfWork((uow) => uow.session.getById(1)),
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.session.getById(1),
+      ),
       Session(
         id: 1,
         rsDate: DateTime.parse('2026-05-01'),
@@ -364,37 +380,43 @@ VALUES
     );
 
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 1, 1, 1),
       ),
       1,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 1, 1, 2),
       ),
       1,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 1, 1, 3),
       ),
       1,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 40, 1, 1),
       ),
       1,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 1, 1, 4),
       ),
       0,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 63, 1, 1),
       ),
       0,
@@ -406,19 +428,22 @@ VALUES
     expect(stats[40]!, (totalVerses: verseCountFor(40), versesRead: 1));
     expect(stats[63]!, (totalVerses: 13, versesRead: 0));
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 1, 1, 3),
       ),
       1,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 1, 1, 4),
       ),
       0,
     );
     expect(
-      await database!.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.verseState.getReadCount(1, 40, 1, 2),
       ),
       0,
@@ -462,7 +487,8 @@ VALUES
 
       await openReadingDatabase();
 
-      final plan = (await database!.unitOfWork(
+      final plan = (await ReadingPlanUnitOfWork.run(
+        database!,
         (uow) => uow.readingPlans.getById(1),
       ))!;
       expect(plan.goalType, GoalType.minutes);
@@ -476,7 +502,10 @@ VALUES
       expect(sessions[1].readSeconds, 330);
 
       expect(
-        await database!.unitOfWork((uow) => uow.session.getById(3)),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(3),
+        ),
         Session(
           id: 3,
           rsDate: DateTime(2026, 6, 2),
@@ -489,7 +518,10 @@ VALUES
         ),
       );
       expect(
-        await database!.unitOfWork((uow) => uow.session.getById(4)),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(4),
+        ),
         Session(
           id: 4,
           rsDate: DateTime(2026, 6, 2),
@@ -502,7 +534,10 @@ VALUES
         ),
       );
       expect(
-        await database!.unitOfWork((uow) => uow.session.getById(5)),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(5),
+        ),
         Session(
           id: 5,
           rsDate: DateTime(2026, 6, 3),
@@ -515,7 +550,10 @@ VALUES
         ),
       );
       expect(
-        await database!.unitOfWork((uow) => uow.session.getById(6)),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(6),
+        ),
         Session(
           id: 6,
           rsDate: DateTime(2026, 6, 4),

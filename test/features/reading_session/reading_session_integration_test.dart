@@ -4,6 +4,7 @@ import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/reading_plan_test_stack.dart';
@@ -149,7 +150,8 @@ void main() {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
         final yesterday = today.subtract(const Duration(days: 1));
-        await rsDb.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          rsDb,
           (uow) => uow.session.commit(
             Session(
               rsDate: yesterday,
@@ -161,7 +163,8 @@ void main() {
             ),
           ),
         );
-        await rsDb.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          rsDb,
           (uow) => uow.daySummary.upsert(planId, yesterday),
         );
         expect((await summaryFor(planId, yesterday)).goalReached, isTrue);

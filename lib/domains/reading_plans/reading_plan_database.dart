@@ -6,7 +6,6 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:gbt/domains/reading_plans/model.dart' show GoalType;
-import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/services/logging/log.dart';
 import 'package:path/path.dart' as p;
@@ -198,13 +197,7 @@ class ReadingPlanDatabase extends _$ReadingPlanDatabase {
   }
 
   Future<void> _init() async {
-    await customSelect('SELECT 1').get();
-  }
-
-  Future<T> unitOfWork<T>(
-    Future<T> Function(ReadingPlanUnitOfWork uow) action,
-  ) {
-    return ReadingPlanUnitOfWork.run(this, action);
+    await executor.ensureOpen(this);
   }
 
   /// Sessions for a plan on a local day, ordered by start time then id. The

@@ -13,6 +13,7 @@ import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/reading_plan_test_stack.dart';
@@ -60,7 +61,8 @@ void main() {
     final day = today();
     final start = DateTime(day.year, day.month, day.day, 9);
 
-    await database.unitOfWork(
+    await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.session.commit(
         Session(
           rsDate: day,
@@ -72,7 +74,10 @@ void main() {
         ),
       ),
     );
-    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
+    await ReadingPlanUnitOfWork.run(
+      database,
+      (uow) => uow.daySummary.upsert(planId, day),
+    );
   }
 
   Future<void> waitFor(bool Function() condition) async {
@@ -281,12 +286,14 @@ void main() {
         goalValue: 10,
         bookIds: [19],
       );
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.verseState.markRead(planId, 19, 1, 1),
       );
 
       final now = DateTime.now();
-      final session = await database.unitOfWork(
+      final session = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.commit(
           Session(
             rsDate: DateTime(now.year, now.month, now.day),
@@ -297,7 +304,8 @@ void main() {
           ),
         ),
       );
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.sessionLog.append(
           SessionLogEntry(
             sessionId: session.id!,
@@ -347,7 +355,8 @@ void main() {
       expect(chapterStates[2]!.readThisSession, isFalse);
       expect(viewModel.sessionRuntime?.versesToday, 1);
 
-      var session = (await database.unitOfWork(
+      var session = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(viewModel.sessionId!),
       ))!;
       expect(session.verses, 1);
@@ -360,7 +369,8 @@ void main() {
       );
 
       expect(viewModel.sessionRuntime?.versesToday, 0);
-      session = (await database.unitOfWork(
+      session = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(viewModel.sessionId!),
       ))!;
       expect(session.verses, 0);
@@ -419,7 +429,8 @@ void main() {
       expect(await viewModel.getVerseReadStates(64, 1), isEmpty);
       expect(completionCount, 0);
       expect(viewModel.sessionRuntime?.versesToday, 0);
-      final session = await database.unitOfWork(
+      final session = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(viewModel.sessionId!),
       );
       expect(session!.verses, 0);
@@ -851,7 +862,8 @@ void main() {
       await first;
       await second;
 
-      final session = await database.unitOfWork(
+      final session = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(viewModel.sessionId!),
       );
       expect(session!.verses, 2);
@@ -934,7 +946,8 @@ void main() {
         await current;
         await pendingExpectation;
 
-        final session = await database.unitOfWork(
+        final session = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.session.getById(sessionId),
         );
         expect(session!.verses, 1);

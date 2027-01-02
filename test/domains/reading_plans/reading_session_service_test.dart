@@ -9,6 +9,7 @@ import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../fixtures/bible_navigation_fixture.dart';
@@ -84,7 +85,8 @@ void main() {
     int verses = 0,
     bool isManual = false,
   }) {
-    return database.unitOfWork(
+    return ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.session.commit(
         Session(
           rsDate: dayOnly(start),
@@ -106,7 +108,8 @@ void main() {
     int verse = 1,
     DateTime? at,
   }) async {
-    final id = await database.unitOfWork(
+    final id = await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.sessionLog.append(
         SessionLogEntry(
           sessionId: session.id!,
@@ -130,7 +133,10 @@ void main() {
   }
 
   Future<List<Map<String, Object?>>> logsForSession(int sessionId) async {
-    final rows = await database.unitOfWork((uow) => uow.sessionLog.exportAll());
+    final rows = await ReadingPlanUnitOfWork.run(
+      database,
+      (uow) => uow.sessionLog.exportAll(),
+    );
     return [
       for (final row in rows)
         if (row['rs_session_id'] == sessionId) row,
@@ -157,7 +163,8 @@ void main() {
       final sessionId = (await sessionService.startSession(planId))!;
       final after = DateTime.now();
 
-      final saved = (await database.unitOfWork(
+      final saved = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(sessionId),
       ))!;
       expect(saved.startTime.isBefore(before), isFalse);
@@ -184,10 +191,12 @@ void main() {
     });
 
     test('throws for a missing plan', () async {
-      final sessionsBefore = await database.unitOfWork(
+      final sessionsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.exportAll(),
       );
-      final summariesBefore = await database.unitOfWork(
+      final summariesBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.exportAll(),
       );
 
@@ -197,11 +206,17 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.exportAll(),
+        ),
         sessionsBefore,
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.exportAll(),
+        ),
         summariesBefore,
       );
     });
@@ -215,7 +230,8 @@ void main() {
         planId: planId,
         start: day.add(const Duration(hours: 9)),
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
       final at = day.add(const Duration(hours: 9, minutes: 5));
@@ -224,7 +240,10 @@ void main() {
       await sessionService.endSession(session.id!, readSeconds: 300, at: at);
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before.copyWith(endTime: at, readSeconds: 300),
       );
       expect(
@@ -256,10 +275,12 @@ void main() {
         readSeconds: 60,
         verses: 1,
       );
-      final firstBefore = (await database.unitOfWork(
+      final firstBefore = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(first.id!),
       ))!;
-      final secondBefore = (await database.unitOfWork(
+      final secondBefore = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(second.id!),
       ))!;
       final at = day.add(const Duration(hours: 9, minutes: 30));
@@ -267,11 +288,17 @@ void main() {
       await sessionService.endSession(first.id!, readSeconds: 120, at: at);
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(first.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(first.id!),
+        ),
         firstBefore.copyWith(endTime: at, readSeconds: 300),
       );
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(second.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(second.id!),
+        ),
         secondBefore,
       );
       expect(
@@ -287,10 +314,12 @@ void main() {
     });
 
     test('throws for a missing session', () async {
-      final sessionsBefore = await database.unitOfWork(
+      final sessionsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.exportAll(),
       );
-      final summariesBefore = await database.unitOfWork(
+      final summariesBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.exportAll(),
       );
 
@@ -300,11 +329,17 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.exportAll(),
+        ),
         sessionsBefore,
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.exportAll(),
+        ),
         summariesBefore,
       );
     });
@@ -318,7 +353,8 @@ void main() {
         start: yesterday.add(const Duration(hours: 9)),
         readSeconds: 300,
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
 
@@ -332,7 +368,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before,
       );
       expect(
@@ -352,7 +391,8 @@ void main() {
           planId: planId,
           start: day.add(const Duration(hours: 9)),
         );
-        final before = (await database.unitOfWork(
+        final before = (await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.session.getById(session.id!),
         ))!;
         final at = day.add(const Duration(hours: 9, minutes: 1));
@@ -368,7 +408,10 @@ void main() {
 
         expect(result, isNull);
         expect(
-          await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.session.getById(session.id!),
+          ),
           before.copyWith(verses: 1),
         );
 
@@ -416,7 +459,8 @@ void main() {
         read: true,
         at: firstAt,
       );
-      final sessionAfterFirst = (await database.unitOfWork(
+      final sessionAfterFirst = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
       final logsAfterFirst = await logsForSession(session.id!);
@@ -436,7 +480,10 @@ void main() {
 
       expect(result, isNull);
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         sessionAfterFirst,
       );
       expect(await logsForSession(session.id!), logsAfterFirst);
@@ -475,7 +522,8 @@ void main() {
         read: true,
         at: secondAt,
       );
-      final secondBeforeUnmark = (await database.unitOfWork(
+      final secondBeforeUnmark = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(second.id!),
       ))!;
       final firstLogs = await logsForSession(first.id!);
@@ -491,13 +539,17 @@ void main() {
 
       expect(result, isNull);
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(second.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(second.id!),
+        ),
         secondBeforeUnmark.copyWith(verses: 0),
       );
       expect(await logsForSession(first.id!), firstLogs);
       expect(await logsForSession(second.id!), isEmpty);
       expect(
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(planId, 63, 1, 1),
         ),
         1,
@@ -538,7 +590,8 @@ void main() {
         read: true,
         at: firstAt,
       );
-      final secondBefore = (await database.unitOfWork(
+      final secondBefore = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(second.id!),
       ))!;
       final logsBefore = await logsForSession(second.id!);
@@ -556,7 +609,10 @@ void main() {
 
       expect(result, isNull);
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(second.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(second.id!),
+        ),
         secondBefore,
       );
       expect(await logsForSession(second.id!), logsBefore);
@@ -571,7 +627,8 @@ void main() {
         planId: planId,
         start: day.add(const Duration(hours: 9)),
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
       final statsBefore = await bookStats(planId);
@@ -587,12 +644,16 @@ void main() {
 
       expect(result, isNull);
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before,
       );
       expect(await logsForSession(session.id!), isEmpty);
       expect(
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(planId, 64, 1, 1),
         ),
         isNull,
@@ -610,7 +671,8 @@ void main() {
           planId: planId,
           start: day.add(const Duration(hours: 9)),
         );
-        final before = (await database.unitOfWork(
+        final before = (await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.session.getById(session.id!),
         ))!;
         final at = day.add(const Duration(hours: 9, minutes: 30));
@@ -636,7 +698,10 @@ void main() {
         );
 
         expect(
-          await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.session.getById(session.id!),
+          ),
           before.copyWith(verses: 13),
         );
         final logs = await logsForSession(session.id!);
@@ -699,7 +764,8 @@ void main() {
     );
 
     test('throws for a missing session', () async {
-      final sessionsBefore = await database.unitOfWork(
+      final sessionsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.exportAll(),
       );
 
@@ -715,7 +781,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.exportAll(),
+        ),
         sessionsBefore,
       );
     });
@@ -728,7 +797,8 @@ void main() {
         planId: planId,
         start: yesterday.add(const Duration(hours: 9)),
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
 
@@ -745,7 +815,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before,
       );
       expect(await logsForSession(session.id!), isEmpty);
@@ -762,7 +835,8 @@ void main() {
         readSeconds: 120,
         verses: 2,
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
       final firstAt = day.add(const Duration(hours: 9, minutes: 5));
@@ -776,7 +850,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before.copyWith(endTime: firstAt, readSeconds: 300),
       );
       expect(
@@ -797,7 +874,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before.copyWith(endTime: secondAt, readSeconds: 300),
       );
       expect(
@@ -815,7 +895,8 @@ void main() {
     });
 
     test('throws for a missing session', () async {
-      final sessionsBefore = await database.unitOfWork(
+      final sessionsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.exportAll(),
       );
 
@@ -825,7 +906,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.exportAll(),
+        ),
         sessionsBefore,
       );
     });
@@ -839,7 +923,8 @@ void main() {
         start: yesterday.add(const Duration(hours: 9)),
         readSeconds: 120,
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
 
@@ -853,7 +938,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before,
       );
       expect(
@@ -877,11 +965,16 @@ void main() {
       );
       final logAt = start.add(const Duration(minutes: 1));
       final oldLog = await insertLog(old, at: logAt);
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.verseState.markRead(planId, 63, 1, 1, timestamp: logAt),
       );
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, oldDay));
-      final oldBefore = (await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, oldDay),
+      );
+      final oldBefore = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(old.id!),
       ))!;
       final oldLogs = await logsForSession(old.id!);
@@ -897,11 +990,17 @@ void main() {
 
       final closedEnd = oldDay.add(const Duration(days: 1, seconds: -1));
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(old.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(old.id!),
+        ),
         oldBefore.copyWith(endTime: closedEnd, readSeconds: 600),
       );
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(newSessionId)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(newSessionId),
+        ),
         Session(
           id: newSessionId,
           rsDate: today,
@@ -949,8 +1048,12 @@ void main() {
         readSeconds: 300,
         verses: 2,
       );
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, oldDay));
-      final oldBefore = (await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, oldDay),
+      );
+      final oldBefore = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(old.id!),
       ))!;
       final at = today.add(const Duration(hours: 8));
@@ -964,7 +1067,10 @@ void main() {
 
       // The old session closes at the end of its own day, not at `at`.
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(old.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(old.id!),
+        ),
         oldBefore.copyWith(
           endTime: oldDay.add(const Duration(days: 1, seconds: -1)),
           readSeconds: 600,
@@ -974,7 +1080,10 @@ void main() {
       // The new session starts at midnight of the rollover day, while its
       // end time is the actual rollover moment.
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(newSessionId)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(newSessionId),
+        ),
         Session(
           id: newSessionId,
           rsDate: today,
@@ -1036,7 +1145,8 @@ void main() {
           readSeconds: 300,
           verses: 2,
         );
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.daySummary.upsert(planId, oldDay),
         );
 
@@ -1076,7 +1186,10 @@ void main() {
           ),
         );
         expect(
-          await database.unitOfWork((uow) => uow.session.getById(newSessionId)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.session.getById(newSessionId),
+          ),
           Session(
             id: newSessionId,
             rsDate: today,
@@ -1102,7 +1215,10 @@ void main() {
         readSeconds: 300,
         verses: 2,
       );
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, oldDay));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, oldDay),
+      );
 
       final newSessionId = (await sessionService.rolloverSession(
         old.id!,
@@ -1112,7 +1228,8 @@ void main() {
       ))!;
 
       expect(
-        (await database.unitOfWork(
+        (await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.session.getById(newSessionId),
         ))!.readSeconds,
         0,
@@ -1137,7 +1254,8 @@ void main() {
         planId: planId,
         start: day.add(const Duration(hours: 9)),
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
 
@@ -1158,7 +1276,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before,
       );
       expect((await queries.getDayProgress(planId, day)).hasSummary, isFalse);
@@ -1171,7 +1292,8 @@ void main() {
         planId: planId,
         start: today.add(const Duration(hours: 9)),
       );
-      final before = (await database.unitOfWork(
+      final before = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(session.id!),
       ))!;
 
@@ -1192,13 +1314,17 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(session.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(session.id!),
+        ),
         before,
       );
     });
 
     test('throws for a missing session', () async {
-      final sessionsBefore = await database.unitOfWork(
+      final sessionsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.exportAll(),
       );
 
@@ -1213,7 +1339,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.exportAll(),
+        ),
         sessionsBefore,
       );
     });

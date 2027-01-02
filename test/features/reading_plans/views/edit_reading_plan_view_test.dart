@@ -14,6 +14,7 @@ import 'package:gbt/features/reading_plans/edit_book_list_view_model.dart';
 import 'package:gbt/features/reading_plans/views/edit_reading_plan_view.dart';
 import 'package:gbt/features/reading_plans/edit_reading_plan_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -485,7 +486,10 @@ void main() {
       );
 
       final saved = await tester.runAsync(
-        () => database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+        () => ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.readingPlans.getById(planId),
+        ),
       );
       expect(saved!.planName, 'Updated');
       expect(saved.bookIds, [1, 3, 2]);
@@ -598,7 +602,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         await tester.runAsync(
-          () => database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
         ),
         isNotNull,
       );
@@ -614,7 +621,10 @@ void main() {
 
       expect(
         await tester.runAsync(
-          () => database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
         ),
         isNull,
       );
@@ -652,7 +662,10 @@ void main() {
         await Future.wait([first, second]);
 
         expect(
-          await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
           isNull,
         );
       },
@@ -676,7 +689,10 @@ void main() {
         expect(await current, isTrue);
         await pendingExpectation;
         expect(
-          await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
           isNotNull,
         );
       },

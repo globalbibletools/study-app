@@ -7,6 +7,7 @@ import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 
 import '../../fixtures/reading_plan_test_stack.dart';
 
@@ -224,10 +225,12 @@ void main() {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final yesterday = today.subtract(const Duration(days: 1));
-      final session = (await database.unitOfWork(
+      final session = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.getById(previousSessionId),
       ))!;
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.commit(
           session.copyWith(
             rsDate: yesterday,

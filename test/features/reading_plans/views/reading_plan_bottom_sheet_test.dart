@@ -22,6 +22,7 @@ import 'package:gbt/features/reading_plans/reading_plan_sheet_view_model.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -96,7 +97,8 @@ void main() {
     final day = dateOnly(date ?? today);
     final seconds = (minutes * 60).round();
     final start = DateTime(day.year, day.month, day.day, 9);
-    await database.unitOfWork(
+    await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.session.commit(
         Session(
           rsDate: day,
@@ -108,7 +110,10 @@ void main() {
         ),
       ),
     );
-    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
+    await ReadingPlanUnitOfWork.run(
+      database,
+      (uow) => uow.daySummary.upsert(planId, day),
+    );
   }
 
   Future<void> seedVerseReads(
@@ -121,7 +126,8 @@ void main() {
     for (final entry in inventory.entries) {
       for (final verse in entry.value) {
         if (remaining == 0) return;
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(planId, bookId, entry.key.$2, verse),
         );
         remaining--;
@@ -538,10 +544,12 @@ void main() {
       );
 
       await tester.runAsync(() async {
-        final plan = await database.unitOfWork(
+        final plan = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.readingPlans.getById(planId),
         );
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) =>
               uow.readingPlans.commit(plan!.copyWith(planName: 'Renamed Ruth')),
         );

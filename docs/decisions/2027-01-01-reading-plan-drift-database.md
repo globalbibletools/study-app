@@ -31,13 +31,21 @@ exposes no repository accessors. `VerseInventoryProvider` and the legacy
 daily-goal provider are injected so the locator can wait for migration before
 clearing the legacy setting.
 
-**The database's `unitOfWork` method is the canonical entry point.** It
-delegates to `ReadingPlanUnitOfWork.run`, which ensures the database is open,
+**The unit of work's static `run` is the canonical entry point.**
+`ReadingPlanUnitOfWork.run(database, action)` ensures the database is open,
 runs the callback in one transaction, hands it a unit of work exposing the
 five transaction-bound repositories, and closes repository access when the
-callback returns. Units of work never nest. This matches
-2026-11-25-unit-of-work.md; resources' static `run` front is expected to
-migrate to the same shape.
+callback returns. Units of work never nest. This matches the resources
+shape (`ResourceUnitOfWork.run`); the database itself exposes no unit-of-work
+method, so the database file imports nothing from the unit of work and the
+dependency runs one way: unit of work and repositories import the database.
+Reading plans passes the database explicitly where resources resolves the
+registered one, keeping the unit of work free of locator lookups.
+
+This revises the entry point sketched in 2026-11-25-unit-of-work.md, which
+put `unitOfWork` on the database: putting it there makes the database file
+import the unit-of-work file while the unit of work imports the database,
+a circular dependency the static entry point avoids.
 
 **Repositories keep writes and service-support reads only.** View-facing
 reads (plan summaries, day activity, verse read states, month progress)
@@ -73,10 +81,10 @@ importing.
 
 # Alternatives
 
-- Keep the static `ResourceUnitOfWork.run` shape for symmetry with
-  resources: rejected, because the unit-of-work decision already crowned
-  `database.unitOfWork`, and the database method needs no locator and is
-  easier to test.
+- Put the entry point on the database (`database.unitOfWork`), as
+  2026-11-25-unit-of-work.md originally sketched: rejected after review —
+  the delegation makes the database and unit-of-work files import each
+  other, and the static `run` matches what resources already does.
 - Keep broad read methods (`list`, `listForDate`, `getBookStats`) on the
   repositories for tests: rejected, because every live caller reads through
   the query service; dead read surfaces drift from the read models.

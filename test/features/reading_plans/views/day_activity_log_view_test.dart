@@ -12,6 +12,7 @@ import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/features/reading_plans/views/day_activity_log_view.dart';
 import 'package:gbt/features/reading_plans/day_activity_log_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -66,7 +67,8 @@ void main() {
     bool isManual = false,
   }) async {
     final start = startTime ?? DateTime(2026, 11, 17, 9);
-    final session = await database.unitOfWork(
+    final session = await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.session.commit(
         Session(
           rsDate: date,
@@ -79,13 +81,17 @@ void main() {
         ),
       ),
     );
-    await database.unitOfWork((uow) => uow.daySummary.upsert(planId, date));
+    await ReadingPlanUnitOfWork.run(
+      database,
+      (uow) => uow.daySummary.upsert(planId, date),
+    );
     return session;
   }
 
   Future<void> seedLogs(int sessionId, List<(int, int, int)> verses) async {
     for (final (bookId, chapter, verse) in verses) {
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.sessionLog.append(
           SessionLogEntry(
             sessionId: sessionId,
@@ -354,7 +360,10 @@ void main() {
       expect(find.text('5 min • 3 verses'), findsNWidgets(2));
 
       final deleted = await tester.runAsync(
-        () => database.unitOfWork((uow) => uow.session.getById(manual.id!)),
+        () => ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(manual.id!),
+        ),
       );
       expect(deleted, isNull);
 
@@ -443,7 +452,10 @@ void main() {
 
       expect(viewModel.sessions, isEmpty);
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(manual.id!)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(manual.id!),
+        ),
         isNull,
       );
     });
@@ -529,7 +541,10 @@ void main() {
 
         expect(viewModel.sessions, isEmpty);
         expect(
-          await database.unitOfWork((uow) => uow.session.getById(manual.id!)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.session.getById(manual.id!),
+          ),
           isNull,
         );
         expect(

@@ -12,6 +12,7 @@ import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -95,7 +96,8 @@ void main() {
     int verses = 0,
     bool isManual = false,
   }) {
-    return database.unitOfWork(
+    return ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.session.commit(
         Session(
           rsDate: dayOnly(start),
@@ -118,7 +120,8 @@ void main() {
     DateTime? at,
   }) async {
     final dateTime = at ?? session.startTime;
-    final id = await database.unitOfWork(
+    final id = await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.sessionLog.append(
         SessionLogEntry(
           sessionId: session.id!,
@@ -142,7 +145,10 @@ void main() {
   }
 
   Future<List<Map<String, Object?>>> logsForSession(int sessionId) async {
-    final rows = await database.unitOfWork((uow) => uow.sessionLog.exportAll());
+    final rows = await ReadingPlanUnitOfWork.run(
+      database,
+      (uow) => uow.sessionLog.exportAll(),
+    );
     return [
       for (final row in rows)
         if (row['rs_session_id'] == sessionId) row,
@@ -208,8 +214,14 @@ void main() {
         await insertLog(sessionA, bookId: 63, verse: 1);
         await insertLog(sessionA, bookId: 63, verse: 2);
         await insertLog(sessionB, bookId: 65, verse: 1);
-        await database.unitOfWork((uow) => uow.daySummary.upsert(planA, day));
-        await database.unitOfWork((uow) => uow.daySummary.upsert(planB, day));
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.upsert(planA, day),
+        );
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.upsert(planB, day),
+        );
 
         final before = DateTime.now();
         final bytes = await backupService.buildBackupBytes();
@@ -293,7 +305,8 @@ void main() {
       'exportBackup creates parent directories and restoreBackup reads it',
       () async {
         final planId = await createPlan(name: 'File Restore');
-        final before = (await database.unitOfWork(
+        final before = (await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.readingPlans.getById(planId),
         ))!;
         final path = p.join(backupDir.path, 'nested', 'manual_backup.json');
@@ -308,14 +321,20 @@ void main() {
 
         await planService.deleteReadingPlan(planId);
         expect(
-          await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
           isNull,
         );
 
         await backupService.restoreBackup(path);
 
         expect(
-          await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
           before,
         );
       },
@@ -357,20 +376,33 @@ void main() {
       await insertLog(a1, bookId: 63, verse: 2);
       await insertLog(a2, bookId: 64, verse: 1);
       await insertLog(b1, bookId: 65, verse: 1);
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planA, day1));
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planA, day2));
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planB, day1));
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planA, day1),
+      );
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planA, day2),
+      );
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planB, day1),
+      );
 
-      final plansBefore = await database.unitOfWork(
+      final plansBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.readingPlans.exportAll(),
       );
-      final sessionsBefore = await database.unitOfWork(
+      final sessionsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.session.exportAll(),
       );
-      final logsBefore = await database.unitOfWork(
+      final logsBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.sessionLog.exportAll(),
       );
-      final summariesBefore = await database.unitOfWork(
+      final summariesBefore = await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.daySummary.exportAll(),
       );
 
@@ -379,19 +411,31 @@ void main() {
       await backupService.restoreBackupBytes(bytes);
 
       expect(
-        await database.unitOfWork((uow) => uow.readingPlans.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.readingPlans.exportAll(),
+        ),
         plansBefore,
       );
       expect(
-        await database.unitOfWork((uow) => uow.session.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.exportAll(),
+        ),
         sessionsBefore,
       );
       expect(
-        await database.unitOfWork((uow) => uow.sessionLog.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.sessionLog.exportAll(),
+        ),
         logsBefore,
       );
       expect(
-        await database.unitOfWork((uow) => uow.daySummary.exportAll()),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.exportAll(),
+        ),
         summariesBefore,
       );
     });
@@ -406,8 +450,12 @@ void main() {
         verses: 1,
       );
       await insertLog(session, bookId: 63);
-      await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(planId, day),
+      );
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.verseState.markRead(
           planId,
           63,
@@ -416,7 +464,8 @@ void main() {
           timestamp: DateTime(2026, 11, 20, 8),
         ),
       );
-      final keptPlan = (await database.unitOfWork(
+      final keptPlan = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.readingPlans.getById(planId),
       ))!;
 
@@ -430,19 +479,29 @@ void main() {
         verses: 2,
       );
       await insertLog(extraSession, bookId: 66);
-      await database.unitOfWork((uow) => uow.daySummary.upsert(extraPlan, day));
-      await database.unitOfWork(
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.daySummary.upsert(extraPlan, day),
+      );
+      await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.verseState.markRead(extraPlan, 66, 1, 1),
       );
 
       await backupService.restoreBackupBytes(bytes);
 
       expect(
-        await database.unitOfWork((uow) => uow.readingPlans.getById(planId)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.readingPlans.getById(planId),
+        ),
         keptPlan,
       );
       expect(
-        await database.unitOfWork((uow) => uow.readingPlans.getById(extraPlan)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.readingPlans.getById(extraPlan),
+        ),
         isNull,
       );
       expect(await database.sessionsForDay(extraPlan, day), isEmpty);
@@ -453,7 +512,8 @@ void main() {
       );
       expect(await bookStats(extraPlan), isEmpty);
       expect(
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(extraPlan, 66, 1, 1),
         ),
         isNull,
@@ -534,19 +594,22 @@ void main() {
         );
 
         expect(
-          await database.unitOfWork(
+          await ReadingPlanUnitOfWork.run(
+            database,
             (uow) => uow.verseState.getReadCount(5, 63, 1, 1),
           ),
           2,
         );
         expect(
-          await database.unitOfWork(
+          await ReadingPlanUnitOfWork.run(
+            database,
             (uow) => uow.verseState.getReadCount(5, 63, 1, 2),
           ),
           1,
         );
         expect(
-          await database.unitOfWork(
+          await ReadingPlanUnitOfWork.run(
+            database,
             (uow) => uow.verseState.getReadCount(5, 63, 1, 3),
           ),
           0,
@@ -659,8 +722,12 @@ void main() {
           verses: 4,
         );
         await insertLog(session, bookId: 63, verse: 1);
-        await database.unitOfWork((uow) => uow.daySummary.upsert(planId, day));
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.daySummary.upsert(planId, day),
+        );
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.markRead(
             planId,
             63,
@@ -670,20 +737,25 @@ void main() {
           ),
         );
 
-        final plansBefore = await database.unitOfWork(
+        final plansBefore = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.readingPlans.exportAll(),
         );
-        final sessionsBefore = await database.unitOfWork(
+        final sessionsBefore = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.session.exportAll(),
         );
-        final logsBefore = await database.unitOfWork(
+        final logsBefore = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.sessionLog.exportAll(),
         );
-        final summariesBefore = await database.unitOfWork(
+        final summariesBefore = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.daySummary.exportAll(),
         );
         final statsBefore = await bookStats(planId);
-        final readCountBefore = await database.unitOfWork(
+        final readCountBefore = await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(planId, 63, 1, 1),
         );
 
@@ -696,24 +768,37 @@ void main() {
         );
 
         expect(
-          await database.unitOfWork((uow) => uow.readingPlans.exportAll()),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.exportAll(),
+          ),
           plansBefore,
         );
         expect(
-          await database.unitOfWork((uow) => uow.session.exportAll()),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.session.exportAll(),
+          ),
           sessionsBefore,
         );
         expect(
-          await database.unitOfWork((uow) => uow.sessionLog.exportAll()),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.sessionLog.exportAll(),
+          ),
           logsBefore,
         );
         expect(
-          await database.unitOfWork((uow) => uow.daySummary.exportAll()),
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.daySummary.exportAll(),
+          ),
           summariesBefore,
         );
         expect(await bookStats(planId), statsBefore);
         expect(
-          await database.unitOfWork(
+          await ReadingPlanUnitOfWork.run(
+            database,
             (uow) => uow.verseState.getReadCount(planId, 63, 1, 1),
           ),
           readCountBefore,
@@ -785,7 +870,8 @@ void main() {
       );
       final after = DateTime.now();
 
-      final plan = (await database.unitOfWork(
+      final plan = (await ReadingPlanUnitOfWork.run(
+        database,
         (uow) => uow.readingPlans.getById(1),
       ))!;
       expect(plan.createdAt.isBefore(before), isFalse);
@@ -804,7 +890,10 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(1)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(1),
+        ),
         Session(
           id: 1,
           rsDate: DateTime.parse('2026-04-30'),
@@ -817,7 +906,10 @@ void main() {
         ),
       );
       expect(
-        await database.unitOfWork((uow) => uow.session.getById(2)),
+        await ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.session.getById(2),
+        ),
         Session(
           id: 2,
           rsDate: DateTime.parse('2026-05-01'),
@@ -970,19 +1062,22 @@ void main() {
       );
 
       expect(
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(1, 1, 1, 1),
         ),
         2,
       );
       expect(
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(1, 1, 1, 2),
         ),
         1,
       );
       expect(
-        await database.unitOfWork(
+        await ReadingPlanUnitOfWork.run(
+          database,
           (uow) => uow.verseState.getReadCount(1, 1, 1, 3),
         ),
         0,

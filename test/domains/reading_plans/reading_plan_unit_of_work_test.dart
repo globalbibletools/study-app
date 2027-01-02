@@ -32,7 +32,8 @@ void main() {
   });
 
   Future<int> createPlan(String name) {
-    return database.unitOfWork(
+    return ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.readingPlans.commit(
         ReadingPlan(
           id: 0,
@@ -50,7 +51,8 @@ void main() {
   test('commits writes when the callback succeeds', () async {
     final planId = await createPlan('Committed');
 
-    final plan = await database.unitOfWork(
+    final plan = await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.readingPlans.getById(planId),
     );
     expect(plan!.id, planId);
@@ -59,7 +61,7 @@ void main() {
 
   test('rolls back writes when the callback throws', () async {
     await expectLater(
-      database.unitOfWork((uow) async {
+      ReadingPlanUnitOfWork.run(database, (uow) async {
         await uow.readingPlans.commit(
           ReadingPlan(
             id: 0,
@@ -76,7 +78,8 @@ void main() {
       throwsA(isA<StateError>()),
     );
 
-    final plan = await database.unitOfWork(
+    final plan = await ReadingPlanUnitOfWork.run(
+      database,
       (uow) => uow.readingPlans.getById(1),
     );
     expect(plan!.planName, isNot('Rolled Back'));
@@ -84,8 +87,12 @@ void main() {
 
   test('rejects nested units of work', () async {
     await expectLater(
-      database.unitOfWork(
-        (uow) => database.unitOfWork((inner) => inner.readingPlans.getById(1)),
+      ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => ReadingPlanUnitOfWork.run(
+          database,
+          (inner) => inner.readingPlans.getById(1),
+        ),
       ),
       throwsA(
         isA<StateError>().having(
@@ -99,7 +106,7 @@ void main() {
 
   test('closes repository access after the callback returns', () async {
     late ReadingPlanUnitOfWork captured;
-    await database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(database, (uow) async {
       captured = uow;
     });
 

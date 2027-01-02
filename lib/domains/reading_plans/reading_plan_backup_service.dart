@@ -87,7 +87,7 @@ class ReadingPlanBackupService {
 
   Future<Map<String, List<Map<String, Object?>>>> exportTables() async {
     await _database.init();
-    return _database.unitOfWork((uow) async {
+    return ReadingPlanUnitOfWork.run(_database, (uow) async {
       return {
         ...await uow.readingPlans.exportAll(),
         'rs_session': await uow.session.exportAll(),
@@ -162,7 +162,7 @@ class ReadingPlanBackupService {
     }
 
     await _database.init();
-    await _database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(_database, (uow) async {
       await uow.verseState.deleteAll();
 
       if (version == 1) {
