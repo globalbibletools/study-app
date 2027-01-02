@@ -78,12 +78,7 @@ void setupServiceLocator() {
     () => ReadingSessionViewModel(),
   );
   getIt.registerLazySingleton<AppGuideManager>(() => AppGuideManager());
-  getIt.registerSingletonAsync<ChangelogRepository>(() async {
-    await getIt.getAsync<SettingsRepository>();
-    final repository = ChangelogRepository();
-    await repository.init();
-    return repository;
-  });
+  getIt.registerLazySingleton<ChangelogRepository>(() => ChangelogRepository());
   getIt.registerLazySingleton<ReaderSettingsViewModel>(
     () => ReaderSettingsViewModel(),
   );

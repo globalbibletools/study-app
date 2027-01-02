@@ -47,10 +47,8 @@ void main() {
     };
   }
 
-  Future<ChangelogRepository> createRepository(
-    List<Map<String, dynamic>> entries,
-  ) async {
-    final repository = ChangelogRepository(
+  ChangelogRepository createRepository(List<Map<String, dynamic>> entries) {
+    return ChangelogRepository(
       assetLoader: (path) async {
         if (path == 'assets/l10n/changelog_en.json') {
           return jsonEncode(entries);
@@ -58,16 +56,12 @@ void main() {
         throw Exception('Missing asset: $path');
       },
     );
-    await repository.init();
-    return repository;
   }
 
-  Future<ChangelogRepository> createFailingRepository() async {
-    final repository = ChangelogRepository(
+  ChangelogRepository createFailingRepository() {
+    return ChangelogRepository(
       assetLoader: (path) async => throw Exception('Missing asset: $path'),
     );
-    await repository.init();
-    return repository;
   }
 
   Widget buildApp(
@@ -103,7 +97,7 @@ void main() {
     tester,
   ) async {
     await createSettings();
-    final repository = await createRepository([
+    final repository = createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
     ]);
@@ -117,7 +111,7 @@ void main() {
 
   testWidgets('unseen major entries show the dialog', (tester) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final repository = await createRepository([
+    final repository = createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
       entry('2.0.0', '2026-03-01', 'major', ['Third.']),
@@ -139,7 +133,7 @@ void main() {
     tester,
   ) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final repository = await createRepository([
+    final repository = createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('2.0.0', '2026-03-01', 'major', ['Third.']),
     ]);
@@ -161,7 +155,7 @@ void main() {
     final messenger = FakeMessengerViewModel();
     addTearDown(messenger.dispose);
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final repository = await createRepository([
+    final repository = createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('2.0.0', '2026-03-01', 'major', ['Third.']),
     ]);
@@ -183,7 +177,7 @@ void main() {
     tester,
   ) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-    final repository = await createRepository([
+    final repository = createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
     ]);
@@ -199,7 +193,7 @@ void main() {
     tester,
   ) async {
     await createSettings({'lastSeenChangelogVersion': '99.0.0'});
-    final repository = await createRepository([
+    final repository = createRepository([
       entry('1.0.0', '2026-01-01', 'major', ['First.']),
       entry('2.0.0', '2026-03-01', 'major', ['Second.']),
     ]);
@@ -216,7 +210,7 @@ void main() {
   ) async {
     await createSettings({'lastSeenChangelogVersion': '1.0.0'});
 
-    await tester.pumpWidget(buildApp(await createFailingRepository()));
+    await tester.pumpWidget(buildApp(createFailingRepository()));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

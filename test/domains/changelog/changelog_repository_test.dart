@@ -74,66 +74,6 @@ void main() {
     await getIt.reset();
   });
 
-  group('init', () {
-    test('sets the fresh-install marker to the latest version', () async {
-      await createSettings();
-      assets['assets/l10n/changelog_en.json'] = assetFor([
-        entry('1.0.0', '2026-01-01', 'major', ['First.']),
-        entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
-      ]);
-
-      final repository = createRepository();
-      await repository.init();
-
-      expect(settings.lastSeenChangelogVersion.value, '1.1.0');
-      expect(requestedPaths, ['assets/l10n/changelog_en.json']);
-      expect(logs, hasLength(1));
-      expect(logs.single.level, LogLevel.info);
-      expect(logs.single.message, 'Set latest changelog version to 1.1.0');
-    });
-
-    test('skips loading the asset when a marker already exists', () async {
-      await createSettings({'lastSeenChangelogVersion': '1.0.0'});
-      assets['assets/l10n/changelog_en.json'] = assetFor([
-        entry('1.0.0', '2026-01-01', 'major', ['First.']),
-        entry('1.1.0', '2026-02-01', 'minor', ['Second.']),
-      ]);
-
-      final repository = createRepository();
-      await repository.init();
-
-      expect(requestedPaths, isEmpty);
-      expect(settings.lastSeenChangelogVersion.value, '1.0.0');
-      expect(logs, isEmpty);
-    });
-
-    test('leaves the marker null when the changelog is empty', () async {
-      await createSettings();
-      assets['assets/l10n/changelog_en.json'] = assetFor([]);
-
-      final repository = createRepository();
-      await repository.init();
-
-      expect(requestedPaths, ['assets/l10n/changelog_en.json']);
-      expect(settings.lastSeenChangelogVersion.value, isNull);
-      expect(logs, isEmpty);
-    });
-
-    test('logs a load failure and leaves the marker null', () async {
-      await createSettings();
-      final repository = createRepository();
-
-      await repository.init();
-
-      expect(settings.lastSeenChangelogVersion.value, isNull);
-      expect(logs.map((log) => log.level), contains(LogLevel.error));
-      expect(
-        logs.map((log) => log.message),
-        contains('Failed to initialize changelog seen version'),
-      );
-    });
-  });
-
   group('seen version', () {
     test('loading does not write the seen version on fresh install', () async {
       await createSettings();
@@ -232,7 +172,7 @@ void main() {
   });
 
   group('latestUnseenMajor', () {
-    test('returns null on fresh install without writing the marker', () async {
+    test('fresh install marks the latest version and returns null', () async {
       await createSettings();
       assets['assets/l10n/changelog_en.json'] = assetFor([
         entry('1.0.0', '2026-01-01', 'major', ['First.']),
@@ -242,7 +182,7 @@ void main() {
       final repository = createRepository();
 
       expect(await repository.latestUnseenMajor(const Locale('en')), isNull);
-      expect(settings.lastSeenChangelogVersion.value, isNull);
+      expect(settings.lastSeenChangelogVersion.value, '1.1.0');
     });
 
     test('returns null when no unseen entry is major', () async {
@@ -259,7 +199,7 @@ void main() {
       expect(settings.lastSeenChangelogVersion.value, '1.0.0');
     });
 
-    test('returns the newest unseen major entry without writing', () async {
+    test('returns the newest unseen major entry', () async {
       await createSettings({'lastSeenChangelogVersion': '1.0.0'});
       assets['assets/l10n/changelog_en.json'] = assetFor([
         entry('1.0.0', '2026-01-01', 'major', ['First.']),

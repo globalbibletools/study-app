@@ -19,22 +19,6 @@ class ChangelogRepository {
   String? _cachedLanguageCode;
   Future<List<ChangelogEntry>>? _cachedEntries;
 
-  Future<void> init() async {
-    if (_settings.lastSeenChangelogVersion.value != null) return;
-
-    try {
-      final entries = await loadEntries(const Locale('en'));
-      if (entries.isEmpty) return;
-      await markLatestSeen();
-    } catch (err, stack) {
-      error(
-        'Failed to initialize changelog seen version',
-        error: err,
-        stackTrace: stack,
-      );
-    }
-  }
-
   Future<List<ChangelogEntry>> loadEntries(Locale locale) {
     final languageCode = locale.languageCode;
     final cached = _cachedEntries;
@@ -50,7 +34,10 @@ class ChangelogRepository {
 
   Future<ChangelogEntry?> latestUnseenMajor(Locale locale) async {
     final entries = await loadEntries(locale);
-    if (_settings.lastSeenChangelogVersion.value == null) return null;
+    if (_settings.lastSeenChangelogVersion.value == null) {
+      await markLatestSeen();
+      return null;
+    }
 
     ChangelogEntry? latest;
     for (final entry in unseenEntries(entries)) {

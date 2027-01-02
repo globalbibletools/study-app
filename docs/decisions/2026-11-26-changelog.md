@@ -45,17 +45,13 @@ this consistency. Release notes are optional for public releases and are
 appended by the release tool; see
 [Release Versioning](2026-11-27-release-versioning.md).
 
-**Absence of the stored version means fresh install.** Repository
-initialization detects the missing marker, loads the English changelog asset
-(all locale files share the version sequence), and writes the last entry's
-version silently, notifying nothing, so existing users are not greeted by a
-modal announcing a feature they can go find. If the asset fails to load,
-initialization logs the error and leaves the marker null so startup is not
-blocked. A stored version that is not the latest version means an update
-arrived. Loading entries never advances the marker: the changelog page writes
-it after the page has loaded and been shown, and dismissing the dialog writes
-it as well, so a mere repository read cannot mark unseen entries as seen. The
-unseen-major query is a pure read and never writes the marker.
+**Absence of the stored version means fresh install.** First run after this
+feature ships (or any fresh install) writes the latest version silently and
+notifies nothing, so existing users are not greeted by a modal announcing a
+feature they can go find. A stored version that is not the latest version
+means an update arrived. Loading entries never advances the marker: the
+changelog page writes it after the page has loaded and been shown, so a mere
+repository read cannot mark unseen entries as seen.
 
 **Each entry has a type: `major` or `minor`.** Unseen major entries trigger
 a what's-new dialog; unseen minor entries only appear in the changelog
@@ -81,12 +77,11 @@ slice is explicitly not the vehicle for interactive flows.
 
 **Domain and feature layout: `lib/domains/changelog/` and
 `lib/features/changelog/`.** The domain owns `ChangelogEntry` and
-`ChangelogRepository`. The repository is registered as an async singleton and
-initialized before startup; it loads, parses, and caches the active locale,
-falls back to English per file, owns the seen-version queries and marker
-writes, and initializes the fresh-install marker. There is no service layer.
-The feature owns `ChangelogView` and `ChangelogDialog` in `views/`, with no
-view model. `ChangelogView.navigateTo` loads the entries from the repository
+`ChangelogRepository`. The repository is registered lazily; it loads, parses,
+and caches the active locale, falls back to English per file, and owns the
+seen-version queries and marker writes. There is no service layer. The
+feature owns `ChangelogView` and `ChangelogDialog` in `views/`, with no view
+model. `ChangelogView.navigateTo` loads the entries from the repository
 before navigation and hands them to the page, so the page only opens with
 entries and has no loading or error state. The page state resolves the
 repository, holds those entries, renders them newest first, and marks the
