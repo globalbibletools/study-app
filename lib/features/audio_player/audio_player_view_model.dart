@@ -8,6 +8,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/book_names.dart';
 import 'package:gbt/domains/audio/audio_service.dart';
 import 'package:gbt/domains/audio/audio_timing.dart';
+import 'package:gbt/rxutils/subscription_mixin.dart';
 import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/domains/resources/resource.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -67,7 +68,7 @@ class SourceSetting {
   int get hashCode => Object.hash(ot, nt);
 }
 
-class AudioPlayerViewModel extends ChangeNotifier {
+class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   var isVisible = false;
   void setVisibility(bool isVisible) {
     this.isVisible = isVisible;
@@ -159,10 +160,6 @@ class AudioPlayerViewModel extends ChangeNotifier {
     _localizations = localizations;
   }
 
-  late final StreamSubscription positionSubscription;
-  late final StreamSubscription playerStateSubscription;
-  late final StreamSubscription errorSubscription;
-
   AudioPlayerViewModel() {
     playback = Rx.combineLatest3(
       player.durationStream,
@@ -172,11 +169,9 @@ class AudioPlayerViewModel extends ChangeNotifier {
           (duration: duration, buffered: buffered, position: position),
     );
 
-    positionSubscription = player.positionStream.listen(_positionStreamHandler);
-    playerStateSubscription = player.playerStateStream.listen(
-      _playerStateStreamHandler,
-    );
-    errorSubscription = player.errorStream.listen(_errorStreamHandler);
+    subscribeStream(player.positionStream, _positionStreamHandler);
+    subscribeStream(player.playerStateStream, _playerStateStreamHandler);
+    subscribeStream(player.errorStream, _errorStreamHandler);
 
     _audioService.addResourceChangeListener(_onAudioResourceChanged);
   }
@@ -734,14 +729,12 @@ class AudioPlayerViewModel extends ChangeNotifier {
   Future<void> dispose() async {
     _audioService.removeResourceChangeListener(_onAudioResourceChanged);
     _reloadScope.cancelAll();
+    disposeSubscriptions();
 
     super.dispose();
 
     try {
       await player.dispose();
-      await playerStateSubscription.cancel();
-      await positionSubscription.cancel();
-      await errorSubscription.cancel();
     } catch (error, stackTrace) {
       log.error(
         'Error occurred disposing the audio player view model',
