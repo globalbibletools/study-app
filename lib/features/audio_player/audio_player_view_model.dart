@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/asyncutils/cancellation.dart';
+import 'package:gbt/asyncutils/serial_queue.dart';
+import 'package:gbt/asyncutils/serialized_commands_mixin.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/l10n/app_localizations.dart';
@@ -68,7 +70,47 @@ class SourceSetting {
   int get hashCode => Object.hash(ot, nt);
 }
 
-class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
+typedef _ChapterKey = ({String source, int bookId, int chapter});
+
+class _ChapterRequest {
+  _ChapterRequest({
+    required this.source,
+    required this.bookId,
+    required this.chapter,
+    required this.reference,
+  });
+
+  final String source;
+  final int bookId;
+  final int chapter;
+  final Reference reference;
+  final token = CancellationToken();
+  final completer = Completer<void>();
+
+  _ChapterKey get key => (source: source, bookId: bookId, chapter: chapter);
+}
+
+sealed class _ChapterWatchEvent {
+  const _ChapterWatchEvent(this.request);
+
+  final _ChapterRequest request;
+}
+
+class _ChapterDataEvent extends _ChapterWatchEvent {
+  const _ChapterDataEvent(super.request, this.chapter);
+
+  final AudioChapter? chapter;
+}
+
+class _ChapterErrorEvent extends _ChapterWatchEvent {
+  const _ChapterErrorEvent(super.request, this.error, this.stackTrace);
+
+  final Object error;
+  final StackTrace stackTrace;
+}
+
+class AudioPlayerViewModel extends ChangeNotifier
+    with SerializedCommandsMixin, SubscriptionMixin {
   var isVisible = false;
   void setVisibility(bool isVisible) {
     this.isVisible = isVisible;
@@ -91,8 +133,12 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
     notifyListeners();
   }
 
+  Reference? get _activeReference => _currentRequest != null && !_loadApplied
+      ? (_desiredReference ?? _currentRequest!.reference)
+      : reference.value;
+
   Testament? get testament {
-    final ref = reference.value;
+    final ref = _activeReference;
     if (ref == null) return null;
     return AudioQueryService.testamentForBookId(ref.bookId);
   }
@@ -108,19 +154,21 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   double get speed => player.speed;
-  Future<void> setSpeed(double speed) async {
-    if (speed == player.speed) return;
+  Future<void> setSpeed(double speed) {
+    return _runCommand(() async {
+      if (speed == player.speed) return;
 
-    try {
-      await player.setSpeed(speed);
-      notifyListeners();
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to set audio playback speed to $speed',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
+      try {
+        await player.setSpeed(speed);
+        notifyListeners();
+      } catch (error, stackTrace) {
+        log.error(
+          'Failed to set audio playback speed to $speed',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
   }
 
   var playbackState = AudioPlaybackState.paused;
@@ -144,21 +192,26 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   >
   playback;
 
-  final player = AudioPlayer();
+  final AudioPlayer player;
 
   final _bibleNavigation = getIt<BibleNavigation>();
   final _audioQueryService = getIt<AudioQueryService>();
   Reference? _chapterReference;
+  Reference? _desiredReference;
   List<AudioTiming> _timings = [];
 
   Future<void> _loadSpeakers() async {
     try {
       final loaded = await _audioQueryService.getSpeakers();
-      speakers = Map<Testament, List<Resource>>.unmodifiable({
-        for (final entry in loaded.entries)
-          entry.key: List<Resource>.unmodifiable(entry.value),
+      await run(() async {
+        speakers = Map<Testament, List<Resource>>.unmodifiable({
+          for (final entry in loaded.entries)
+            entry.key: List<Resource>.unmodifiable(entry.value),
+        });
+        notifyListeners();
       });
-      notifyListeners();
+    } on SerialQueueClosed {
+      return;
     } catch (error, stackTrace) {
       log.error(
         'Failed to load audio speakers',
@@ -168,12 +221,17 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
     }
   }
 
+  final _chapterRequests = StreamController<_ChapterRequest?>.broadcast();
+  _ChapterRequest? _currentRequest;
+  bool _loadApplied = false;
+
   AppLocalizations? _localizations;
   void setLocalizations(AppLocalizations localizations) {
     _localizations = localizations;
   }
 
-  AudioPlayerViewModel() {
+  AudioPlayerViewModel({AudioPlayer? audioPlayer})
+    : player = audioPlayer ?? AudioPlayer() {
     playback = Rx.combineLatest3(
       player.durationStream,
       player.bufferedPositionStream,
@@ -182,134 +240,174 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
           (duration: duration, buffered: buffered, position: position),
     );
 
-    subscribeStream(player.positionStream, _positionStreamHandler);
-    subscribeStream(player.playerStateStream, _playerStateStreamHandler);
-    subscribeStream(player.errorStream, _errorStreamHandler);
+    subscribeStream(player.positionStream, (position) {
+      _enqueue(() => _positionStreamHandler(position));
+    });
+    subscribeStream(player.playerStateStream, (state) {
+      _enqueue(() => _playerStateStreamHandler(state));
+    });
+    subscribeStream(player.errorStream, (error) {
+      _enqueue(() => _errorStreamHandler(error));
+    });
+    subscribeStream(
+      _chapterRequests.stream.switchMap<_ChapterWatchEvent>((request) {
+        if (request == null) return const Stream<_ChapterWatchEvent>.empty();
+        return _audioQueryService
+            .watchChapter(request.source, request.bookId, request.chapter)
+            .transform(
+              StreamTransformer<AudioChapter?, _ChapterWatchEvent>.fromHandlers(
+                handleData: (chapter, sink) =>
+                    sink.add(_ChapterDataEvent(request, chapter)),
+                handleError: (error, stackTrace, sink) =>
+                    sink.add(_ChapterErrorEvent(request, error, stackTrace)),
+              ),
+            );
+      }),
+      (event) => _enqueue(() => _applyChapterEvent(event)),
+    );
     unawaited(_loadSpeakers());
   }
 
-  Future<void> changeRepeatMode(AudioRepeatModeType mode) async {
-    if (!isVisible) return;
+  Future<void> changeRepeatMode(AudioRepeatModeType mode) {
+    return _runCommand(() async {
+      if (!isVisible) return;
 
-    switch (mode) {
-      case AudioRepeatModeType.none:
-        setRepeatMode(AudioRepeatMode.none);
-        break;
-      case AudioRepeatModeType.chapter:
-        setRepeatMode(AudioRepeatMode.chapter);
-        break;
-      case AudioRepeatModeType.verse:
-        if (reference.value case final reference?) {
-          setRepeatMode(AudioRepeatMode.verse(reference.verse));
-        }
-        break;
-    }
+      switch (mode) {
+        case AudioRepeatModeType.none:
+          setRepeatMode(AudioRepeatMode.none);
+          break;
+        case AudioRepeatModeType.chapter:
+          setRepeatMode(AudioRepeatMode.chapter);
+          break;
+        case AudioRepeatModeType.verse:
+          if (_activeReference case final reference?) {
+            setRepeatMode(AudioRepeatMode.verse(reference.verse));
+          }
+          break;
+      }
+    });
   }
 
   Future<void> changeSource(String source) async {
-    if (!isVisible) return;
+    await _reloadAndAwait(swallowCancelled: true, () async {
+      if (!isVisible) return null;
 
-    final testament = this.testament;
-    if (testament == null) return;
+      final reference = _activeReference;
+      if (reference == null) return null;
 
-    await _reload(
-      source: audioSource.withTestament(testament, source),
-      newReference: reference.value,
-    );
+      final testament = AudioQueryService.testamentForBookId(reference.bookId);
+      return _reload(
+        source: audioSource.withTestament(testament, source),
+        newReference: reference,
+      );
+    });
   }
 
   Future<void> openAt(Reference reference) async {
-    setVisibility(true);
-    await jumpTo(reference);
+    await _reloadAndAwait(() async {
+      setVisibility(true);
+      return _reload(source: audioSource, newReference: reference);
+    });
   }
 
-  Future<void> close() async {
-    setVisibility(false);
-    _reloadScope.cancelAll();
-    await _reset();
+  Future<void> close() {
+    return _runCommand(() async {
+      setVisibility(false);
+      _cancelCurrentRequest();
+      if (!_chapterRequests.isClosed) _chapterRequests.add(null);
+      await _reset();
+    });
   }
 
-  Future<void> play() async {
-    if (!isVisible) return;
-
-    try {
-      await player.play();
-    } catch (error, stackTrace) {
-      log.error('Failed to play audio', error: error, stackTrace: stackTrace);
-    }
+  Future<void> play() {
+    return _runCommand(() async {
+      if (!isVisible) return;
+      if (playbackState == AudioPlaybackState.loading) return;
+      _startPlayback('Failed to play audio');
+    });
   }
 
-  Future<void> pause() async {
-    if (!isVisible) return;
+  Future<void> pause() {
+    return _runCommand(() async {
+      if (!isVisible) return;
+      if (playbackState == AudioPlaybackState.loading) return;
 
-    try {
-      await player.pause();
-    } catch (error, stackTrace) {
-      log.error('Failed to pause audio', error: error, stackTrace: stackTrace);
-    }
+      try {
+        await player.pause();
+      } catch (error, stackTrace) {
+        log.error(
+          'Failed to pause audio',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
   }
 
-  Future<void> seek(Duration position) async {
-    if (!isVisible) return;
+  Future<void> seek(Duration position) {
+    return _runCommand(() async {
+      if (!isVisible) return;
+      if (playbackState == AudioPlaybackState.loading) return;
 
-    try {
-      await player.seek(position);
-    } catch (error, stackTrace) {
-      log.error(
-        'Failed to seek audio to $position',
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
+      try {
+        await player.seek(position);
+      } catch (error, stackTrace) {
+        log.error(
+          'Failed to seek audio to $position',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
   }
 
   Future<void> jumpTo(Reference reference) async {
-    if (!isVisible) return;
-
-    await _reload(source: audioSource, newReference: reference);
+    await _reloadAndAwait(swallowCancelled: true, () async {
+      if (!isVisible) return null;
+      return _reload(source: audioSource, newReference: reference);
+    });
   }
 
   Future<void> jumpToNext() async {
-    if (!isVisible) return;
+    await _reloadAndAwait(swallowCancelled: true, () async {
+      if (!isVisible) return null;
 
-    final reference = this.reference.value;
-    if (reference == null) return;
+      final reference = _activeReference;
+      if (reference == null) return null;
 
-    final nextReference = _resolveNextVerse(reference);
+      final nextReference = _resolveNextVerse(reference);
 
-    // End of the Bible.
-    if (nextReference == null) {
-      return;
-    }
+      // End of the Bible.
+      if (nextReference == null) return null;
 
-    await jumpTo(nextReference);
+      return _reload(source: audioSource, newReference: nextReference);
+    });
   }
 
   Future<void> jumpToPrev() async {
-    if (!isVisible) return;
+    await _reloadAndAwait(swallowCancelled: true, () async {
+      if (!isVisible) return null;
 
-    final reference = this.reference.value;
-    if (reference == null) return;
+      final reference = _activeReference;
+      if (reference == null) return null;
 
-    final timing = _referenceToTiming(reference);
-    if (timing == null) return;
+      final timing = _referenceToTiming(reference);
+      final shouldRestartVerse =
+          timing != null &&
+          playbackState != AudioPlaybackState.loading &&
+          (player.position.inMilliseconds / 1000) - timing.start > 1;
+      if (shouldRestartVerse) {
+        await _seekToReference(reference);
+        return null;
+      }
 
-    // If we're more than a second into the current verse, restart it.
-    final shouldRestartVerse =
-        (player.position.inMilliseconds / 1000) - timing.start > 1;
-    if (shouldRestartVerse) {
-      await _seekToReference(reference);
-      return;
-    }
+      final prevReference = _resolvePrevVerse(reference);
 
-    final prevReference = _resolvePrevVerse(reference);
+      // Beginning of the Bible, nothing to back up to.
+      if (prevReference == null) return null;
 
-    // Beginning of the Bible, nothing to back up to.
-    if (prevReference == null) {
-      return;
-    }
-
-    await jumpTo(prevReference);
+      return _reload(source: audioSource, newReference: prevReference);
+    });
   }
 
   Future<void> _playerStateStreamHandler(PlayerState state) async {
@@ -389,9 +487,10 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   Future<void> _positionStreamHandler(Duration? position) async {
     try {
       if (position == null) {
-        setReference(null);
+        if (_currentRequest == null) setReference(null);
         return;
       }
+      if (playbackState == AudioPlaybackState.loading) return;
 
       final reference = _positionToReference(position);
       setReference(reference);
@@ -435,149 +534,215 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
       );
     }
     setReference(reference);
+    _desiredReference = reference;
     setError(error);
     setPlaybackState(AudioPlaybackState.paused);
     _timings = [];
     _chapterReference = null;
   }
 
-  final _reloadScope = CancellationScope();
+  void _cancelCurrentRequest() {
+    final request = _currentRequest;
+    _currentRequest = null;
+    if (request == null) return;
+    request.token.cancel();
+    if (!request.completer.isCompleted) {
+      request.completer.completeError(CancelledError(request.token));
+    }
+  }
 
-  Future<void> _reload({
+  Future<_ChapterRequest?> _reload({
     required SourceSetting source,
-    required Reference? newReference,
-    bool force = false,
-  }) {
-    return _reloadScope.run((guard) async {
-      if (repeatMode.type == AudioRepeatModeType.verse) {
-        if (newReference == null) {
-          setRepeatMode(AudioRepeatMode.none);
+    required Reference newReference,
+  }) async {
+    if (repeatMode.type == AudioRepeatModeType.verse) {
+      setRepeatMode(AudioRepeatMode.verse(newReference.verse));
+    }
+
+    final nextTestament = AudioQueryService.testamentForBookId(
+      newReference.bookId,
+    );
+    setAudioSource(source);
+    final activeSource = source.forTestament(nextTestament);
+    final key = (
+      source: activeSource,
+      bookId: newReference.bookId,
+      chapter: newReference.chapter,
+    );
+
+    final current = _currentRequest;
+    if (current != null && current.key == key) {
+      _desiredReference = newReference;
+      if (_loadApplied) await _seekToReference(newReference);
+      return current;
+    }
+
+    _cancelCurrentRequest();
+    final request = _ChapterRequest(
+      source: activeSource,
+      bookId: newReference.bookId,
+      chapter: newReference.chapter,
+      reference: newReference,
+    );
+    _currentRequest = request;
+    _desiredReference = newReference;
+    _loadApplied = false;
+    _timings = [];
+    _chapterReference = null;
+    setError(null);
+    setPlaybackState(AudioPlaybackState.loading);
+    if (!_chapterRequests.isClosed) _chapterRequests.add(request);
+    try {
+      await player.stop();
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to stop audio before loading a chapter',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    return request;
+  }
+
+  Future<void> _applyChapterEvent(_ChapterWatchEvent event) async {
+    final request = event.request;
+    if (!identical(request, _currentRequest)) return;
+    final firstResult = !_loadApplied;
+    final targetReference = firstResult
+        ? (_desiredReference ?? request.reference)
+        : (reference.value ?? _desiredReference ?? request.reference);
+
+    switch (event) {
+      case _ChapterDataEvent(:final chapter):
+        if (chapter == null) {
+          await _reset(
+            reference: targetReference,
+            error: AudioFileMissingError(targetReference),
+          );
         } else {
-          setRepeatMode(AudioRepeatMode.verse(newReference.verse));
+          await _applyChapter(request, chapter, targetReference);
         }
-      }
-
-      if (newReference == null) {
-        setAudioSource(source);
-        await guard(_reset());
-        return;
-      }
-
-      final nextTestament = AudioQueryService.testamentForBookId(
-        newReference.bookId,
-      );
-      final prevReference = reference.value;
-
-      final oldSource = audioSource;
-      setAudioSource(source);
-
-      final activeSource = source.forTestament(nextTestament);
-      final needsReload =
-          prevReference?.bookId != newReference.bookId ||
-          prevReference?.chapter != newReference.chapter ||
-          activeSource != oldSource.forTestament(nextTestament);
-      if (!needsReload && !force) {
-        await guard(_seekToReference(newReference));
-        return;
-      }
-
-      final AudioChapter chapter;
-      try {
-        chapter = await guard(
-          _audioQueryService.getChapter(
-            activeSource,
-            newReference.bookId,
-            newReference.chapter,
-          ),
-        );
-      } on AudioMissingException {
-        await guard(
-          _reset(
-            reference: newReference,
-            error: AudioFileMissingError(newReference),
-          ),
-        );
-        return;
-      } on CancelledError {
-        rethrow;
-      } catch (error, stackTrace) {
+      case _ChapterErrorEvent(:final error, :final stackTrace):
         log.error(
-          'Failed to load audio chapter data for '
-          'source $activeSource, book ${newReference.bookId}, '
-          'chapter ${newReference.chapter}',
+          'Failed to watch audio chapter for source ${request.source}, '
+          'book ${request.bookId}, chapter ${request.chapter}',
           error: error,
           stackTrace: stackTrace,
         );
-        await guard(
-          _reset(
-            reference: newReference,
-            error: AudioUnknownError(newReference),
-          ),
+        await _reset(
+          reference: targetReference,
+          error: AudioUnknownError(targetReference),
         );
-        return;
-      }
+    }
 
-      final audioUrl = chapter.audioUrl;
-      setError(null);
-      _timings = chapter.timings;
-      _chapterReference = Reference(
-        bookId: newReference.bookId,
-        chapter: newReference.chapter,
-        verse: 1,
+    if (!identical(request, _currentRequest)) return;
+    if (firstResult) {
+      _loadApplied = true;
+      _desiredReference = targetReference;
+    }
+    if (!request.completer.isCompleted) request.completer.complete();
+  }
+
+  Future<void> _applyChapter(
+    _ChapterRequest request,
+    AudioChapter chapter,
+    Reference targetReference,
+  ) async {
+    final audioUrl = chapter.audioUrl;
+    final title = _chapterTitle(request);
+    final wasPlaying = player.playing;
+    try {
+      await player.stop();
+      await player.setAudioSource(
+        AudioSource.uri(
+          Uri.parse(audioUrl),
+          tag: MediaItem(id: audioUrl, title: title),
+        ),
       );
+    } catch (error, stackTrace) {
+      log.error(
+        'Failed to load audio from $audioUrl',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      await _reset(
+        reference: targetReference,
+        error: AudioUnknownError(targetReference),
+      );
+      return;
+    }
 
-      final l = _localizations;
-      final title = l == null
-          ? "Bible"
-          : "${bookNameFromLocalizations(l, newReference.bookId)} ${newReference.chapter}";
+    setError(null);
+    _timings = chapter.timings;
+    _chapterReference = Reference(
+      bookId: request.bookId,
+      chapter: request.chapter,
+      verse: 1,
+    );
+    setReference(targetReference);
+    await _seekToReference(targetReference);
+    if (wasPlaying) _startPlayback('Failed to resume audio playback');
+    setPlaybackState(
+      wasPlaying ? AudioPlaybackState.playing : AudioPlaybackState.paused,
+    );
+  }
 
-      final wasPlaying = player.playing;
+  String _chapterTitle(_ChapterRequest request) {
+    final l = _localizations;
+    if (l == null) return 'Bible';
+    return '${bookNameFromLocalizations(l, request.bookId)} ${request.chapter}';
+  }
+
+  void _startPlayback(String failureMessage) {
+    unawaited(() async {
       try {
-        await guard(player.stop());
-        await guard(
-          player.setAudioSource(
-            AudioSource.uri(
-              Uri.parse(audioUrl),
-              tag: MediaItem(id: audioUrl, title: title),
-            ),
-          ),
-        );
-      } on CancelledError {
-        rethrow;
-      } on PlayerInterruptedException {
-        return;
+        await player.play();
       } catch (error, stackTrace) {
-        log.error(
-          'Failed to load audio from $audioUrl',
-          error: error,
-          stackTrace: stackTrace,
-        );
-        await guard(
-          _reset(
-            reference: newReference,
-            error: AudioUnknownError(newReference),
-          ),
-        );
-        return;
+        log.error(failureMessage, error: error, stackTrace: stackTrace);
       }
+    }());
+  }
 
-      await guard(_seekToReference(newReference));
-      setReference(newReference);
-
-      if (wasPlaying) {
-        try {
-          await guard(player.play());
-        } on CancelledError {
-          rethrow;
-        } catch (error, stackTrace) {
+  void _enqueue(Future<void> Function() action) {
+    unawaited(
+      run<void>(action).then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          if (error is SerialQueueClosed) return;
           log.error(
-            'Failed to resume audio playback after reloading $audioUrl',
+            'Failed to handle audio player event',
             error: error,
             stackTrace: stackTrace,
           );
-        }
-      }
-    });
+        },
+      ),
+    );
+  }
+
+  Future<void> _runCommand(Future<void> Function() action) async {
+    try {
+      await run<void>(action);
+    } on SerialQueueClosed {
+      return;
+    }
+  }
+
+  Future<void> _reloadAndAwait(
+    Future<_ChapterRequest?> Function() action, {
+    bool swallowCancelled = false,
+  }) async {
+    final _ChapterRequest? request;
+    try {
+      request = await run<_ChapterRequest?>(action);
+    } on SerialQueueClosed {
+      return;
+    }
+    if (request == null) return;
+    try {
+      await request.completer.future;
+    } on CancelledError {
+      if (!swallowCancelled) rethrow;
+    }
   }
 
   AudioTiming? _referenceToTiming(Reference reference) {
@@ -679,20 +844,26 @@ class AudioPlayerViewModel extends ChangeNotifier with SubscriptionMixin {
   }
 
   @override
-  Future<void> dispose() async {
-    _reloadScope.cancelAll();
+  void disposeInputs() {
+    _cancelCurrentRequest();
     disposeSubscriptions();
+  }
 
-    super.dispose();
-
-    try {
-      await player.dispose();
-    } catch (error, stackTrace) {
-      log.error(
-        'Error occurred disposing the audio player view model',
-        error: error,
-        stackTrace: stackTrace,
-      );
+  @override
+  void disposeResources() {
+    if (!_chapterRequests.isClosed) {
+      unawaited(_chapterRequests.close());
     }
+    unawaited(() async {
+      try {
+        await player.dispose();
+      } catch (error, stackTrace) {
+        log.error(
+          'Error occurred disposing the audio player view model',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }());
   }
 }

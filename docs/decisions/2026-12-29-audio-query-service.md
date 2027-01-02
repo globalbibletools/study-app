@@ -28,15 +28,17 @@ callback registry are removed.
 groups for each testament. `AudioPlayerViewModel` loads them once up front and
 reuses them when switching books. Chapter availability is handled by the
 chapter request rather than a separate speaker availability flag.
-`getChapter(source, bookId, chapter)` returns `AudioChapter` with the audio URL
-and parsed timings together, or throws `AudioMissingException` when no playable
-chapter is available. The player only consumes the URL and timings and never
-knows whether they came from local files or streaming.
+`getChapter(source, bookId, chapter)` returns `AudioChapter?` with the audio URL
+and parsed timings together; `null` means no playable chapter is available
+while other failures remain errors. The player only consumes the URL and
+timings and never knows whether they came from local files or streaming.
+Observable chapter updates are described in [Observable Audio
+Chapters](2026-12-29-observable-audio-chapters.md).
 
 **Local playback falls back to streaming as a package.** When the resource is
 installed the service tries local audio and local timings. If either cannot be
 played, it falls back to streaming for both audio URL and timings. If neither
-works, it throws `AudioMissingException`. Removed-but-installed resources stay
+works, `getChapter` returns `null`. Removed-but-installed resources stay
 playable.
 
 **Timing caches follow the resource row revision.** Parsed timings are cached
@@ -45,21 +47,26 @@ origin, and pruned when the revision changes. `getChapter` reads the current
 row and revision so download, delete, or replacement never returns stale
 cached timings.
 
-**The player pulls data through its reload path.** `AudioPlayerViewModel`
-loads speakers once and calls `getChapter` when the chapter or source changes.
-It never subscribes to resource changes; failures become typed missing/unknown
-states in the view model. There is no audio changes stream.
+**The player drives chapter watches from queued requests.**
+`AudioPlayerViewModel` loads speakers once. A queued reload only updates the
+desired state, enters loading, and pushes a chapter request; the request stream
+`switchMap`s to `watchChapter` and applies results back through the command
+queue. `null` becomes `AudioFileMissingError` and other failures become
+`AudioUnknownError`. Resource changes reach the player through the row watch
+rather than service callbacks.
 
 # Implementation Notes
 
 - `lib/domains/bible_core/audio_query_service.dart` contains the query service,
-  the `Testament`, `AudioChapter`, and `AudioMissingException` models, the
-  book-key list, and the timing cache.
+  the `Testament` and `AudioChapter` models, the book-key list, and the timing
+  cache.
 - `lib/domains/bible_core/audio_timing.dart` owns the `AudioTiming` model, and
   `audio_timing_database.dart` owns binary timing parsing and per-chapter data.
 - `ResourceQueryService` supplies the resource row and speaker queries.
-- `AudioPlayerViewModel` uses `SubscriptionMixin` for its player event
-  subscriptions and `rxdart` to combine playback streams.
+- `AudioPlayerViewModel` uses `SerializedCommandsMixin` for serialized
+  commands and queued chapter applies, `SubscriptionMixin` for its
+  subscriptions, and `rxdart` to combine playback streams and switch chapter
+  watches.
 - `AudioService` and `FakeAudioService` are removed.
 
 # Alternatives
@@ -76,6 +83,9 @@ states in the view model. There is no audio changes stream.
 - **Emit chapter events from `ResourceService` listeners.** Callbacks fire
   after mutations and couple audio to service notification timing instead of
   resource row state.
+- **Throw a missing-chapter exception from the watch.** Uses the error channel
+  for an expected state that can recover later; `null` keeps missing chapter
+  data in the value stream.
 
 # References
 
