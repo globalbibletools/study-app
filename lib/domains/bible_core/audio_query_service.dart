@@ -19,19 +19,6 @@ enum Testament {
   const Testament(this.key);
 }
 
-class AudioMissingException implements Exception {
-  const AudioMissingException(this.source, this.bookId, this.chapter);
-
-  final String source;
-  final int bookId;
-  final int chapter;
-
-  @override
-  String toString() =>
-      'AudioMissingException: source=$source, bookId=$bookId, '
-      'chapter=$chapter';
-}
-
 class AudioChapter {
   const AudioChapter({required this.audioUrl, required this.timings});
 
@@ -71,32 +58,27 @@ class AudioQueryService {
     return result;
   }
 
-  Future<AudioChapter> getChapter(
+  Future<AudioChapter?> getChapter(
     String source,
     int bookId,
     int chapter,
   ) async {
     final resourceId = buildResourceId(source, bookId);
-    if (resourceId == null) {
-      throw AudioMissingException(source, bookId, chapter);
-    }
+    if (resourceId == null) return null;
 
     try {
       final resource = await _resourceQueryService.getResource(
         ResourceType.audio,
         resourceId,
       );
+      if (resource == null) return null;
       final revision = _resourceRevision(resource);
       _pruneTimingCache(resourceId, revision);
       return await _loadChapter(
-        source: source,
         resourceId: resourceId,
-        bookId: bookId,
         chapter: chapter,
         revision: revision,
       );
-    } on AudioMissingException {
-      rethrow;
     } catch (error, stackTrace) {
       log.error(
         'Failed to load audio chapter data for $resourceId',
@@ -107,24 +89,19 @@ class AudioQueryService {
     }
   }
 
-  Stream<AudioChapter> watchChapter(String source, int bookId, int chapter) {
+  Stream<AudioChapter?> watchChapter(String source, int bookId, int chapter) {
     final resourceId = buildResourceId(source, bookId);
     if (resourceId == null) {
-      return Rx.defer(
-        () => Stream<AudioChapter>.error(
-          AudioMissingException(source, bookId, chapter),
-        ),
-        reusable: true,
-      );
+      return Rx.defer(() => Stream<AudioChapter?>.value(null), reusable: true);
     }
 
     return Rx.defer(
       () => _resourceQueryService
           .watchResource(ResourceType.audio, resourceId)
-          .map(_resourceRevision)
+          .map((resource) => (resource != null, _resourceRevision(resource)))
           .distinct()
           .switchMap(
-            (_) => Stream<AudioChapter>.fromFuture(
+            (_) => Stream<AudioChapter?>.fromFuture(
               getChapter(source, bookId, chapter),
             ),
           ),
@@ -132,10 +109,8 @@ class AudioQueryService {
     );
   }
 
-  Future<AudioChapter> _loadChapter({
-    required String source,
+  Future<AudioChapter?> _loadChapter({
     required String resourceId,
-    required int bookId,
     required int chapter,
     required String? revision,
   }) async {
@@ -179,7 +154,7 @@ class AudioQueryService {
       );
       final audioUrl = '$remoteUrl/$fileName';
       if (!await _downloadService.checkExistence(audioUrl)) {
-        throw AudioMissingException(source, bookId, chapter);
+        return null;
       }
       final timingsDatabase = await _loadRemoteTimings(
         resourceId,
@@ -187,19 +162,15 @@ class AudioQueryService {
         remoteUrl,
       );
       final timings = timingsDatabase.getTimingsForChapter(chapter - 1);
-      if (timings == null) {
-        throw AudioMissingException(source, bookId, chapter);
-      }
+      if (timings == null) return null;
       return AudioChapter(audioUrl: audioUrl, timings: timings);
-    } on AudioMissingException {
-      rethrow;
     } on HttpNotFoundException catch (error, stackTrace) {
       log.debug(
         'Streaming audio unavailable for $resourceId chapter $chapter',
         error: error,
         stackTrace: stackTrace,
       );
-      throw AudioMissingException(source, bookId, chapter);
+      return null;
     } catch (error, stackTrace) {
       log.debug(
         'Streaming audio unavailable for $resourceId chapter $chapter',
