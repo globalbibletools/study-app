@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
 import 'package:gbt/services/logging/log.dart' as log;
@@ -19,7 +19,7 @@ part 'reading_session_chapter_view_model.dart';
 class ReadingSessionViewModel extends ChangeNotifier
     with WidgetsBindingObserver {
   final _service = getIt<ReadingSessionService>();
-  final _queries = getIt<ReadingPlanQueries>();
+  final _queries = getIt<ReadingPlanQueryService>();
   void Function(Reference)? _navigationTarget;
 
   ReadingSessionViewModel() {

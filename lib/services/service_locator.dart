@@ -9,8 +9,9 @@ import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/reader/reader_settings_view_model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
+import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
 import 'package:gbt/domains/resources/remote_asset_service.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
@@ -42,16 +43,24 @@ void setupServiceLocator() {
   getIt.registerSingletonAsync<BibleNavigation>(
     () async => BibleNavigation.create(getIt<OriginalTextQueryService>()),
   );
-  getIt.registerSingletonAsync<ReadingSessionDatabase>(() async {
+  getIt.registerSingletonAsync<ReadingPlanDatabase>(() async {
     final settings = await getIt.getAsync<SettingsRepository>();
-    await getIt.getAsync<BibleNavigation>();
-    final database = ReadingSessionDatabase();
+    final navigation = await getIt.getAsync<BibleNavigation>();
+    final database = ReadingPlanDatabase(
+      verseInventoryProvider: verseInventoryProviderFor(navigation),
+      legacyDailyGoal: () => settings.legacyDailyGoal.value,
+    );
     await database.init();
     await settings.legacyDailyGoal.clear();
     return database;
   });
-  getIt.registerLazySingleton<ReadingPlanQueries>(
-    () => getIt<ReadingSessionDatabase>().queries,
+  getIt.registerLazySingleton<ReadingPlanQueryService>(
+    () => ReadingPlanQueryService(
+      getIt<ReadingPlanDatabase>(),
+      verseInventoryProvider: verseInventoryProviderFor(
+        getIt<BibleNavigation>(),
+      ),
+    ),
   );
   getIt.registerLazySingleton<FileService>(() => FileService());
   getIt.registerLazySingleton<RemoteAssetService>(() => RemoteAssetService());

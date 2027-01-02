@@ -42,7 +42,7 @@ widgets.
 
 ```dart
 class ReadingPlanPanelViewModel extends ChangeNotifier {
-  final _queries = getIt<ReadingPlanQueries>();
+  final _queries = getIt<ReadingPlanQueryService>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 }
 ```
@@ -51,7 +51,7 @@ Constructors only compose instance data — a plan id, a target day, a narrow
 function seam such as the verse-inventory provider — as parameters. There is
 no shared-reference dependency parameter and no optional `?? getIt` parameter
 anywhere. A class may expose additional constructors that select instance
-data, such as `ReadingSessionDatabase.inMemory()` for tests, but they do not
+data, such as `ReadingPlanDatabase.inMemory()` for tests, but they do not
 change how shared references resolve. A static factory such as `create`
 resolves any shared reference it needs before the instance exists at the top
 of the factory.

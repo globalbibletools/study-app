@@ -22,14 +22,24 @@ Repositories that open their own transactions make ownership even less clear.
 # Decisions
 
 **Use a closure-scoped unit of work as the standard way services get atomic
-access to a database's repositories.** A database exposes:
+access to a database's repositories.** A unit of work exposes a static `run`:
 
 ```dart
-Future<T> unitOfWork<T>(Future<T> Function(UnitOfWork uow) action);
+static Future<T> run<T>(
+  Database database,
+  Future<T> Function(UnitOfWork uow) action,
+);
 ```
 
 It runs `action` inside one transaction. Success commits; any throw rolls back.
 There is intentionally no manual `commit()` API.
+
+*Revision 2027-01-01:* the entry point was originally sketched as a
+`unitOfWork` method on the database. It moved to the static `run` because a
+database-level method makes the database and unit-of-work files import each
+other; see 2027-01-01-reading-plan-drift-database.md. Resources and reading
+plans both use the static form (`ResourceUnitOfWork.run` resolves the
+registered database; `ReadingPlanUnitOfWork.run` takes it as a parameter).
 
 **`UnitOfWork` binds repositories to the transaction executor.** It exposes the
 database's repositories constructed against the executor for that closure, so

@@ -1,5 +1,6 @@
 # Architecture Decision Records
 
+* 2027-01-01 [Reading Plans on a Shared Drift Database](2027-01-01-reading-plan-drift-database.md) [In Review]
 * 2026-12-31 [Query Services](2026-12-31-query-services.md) [In Review]
 * 2026-12-30 [Resource Query Service and Write Repositories](2026-12-30-resource-query-service.md) [In Review]
 * 2026-12-28 [Serialized Commands Mixin](2026-12-28-serialized-commands-mixin.md) [In Review]

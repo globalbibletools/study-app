@@ -69,18 +69,21 @@ full decision is [Data Repositories](decisions/2026-12-25-data-repositories.md).
   through `ResourceService` and retry, per [Centralized Resource
   Acquisition](decisions/2026-12-23-centralized-resource-acquisition.md).
 
-Services get atomic access through a **unit of work**. A database's
-`unitOfWork` method runs a closure inside one transaction and hands it a
-`UnitOfWork` exposing the domain's transaction-bound repositories. Success
-commits; a throw rolls back; there is no manual commit. Transaction-bound
-repositories never open transactions of their own. Units of work never nest,
-because databases have no nested transactions. Keep long-running external I/O
+Services get atomic access through a **unit of work**. A unit of work's
+static `run` method (for example `ReadingPlanUnitOfWork.run`) takes the
+domain's database, ensures it is open, runs a closure inside one transaction,
+and hands it the domain's transaction-bound repositories. Success commits; a
+throw rolls back; there is no manual commit. Transaction-bound repositories
+never open transactions of their own. Units of work never nest, because
+databases have no nested transactions. Keep long-running external I/O
 — manifest fetches, downloads, file operations, handle callbacks — outside the
-transaction, and notify listeners only after it commits. A database may keep
+transaction, and notify listeners only after it commits. The database exposes
+no unit-of-work method, so its file imports nothing from the unit of work and
+the dependency runs one way. A database may keep
 writes behind the unit of work and expose a separate read-only query service
-for view-facing reads and watches (resources is the current example); the
-query service reads the shared database directly and never depends on the
-repositories or the domain service.
+for view-facing reads and watches (resources and reading plans are the current
+examples); the query service reads the shared database directly and never
+depends on the repositories or the domain service.
 
 Repositories are never disposed, but a registry-style repository owns the
 lifetime of its backing handles: it opens them on demand, shares pending

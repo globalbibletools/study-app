@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serial_queue.dart';
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
 import 'package:gbt/domains/reading_plans/bible_collection.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/services/service_locator.dart';
@@ -41,7 +41,7 @@ class EditReadingPlanViewModel extends ChangeNotifier {
   }
 
   static Future<EditReadingPlanViewModel> createExisting(int planId) async {
-    final queries = getIt<ReadingPlanQueries>();
+    final queries = getIt<ReadingPlanQueryService>();
     final config = await queries.getPlanConfig(planId);
     if (config == null) {
       throw StateError('Reading plan not found');

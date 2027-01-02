@@ -7,7 +7,7 @@ import 'package:gbt/design/elements/Button.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/l10n/localizations.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_backup_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
@@ -15,6 +15,7 @@ import 'package:gbt/features/reading_plans/views/backup_restore_view.dart';
 import 'package:gbt/features/reading_plans/backup_restore_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -26,7 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late FakeMessengerViewModel messenger;
   late Directory tempDir;
@@ -243,7 +244,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(extraId),
+          ),
+        ),
         isNotNull,
       );
       expect(
@@ -266,11 +272,21 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(extraId),
+          ),
+        ),
         isNull,
       );
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(originalId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(originalId),
+          ),
+        ),
         isNotNull,
       );
 
@@ -355,7 +371,12 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(extraId),
+          ),
+        ),
         isNotNull,
       );
       expect(
@@ -381,11 +402,21 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(extraId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(extraId),
+          ),
+        ),
         isNull,
       );
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(originalId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(originalId),
+          ),
+        ),
         isNotNull,
       );
 

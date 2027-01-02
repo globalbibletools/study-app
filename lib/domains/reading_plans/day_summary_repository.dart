@@ -1,54 +1,61 @@
+import 'package:drift/drift.dart';
 import 'package:gbt/domains/reading_plans/backup_rows.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/model.dart' as model show dayString;
-import 'package:sqflite/sqflite.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 
 class DaySummaryRepository {
   DaySummaryRepository(this._database);
 
-  final DatabaseExecutor _database;
+  final ReadingPlanDatabase _database;
 
   Future<void> upsert(
     int readingPlanId,
     DateTime date, {
     bool preserveStoredGoalSnapshot = false,
   }) async {
-    final totals = await _database.rawQuery(
-      'SELECT coalesce(sum(read_seconds), 0) AS rs_seconds, '
-      'coalesce(sum(verses), 0) AS rs_verses '
-      'FROM rs_session '
-      'WHERE reading_plan_id = ? AND date(rs_date) = date(?)',
-      [readingPlanId, date.toIso8601String()],
-    );
+    final totals = await _database
+        .customSelect(
+          'SELECT coalesce(sum(read_seconds), 0) AS rs_seconds, '
+          'coalesce(sum(verses), 0) AS rs_verses '
+          'FROM rs_session '
+          'WHERE reading_plan_id = ? AND date(rs_date) = date(?)',
+          variables: [
+            Variable<int>(readingPlanId),
+            Variable<String>(date.toIso8601String()),
+          ],
+          readsFrom: {_database.readingSessionTable},
+        )
+        .getSingle();
 
-    final rsSeconds = totals.first['rs_seconds'] as int? ?? 0;
-    final rsVerses = totals.first['rs_verses'] as int? ?? 0;
+    final rsSeconds = totals.read<int?>('rs_seconds') ?? 0;
+    final rsVerses = totals.read<int?>('rs_verses') ?? 0;
 
     String? storedGoalType;
     int? storedGoalValue;
     if (preserveStoredGoalSnapshot) {
-      final stored = await _database.query(
-        'rs_day_summary',
-        columns: ['goal_type', 'goal_value'],
-        where: 'reading_plan_id = ? AND rs_date = ?',
-        whereArgs: [readingPlanId, DaySummary.dayString(date)],
-        limit: 1,
-      );
-      if (stored.isNotEmpty) {
-        storedGoalType = stored.first['goal_type'] as String?;
-        storedGoalValue = stored.first['goal_value'] as int?;
+      final stored =
+          await (_database.select(_database.daySummaryTable)
+                ..where(
+                  (t) =>
+                      t.readingPlanId.equals(readingPlanId) &
+                      t.rsDate.equals(DaySummary.dayString(date)),
+                )
+                ..limit(1))
+              .getSingleOrNull();
+      if (stored != null) {
+        storedGoalType = stored.goalType;
+        storedGoalValue = stored.goalValue;
       }
     }
     if (storedGoalType == null || storedGoalValue == null) {
-      final plan = await _database.query(
-        'reading_plan',
-        columns: ['goal_type', 'goal_value'],
-        where: 'id = ?',
-        whereArgs: [readingPlanId],
-        limit: 1,
-      );
-      storedGoalType = plan.isEmpty ? null : plan.first['goal_type'] as String?;
-      storedGoalValue = plan.isEmpty ? null : plan.first['goal_value'] as int?;
+      final plan =
+          await (_database.select(_database.readingPlanTable)
+                ..where((t) => t.id.equals(readingPlanId))
+                ..limit(1))
+              .getSingleOrNull();
+      storedGoalType = plan?.goalType;
+      storedGoalValue = plan?.goalValue;
     }
 
     final goalType = GoalType.fromStorage(storedGoalType);
@@ -57,56 +64,41 @@ class DaySummaryRepository {
         ? rsSeconds >= goalValue * 60
         : rsVerses >= goalValue;
 
-    await _database.insert(
-      'rs_day_summary',
-      DaySummary(
-        readingPlanId: readingPlanId,
-        rsDate: DateTime(date.year, date.month, date.day),
-        rsSeconds: rsSeconds,
-        rsVerses: rsVerses,
-        goalType: goalType,
-        goalValue: goalValue,
-        goalReached: goalReached,
-      ).toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  Future<DaySummary?> get(int readingPlanId, DateTime date) async {
-    final rows = await _database.query(
-      'rs_day_summary',
-      where: 'reading_plan_id = ? AND rs_date = ?',
-      whereArgs: [readingPlanId, DaySummary.dayString(date)],
-      limit: 1,
-    );
-
-    return rows.isEmpty ? null : DaySummary.fromMap(rows.first);
-  }
-
-  Future<List<DaySummary>> listBetween(
-    int readingPlanId,
-    DateTime start,
-    DateTime end,
-  ) async {
-    final rows = await _database.query(
-      'rs_day_summary',
-      where: 'reading_plan_id = ? AND rs_date BETWEEN ? AND ?',
-      whereArgs: [
-        readingPlanId,
-        DaySummary.dayString(start),
-        DaySummary.dayString(end),
-      ],
-      orderBy: 'rs_date asc',
-    );
-
-    return [for (final row in rows) DaySummary.fromMap(row)];
+    await _database
+        .into(_database.daySummaryTable)
+        .insert(
+          DaySummaryTableCompanion(
+            readingPlanId: Value(readingPlanId),
+            rsDate: Value(DaySummary.dayString(date)),
+            rsSeconds: Value(rsSeconds),
+            rsVerses: Value(rsVerses),
+            goalType: Value(goalType.storageValue),
+            goalValue: Value(goalValue),
+            goalReached: Value(goalReached ? 1 : 0),
+          ),
+          mode: InsertMode.replace,
+        );
   }
 
   Future<List<Map<String, Object?>>> exportAll() async {
-    return _database.query(
-      'rs_day_summary',
-      orderBy: 'reading_plan_id, rs_date',
-    );
+    final rows =
+        await (_database.select(_database.daySummaryTable)..orderBy([
+              (t) => OrderingTerm.asc(t.readingPlanId),
+              (t) => OrderingTerm.asc(t.rsDate),
+            ]))
+            .get();
+    return [
+      for (final row in rows)
+        {
+          'reading_plan_id': row.readingPlanId,
+          'rs_date': row.rsDate,
+          'rs_seconds': row.rsSeconds,
+          'rs_verses': row.rsVerses,
+          'goal_type': row.goalType,
+          'goal_value': row.goalValue,
+          'goal_reached': row.goalReached,
+        },
+    ];
   }
 
   static const _summaryColumns = [
@@ -122,29 +114,40 @@ class DaySummaryRepository {
   Future<void> importAll(Object? rows) async {
     final summaryRows = parseBackupRows(rows, 'rs_day_summary');
 
-    await _database.delete('rs_day_summary');
+    await _database.delete(_database.daySummaryTable).go();
 
-    final batch = _database.batch();
-    for (final row in summaryRows) {
-      batch.insert('rs_day_summary', pickBackupColumns(row, _summaryColumns));
-    }
-    await batch.commit(noResult: true);
+    await _database.batch((batch) {
+      for (final row in summaryRows) {
+        final picked = pickBackupColumns(row, _summaryColumns);
+        batch.insert(
+          _database.daySummaryTable,
+          DaySummaryTableCompanion(
+            readingPlanId: backupRequiredInt(picked, 'reading_plan_id'),
+            rsDate: backupRequiredText(picked, 'rs_date'),
+            rsSeconds: backupRequiredInt(picked, 'rs_seconds'),
+            rsVerses: backupRequiredInt(picked, 'rs_verses'),
+            goalType: backupOptionalText(picked, 'goal_type'),
+            goalValue: backupOptionalInt(picked, 'goal_value'),
+            goalReached: backupOptionalInt(picked, 'goal_reached'),
+          ),
+        );
+      }
+    });
   }
 
-  Future<int> deleteForDay(int readingPlanId, DateTime date) {
-    return _database.delete(
-      'rs_day_summary',
-      where: 'reading_plan_id = ? AND rs_date = ?',
-      whereArgs: [readingPlanId, DaySummary.dayString(date)],
-    );
+  Future<int> deleteForDay(int readingPlanId, DateTime date) async {
+    return (_database.delete(_database.daySummaryTable)..where(
+          (t) =>
+              t.readingPlanId.equals(readingPlanId) &
+              t.rsDate.equals(DaySummary.dayString(date)),
+        ))
+        .go();
   }
 
-  Future<int> deleteForPlanId(int readingPlanId) {
-    return _database.delete(
-      'rs_day_summary',
-      where: 'reading_plan_id = ?',
-      whereArgs: [readingPlanId],
-    );
+  Future<int> deleteForPlanId(int readingPlanId) async {
+    return (_database.delete(
+      _database.daySummaryTable,
+    )..where((t) => t.readingPlanId.equals(readingPlanId))).go();
   }
 }
 

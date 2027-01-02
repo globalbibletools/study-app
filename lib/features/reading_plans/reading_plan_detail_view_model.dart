@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:gbt/asyncutils/serialized_commands_mixin.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
@@ -10,7 +10,7 @@ import 'package:gbt/services/service_locator.dart';
 
 class ReadingPlanDetailViewModel extends ChangeNotifier
     with SerializedCommandsMixin {
-  final _queries = getIt<ReadingPlanQueries>();
+  final _queries = getIt<ReadingPlanQueryService>();
   final _planService = getIt<ReadingPlanService>();
   final _sessionViewModel = getIt<ReadingSessionViewModel>();
 

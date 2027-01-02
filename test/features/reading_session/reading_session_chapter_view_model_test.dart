@@ -1,21 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 
 import '../../fixtures/reading_plan_test_stack.dart';
 
-class _DelayedVerseStatesQueries extends ReadingPlanQueries {
-  _DelayedVerseStatesQueries(this._delegate, Database database)
+class _DelayedVerseStatesQueries extends ReadingPlanQueryService {
+  _DelayedVerseStatesQueries(this._delegate, ReadingPlanDatabase database)
     : super(database, verseInventoryProvider: (_) async => const {});
 
-  final ReadingPlanQueries _delegate;
+  final ReadingPlanQueryService _delegate;
   final firstFillGate = Completer<void>();
   final staleSnapshotCaptured = Completer<void>();
   int _chapterStatesCalls = 0;
@@ -57,13 +57,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
-
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
 
   setUp(() async {
     stack = await ReadingPlanTestStack.create();
@@ -123,16 +118,9 @@ void main() {
 
   test('serializes refreshes so a later state update wins', () async {
     final planId = await createPlan();
-    final dummyDatabase = await databaseFactory.openDatabase(
-      inMemoryDatabasePath,
-    );
-    addTearDown(dummyDatabase.close);
-    final delayed = _DelayedVerseStatesQueries(
-      stack.database.queries,
-      dummyDatabase,
-    );
-    await getIt.unregister<ReadingPlanQueries>();
-    getIt.registerSingleton<ReadingPlanQueries>(delayed);
+    final delayed = _DelayedVerseStatesQueries(stack.queries, stack.database);
+    await getIt.unregister<ReadingPlanQueryService>();
+    getIt.registerSingleton<ReadingPlanQueryService>(delayed);
 
     final viewModel = newViewModel();
     addTearDown(viewModel.dispose);
@@ -237,11 +225,17 @@ void main() {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final yesterday = today.subtract(const Duration(days: 1));
-      final session = (await database.session.getById(previousSessionId))!;
-      await database.session.commit(
-        session.copyWith(
-          rsDate: yesterday,
-          startTime: yesterday.add(const Duration(hours: 9)),
+      final session = (await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.session.getById(previousSessionId),
+      ))!;
+      await ReadingPlanUnitOfWork.run(
+        database,
+        (uow) => uow.session.commit(
+          session.copyWith(
+            rsDate: yesterday,
+            startTime: yesterday.add(const Duration(hours: 9)),
+          ),
         ),
       );
       viewModel.debugSetSessionDay(yesterday);

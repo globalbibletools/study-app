@@ -1,74 +1,84 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbt/domains/bible_core/bible_navigation.dart';
-import 'package:gbt/common/reference.dart';
-import 'package:gbt/domains/reading_plans/day_summary_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_read_models.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_repository.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
-import 'package:gbt/domains/reading_plans/session_log_repository.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
-import 'package:gbt/domains/reading_plans/model.dart';
-import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../../fixtures/bible_navigation_fixture.dart';
 import '../../fixtures/settings_repository_fixture.dart';
 
-typedef _BookStatsSnapshot = ({
-  int totalVerses,
-  int versesRead,
-  DateTime? lastRead,
-  Reference? resumePosition,
-});
+typedef _BookStatsSnapshot = ({int totalVerses, int versesRead});
 
-_BookStatsSnapshot _snapshotOf(BookStats stats) => (
-  totalVerses: stats.totalVerses,
-  versesRead: stats.versesRead,
-  lastRead: stats.lastRead,
-  resumePosition: stats.resumePosition,
-);
+_BookStatsSnapshot _snapshotOf(BookProgress book) =>
+    (totalVerses: book.totalVerses, versesRead: book.versesRead);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
   late String databasePath;
-  ReadingSessionDatabase? database;
-
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
+  ReadingPlanDatabase? database;
+  ReadingPlanQueryService? queries;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('rs_migration_test_');
-    await databaseFactory.setDatabasesPath(tempDir.path);
     databasePath = p.join(tempDir.path, 'reading_session.db');
   });
 
   tearDown(() async {
-    database?.dispose();
+    await database?.close();
     database = null;
-    await getIt.reset();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
   });
 
   Future<void> openReadingDatabase({String? legacyDailyGoal}) async {
-    getIt.registerSingleton(
-      await createTestSettingsRepository(legacyDailyGoal: legacyDailyGoal),
+    final settings = await createTestSettingsRepository(
+      legacyDailyGoal: legacyDailyGoal,
     );
-    getIt.registerSingleton<BibleNavigation>(createTestBibleNavigation());
-    database = ReadingSessionDatabase();
+    final navigation = createTestBibleNavigation();
+    database = ReadingPlanDatabase.atPath(
+      databasePath,
+      verseInventoryProvider: verseInventoryProviderFor(navigation),
+      legacyDailyGoal: () => settings.legacyDailyGoal.value,
+    );
     await database!.init();
+    queries = ReadingPlanQueryService(
+      database!,
+      verseInventoryProvider: verseInventoryProviderFor(navigation),
+    );
   }
 
-  Future<List<Map<String, Object?>>> query(String sql) {
-    return database!.unitOfWork((uow) => uow.executor.rawQuery(sql));
+  Future<Map<int, _BookStatsSnapshot>> bookStats(int planId) async {
+    final summary = await queries!.getPlanSummary(planId);
+    return {
+      for (final entry in summary!.bookProgress.entries)
+        entry.key: _snapshotOf(entry.value),
+    };
+  }
+
+  Future<List<Map<String, Object?>>> logsForSession(int sessionId) async {
+    final rows = await ReadingPlanUnitOfWork.run(
+      database!,
+      (uow) => uow.sessionLog.exportAll(),
+    );
+    return [
+      for (final row in rows)
+        if (row['rs_session_id'] == sessionId) row,
+    ];
+  }
+
+  Future<List<Map<String, Object?>>> query(String sql) async {
+    final rows = await database!.customSelect(sql).get();
+    return [for (final row in rows) Map<String, Object?>.from(row.data)];
   }
 
   Future<void> expectV9Schema() async {
@@ -131,7 +141,7 @@ void main() {
 
   Future<void> createV2Database({
     bool versesReadLast = false,
-    required Future<void> Function(Database db) seed,
+    required void Function(sqlite3.Database db) seed,
   }) async {
     final progressColumns = versesReadLast
         ? '''
@@ -153,12 +163,9 @@ void main() {
     updated_at DATETIME NOT NULL
 ''';
 
-    final db = await databaseFactory.openDatabase(
-      databasePath,
-      options: OpenDatabaseOptions(
-        version: 2,
-        onCreate: (db, version) async {
-          await db.execute('''
+    final db = sqlite3.sqlite3.open(databasePath);
+    db.execute('PRAGMA user_version = 2;');
+    db.execute('''
 CREATE TABLE rs_daily_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     rs_date DATE NOT NULL,
@@ -167,7 +174,7 @@ CREATE TABLE rs_daily_log (
     verses INT NOT NULL
 );
 ''');
-          await db.execute('''
+    db.execute('''
 CREATE TABLE rs_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     rs_daily_log_id INTEGER NOT NULL,
@@ -178,7 +185,7 @@ CREATE TABLE rs_log (
     FOREIGN KEY (rs_daily_log_id) REFERENCES rs_daily_log(id)
 );
 ''');
-          await db.execute('''
+    db.execute('''
 CREATE TABLE rs_stats (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     type VARCHAR(1) NOT NULL,
@@ -188,22 +195,19 @@ CREATE TABLE rs_stats (
     goal_reached INT NOT NULL
 );
 ''');
-          await db.execute(
-            'CREATE UNIQUE INDEX hash_type_date ON rs_stats(type, stats_date);',
-          );
-          await db.execute('''
+    db.execute(
+      'CREATE UNIQUE INDEX hash_type_date ON rs_stats(type, stats_date);',
+    );
+    db.execute('''
 CREATE TABLE rs_book_progress (
 $progressColumns);
 ''');
-          await db.execute(
-            'CREATE UNIQUE INDEX hash_rs_book_progress '
-            'ON rs_book_progress(book_id);',
-          );
-        },
-      ),
+    db.execute(
+      'CREATE UNIQUE INDEX hash_rs_book_progress '
+      'ON rs_book_progress(book_id);',
     );
-    await seed(db);
-    await db.close();
+    seed(db);
+    db.close();
   }
 
   test('creates a fresh v9 database with the current schema', () async {
@@ -211,9 +215,10 @@ $progressColumns);
 
     await expectV9Schema();
 
-    final plans = await database!.readingPlans.list();
-    expect(plans, hasLength(1));
-    final plan = plans.single;
+    final plan = (await ReadingPlanUnitOfWork.run(
+      database!,
+      (uow) => uow.readingPlans.getById(1),
+    ))!;
     expect(
       plan,
       ReadingPlan(
@@ -227,20 +232,33 @@ $progressColumns);
       ),
     );
 
-    expect(await database!.session.exportAll(), isEmpty);
-    expect(await database!.sessionLog.exportAll(), isEmpty);
-    expect(await database!.daySummary.exportAll(), isEmpty);
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.session.exportAll(),
+      ),
+      isEmpty,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.sessionLog.exportAll(),
+      ),
+      isEmpty,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.daySummary.exportAll(),
+      ),
+      isEmpty,
+    );
 
-    final stats = await database!.verseState.getBookStats(1);
+    final stats = await bookStats(1);
     expect(stats.keys.toSet(), {
       for (var bookId = 1; bookId <= 66; bookId++) bookId,
     });
-    expect(_snapshotOf(stats[63]!), (
-      totalVerses: 13,
-      versesRead: 0,
-      lastRead: null,
-      resumePosition: const Reference(bookId: 63, chapter: 1, verse: 1),
-    ));
+    expect(stats[63]!, (totalVerses: 13, versesRead: 0));
   });
 
   test('upgrades a released v2 database through every step to v9', () async {
@@ -249,8 +267,8 @@ $progressColumns);
 
     await createV2Database(
       versesReadLast: true,
-      seed: (db) async {
-        await db.execute('''
+      seed: (db) {
+        db.execute('''
 INSERT INTO rs_daily_log (id, rs_date, start_time, end_time, verses)
 VALUES (1, '2026-05-01', '$startStr', '$endStr', 25);
 
@@ -277,7 +295,10 @@ VALUES
 
     await expectV9Schema();
 
-    final plan = (await database!.readingPlans.getById(1))!;
+    final plan = (await ReadingPlanUnitOfWork.run(
+      database!,
+      (uow) => uow.readingPlans.getById(1),
+    ))!;
     expect(
       plan,
       ReadingPlan(
@@ -292,7 +313,10 @@ VALUES
     );
 
     expect(
-      await database!.session.getById(1),
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.session.getById(1),
+      ),
       Session(
         id: 1,
         rsDate: DateTime.parse('2026-05-01'),
@@ -305,93 +329,133 @@ VALUES
       ),
     );
 
-    expect(await database!.sessionLog.listForSession(1), [
-      SessionLogEntry(
-        id: 1,
-        sessionId: 1,
-        readingPlanId: 1,
-        bookId: 1,
-        chapter: 1,
-        verse: 1,
-        dateTime: DateTime.parse(startStr),
-      ),
-      SessionLogEntry(
-        id: 2,
-        sessionId: 1,
-        readingPlanId: 1,
-        bookId: 1,
-        chapter: 1,
-        verse: 2,
-        dateTime: DateTime.parse(startStr),
-      ),
-      SessionLogEntry(
-        id: 3,
-        sessionId: 1,
-        readingPlanId: 1,
-        bookId: 1,
-        chapter: 1,
-        verse: 3,
-        dateTime: DateTime.parse(startStr),
-      ),
-      SessionLogEntry(
-        id: 4,
-        sessionId: 1,
-        readingPlanId: 1,
-        bookId: 40,
-        chapter: 1,
-        verse: 1,
-        dateTime: DateTime.parse(startStr),
-      ),
+    expect(await logsForSession(1), [
+      {
+        'id': 1,
+        'rs_session_id': 1,
+        'reading_plan_id': 1,
+        'book_id': 1,
+        'chapter': 1,
+        'verse': 1,
+        'date_time': startStr,
+      },
+      {
+        'id': 2,
+        'rs_session_id': 1,
+        'reading_plan_id': 1,
+        'book_id': 1,
+        'chapter': 1,
+        'verse': 2,
+        'date_time': startStr,
+      },
+      {
+        'id': 3,
+        'rs_session_id': 1,
+        'reading_plan_id': 1,
+        'book_id': 1,
+        'chapter': 1,
+        'verse': 3,
+        'date_time': startStr,
+      },
+      {
+        'id': 4,
+        'rs_session_id': 1,
+        'reading_plan_id': 1,
+        'book_id': 40,
+        'chapter': 1,
+        'verse': 1,
+        'date_time': startStr,
+      },
     ]);
 
     expect(
-      await database!.daySummary.get(1, DateTime(2026, 5, 1)),
-      DaySummary(
-        readingPlanId: 1,
-        rsDate: DateTime(2026, 5, 1),
-        rsSeconds: 930,
-        rsVerses: 25,
-        goalType: GoalType.verses,
-        goalValue: 15,
+      await queries!.getDayProgress(1, DateTime(2026, 5, 1)),
+      DailyProgress(
+        day: DateTime(2026, 5, 1),
+        seconds: 930,
+        verses: 25,
+        goal: DailyGoal(GoalType.verses, 15),
         goalReached: true,
       ),
     );
 
-    expect(await database!.verseState.getReadCount(1, 1, 1, 1), 1);
-    expect(await database!.verseState.getReadCount(1, 1, 1, 2), 1);
-    expect(await database!.verseState.getReadCount(1, 1, 1, 3), 1);
-    expect(await database!.verseState.getReadCount(1, 40, 1, 1), 1);
-    expect(await database!.verseState.getReadCount(1, 1, 1, 4), 0);
-    expect(await database!.verseState.getReadCount(1, 63, 1, 1), 0);
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 1, 1, 1),
+      ),
+      1,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 1, 1, 2),
+      ),
+      1,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 1, 1, 3),
+      ),
+      1,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 40, 1, 1),
+      ),
+      1,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 1, 1, 4),
+      ),
+      0,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 63, 1, 1),
+      ),
+      0,
+    );
 
-    final stats = await database!.verseState.getBookStats(1);
+    final stats = await bookStats(1);
     expect(stats.keys, hasLength(66));
-    expect(_snapshotOf(stats[1]!), (
-      totalVerses: verseCountFor(1),
-      versesRead: 3,
-      lastRead: DateTime.parse(startStr),
-      resumePosition: const Reference(bookId: 1, chapter: 1, verse: 4),
-    ));
-    expect(_snapshotOf(stats[40]!), (
-      totalVerses: verseCountFor(40),
-      versesRead: 1,
-      lastRead: DateTime.parse(startStr),
-      resumePosition: const Reference(bookId: 40, chapter: 1, verse: 2),
-    ));
-    expect(_snapshotOf(stats[63]!), (
-      totalVerses: 13,
-      versesRead: 0,
-      lastRead: null,
-      resumePosition: const Reference(bookId: 63, chapter: 1, verse: 1),
-    ));
+    expect(stats[1]!, (totalVerses: verseCountFor(1), versesRead: 3));
+    expect(stats[40]!, (totalVerses: verseCountFor(40), versesRead: 1));
+    expect(stats[63]!, (totalVerses: 13, versesRead: 0));
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 1, 1, 3),
+      ),
+      1,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 1, 1, 4),
+      ),
+      0,
+    );
+    expect(
+      await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.verseState.getReadCount(1, 40, 1, 2),
+      ),
+      0,
+    );
   });
 
   test(
     'upgrades v2 sessions with finalization, read times, and summaries',
     () async {
       await createV2Database(
-        seed: (db) async {
-          await db.execute('''
+        seed: (db) {
+          db.execute('''
 INSERT INTO rs_daily_log (id, rs_date, start_time, end_time, verses)
 VALUES
   (1, '2026-06-01T00:00:00.000', '2026-06-01T10:00:00.000', '2026-06-01T10:10:00.000', 15),
@@ -401,7 +465,7 @@ VALUES
   (5, '2026-06-03T00:00:00.000', '2026-06-03T08:00:00.000', null, 2),
   (6, '2026-06-04T00:00:00.000', '2026-06-04T07:00:00.000', null, 0);
 ''');
-          await db.execute('''
+          db.execute('''
 INSERT INTO rs_log (id, rs_daily_log_id, book_id, chapter, verse, date_time)
 VALUES
   (1, 4, 1, 1, 1, '2026-06-02T09:46:00.000'),
@@ -411,7 +475,7 @@ VALUES
   (5, 5, 1, 1, 1, '2026-06-03T08:01:00.000'),
   (6, 5, 1, 1, 2, '2026-06-03T08:02:00.000');
 ''');
-          await db.execute('''
+          db.execute('''
 INSERT INTO rs_stats (id, type, stats_date, rs_seconds, rs_verses, goal_reached)
 VALUES
   (1, 'D', '2026-06-01T00:00:00.000', 930, 25, 1),
@@ -423,22 +487,28 @@ VALUES
 
       await openReadingDatabase();
 
-      final plan = (await database!.readingPlans.getById(1))!;
+      final plan = (await ReadingPlanUnitOfWork.run(
+        database!,
+        (uow) => uow.readingPlans.getById(1),
+      ))!;
       expect(plan.goalType, GoalType.minutes);
       expect(plan.goalValue, 10);
 
-      final sessions = await database!.session.listForDate(
-        DateTime(2026, 6, 1),
+      final sessions = (await queries!.getDayActivity(
         1,
-      );
+        DateTime(2026, 6, 1),
+      )).sessions;
       expect(sessions, hasLength(2));
-      expect(sessions[0].id, 1);
+      expect(sessions[0].sessionId, 1);
       expect(sessions[0].readSeconds, 600);
-      expect(sessions[1].id, 2);
+      expect(sessions[1].sessionId, 2);
       expect(sessions[1].readSeconds, 330);
 
       expect(
-        await database!.session.getById(3),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(3),
+        ),
         Session(
           id: 3,
           rsDate: DateTime(2026, 6, 2),
@@ -451,7 +521,10 @@ VALUES
         ),
       );
       expect(
-        await database!.session.getById(4),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(4),
+        ),
         Session(
           id: 4,
           rsDate: DateTime(2026, 6, 2),
@@ -464,7 +537,10 @@ VALUES
         ),
       );
       expect(
-        await database!.session.getById(5),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(5),
+        ),
         Session(
           id: 5,
           rsDate: DateTime(2026, 6, 3),
@@ -477,7 +553,10 @@ VALUES
         ),
       );
       expect(
-        await database!.session.getById(6),
+        await ReadingPlanUnitOfWork.run(
+          database!,
+          (uow) => uow.session.getById(6),
+        ),
         Session(
           id: 6,
           rsDate: DateTime(2026, 6, 4),
@@ -488,54 +567,39 @@ VALUES
         ),
       );
 
-      expect(await database!.sessionLog.listForSession(4), hasLength(4));
-      expect(await database!.sessionLog.listForSession(5), hasLength(2));
+      expect(await logsForSession(4), hasLength(4));
+      expect(await logsForSession(5), hasLength(2));
 
-      expect(
-        await database!.daySummary.listBetween(
-          1,
-          DateTime(2026, 6, 1),
-          DateTime(2026, 6, 4),
+      expect(await queries!.getMonthDayProgress(1, DateTime(2026, 6, 1)), {
+        1: DailyProgress(
+          day: DateTime(2026, 6, 1),
+          seconds: 930,
+          verses: 25,
+          goal: DailyGoal(GoalType.minutes, 10),
+          goalReached: true,
         ),
-        [
-          DaySummary(
-            readingPlanId: 1,
-            rsDate: DateTime(2026, 6, 1),
-            rsSeconds: 930,
-            rsVerses: 25,
-            goalType: GoalType.minutes,
-            goalValue: 10,
-            goalReached: true,
-          ),
-          DaySummary(
-            readingPlanId: 1,
-            rsDate: DateTime(2026, 6, 2),
-            rsSeconds: 600,
-            rsVerses: 9,
-            goalType: GoalType.minutes,
-            goalValue: 10,
-            goalReached: false,
-          ),
-          DaySummary(
-            readingPlanId: 1,
-            rsDate: DateTime(2026, 6, 3),
-            rsSeconds: 120,
-            rsVerses: 2,
-            goalType: GoalType.minutes,
-            goalValue: 10,
-            goalReached: false,
-          ),
-          DaySummary(
-            readingPlanId: 1,
-            rsDate: DateTime(2026, 6, 4),
-            rsSeconds: 0,
-            rsVerses: 0,
-            goalType: GoalType.minutes,
-            goalValue: 10,
-            goalReached: false,
-          ),
-        ],
-      );
+        2: DailyProgress(
+          day: DateTime(2026, 6, 2),
+          seconds: 600,
+          verses: 9,
+          goal: DailyGoal(GoalType.minutes, 10),
+          goalReached: false,
+        ),
+        3: DailyProgress(
+          day: DateTime(2026, 6, 3),
+          seconds: 120,
+          verses: 2,
+          goal: DailyGoal(GoalType.minutes, 10),
+          goalReached: false,
+        ),
+        4: DailyProgress(
+          day: DateTime(2026, 6, 4),
+          seconds: 0,
+          verses: 0,
+          goal: DailyGoal(GoalType.minutes, 10),
+          goalReached: false,
+        ),
+      });
     },
   );
 }

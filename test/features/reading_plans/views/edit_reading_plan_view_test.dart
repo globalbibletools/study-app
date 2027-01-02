@@ -6,7 +6,7 @@ import 'package:gbt/l10n/app_localizations.dart';
 import 'package:gbt/design/theme.dart';
 import 'package:gbt/l10n/localizations.dart';
 import 'package:gbt/domains/reading_plans/bible_collection.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/model.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/features/reading_plans/views/edit_book_list_view.dart';
@@ -14,6 +14,7 @@ import 'package:gbt/features/reading_plans/edit_book_list_view_model.dart';
 import 'package:gbt/features/reading_plans/views/edit_reading_plan_view.dart';
 import 'package:gbt/features/reading_plans/edit_reading_plan_view_model.dart';
 import 'package:gbt/ui/messaging/messenger_host.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -24,7 +25,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ReadingPlanTestStack stack;
-  late ReadingSessionDatabase database;
+  late ReadingPlanDatabase database;
   late ReadingPlanService planService;
   late FakeMessengerViewModel messenger;
 
@@ -181,8 +182,10 @@ void main() {
   }
 
   Future<List<int>> savedBookIds(String planName) async {
-    final plans = await database.readingPlans.list();
-    return plans.singleWhere((plan) => plan.planName == planName).bookIds;
+    final summaries = await stack.queries.getPlanSummaries();
+    return summaries
+        .singleWhere((summary) => summary.planName == planName)
+        .bookIds;
   }
 
   group('editor', () {
@@ -483,7 +486,10 @@ void main() {
       );
 
       final saved = await tester.runAsync(
-        () => database.readingPlans.getById(planId),
+        () => ReadingPlanUnitOfWork.run(
+          database,
+          (uow) => uow.readingPlans.getById(planId),
+        ),
       );
       expect(saved!.planName, 'Updated');
       expect(saved.bookIds, [1, 3, 2]);
@@ -502,7 +508,7 @@ void main() {
       expect(await duplicate, isFalse);
       expect(notifications, 0);
 
-      final plans = await database.readingPlans.list();
+      final plans = await stack.queries.getPlanSummaries();
       expect(
         plans.where((plan) => plan.planName == 'Daily Bread'),
         hasLength(1),
@@ -522,7 +528,7 @@ void main() {
       await delete;
 
       expect(await submit, isFalse);
-      final plans = await database.readingPlans.list();
+      final plans = await stack.queries.getPlanSummaries();
       expect(plans.where((plan) => plan.planName == 'Plan'), isEmpty);
     });
 
@@ -535,8 +541,8 @@ void main() {
       expect(await noBooks.submit(), isFalse);
 
       expect(
-        (await database.readingPlans.list()).any(
-          (plan) => plan.planName == 'No Books',
+        (await stack.queries.getPlanSummaries()).any(
+          (summary) => summary.planName == 'No Books',
         ),
         isFalse,
       );
@@ -548,7 +554,7 @@ void main() {
 
       expect(await viewModel.submit(), isTrue);
 
-      final plans = await database.readingPlans.list();
+      final plans = await stack.queries.getPlanSummaries();
       expect(plans.any((plan) => plan.planName == '  Padded  '), isTrue);
     });
 
@@ -595,7 +601,12 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(planId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
+        ),
         isNotNull,
       );
       expect(find.byType(EditReadingPlanView), findsOneWidget);
@@ -609,7 +620,12 @@ void main() {
       );
 
       expect(
-        await tester.runAsync(() => database.readingPlans.getById(planId)),
+        await tester.runAsync(
+          () => ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
+        ),
         isNull,
       );
       expect(find.text('Open editor'), findsOneWidget);
@@ -617,11 +633,11 @@ void main() {
 
     test('is a no-op for an unsaved plan', () async {
       final viewModel = await newDirectViewModel();
-      final before = (await database.readingPlans.list()).length;
+      final before = (await stack.queries.getPlanSummaries()).length;
 
       await viewModel.delete();
 
-      expect((await database.readingPlans.list()).length, before);
+      expect((await stack.queries.getPlanSummaries()).length, before);
     });
 
     test('propagates delete errors', () async {
@@ -645,7 +661,13 @@ void main() {
 
         await Future.wait([first, second]);
 
-        expect(await database.readingPlans.getById(planId), isNull);
+        expect(
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
+          isNull,
+        );
       },
     );
 
@@ -666,7 +688,13 @@ void main() {
 
         expect(await current, isTrue);
         await pendingExpectation;
-        expect(await database.readingPlans.getById(planId), isNotNull);
+        expect(
+          await ReadingPlanUnitOfWork.run(
+            database,
+            (uow) => uow.readingPlans.getById(planId),
+          ),
+          isNotNull,
+        );
       },
     );
   });

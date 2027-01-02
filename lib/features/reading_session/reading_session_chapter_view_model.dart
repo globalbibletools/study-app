@@ -9,7 +9,7 @@ class ReadingSessionChapterViewModel extends ChangeNotifier {
        _chapter = chapter,
        _onToggleVerseRead = onToggleVerseRead;
 
-  final _queries = getIt<ReadingPlanQueries>();
+  final _queries = getIt<ReadingPlanQueryService>();
   final int _bookId;
   final int _chapter;
   final void Function(int verse, bool read) _onToggleVerseRead;

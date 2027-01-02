@@ -1,8 +1,9 @@
 import 'package:gbt/domains/bible_core/bible_navigation.dart';
-import 'package:gbt/domains/reading_plans/reading_plan_queries.dart';
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_query_service.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_service.dart';
 import 'package:gbt/domains/reading_plans/reading_session_service.dart';
+import 'package:gbt/domains/reading_plans/verse_state_repository.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
@@ -14,6 +15,7 @@ import 'settings_repository_fixture.dart';
 class ReadingPlanTestStack {
   ReadingPlanTestStack._({
     required this.database,
+    required this.queries,
     required this.planService,
     required this.sessionService,
     required this.sessionViewModel,
@@ -26,17 +28,26 @@ class ReadingPlanTestStack {
 
     final bibleNavigation = createTestBibleNavigation();
     getIt.registerSingleton<BibleNavigation>(bibleNavigation);
-    getIt.registerSingleton(await createTestSettingsRepository());
+    final settings = await createTestSettingsRepository();
+    getIt.registerSingleton(settings);
+    final verseInventoryProvider = verseInventoryProviderFor(bibleNavigation);
 
-    final database = ReadingSessionDatabase.inMemory();
+    final database = ReadingPlanDatabase.inMemory(
+      verseInventoryProvider: verseInventoryProvider,
+      legacyDailyGoal: () => settings.legacyDailyGoal.value,
+    );
     await database.init();
-    getIt.registerSingleton<ReadingSessionDatabase>(database);
+    getIt.registerSingleton<ReadingPlanDatabase>(database);
 
     final planService = ReadingPlanService();
     final sessionService = ReadingSessionService();
     final messenger = FakeMessengerViewModel();
 
-    getIt.registerSingleton<ReadingPlanQueries>(database.queries);
+    final queries = ReadingPlanQueryService(
+      database,
+      verseInventoryProvider: verseInventoryProvider,
+    );
+    getIt.registerSingleton<ReadingPlanQueryService>(queries);
     getIt.registerSingleton<ReadingPlanService>(planService);
     getIt.registerSingleton<ReadingSessionService>(sessionService);
     getIt.registerSingleton<MessengerViewModel>(messenger);
@@ -46,6 +57,7 @@ class ReadingPlanTestStack {
 
     return ReadingPlanTestStack._(
       database: database,
+      queries: queries,
       planService: planService,
       sessionService: sessionService,
       sessionViewModel: sessionViewModel,
@@ -54,7 +66,8 @@ class ReadingPlanTestStack {
     );
   }
 
-  final ReadingSessionDatabase database;
+  final ReadingPlanDatabase database;
+  final ReadingPlanQueryService queries;
   final ReadingPlanService planService;
   final ReadingSessionService sessionService;
   final ReadingSessionViewModel sessionViewModel;
@@ -64,9 +77,9 @@ class ReadingPlanTestStack {
   bool _databaseDisposed = false;
   bool _sessionViewModelDisposed = false;
 
-  void disposeDatabase() {
+  Future<void> disposeDatabase() async {
     if (_databaseDisposed) return;
-    database.dispose();
+    await database.close();
     _databaseDisposed = true;
   }
 
@@ -79,7 +92,7 @@ class ReadingPlanTestStack {
   Future<void> dispose() async {
     disposeSessionViewModel();
     messenger.dispose();
-    disposeDatabase();
+    await disposeDatabase();
     await getIt.reset();
   }
 }

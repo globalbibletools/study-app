@@ -8,6 +8,14 @@ class DailyGoal {
 
   final GoalType type;
   final int value;
+
+  @override
+  bool operator ==(Object other) {
+    return other is DailyGoal && other.type == type && other.value == value;
+  }
+
+  @override
+  int get hashCode => Object.hash(type, value);
 }
 
 DailyGoal? dailyGoalFromStored(String? storedType, int? value) {
@@ -122,6 +130,21 @@ class DailyProgress {
 
   bool get hasActivity => seconds > 0 || verses > 0;
   double get minutes => (seconds / 6).round() / 10;
+
+  @override
+  bool operator ==(Object other) {
+    return other is DailyProgress &&
+        other.day == day &&
+        other.seconds == seconds &&
+        other.verses == verses &&
+        other.goalReached == goalReached &&
+        other.goal == goal &&
+        other.hasSummary == hasSummary;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(day, seconds, verses, goalReached, goal, hasSummary);
 }
 
 class ReadingPlanSummary {
@@ -190,6 +213,7 @@ class SessionActivity {
   SessionActivity({
     required this.sessionId,
     required this.startTime,
+    this.endTime,
     required this.readSeconds,
     required this.verses,
     required this.isManual,
@@ -198,12 +222,44 @@ class SessionActivity {
 
   final int sessionId;
   final DateTime startTime;
+  final DateTime? endTime;
   final int readSeconds;
   final int verses;
   final bool isManual;
   final List<VerseRange> ranges;
 
   double get minutes => (readSeconds / 6).round() / 10;
+
+  @override
+  bool operator ==(Object other) {
+    return other is SessionActivity &&
+        other.sessionId == sessionId &&
+        other.startTime == startTime &&
+        other.endTime == endTime &&
+        other.readSeconds == readSeconds &&
+        other.verses == verses &&
+        other.isManual == isManual &&
+        _listEquals(other.ranges, ranges);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sessionId,
+    startTime,
+    endTime,
+    readSeconds,
+    verses,
+    isManual,
+    Object.hashAll(ranges),
+  );
+
+  static bool _listEquals(List<VerseRange> a, List<VerseRange> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 class VerseRange {
@@ -213,6 +269,18 @@ class VerseRange {
   final int chapter;
   final int fromVerse;
   final int toVerse;
+
+  @override
+  bool operator ==(Object other) {
+    return other is VerseRange &&
+        other.bookId == bookId &&
+        other.chapter == chapter &&
+        other.fromVerse == fromVerse &&
+        other.toVerse == toVerse;
+  }
+
+  @override
+  int get hashCode => Object.hash(bookId, chapter, fromVerse, toVerse);
 }
 
 class SessionRuntime {

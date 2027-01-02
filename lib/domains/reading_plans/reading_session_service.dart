@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:gbt/common/reference.dart';
 import 'package:gbt/domains/reading_plans/reading_plan_repository.dart' as repo;
-import 'package:gbt/domains/reading_plans/rs_database.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_database.dart';
 import 'package:gbt/domains/reading_plans/session_log_repository.dart';
 import 'package:gbt/domains/reading_plans/session_repository.dart';
 import 'package:gbt/domains/reading_plans/model.dart' show dayString;
 import 'package:gbt/services/logging/log.dart';
 import 'package:gbt/services/service_locator.dart';
+import 'package:gbt/domains/reading_plans/reading_plan_unit_of_work.dart';
 
 class BookCompletedEvent {
   const BookCompletedEvent({
@@ -22,10 +23,10 @@ class BookCompletedEvent {
 }
 
 class ReadingSessionService {
-  final _database = getIt<ReadingSessionDatabase>();
+  final _database = getIt<ReadingPlanDatabase>();
 
   Future<int?> startSession(int planId) async {
-    final sessionId = await _database.unitOfWork((uow) async {
+    final sessionId = await ReadingPlanUnitOfWork.run(_database, (uow) async {
       await _requireReadingPlan(uow.readingPlans, planId);
 
       final now = DateTime.now();
@@ -54,7 +55,7 @@ class ReadingSessionService {
     required int readSeconds,
     DateTime? at,
   }) async {
-    await _database.unitOfWork((uow) async {
+    await ReadingPlanUnitOfWork.run(_database, (uow) async {
       final session = await _requireSession(uow.session, sessionId);
 
       final now = at ?? DateTime.now();
@@ -80,7 +81,7 @@ class ReadingSessionService {
     required bool read,
     DateTime? at,
   }) {
-    return _database.unitOfWork((uow) async {
+    return ReadingPlanUnitOfWork.run(_database, (uow) async {
       final now = at ?? DateTime.now();
       final session = await _requireSession(uow.session, sessionId);
 
@@ -172,7 +173,7 @@ class ReadingSessionService {
     required int readSeconds,
     DateTime? at,
   }) {
-    return _database.unitOfWork((uow) async {
+    return ReadingPlanUnitOfWork.run(_database, (uow) async {
       final now = at ?? DateTime.now();
       final session = await _requireSession(uow.session, sessionId);
 
@@ -194,7 +195,9 @@ class ReadingSessionService {
     required int oldReadSeconds,
     required int newReadSeconds,
   }) async {
-    final newSessionId = await _database.unitOfWork((uow) async {
+    final newSessionId = await ReadingPlanUnitOfWork.run(_database, (
+      uow,
+    ) async {
       final session = await _requireSession(uow.session, sessionId);
 
       final today = _day(at);
