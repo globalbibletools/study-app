@@ -9,7 +9,6 @@ import 'package:gbt/domains/resources/resource_query_service.dart';
 import 'package:gbt/domains/resources/resource_service.dart';
 import 'package:gbt/features/downloads/resource_tree_node.dart';
 import 'package:gbt/rxutils/subscription_mixin.dart';
-import 'package:gbt/services/logging/log.dart' as log;
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/ui/messaging/messenger_view_model.dart';
 
@@ -49,82 +48,59 @@ class DownloadManagerViewModel extends ChangeNotifier
     return viewModel;
   }
 
-  Future<void> _load() async {
-    subscribeListenable(_settings.downloadLang, () {
-      setState(() {
-        for (final type in ResourceType.values) {
-          _rebuildTree(type);
-        }
+  Future<void> _load() {
+    return run(() async {
+      subscribeListenable(_settings.downloadLang, () {
+        setState(() {
+          for (final type in ResourceType.values) {
+            _rebuildTree(type);
+          }
+        });
       });
-    });
 
-    final languageStream = _resourceQueryService
-        .watchLanguages()
-        .asBroadcastStream(
-          onCancel: (subscription) => unawaited(subscription.cancel()),
-        );
-    final languagesLoaded = deriveStream(
-      languageStream,
-      (languages) {
+      await Future.wait([
+        _loadLanguages(),
+        for (final type in ResourceType.values) _loadResources(type),
+      ]);
+    });
+  }
+
+  Future<void> _loadLanguages() async {
+    await deriveStream(
+      _resourceQueryService.watchLanguages(),
+      onData: (languages) async {
         setState(() {
           _languages = List.unmodifiable(languages);
         });
+        await _clearMissingSelectedLanguage(languages);
       },
-      onError: (error, stackTrace) {
-        log.error(
-          'Failed to load resource languages',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      },
+      queue: commandQueue,
     );
-    subscribeStream(
-      languageStream,
-      (languages) {
-        unawaited(
-          run(() async {
-            final selected = _settings.downloadLang.value;
-            final missingSelected =
-                languages.isNotEmpty &&
-                selected != null &&
-                !languages.any((language) => language.code == selected);
-            if (!missingSelected) return;
-            await _settings.downloadLang.set(null);
-          }),
-        );
-      },
-      onError: (error, stackTrace) {
-        log.error(
-          'Failed to load resource languages',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      },
-    );
+  }
 
-    await Future.wait([
-      languagesLoaded,
-      for (final type in ResourceType.values)
-        deriveStream(
-          _resourceQueryService.watchResourcesByType(
-            type,
-            includeRemoved: false,
-          ),
-          (resources) {
-            setState(() {
-              _resourcesByType[type] = List.unmodifiable(resources);
-              _rebuildTree(type);
-            });
-          },
-          onError: (error, stackTrace) {
-            log.error(
-              'Failed to load ${type.name} resources',
-              error: error,
-              stackTrace: stackTrace,
-            );
-          },
-        ),
-    ]);
+  Future<void> _loadResources(ResourceType type) async {
+    await deriveStream(
+      _resourceQueryService.watchResourcesByType(type, includeRemoved: false),
+      onData: (resources) {
+        setState(() {
+          _resourcesByType[type] = List.unmodifiable(resources);
+          _rebuildTree(type);
+        });
+      },
+      queue: commandQueue,
+    );
+  }
+
+  Future<void> _clearMissingSelectedLanguage(
+    List<ResourceLanguage> languages,
+  ) async {
+    final selected = _settings.downloadLang.value;
+    final missingSelected =
+        languages.isNotEmpty &&
+        selected != null &&
+        !languages.any((language) => language.code == selected);
+    if (!missingSelected) return;
+    await _settings.downloadLang.set(null);
   }
 
   List<ResourceTreeNode> resourcesFor(ResourceType type) {

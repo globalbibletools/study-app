@@ -15,6 +15,9 @@ mixin SerializedCommandsMixin on ChangeNotifier {
   }
 
   @protected
+  SerialQueue get commandQueue => _serializedCommands;
+
+  @protected
   Future<T> runCoalesced<T>(Object key, Future<T> Function() action) {
     return _serializedCommands.runCoalesced(key, action);
   }

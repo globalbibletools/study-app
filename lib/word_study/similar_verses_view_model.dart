@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
@@ -212,19 +213,21 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
     );
   }
 
-  Future<void> _load() async {
-    _root = await _originalTextQueryService.strongsCodeRoot(_strongsCode);
-    _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
-    await _subscribeAvailableBibles();
+  Future<void> _load() {
+    return _commands.run(() async {
+      _root = await _originalTextQueryService.strongsCodeRoot(_strongsCode);
+      _selectedBibles = _settings.occurrenceParallelBibles.value.toSet();
+      await _subscribeAvailableBibles();
 
-    await _totalCount(SearchType.root);
-    _loader = _buildLoader(SearchType.root);
+      await _totalCount(SearchType.root);
+      _loader = _buildLoader(SearchType.root);
+    });
   }
 
-  Future<void> _subscribeAvailableBibles() {
-    return deriveStream(
+  Future<void> _subscribeAvailableBibles() async {
+    await deriveStream(
       _resourceQueryService.watchResourcesByType(ResourceType.bible),
-      (resources) {
+      onData: (resources) {
         if (listEquals(_availableBibles, resources)) return;
         _setState(() {
           _availableBibles = resources;
@@ -241,6 +244,7 @@ class SimilarVersesViewModel extends ChangeNotifier with SubscriptionMixin {
           _availableBibles = const [];
         });
       },
+      queue: _commands,
     );
   }
 

@@ -23,8 +23,9 @@ and then registered teardown work. That pattern had two problems:
 1. **Use `SerializedCommandsMixin` on `ChangeNotifier`.** It lives in
    `lib/asyncutils/serialized_commands_mixin.dart` and owns one private
    `SerialQueue`. It exposes protected wrappers matching the queue API
-   (`run`, `runCoalesced`, `runUnique`, `runDeferred`, `completeDeferred`) and
-   a protected `setState(VoidCallback fn, {bool notify = true})`.
+   (`run`, `runCoalesced`, `runUnique`, `runDeferred`, `completeDeferred`),
+   the `commandQueue` getter, and a protected
+   `setState(VoidCallback fn, {bool notify = true})`.
 
 2. **Disposal is a two-phase synchronous-start contract.** `dispose()` is
    synchronous and idempotent. It marks disposal started, closes the queue
@@ -58,8 +59,9 @@ and then registered teardown work. That pattern had two problems:
 
 - `super.dispose()` must run once after drain. Wrap `disposeResources()` in
   `try/finally` so `super.dispose()` still runs if a teardown hook throws.
-- Keep unhandled `SerialQueueClosed` errors from fire-and-forget commands out
-  of scope for now.
+- Keep unhandled `SerialQueueClosed` errors from fire-and-forget raw commands
+  out of scope for now; `deriveStream` handles the disposal race for stream
+  callbacks.
 - `dispose()` remains `void` to match `ChangeNotifier`; `disposeAsync()` is the
   awaitable path. Repeated `dispose()`/`disposeAsync()` calls share one
   disposal.

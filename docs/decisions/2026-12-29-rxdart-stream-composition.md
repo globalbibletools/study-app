@@ -20,11 +20,23 @@ already in the dependency graph.
 2. **Switch dynamic streams with `switchMap`.** When a view model must replace
    one stream for another, use `switchMap` over a stream of requests rather
    than manually tracking and replacing per-stream subscriptions.
+3. **Serialize stream-driven state changes.** Stream callbacks that mutate view
+   model state run through the view model's serialized command queue
+   (`SerializedCommandsMixin` or a `SerialQueue`); `deriveStream` queues later
+   callbacks itself, unless the operation is explicitly latest-wins and
+   cancelled-and-replaced.
+4. **Initial stream values go to initialization functions.** `deriveStream`
+   awaits the first value or error in the initialization task and queues later
+   events; see [View Model
+   Subscriptions](2026-12-28-view-model-subscriptions.md) for error and
+   disposal semantics.
 
 # Implementation Notes
 
 - `AudioPlayerViewModel` combines playback streams with `Rx.combineLatest3`.
 - The custom `lib/rxutils/combine_streams.dart` helper is removed.
+- View models use `deriveStream` with their `SerialQueue` for state streams
+  whose initial value or error must be awaited during initialization.
 
 # Alternatives
 
@@ -36,4 +48,5 @@ already in the dependency graph.
 
 # References
 
+- [View Model Subscriptions](2026-12-28-view-model-subscriptions.md)
 - `lib/rxutils/subscription_mixin.dart`
