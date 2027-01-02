@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gbt/l10n/app_localizations.dart';
-import 'package:gbt/ui/settings/section_language.dart';
-import 'package:gbt/ui/settings/section_theme.dart';
+import 'package:gbt/features/settings/section_language.dart';
+import 'package:gbt/features/settings/section_theme.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
