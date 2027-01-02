@@ -239,15 +239,14 @@ to `ReadingSessionService`. Features are consumers.
 lib/
   main.dart            entry point
   app/                 composition root: app state, app-level
-                      coordination (messaging, app guide),
-                      setupServiceLocator
+                      coordination (messaging), setupServiceLocator
   domains/             data + rules; shared; no feature knowledge
     bible_core/        corpus query services and models
     settings/  resources/  reading_plans/  audio/  changelog/
   features/            presentation; interaction state only
-    gloss_preview/  reader/  word_details/  search/  reading_plans/
-    reading_session/  audio_player/  home/  settings/  about/  downloads/
-    changelog/
+    app_guides/  gloss_preview/  reader/  word_details/  search/
+    reading_plans/  reading_session/  audio_player/  home/  settings/
+    about/  downloads/  changelog/
   design/              shared presentation foundation
   common/              Reference, cross-cutting models, getIt
   logging/  asyncutils/  rxutils/  l10n/

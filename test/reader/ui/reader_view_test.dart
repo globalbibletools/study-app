@@ -17,7 +17,7 @@ import 'package:gbt/features/reading_session/components/book_completed_overlay.d
 import 'package:gbt/features/reading_session/components/goal_reached_overlay.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/features/reading_session/components/reading_session_hud.dart';
-import 'package:gbt/services/app_guide/global_rect.dart';
+import 'package:gbt/features/app_guides/global_rect_reporter.dart';
 import 'package:gbt/domains/bible_core/bible_query_service.dart';
 import 'package:gbt/domains/bible_core/original_text_query_service.dart';
 import 'package:gbt/domains/resources/resource_query_service.dart';

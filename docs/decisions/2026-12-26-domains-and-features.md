@@ -183,6 +183,10 @@ This record reorganizes the tree around where ownership actually resides.
   `original_text`, `gloss`, `bible_translation`, and `lexicon` domains is
   superseded. See [Query Services](2026-12-31-query-services.md).
 
+- Amended 2027-01-02: the app guide now lives in `lib/features/app_guides/` as
+  a globally registered view model (`AppGuidesViewModel`) plus presentation;
+  its persisted guide flags remain in the `settings` domain.
+
 # Alternatives
 
 - **Keep the flat layout (`lib/data/` + `lib/services/` + slices).** One

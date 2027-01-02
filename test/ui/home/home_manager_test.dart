@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gbt/app_state.dart';
 import 'package:gbt/common/reference.dart';
-import 'package:gbt/services/app_guide/app_guide_manager.dart';
 import 'package:gbt/features/reading_session/reading_session_view_model.dart';
 import 'package:gbt/services/service_locator.dart';
 import 'package:gbt/domains/settings/settings_repository.dart';
@@ -25,11 +24,6 @@ class FakeReadingSessionViewModel implements ReadingSessionViewModel {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class FakeAppGuideManager implements AppGuideManager {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -48,7 +42,6 @@ void main() {
       getIt.registerSingleton<SettingsRepository>(settings);
       readingSession = FakeReadingSessionViewModel();
       getIt.registerSingleton<ReadingSessionViewModel>(readingSession);
-      getIt.registerSingleton<AppGuideManager>(FakeAppGuideManager());
       getIt.registerSingleton<AppState>(AppState());
 
       homeManager = HomeManager();
